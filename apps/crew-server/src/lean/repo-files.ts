@@ -12,11 +12,13 @@ import { gitEnv } from "../hire/copygit.ts";
 /** The biggest tree a read unpacks (the scans read far less; this only stops a runaway). */
 export const MAX_TREE_BYTES = 512 * 1024 * 1024;
 
-/** git archive HEAD of `dir` unpacked into `to`. Rejects when git or tar fail. */
-function unpack(dir: string, to: string): Promise<void> {
+type Spawn = typeof spawn;
+
+/** git archive HEAD of `dir` unpacked into `to`. Rejects when git or tar fail. `run` is for tests. */
+export function unpack(dir: string, to: string, run: Spawn = spawn): Promise<void> {
   return new Promise((resolve, reject) => {
-    const git = spawn("git", ["-C", dir, "archive", "--format=tar", "HEAD"], { env: gitEnv(), stdio: ["ignore", "pipe", "pipe"] });
-    const tar = spawn("tar", ["-x", "-f", "-", "-C", to], { stdio: ["pipe", "ignore", "pipe"] });
+    const git = run("git", ["-C", dir, "archive", "--format=tar", "HEAD"], { env: gitEnv(), stdio: ["ignore", "pipe", "pipe"] });
+    const tar = run("tar", ["-x", "-f", "-", "-C", to], { stdio: ["pipe", "ignore", "pipe"] });
     let bytes = 0;
     let err = "";
     let failed = false;
@@ -37,15 +39,23 @@ function unpack(dir: string, to: string): Promise<void> {
     tar.stdin.on("error", () => undefined);
     git.on("error", (e) => fail(e.message));
     tar.on("error", (e) => fail(e.message));
-    let gitCode: number | null = null;
+    // Both must close before it's decided: tar can finish before git's own close arrives, and an
+    // unknown git code is not a failure (the old check read it as one: "Couldn't unpack the repo: exit 0").
+    let gitCode: number | null | undefined;
+    let tarCode: number | null | undefined;
+    const settle = () => {
+      if (failed || gitCode === undefined || tarCode === undefined) return;
+      if (gitCode !== 0) return fail(`git archive failed: ${err.trim() || `exit ${gitCode}`}`);
+      if (tarCode !== 0) return fail(`Couldn't unpack the repo: ${err.trim() || `exit ${tarCode}`}`);
+      resolve();
+    };
     git.on("close", (code) => {
       gitCode = code;
-      if (code !== 0) fail(`git archive failed: ${err.trim() || `exit ${code}`}`);
+      settle();
     });
     tar.on("close", (code) => {
-      if (failed) return;
-      if (code !== 0 || gitCode !== 0) return fail(`Couldn't unpack the repo: ${err.trim() || `exit ${code}`}`);
-      resolve();
+      tarCode = code;
+      settle();
     });
   });
 }
