@@ -142,7 +142,12 @@ describe.skipIf(!srt)("Crew's sandbox settings, under srt", { timeout: 120_000 }
   it("can't write the shared /tmp, where Claude Code keeps its cwd file (/tmp/claude-<uid>)", () => {
     // Recorded as found on 18 Nov: Claude Code's Bash writes /tmp/claude-<uid>/cwd-<n> after each
     // command, and this sandbox denies it, so every command exits 1. Expected to change with the fix.
-    expect(run("mkdir -p /tmp/claude-$(id -u) && echo x > /tmp/claude-$(id -u)/cwd-srt-test").code).not.toBe(0);
+    // On Linux srt hides a denied /tmp behind an empty tmpfs of the sandbox's own: the write lands
+    // there and is gone with it. Either way, nothing reaches the shared /tmp.
+    const name = `cwd-srt-test-${process.pid}-${Date.now()}`;
+    const r = run(`mkdir -p /tmp/claude-$(id -u) && echo x > /tmp/claude-$(id -u)/${name}`);
+    if (process.platform === "darwin") expect(r.code, r.out).not.toBe(0);
+    expect(existsSync(join("/tmp", `claude-${process.getuid!()}`, name))).toBe(false);
   });
 });
 

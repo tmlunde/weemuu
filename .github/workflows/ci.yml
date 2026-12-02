@@ -132,6 +132,21 @@ jobs:
         run: |
           printf '%s\n' 'CREW_DATABASE_URL=postgres://crew:crew-ci-only@localhost:5432/crew' > .env
       - run: pnpm bootstrap
+      # The agent sandbox's tests run srt (Claude Code's sandbox runtime) for real: bwrap, socat and
+      # ripgrep, and the pinned srt from hire/seccomp.ts, outside the home folder the sandbox denies.
+      - name: Install the agent sandbox (bubblewrap, srt)
+        run: |
+          sudo apt-get install -y --no-install-recommends bubblewrap socat ripgrep
+          # Ubuntu 24.04's AppArmor stops unprivileged user namespaces, which bwrap needs (CI only).
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          read -r NAME VERSION ARCH SHA <<< "$(node --input-type=module -e 'import { SANDBOX_RUNTIME as s } from "./apps/crew-server/src/hire/seccomp.ts"; console.log(s.name, s.version, process.arch, s.applySha256[process.arch])')"
+          dir="$RUNNER_TOOL_CACHE/weemuu-srt"
+          npm install --prefix "$dir" --ignore-scripts --no-audit --no-fund "$NAME@$VERSION"
+          echo "$SHA  $dir/node_modules/$NAME/vendor/seccomp/$ARCH/apply-seccomp" | sha256sum -c -
+          echo "CREW_SRT=$dir/node_modules/.bin/srt" >> "$GITHUB_ENV"
+      # The passkey tests drive Chromium with a virtual authenticator.
+      - name: Install Chromium for the passkey tests
+        run: pnpm --filter @workforce/account exec playwright-core install --with-deps chromium
       - name: Safety-rule suite
         run: pnpm safety
       - name: Keep the safety report if it failed
