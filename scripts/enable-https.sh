@@ -60,7 +60,7 @@ CANON="${DOMAINS[0]}"
 ALIASES=("${DOMAINS[@]:1}")
 
 if [ -n "$ROOT" ]; then
-  [ -d "$ROOT" ] && [ "$ROOT" != "/" ] || die "--root must be an existing folder other than /" 2
+  if [ ! -d "$ROOT" ] || [ "$ROOT" = "/" ]; then die "--root must be an existing folder other than /" 2; fi
   ROOT="$(cd "$ROOT" && pwd)"
 elif [ "$DRY_RUN" -eq 0 ] && [ "$(id -u)" -ne 0 ]; then
   die "run it as root: sudo $0 ${DOMAINS[*]}" 2
@@ -70,7 +70,9 @@ if [ -z "$PORT" ] && [ -f "$APP_DIR/.env" ]; then
   PORT="$(grep -E '^CREW_PORT=' "$APP_DIR/.env" | tail -n 1 | cut -d= -f2- | tr -d '"'"'"' ' || true)"
 fi
 PORT="${PORT:-3290}"
-echo "$PORT" | grep -Eq '^[0-9]{1,5}$' && [ "$PORT" -ge 1 ] && [ "$PORT" -le 65535 ] || die "the port must be a number, got \"$PORT\"" 2
+if ! { echo "$PORT" | grep -Eq '^[0-9]{1,5}$' && [ "$PORT" -ge 1 ] && [ "$PORT" -le 65535 ]; }; then
+  die "the port must be a number, got \"$PORT\"" 2
+fi
 
 # Runs a command, or only prints it in a dry run.
 run() {

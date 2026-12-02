@@ -313,7 +313,9 @@ export function runner(d: RunnerDeps) {
     if (sudo) viaSudo.add(child);
     const entry: Live = { child, stopping: null, timers: [] };
     live.set(runId, entry);
-    if (child.pid) await d.store.setPid(runId, child.pid).catch(() => undefined);
+    // Its pid is saved while the listeners below are already on: a claude (or sudo) that ends at once
+    // would otherwise end before them, its stderr dropped and its "close" missed (seen on Linux).
+    const pidSaved = child.pid ? d.store.setPid(runId, child.pid).catch(() => undefined) : Promise.resolve();
     const reader = new StreamReader();
     const maxLog = spec.limits.maxLogBytes ?? MAX_LOG_BYTES;
     let seq = 0;
@@ -373,7 +375,8 @@ export function runner(d: RunnerDeps) {
                   : code !== 0
                     ? exit
                     : "done";
-        writes
+        pidSaved
+          .then(() => writes)
           .then(() =>
             end(
               { status, exitReason, costUsd: o.costUsd, costKnown: o.sawResult && o.costUsd !== null, tokensIn: o.tokensIn, tokensOut: o.tokensOut, sessionId: o.sessionId, model: o.model },
@@ -385,6 +388,7 @@ export function runner(d: RunnerDeps) {
       child.on("error", (e) => finish(null, null, e));
       child.on("close", (code, sig) => finish(code, sig));
     });
+    await pidSaved;
     return { runId, done };
   }
 

@@ -26,13 +26,15 @@ describe("the forced-command script", () => {
   afterAll(() => rmSync(root, { recursive: true, force: true }));
   // sh here, and dash where there is one (Debian and Ubuntu's /bin/sh): both must give the same.
   const shells = ["sh", ...(existsSync("/bin/dash") ? ["/bin/dash"] : [])];
-  const run = (cmd: string) => {
+  // live: a line that reads the machine's state now (/proc/meminfo, load, disk, units), which moves
+  // between the two runs on Linux: there both must still agree on the exit code, the marker and a refusal.
+  const run = (cmd: string, live = false) => {
     const all = shells.map((sh) => {
       const r = spawnSync(sh, [script], { env: { SSH_ORIGINAL_COMMAND: cmd, PATH: "/usr/bin:/bin" }, encoding: "utf8" });
       return { code: r.status, out: r.stdout, err: r.stderr };
     });
     // A missing program's message is each shell's own; the exit code, the output and a refusal are the script's.
-    const same = (r: (typeof all)[number]) => ({ code: r.code, out: r.out, refused: r.err.includes("weemuu-check") });
+    const same = (r: (typeof all)[number]) => ({ code: r.code, out: live ? r.out.split("\n")[0] : r.out, refused: r.err.includes("weemuu-check") });
     for (const r of all.slice(1)) expect(same(r), `${shells.join(" vs ")}: ${JSON.stringify(cmd)}`).toEqual(same(all[0]!));
     return all[0]!;
   };
@@ -48,7 +50,7 @@ describe("the forced-command script", () => {
 
   it("takes every line of the checks list, as Weemuu sends it", () => {
     for (const line of [...Object.values(FIXED), ...Object.values(PROBE), dockerInspect("shop-api-1")]) {
-      const r = run(line);
+      const r = run(line, true);
       expect(r.err, line).not.toContain("not on the list");
       expect(r.out.split("\n")[0], line).toBe(MARKER);
     }

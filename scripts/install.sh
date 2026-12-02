@@ -217,7 +217,10 @@ if [ -n "$FROM_TARBALL" ]; then
   stage="$(mktemp -d "$(dirname "$APP_DIR")/.weemuu-new.XXXXXX")"
   tar -xzf "$FROM_TARBALL" -C "$stage"
   NEW="$(find "$stage" -mindepth 1 -maxdepth 1 -type d -name 'weemuu-*' | head -n 1)"
-  [ -n "$NEW" ] && [ -f "$NEW/scripts/install.sh" ] || { rm -rf "$stage"; die "$FROM_TARBALL isn't a Weemuu release"; }
+  if [ -z "$NEW" ] || [ ! -f "$NEW/scripts/install.sh" ]; then
+    rm -rf "$stage"
+    die "$FROM_TARBALL isn't a Weemuu release"
+  fi
   RELEASE="$(cat "$NEW/VERSION" 2>/dev/null || echo "?")"
   if [ -e "$APP_DIR" ]; then
     is_weemuu_app "$APP_DIR" || { rm -rf "$stage"; die "$APP_DIR exists and isn't Weemuu's app folder. Move it, or pick another folder with --dir."; }

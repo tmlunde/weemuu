@@ -74,7 +74,9 @@ NAME_RE='^[a-z_][a-z0-9_-]{0,31}$'
 echo "$SERVICE_USER" | grep -Eq "$NAME_RE" || die "give the user crew-server runs as: --service-user deploy" 2
 echo "$AGENT_USER" | grep -Eq "$NAME_RE" || die "\"$AGENT_USER\" isn't a plain user name" 2
 echo "$CLAUDE_VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || die "--claude-version takes a version such as 2.1.334" 2
-[ "$AGENT_USER" != "$SERVICE_USER" ] && [ "$AGENT_USER" != root ] || die "the agent user must be its own user, not root or the service user" 2
+if [ "$AGENT_USER" = "$SERVICE_USER" ] || [ "$AGENT_USER" = root ]; then
+  die "the agent user must be its own user, not root or the service user" 2
+fi
 if [ "$DRY_RUN" -eq 0 ] && [ "$(id -u)" -ne 0 ]; then
   die "run it as root: sudo $0 --service-user $SERVICE_USER" 2
 fi
