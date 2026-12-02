@@ -1,0 +1,332 @@
+/* First run (design: Weemuu first run). Phone first: the steps sit in a side column from
+   960 px; on a phone the step's own "Step n of 5" says where you are. */
+.first-run {
+  display: flex;
+  min-height: calc(100dvh - 72px);
+}
+.first-run__aside {
+  display: none;
+}
+.first-run__main {
+  flex: 1;
+  min-width: 0;
+}
+.first-run__count {
+  margin: 0;
+}
+.first-run__steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.first-run__step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 10px var(--space-3);
+  border-radius: var(--radius-control);
+  color: var(--color-ink2);
+}
+.first-run__step.is-current {
+  background: var(--brand-lavender-soft);
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.first-run__dot {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--color-control);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-on-action);
+}
+.first-run__step.is-current .first-run__dot {
+  border: 6px solid var(--brand-plum);
+}
+.first-run__step.is-done .first-run__dot,
+.first-run__dot.is-done {
+  border: 0;
+  background: var(--status-working-fg);
+}
+.first-run__saved {
+  margin: auto 0 0;
+  font-size: var(--size-small);
+  color: var(--color-ink3);
+}
+@media (min-width: 960px) {
+  .first-run__aside:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+    flex: 0 0 300px;
+    padding: var(--space-10) var(--space-8);
+    border-right: 1px solid var(--color-line);
+  }
+  }
+
+.first-run__pair {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+.first-run__col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+.first-run__buddy {
+  display: none;
+  margin: 0;
+}
+@media (min-width: 960px) {
+  .first-run__pair {
+    flex-direction: row;
+    align-items: center;
+    gap: 56px;
+  }
+  .first-run__col {
+    flex: 1;
+    max-width: 560px;
+  }
+  .first-run__buddy {
+    display: flex;
+    flex: 0 0 260px;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-4);
+  }
+  .first-run__buddy-pic {
+    display: flex;
+    width: 240px;
+    height: 240px;
+  }
+  .first-run__buddy figcaption {
+    font-family: var(--font-sans);
+  font-weight: 700;
+    font-style: italic;
+    font-size: 20px;
+    color: var(--color-ink2);
+    text-align: center;
+  }
+}
+
+.first-run__chip {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 10px var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--status-working-bg);
+  color: var(--status-working-fg);
+  font-size: var(--size-small);
+  font-weight: 600;
+}
+.first-run__chip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--status-working-dot);
+}
+.first-run__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.first-run__form .crew-button {
+  align-self: flex-start;
+}
+.field__hint {
+  font-size: var(--size-small);
+  color: var(--color-ink3);
+}
+.field__hint.is-ok {
+  color: var(--status-working-fg);
+}
+
+.first-run__copy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+.first-run__line,
+.first-run__record {
+  flex: 1 1 240px;
+  min-width: 0;
+  padding: 10px var(--space-3);
+  border-radius: var(--radius-card);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: var(--size-small);
+  overflow-wrap: anywhere;
+}
+.first-run__line {
+  background: var(--color-ink);
+  color: var(--color-on-action);
+}
+.first-run__record {
+  display: block;
+  flex: none;
+  background: var(--color-sunken);
+  color: var(--color-ink);
+  white-space: pre-wrap;
+}
+.first-run__ok {
+  margin: 0;
+  color: var(--status-working-fg);
+  font-size: var(--size-small);
+}
+
+.first-run__options {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.first-run__option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  cursor: pointer;
+}
+.first-run__option:has(input:checked) {
+  border: 2px solid var(--brand-plum);
+}
+.first-run__option > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.first-run__domain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+.first-run__domain .field {
+  flex: 1 1 260px;
+  max-width: 420px;
+}
+.first-run__checks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.first-run__check-grid {
+  display: grid;
+  gap: var(--space-4);
+}
+.first-run__check-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+.setup .first-run__check-head h2 {
+  font-family: var(--font-sans);
+  font-size: var(--size-body);
+  font-weight: 600;
+}
+.first-run__actions {
+  justify-content: flex-start;
+}
+@media (min-width: 720px) {
+  .first-run__options,
+  .first-run__check-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.first-run__how {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+.first-run__code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+.first-run__code .field {
+  flex: 1 1 220px;
+}
+.crew-card > .crew-pill {
+  align-self: flex-start;
+}
+.crew-card > .crew-button {
+  align-self: flex-start;
+}
+
+.first-run__resume {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.first-run__resume li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.first-run__resume-label {
+  flex: 1;
+}
+.first-run__resume li.is-done .first-run__resume-label {
+  font-weight: 600;
+}
+
+.weemuus {
+  display: grid;
+  gap: var(--space-4);
+}
+@media (min-width: 720px) {
+  .weemuus {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.weemuu > .crew-pill {
+  align-self: flex-start;
+  white-space: normal;
+}
+.weemuu__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.weemuu__who {
+  flex: 1;
+  min-width: 0;
+}
+.setup .weemuu__name {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: var(--size-title);
+  line-height: 1.1;
+  color: var(--color-ink);
+}
+.weemuu__role {
+  margin: 0;
+  font-size: var(--size-small);
+  color: var(--color-ink2);
+}
+.weemuu p {
+  margin: 0;
+}

@@ -1,0 +1,894 @@
+/* "Waiting for you". Builds on base.css (header, intro, alerts) and setup-steps.css (fields). Phone first. */
+.queue {
+  gap: var(--space-6);
+}
+.queue__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.queue__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.queue__item h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.queue__why {
+  margin: 0;
+  color: var(--color-ink2);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.queue__form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+/* On a phone the buttons fill the width, so they're easy to hit. */
+@media (max-width: 599px) {
+  .queue__form-actions .crew-button {
+    flex: 1 1 100%;
+  }
+}
+
+/* Who is asking: the agent's face and name, with the kind of item under the name. */
+.queue__who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.queue__who-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.queue__who-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* The overview: one line per item. The whole line opens the item's page. */
+.queue__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-needs-card-border);
+  border-radius: var(--radius-card);
+  background: var(--color-needs-card);
+  overflow: hidden;
+}
+.queue__rows[hidden] {
+  display: none;
+}
+.queue__rows > li + li {
+  border-top: 1px solid var(--color-needs-card-border);
+}
+.queue__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--space-touch);
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-ink);
+  text-decoration: none;
+}
+.queue__row:hover {
+  background: var(--color-needs-bg);
+  color: var(--color-ink);
+}
+.queue__row:focus-visible {
+  outline-offset: -3px;
+}
+.queue__row-face {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  background: var(--color-sunken);
+  color: var(--color-ink2);
+  font-size: var(--size-small);
+}
+.queue__row-text,
+.queue__row-more {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.queue__row-title {
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.queue__row-summary,
+.queue__row-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.queue__row-summary {
+  color: var(--color-ink2);
+}
+.queue__row-meta {
+  color: var(--color-ink3);
+  font-size: var(--size-small);
+}
+.queue__row-go {
+  flex: none;
+  color: var(--color-ink3);
+  font-size: var(--size-heading);
+}
+
+/* One item's page. */
+.queue-item__back {
+  margin: 0;
+}
+.queue-item__back a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--space-touch);
+  min-width: var(--space-touch);
+}
+.queue-item__answer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.queue-item__options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.queue-item__question {
+  margin-bottom: var(--space-3);
+  padding: 0;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: var(--size-heading);
+}
+.queue-item__option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: var(--space-touch);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+.queue-item__option:hover {
+  border-color: var(--color-control);
+}
+.queue-item__option:has(input:checked) {
+  border-color: var(--color-action);
+  box-shadow: inset 0 0 0 1px var(--color-action);
+}
+.queue-item__option:has(input:focus-visible) {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+/* The radio stays for keyboards and screen readers; the number shows the choice. */
+.queue-item__option {
+  position: relative;
+}
+.queue-item__option input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.queue-item__key {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  color: var(--color-ink2);
+  font-size: var(--size-small);
+  font-weight: 600;
+}
+.queue-item__option:has(input:checked) .queue-item__key {
+  border-color: var(--color-action);
+  background: var(--color-action);
+  color: var(--color-on-action);
+}
+.queue-item__option-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.queue-item__option-label {
+  font-weight: 600;
+}
+.queue-item__hint {
+  color: var(--color-ink2);
+  font-size: var(--size-small);
+}
+.queue-item__answer .field[hidden] {
+  display: none;
+}
+.queue-item__advice {
+  margin: 0 0 var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--color-sunken);
+}
+.queue-item__badge {
+  display: inline-block;
+  margin-left: var(--space-2);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--status-working-bg);
+  color: var(--status-working-fg);
+  font-size: var(--size-label);
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+/* A plan on its item page: numbered steps, each with who does it and its done-when lines. */
+.plan__steps {
+  margin: 0;
+  padding-left: 1.5rem;
+  display: grid;
+  gap: 1rem;
+}
+.plan__step > p {
+  margin: 0.25rem 0;
+}
+.plan__step-title {
+  font-weight: 600;
+}
+.plan__done-label {
+  font-weight: 600;
+}
+.plan__list {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
+}
+.plan__decisions {
+  display: grid;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+.plan__decisions > h2,
+.plan__decisions > p {
+  margin: 0;
+}
+
+/* The queue grouped by plan: a heading and a link to the plan above each group's lines. */
+.queue__groups {
+  display: grid;
+  gap: 1.5rem;
+}
+/* Grid items size to their content by default; the one-line rows must shrink instead. */
+.queue__groups > * {
+  min-width: 0;
+}
+.queue__group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin-bottom: 0.5rem;
+}
+.queue__group-title {
+  margin: 0;
+  font-size: 1.125rem;
+}
+.queue__group-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+}
+.plan__meter {
+  width: 100%;
+  height: 0.75rem;
+}
+.work-plans__all a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+}
+
+/* An answer as a terminal list (answer-form.ts answerList; design "Map & decide"): no boxes,
+   a ❯ cursor, numbers and key hints in the mono face, answers in the text face. */
+.term-ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: 15px;
+  line-height: 1.55;
+}
+.term-ask__q {
+  margin: 0;
+}
+.term-ask__rec {
+  color: var(--color-ink3);
+}
+.term-ask__task {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-ink2);
+}
+.term-ask__task[hidden] {
+  display: none;
+}
+.term-ask__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 2px 0;
+  list-style: none;
+  border-radius: 8px;
+}
+.term-ask__list:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 4px;
+}
+.term-ask__opt {
+  display: grid;
+  grid-template-columns: 22px 24px minmax(0, 1fr);
+  align-items: baseline;
+  min-height: 32px;
+  padding: 2px 0;
+  color: var(--color-ink2);
+  cursor: pointer;
+}
+.term-ask__cursor {
+  visibility: hidden;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--color-action);
+}
+.term-ask__opt[aria-selected="true"] {
+  color: var(--color-ink);
+}
+.term-ask__opt[aria-selected="true"] .term-ask__cursor {
+  visibility: visible;
+}
+.term-ask__opt[aria-selected="true"] .term-ask__label {
+  font-weight: 700;
+}
+.term-ask__n {
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  color: var(--color-ink3);
+}
+.term-ask__label {
+  font-weight: 500;
+}
+.term-ask__hint {
+  font-size: 14px;
+  color: var(--color-ink3);
+}
+.term-ask__note-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  align-items: center;
+}
+.term-ask__note-row[hidden] {
+  display: none;
+}
+.term-ask__arrow {
+  color: var(--color-ink3);
+}
+.term-ask__note {
+  min-height: 40px;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  background: transparent;
+  font: inherit;
+}
+.term-ask__note:focus {
+  outline: none;
+  border-bottom-color: var(--color-action);
+}
+.term-ask__error:empty {
+  display: none;
+}
+.term-ask__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+.term-ask__send {
+  min-height: 48px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: 24px;
+  background: var(--color-action);
+  color: var(--color-on-action);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.term-ask__send:disabled {
+  opacity: 0.5;
+}
+.term-ask__keys {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--color-ink3);
+}
+
+/* Needs you, v1 (queue.ts): the list at 440 px beside the selected ask; one yellow pill each. */
+.queue {
+  max-width: none;
+  padding: 0;
+  gap: 0;
+}
+.needs {
+  display: flex;
+  min-height: calc(100dvh - 16px - 52px - 53px);
+}
+.needs-list__box {
+  flex: none;
+  width: 440px;
+  padding: 6px;
+  border-right: 1px solid var(--lines);
+}
+.needs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.needs-list__none,
+.needs-list__foot {
+  margin: 10px 12px;
+  color: var(--lichen);
+  font-size: var(--size-meta);
+}
+.needs-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 0 0;
+  border-radius: 10px;
+}
+.needs-row:hover {
+  background: var(--color-sunken);
+}
+.needs-row.is-on {
+  background: var(--active);
+}
+.needs-row__pick {
+  flex: 1;
+  min-width: 0;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 4px 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.needs-row__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.needs-row__top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--lichen);
+  font-size: var(--size-meta);
+}
+.needs-row__when {
+  margin-left: auto;
+}
+.needs-row__line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.needs-detail {
+  flex: 1;
+  min-width: 0;
+}
+.needs-detail__body {
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 44px 40px 80px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.needs-detail__head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.needs-detail__meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--lichen);
+}
+.needs-detail__title {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.needs-detail__why {
+  margin: 0;
+}
+.needs-detail__h {
+  margin: 0 0 4px;
+  font-size: var(--size-meta);
+  font-weight: 500;
+  color: var(--lichen);
+}
+.needs-steps__row {
+  display: grid;
+  grid-template-columns: 92px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 44px;
+}
+.needs-steps__id {
+  color: var(--lichen);
+}
+.needs-steps__who {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--lichen);
+}
+.needs-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+}
+.needs-facts div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.needs-facts dt {
+  color: var(--lichen);
+  font-size: var(--size-meta);
+}
+.needs-facts dd {
+  margin: 0;
+}
+.needs-detail__ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.needs-failed {
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 44px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+@media (max-width: 1099px) {
+  .needs-list__box {
+    width: 380px;
+  }
+  .needs-detail__body {
+    padding: 32px 24px 64px;
+  }
+}
+@media (max-width: 759px) {
+  .needs {
+    display: block;
+    min-height: 0;
+  }
+  .needs-list__box {
+    width: auto;
+    border-right: 0;
+    padding: 0 8px 16px;
+  }
+  .needs-detail {
+    display: none;
+  }
+  .needs-row {
+    min-height: 72px;
+    border-bottom: 1px solid var(--lines);
+    border-radius: 0;
+  }
+  .needs-row.is-on {
+    background: none;
+  }
+  /* The whole row opens the ask: 64 px or more, two lines of 15 px before it cuts. */
+  .needs-row__pick {
+    min-height: 72px;
+  }
+  .needs-row__line {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    font-size: var(--size-reading);
+    line-height: 1.35;
+  }
+}
+
+/* Few asks (approved 26 Nov): the oldest as a hero card to answer on the spot, the rest under "Then". */
+.needs__title {
+  margin-bottom: 4px;
+}
+.needs-hero {
+  display: grid;
+  grid-template-columns: 48px 1fr;
+  gap: 6px 16px;
+  margin-top: 24px;
+  padding: 24px;
+  border-radius: 16px;
+  background: var(--white);
+  box-shadow: 0 0 0 1px var(--lines);
+}
+.needs-hero__text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.needs-hero__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.needs-hero__why {
+  overflow-wrap: anywhere;
+}
+.needs-hero__meta {
+  margin-top: 2px;
+}
+.needs-hero__meta a {
+  color: var(--lichen);
+}
+.needs-hero__acts {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+.needs-rest {
+  margin-top: 28px;
+}
+.needs-rest__h {
+  margin: 0 0 6px;
+  font-size: var(--size-meta);
+  font-weight: 600;
+  color: var(--lichen);
+}
+.needs-thens {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.needs-thens li + li {
+  box-shadow: 0 -1px 0 var(--lines);
+}
+.needs-then {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  color: var(--spruce);
+  text-decoration: none;
+}
+.needs-then:hover {
+  background: rgb(21 26 22 / 4%);
+  color: var(--spruce);
+}
+.needs-then__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.needs-then__title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.needs-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 56px 0;
+  text-align: center;
+}
+.needs-many__head {
+  padding: 28px 24px 12px;
+}
+/* The chips start where the title starts. */
+.needs-many__head + .page-tabs {
+  padding-left: 24px;
+}
+@media (max-width: 759px) {
+  .needs-hero {
+    padding: 18px;
+  }
+  .needs-hero__acts {
+    grid-column: 1 / -1;
+  }
+  .needs-hero__acts .pill {
+    flex: 1;
+  }
+  .needs-many__head {
+    padding: 20px 16px 8px;
+  }
+  .needs-many__head + .page-tabs {
+    padding-left: 16px;
+  }
+}
+
+/* Grouped by the chat each ask came from (step 12, board section 11): a quiet head with its
+   count, then its rows. An answered ask stays in its group, marked, until the page reloads. */
+.needs-sum {
+  margin: 10px 12px 0;
+  color: var(--lichen);
+  font-size: var(--size-meta);
+}
+h2.needs-group__head {
+  display: flex;
+  gap: 8px;
+  margin: 18px 12px 4px;
+  color: var(--lichen);
+  font-size: var(--size-meta);
+  font-weight: 500;
+}
+.needs-group:first-child h2.needs-group__head {
+  margin-top: 12px;
+}
+.needs-group__count {
+  font-weight: 400;
+}
+.needs-group__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.needs-row--done .needs-row__pick {
+  cursor: default;
+}
+.needs-row--done:hover {
+  background: none;
+}
+.needs-row--done .needs-row__line {
+  color: var(--lichen);
+}
+.needs-row__done {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--slate);
+  font-size: var(--size-meta);
+  white-space: nowrap;
+}
+.needs-row__done i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--decor);
+}
+.needs-detail__next,
+.needs-hero__next {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--lichen);
+  font-size: var(--size-meta);
+}
+@media (max-width: 759px) {
+  .needs-sum {
+    margin: 16px 8px 0;
+  }
+  h2.needs-group__head {
+    margin: 18px 8px 4px;
+  }
+}
+/* The hero's task name is a link: 48 px tall to a finger, with no change to the line. */
+.needs-hero__meta a {
+  position: relative;
+}
+.needs-hero__meta a::after {
+  content: "";
+  position: absolute;
+  inset: -16px -4px;
+}
+
+/* A result's pages on its card: one of Weemuu's pictures of them (hand-in-pages.ts). */
+.hpages__thumblink {
+  display: block;
+  max-width: 320px;
+  margin: var(--space-2) 0;
+}
+.hpages__thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1280 / 800;
+  object-fit: cover;
+  object-position: top;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-surface);
+}
+.hpages__thumblink:hover .hpages__thumb,
+.hpages__thumblink:focus-visible .hpages__thumb {
+  outline: 2px solid var(--color-action);
+}
+.needs-row__thumb {
+  flex: none;
+  width: 72px;
+  height: 45px;
+  object-fit: cover;
+  object-position: top left;
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  background: var(--color-surface);
+}
+
+/* Part 6: an ask's card is the hero and the detail (item-card.ts), so the hero box only spaces it. */
+.needs-hero--item {
+  display: block;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.needs-hero--item > .item-card,
+.needs-detail__body > .item-card {
+  max-width: none;
+}
+.needs-detail__open {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: var(--space-2);
+}
+.needs-row--card {
+  padding: 0;
+}
+.needs-answered {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

@@ -1,0 +1,279 @@
+/* ---- A project's view ---- */
+.spaces-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.spaces-back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--space-touch);
+  font-weight: 500;
+  text-decoration: none;
+  color: var(--color-action);
+}
+.spaces-head__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.spaces-head__title {
+  min-width: 0;
+}
+.spaces-head__title h1 {
+  overflow-wrap: anywhere;
+}
+.spaces-keeper {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  font-size: var(--size-small);
+}
+/* The views of a project, and nothing else, as chips; the one shown is filled (review 2, arch-noise). */
+.spaces-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.spaces-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--space-touch);
+  min-width: var(--space-touch);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  box-shadow: 0 0 0 1px var(--hairline);
+  font-weight: 500;
+  color: var(--spruce);
+  text-decoration: none;
+}
+.spaces-tab:hover {
+  background: rgb(21 26 22 / 5%);
+  color: var(--spruce);
+}
+.spaces-tab[aria-current="page"] {
+  background: var(--spruce);
+  color: var(--white);
+  box-shadow: none;
+}
+.spaces-elsewhere {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.spaces-elsewhere a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--space-touch);
+  color: var(--lichen);
+}
+
+.spaces-differs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-panel);
+  background: var(--color-needs-card);
+  border: 1px solid var(--color-needs-card-border);
+  color: var(--color-needs-ink);
+}
+.spaces .spaces-differs__title {
+  font-family: var(--font-sans);
+  font-size: var(--size-body);
+  font-weight: 600;
+}
+/* One row per difference: the sentence, then its "Show it" on the same line of text. */
+.spaces-differs__row {
+  padding: var(--space-2) 0;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+.spaces-differs__row + .spaces-differs__row {
+  border-top: 1px solid var(--color-needs-card-border);
+}
+.spaces-differs__show {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+@media (pointer: coarse) {
+  .spaces-differs__show {
+    min-height: 48px;
+  }
+}
+
+.spaces-split {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+.spaces-shelf {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+.spaces-shelf__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.spaces-shelf__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+.spaces .spaces-shelf__title {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: var(--size-heading);
+}
+.spaces-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-3);
+}
+.spaces-tile {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 2px solid var(--color-sunken);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.spaces-tile:hover {
+  border-color: var(--color-border);
+}
+.spaces-tile[aria-pressed="true"] {
+  border-color: var(--color-action);
+}
+.spaces-tile--retired .spaces-tile__thumb {
+  filter: grayscale(1);
+}
+.spaces-tile__thumb {
+  width: 100%;
+  height: 64px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-end;
+  padding: var(--space-3);
+}
+.spaces-tile__kind {
+  padding: 2px var(--space-2);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.92);
+  font-size: var(--size-label);
+  font-weight: 600;
+  color: var(--color-ink2);
+}
+.spaces-tile__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  min-width: 0;
+}
+.spaces-tile__title {
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.spaces-tile__meta {
+  font-size: var(--size-small);
+  color: var(--color-ink2);
+  overflow-wrap: anywhere;
+}
+
+/* Tinted blocks stand in for thumbnails until there are real ones. */
+.spaces-thumb--prototype { background: var(--color-sunken); }
+.spaces-thumb--screen { background: var(--color-sunken); }
+.spaces-thumb--design-system { background: var(--color-action); }
+.spaces-thumb--brand { background: var(--color-sunken); }
+.spaces-thumb--deck { background: var(--color-sunken); }
+.spaces-thumb--exploration { background: var(--color-sunken); }
+.spaces-thumb--other { background: var(--color-sunken); }
+
+.spaces-panel {
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-6);
+  border-radius: var(--radius-panel);
+}
+.spaces-panel__thumb {
+  height: 120px;
+  border-radius: var(--radius-card);
+}
+.spaces .spaces-panel__title {
+  margin-top: var(--space-1);
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: var(--size-heading);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.spaces-panel__title:focus {
+  outline: none;
+}
+.spaces-panel__about {
+  color: var(--color-ink2);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.spaces-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  border-top: 1px solid var(--color-sunken);
+  font-size: var(--size-small);
+}
+.spaces-facts dt,
+.spaces-facts dd {
+  margin: 0;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-sunken);
+}
+.spaces-facts dt {
+  padding-right: var(--space-4);
+  color: var(--color-ink3);
+}
+.spaces-facts dd {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.spaces-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* Made of › Architecture: the codebases and who keeps each (project.ts codebases; docs/plans/keepers.md). */
+.spaces-codebases {
+  margin-top: 32px;
+}

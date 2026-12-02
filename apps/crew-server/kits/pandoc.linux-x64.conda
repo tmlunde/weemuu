@@ -1,0 +1,4 @@
+# The pandoc kit for linux-x64: pandoc from conda-forge.
+# Made by scripts/kit-lock.ts; don't edit by hand.
+@EXPLICIT
+https://conda.anaconda.org/conda-forge/linux-64/pandoc-3.14-ha770c72_1.conda#sha256:ca4311e67ed1f73d8043bc303cbe69e8b5c91a1c6d21d2ad91cf7014cbc16b79

@@ -1,0 +1,465 @@
+/* Names in a composer (names-composer.ts) and in sent messages (name-links.ts). The chip is a
+   tint with a 1 px inset line, drawn in the mirror under the textarea's own text (spike C). */
+:root {
+  --names-chip: var(--color-name-chip);
+  --names-chip-line: var(--color-name-chip-line);
+  --names-maybe: var(--color-name-maybe);
+}
+
+.names-anchor {
+  position: relative;
+}
+.names-field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+.names-field > .names-draft {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  /* Both boxes wrap the same: no scrollbar narrows the textarea (spike C's fix at 1280). */
+  scrollbar-width: none;
+}
+.names-field > .names-draft::-webkit-scrollbar {
+  display: none;
+}
+.names-mirror {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  margin: 0;
+  border-style: solid;
+  border-color: transparent;
+  color: transparent;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  pointer-events: none;
+}
+.names-chip--chip {
+  border-radius: 5px;
+  background: var(--names-chip);
+  box-shadow: inset 0 0 0 1px var(--names-chip-line);
+}
+.names-chip--maybe {
+  border-radius: 5px;
+  background: var(--names-maybe);
+}
+
+/* The @ list above the composer: six groups, quiet headings, 44 px rows. */
+.names-pop {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 6;
+  box-sizing: border-box;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: 0 12px 32px rgb(22 25 29 / 0.12);
+}
+.names-pop[hidden] {
+  display: none;
+}
+.names-list {
+  overflow-y: auto;
+  padding: 6px 0;
+}
+.names-group__head {
+  padding: 8px 14px 2px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-ink3);
+}
+.names-opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 4px 14px;
+  font-size: 15px;
+  cursor: pointer;
+}
+.names-opt[aria-selected="true"] {
+  background: var(--names-chip);
+}
+.names-opt__what {
+  overflow: hidden;
+  color: var(--color-ink3);
+  font-size: 13px;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.names-opt--keep {
+  margin-top: 4px;
+  border-top: 1px solid var(--color-line);
+}
+.names-none {
+  padding: 10px 14px;
+  color: var(--color-ink3);
+  font-size: 15px;
+}
+.names-list__foot {
+  margin: 0;
+  padding: 6px 14px;
+  border-top: 1px solid var(--color-line);
+  color: var(--color-ink3);
+  font-size: 13px;
+}
+.names-list__foot[hidden] {
+  display: none;
+}
+
+/* The found line and "who answers": one quiet row above the composer. */
+.names-above {
+  box-sizing: border-box;
+  /* Full width, so a note's found line starts at the left in a column (a note field), not centred. */
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+}
+.names-found,
+.names-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 0 0 6px;
+  color: var(--color-ink2);
+  font-size: 13px;
+}
+.names-found[hidden],
+.names-who[hidden] {
+  display: none;
+}
+.names-found--one {
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+.names-found--one > .names-n {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.names-n {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding-left: 10px;
+  border-radius: 999px;
+  background: var(--names-chip);
+  color: var(--color-ink);
+}
+.names-n__note,
+.names-n__ask {
+  color: var(--color-ink2);
+}
+.names-n--warn .names-n__note {
+  color: var(--danger);
+}
+.names-n--maybe {
+  padding-left: 0;
+  background: var(--names-maybe);
+  color: var(--color-ink2);
+}
+.names-n--which,
+.names-n--none {
+  background: var(--names-maybe);
+}
+.names-who {
+  padding-left: 10px;
+  border-radius: 999px;
+  background: var(--color-sunken);
+  color: var(--color-ink);
+  width: fit-content;
+}
+.names-x,
+.names-maybe,
+.names-pick,
+.names-more {
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.names-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.names-more {
+  background: var(--color-sunken);
+}
+.names-x:focus-visible,
+.names-maybe:focus-visible,
+.names-pick:focus-visible,
+.names-more:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+/* A sent message's names: the same chip, as a link where the name has a page. */
+.names-sent {
+  padding: 0 3px;
+  border-radius: 5px;
+  background: var(--names-chip);
+  box-shadow: inset 0 0 0 1px var(--names-chip-line);
+  color: inherit;
+}
+a.names-sent {
+  text-decoration: none;
+}
+a.names-sent:hover {
+  text-decoration: underline;
+}
+/* The chip's tap area is 48 px tall without making the line taller. */
+a.names-sent {
+  position: relative;
+}
+a.names-sent::after {
+  content: "";
+  position: absolute;
+  inset: -15px -4px;
+}
+a.names-sent:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 1px;
+}
+
+/* On a touch screen every target is 48 px (the app's rule); 44 px with a mouse. */
+@media (pointer: coarse) {
+  .names-opt,
+  .names-n,
+  .names-x,
+  .names-maybe,
+  .names-pick,
+  .names-more {
+    min-height: 48px;
+  }
+  .names-x,
+  .names-maybe,
+  .names-pick,
+  .names-more {
+    min-width: 48px;
+  }
+}
+
+/* Weemuu's own card under an answer (cant-read-card.ts, safety M13): what the answer couldn't
+   read, from the names Weemuu checked, never from the answer's words. A quiet line with a rule,
+   in Weemuu's voice, not the Weemuu's. */
+.cant-read {
+  align-self: stretch;
+  max-width: 44em;
+  margin: var(--space-1) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--danger);
+  background: var(--color-surface);
+  border-radius: 8px;
+}
+.cant-read__by {
+  margin: 0 0 2px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-ink2);
+}
+.cant-read__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cant-read__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-3);
+  min-height: 44px;
+}
+.cant-read__row--elsewhere {
+  color: var(--color-ink2);
+}
+.cant-read__link,
+.cant-read__give {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+}
+@media (pointer: coarse) {
+  .cant-read__row,
+  .cant-read__link,
+  .cant-read__give {
+    min-height: 48px;
+  }
+}
+.cant-read__give {
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-ink);
+  border-radius: 999px;
+  background: var(--color-ink);
+  color: var(--color-surface);
+  cursor: pointer;
+}
+.cant-read__done {
+  color: var(--color-ink2);
+}
+
+/* Connect from the chat (connect-card.ts, step 5; safety M37): the steps one yes does, then the
+   clone and the scan as they go. Under its can't-read row, inside Weemuu's card. */
+.connect {
+  margin: var(--space-1) 0 var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background: var(--color-ground);
+}
+.connect__title {
+  margin: 0 0 var(--space-1);
+  font-weight: 700;
+}
+.connect__steps {
+  margin: 0 0 var(--space-2);
+  padding-left: 1.4em;
+}
+.connect__step {
+  margin: 0 0 4px;
+}
+.connect__sub {
+  display: block;
+  font-size: 14px;
+  color: var(--color-ink2);
+}
+.connect__facts {
+  margin: 0 0 var(--space-2);
+  padding-left: 1.1em;
+  font-size: 14px;
+  color: var(--color-ink2);
+}
+.connect__jobs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+}
+/* A 48 px tap area with a 22 px box drawn in it, as on Connections. */
+.connect__jobs input {
+  appearance: none;
+  width: 48px;
+  height: 48px;
+  margin: 0 0 0 -13px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-card);
+  flex: none;
+  cursor: pointer;
+  background: center / 22px 22px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Crect x='1' y='1' width='20' height='20' rx='5' fill='%23fff' stroke='%238A857A' stroke-width='2'/%3E%3C/svg%3E");
+}
+.connect__jobs input:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Crect width='22' height='22' rx='6' fill='%233D2A5C'/%3E%3Cpath d='M6 11.5l3.2 3.2L16 8' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.connect__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.connect__yes,
+.connect__cancel {
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border-radius: 999px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.connect__yes {
+  border: 1px solid var(--color-ink);
+  background: var(--color-ink);
+  color: var(--color-surface);
+}
+.connect__cancel {
+  border: 1px solid var(--color-ink);
+  background: transparent;
+  color: var(--color-ink);
+}
+@media (pointer: coarse) {
+  .connect__yes,
+  .connect__cancel,
+  .connect__jobs {
+    min-height: 48px;
+  }
+}
+.connect__refused {
+  margin: 0 0 var(--space-2);
+  color: var(--danger);
+  font-weight: 700;
+}
+.connect__progress {
+  margin: 0 0 var(--space-1);
+  padding: 0;
+  list-style: none;
+}
+.connect__line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  padding: 4px 0;
+}
+.connect__state {
+  font-weight: 700;
+}
+.connect__line--failed .connect__state {
+  color: var(--danger);
+}
+.connect__reason {
+  flex-basis: 100%;
+  font-size: 14px;
+  color: var(--color-ink2);
+}
+.connect__status {
+  margin: 0;
+}
+
+/* A line Weemuu writes in a chat itself (the pointer after Connect), and the owner's quoted words. */
+.chat-msg--weemuu {
+  align-self: center;
+}
+.chat-msg__weemuu {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-ink2);
+}
+.chat-msg__weemuu a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+}
+.chat-msg__weemuu-by {
+  font-weight: 700;
+}
+.chat-msg__quoted {
+  margin: 0 0 2px;
+  font-size: 13px;
+  color: var(--color-ink2);
+}
+.cant-read__give[hidden] {
+  display: none;
+}
+.cant-read__row > .connect {
+  flex-basis: 100%;
+}

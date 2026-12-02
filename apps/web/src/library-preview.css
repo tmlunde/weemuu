@@ -1,0 +1,577 @@
+/* The design library's previews (the artboard's LibPreview), one look per kind. Colours from
+   the tokens; a library's own colours are set on the element from its items. */
+.lp {
+  box-sizing: border-box;
+  width: 100%;
+  color: var(--spruce);
+  font-size: var(--size-ui);
+  line-height: 1.4;
+}
+.lp-cap {
+  color: var(--lichen);
+  font-size: var(--size-meta);
+}
+.lp-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.lp-st {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.lp-swatch {
+  display: flex;
+  align-items: flex-end;
+  height: 88px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px rgb(16 33 43 / 12%);
+}
+.lp-swatch--big {
+  height: 160px;
+}
+.lp-swatch__hex {
+  font-size: var(--size-meta);
+}
+.lp-ramp {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lp-ramp__bar {
+  height: 88px;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px rgb(16 33 43 / 12%);
+}
+.lp-ramp--big .lp-ramp__bar {
+  height: 160px;
+}
+.lp-ramp__caps {
+  display: flex;
+  justify-content: space-between;
+}
+.lp-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 120px;
+  border-radius: 12px;
+  background: var(--white);
+  box-shadow: inset 0 0 0 1px rgb(16 33 43 / 12%);
+  overflow: hidden;
+}
+.lp-logo--mark,
+.lp-logo--favicon {
+  height: 88px;
+  background: var(--color-sunken);
+}
+.lp-logo--big {
+  height: 200px;
+}
+.lp-logo__img {
+  max-width: 80%;
+  max-height: 70%;
+  object-fit: contain;
+}
+.lp-logo--favicon .lp-logo__img {
+  width: 32px;
+  height: 32px;
+}
+.lp-logo__mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 2px dashed currentcolor;
+  border-radius: 28%;
+  box-sizing: border-box;
+  font-size: var(--size-meta);
+}
+.lp-logo__word {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.lp-logo--big .lp-logo__word {
+  font-size: 34px;
+}
+/* Weemuu's logo by the lockup rule (brand.ts LOCKUP), in x (--x, the x-height). The mark is
+   mark@2x.png: its visible creature is 60 of its 64 px (2 px clear below, 7 px to the right), so
+   the PNG is 1.75 / 0.9375 x tall beside the word and 2.8 / 0.9375 x above it. The word's viewBox
+   is 1.047 x tall and 8.329 x wide. */
+.lp-lu {
+  --x: 20px;
+  display: inline-flex;
+  align-items: flex-end;
+  gap: calc(var(--x) * 0.246);
+  color: var(--spruce);
+}
+.lp-logo--big .lp-lu {
+  --x: 30px;
+}
+.lp-lu__mark {
+  flex: none;
+  width: calc(var(--x) * 1.8667);
+  height: calc(var(--x) * 1.8667);
+}
+.lp-lu__word {
+  display: block;
+  flex: none;
+  width: calc(var(--x) * 8.329);
+  height: calc(var(--x) * 1.047);
+  margin-bottom: calc(var(--x) * 0.065);
+}
+.lp-lu--domain .lp-lu__word {
+  width: calc(var(--x) * 11.076);
+  height: calc(var(--x) * 1.455);
+  margin-bottom: 0;
+}
+.lp-lu--word .lp-lu__word {
+  margin-bottom: 0;
+}
+.lp-lu--stacked {
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+}
+.lp-lu--stacked .lp-lu__mark {
+  width: calc(var(--x) * 2.987);
+  height: calc(var(--x) * 2.987);
+}
+.lp-lu--stacked .lp-lu__word {
+  margin: calc(var(--x) * 0.483) 0 0;
+}
+/* The smallest: a 14 px word (x 13.4 px) beside a 24 px creature; the word alone at 12 px. */
+.lp-logo .lp-lu--min {
+  --x: 13.37px;
+}
+.lp-logo .lp-lu--min-word {
+  --x: 11.46px;
+}
+/* Clear space: 1 x on every side, shown as a thin dashed edge. */
+.lp-lu-clear {
+  display: inline-flex;
+  padding: var(--x);
+  outline: 1px dashed var(--decor);
+  --x: 14px;
+}
+.lp-lu-clear .lp-lu {
+  --x: 14px;
+}
+.lp-logo--colours {
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px;
+}
+.lp-lu-tile {
+  display: inline-flex;
+  padding: 14px 16px;
+  border-radius: 10px;
+}
+.lp-lu-tile .lp-lu {
+  --x: 11px;
+}
+.lp-lu-tile--pale {
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+.lp-lu-tile--ink {
+  background: var(--spruce);
+}
+.lp-lu-tile--ink .lp-lu {
+  color: var(--white);
+}
+.lp-logo--lockup .lp-st {
+  align-items: center;
+}
+.lp-type {
+  display: flex;
+  align-items: center;
+  min-height: 72px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--white);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  font-size: var(--size-body);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.lp-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 72px;
+  border-radius: 12px;
+  background: var(--white);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+.lp-icon--big {
+  height: 160px;
+}
+.lp-icon__img {
+  width: 28px;
+  height: 28px;
+}
+.lp-icon--big .lp-icon__img {
+  width: 56px;
+  height: 56px;
+}
+.lp-voice {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--white);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+.lp-voice__line {
+  display: flex;
+  gap: 8px;
+}
+.lp-voice__say,
+.lp-voice__not {
+  flex: none;
+  width: 52px;
+  font-weight: 600;
+}
+.lp-voice__not {
+  color: var(--danger);
+}
+.lp-voice__dont {
+  color: var(--slate);
+}
+.lp-voice--rule .lp-voice__say,
+.lp-voice--rule .lp-voice__not {
+  width: 64px;
+}
+/* Space and motion: drawn from the tokens themselves. */
+.lp-scale {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.lp-scale__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lp-scale__bar {
+  flex: none;
+  height: 8px;
+  border-radius: var(--radius-row);
+  background: var(--slate);
+}
+.lp-radius__box {
+  width: 48px;
+  height: 48px;
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--spruce);
+}
+.lp-target__area {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--space-touch);
+  height: var(--space-touch);
+  padding: 0 4px;
+  border-radius: var(--radius-row);
+  outline: 1px dashed var(--decor);
+}
+.lp-target__pill,
+.lp-focus__pill {
+  display: inline-flex;
+  align-items: center;
+  height: var(--space-control);
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  background: var(--spruce);
+  color: var(--white);
+  font-weight: 600;
+}
+.lp-focus__pill {
+  background: var(--white);
+  color: var(--spruce);
+  box-shadow: 0 0 0 1px var(--color-border);
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.lp-spec {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--white);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+.lp-spec__line {
+  color: var(--slate);
+}
+.lp-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  aspect-ratio: 16 / 10;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--color-sunken);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  overflow: hidden;
+}
+.lp-screen__img {
+  margin: -12px;
+  width: calc(100% + 24px);
+  height: calc(100% + 24px);
+  object-fit: cover;
+}
+.lp-screen__bar {
+  width: 40%;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--slate);
+}
+.lp-screen__line {
+  width: 70%;
+  height: 7px;
+  border-radius: 4px;
+  background: var(--hairline);
+}
+.lp-screen__body {
+  flex: 1;
+  border-radius: 8px;
+  background: var(--white);
+  box-shadow: 0 0 0 1px var(--hairline);
+}
+.lp-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.lp-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 16px;
+  border: 1.5px solid transparent;
+  border-radius: 8px;
+  box-sizing: border-box;
+  font-weight: 600;
+}
+.lp-btn--hover {
+  filter: brightness(0.85);
+}
+.lp-btn--focus {
+  outline: 2px solid;
+  outline-offset: 2px;
+}
+.lp-btn--off {
+  background: var(--selected);
+  color: var(--lichen);
+}
+.lp-btn--secondary {
+  background: var(--white);
+}
+.lp-btn--quiet {
+  padding: 0 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.lp-inputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.lp-inputs .lp-st {
+  align-items: stretch;
+}
+.lp-input {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 10px;
+  border: 1.5px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--white);
+  box-sizing: border-box;
+}
+.lp-input--empty,
+.lp-input--off {
+  color: var(--lichen);
+}
+.lp-input--off {
+  background: var(--selected);
+  border-color: transparent;
+}
+.lp-cards {
+  align-items: stretch;
+}
+.lp-cards .lp-st {
+  flex: 1;
+  min-width: 150px;
+}
+.lp-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 2px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--white);
+  box-sizing: border-box;
+}
+.lp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-sunken);
+  font-size: var(--size-meta);
+  font-weight: 600;
+}
+.lp-states {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--white);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+.lp-state {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-sunken);
+  font-size: var(--size-meta);
+}
+.lp-live {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  pointer-events: none;
+}
+.lp-live .crew-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 220px;
+}
+.lp-word {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 88px;
+  border-radius: 12px;
+  background: var(--color-sunken);
+  color: var(--lichen);
+}
+.lp-creature {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 120px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+.lp--big.lp-creature {
+  min-height: 200px;
+}
+.lp-creature--team {
+  align-items: flex-end;
+}
+.lp-creature--team .lp-st {
+  align-items: center;
+}
+.lp-creature--sprites {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+.lp-sprites {
+  display: grid;
+  grid-template-columns: 56px repeat(4, minmax(0, 1fr));
+  align-items: center;
+  justify-items: center;
+  gap: 8px;
+}
+.lp-sprites__name {
+  justify-self: start;
+}
+.lp-still {
+  width: 96px;
+  height: 96px;
+}
+.lp-side {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 220px;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--sidebar);
+}
+.lp-side__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 6px;
+  border-radius: 8px;
+}
+.lp-side__row.is-on {
+  background: var(--white);
+}
+.lp-side__dot {
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--your-turn);
+  box-shadow: 0 0 0 1px var(--spruce);
+}
+.lp-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--white);
+  box-shadow: inset 0 0 0 1px var(--lines);
+}
+.lp-chat__msg {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.lp-chat__msg--me {
+  justify-content: flex-end;
+}
+.lp-chat__bub {
+  max-width: 40ch;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--sidebar);
+}
+.lp-chat__msg--me .lp-chat__bub {
+  background: var(--selected);
+}
+

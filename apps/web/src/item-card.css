@@ -1,0 +1,163 @@
+/* One ask's card (item-card.ts): the same in a thread and on Needs you. A quiet card on the
+   needs tokens, a hairline border all round (never an accent stripe), the face, a title, the
+   list, and the owner's press in the kit's pills. */
+.item-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 44em;
+  padding: 14px 16px;
+  border: 1px solid var(--color-needs-card-border);
+  border-radius: var(--radius-card);
+  background: var(--color-needs-card);
+  color: var(--color-ink);
+}
+.item-card__head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.item-card__head > :first-child {
+  flex: none;
+}
+.item-card__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.item-card__why,
+.item-card__note {
+  margin: 0;
+  padding-left: 34px;
+  font-size: 14px;
+  color: var(--color-ink2);
+}
+.item-card__what {
+  margin: 0;
+  padding: 0 0 0 52px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  color: var(--color-ink2);
+  overflow-wrap: anywhere;
+}
+.item-card__what.mono {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 13px;
+}
+.item-card__btns,
+.item-card__own {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-left: 34px;
+  align-items: center;
+}
+.item-card__input {
+  flex: 1 1 14em;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 14px;
+}
+.item-card__foot {
+  margin: 0;
+  padding-left: 34px;
+  font-size: 13px;
+  color: var(--color-ink2);
+}
+/* A keeper's look (docs/plans/keepers.md): a quiet line, the keeper's name first. */
+.item-card__foot.item-card__keeper {
+  font-size: var(--size-body);
+  color: var(--color-ink);
+}
+.item-card__error {
+  margin: 0;
+  padding-left: 34px;
+  font-size: 13px;
+  color: var(--color-broken-ink);
+}
+.item-card__error:empty {
+  display: none;
+}
+.item-card--done {
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 8px 12px;
+  border-color: var(--color-line);
+  background: var(--color-sunken);
+}
+.item-card__done {
+  margin: 0;
+  flex: 0 1 auto;
+  font-size: 14px;
+  color: var(--color-ink2);
+}
+.item-card--done .item-card__error {
+  padding-left: 0;
+}
+@media (max-width: 759px) {
+  .item-card {
+    padding: 12px;
+  }
+  .item-card__what {
+    padding-left: 20px;
+  }
+  .item-card__btns,
+  .item-card__own,
+  .item-card__foot,
+  .item-card__why,
+  .item-card__note,
+  .item-card__error {
+    padding-left: 0;
+  }
+  .item-card__btns .pill {
+    flex: 1 1 auto;
+  }
+}
+/* Part 7: a hand-in's pull request, why it isn't there yet, and a design pick's pictures. */
+.item-card__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  font-weight: 600;
+}
+.item-card__failed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-left: 34px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-needs-card-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  font-size: 14px;
+}
+.item-card__failed p {
+  margin: 0;
+  flex: 1 1 16em;
+}
+.item-card__pics {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-left: 34px;
+}
+.item-card__pic {
+  width: 160px;
+  max-width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-surface);
+}

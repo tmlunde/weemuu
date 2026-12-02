@@ -1,0 +1,747 @@
+/* The shell (nav.ts; design system v1, the WeemuuApp prototype): a 260 px sidebar on the
+   sidebar grey, the page in a near-white panel with a hairline and 16 px corners, a 52 px header
+   row on top. Rows 32 px with a mouse, 44 px on touch. Under 760 px: a 48 px top line and the
+   sidebar in a drawer. */
+body.has-app-nav {
+  background: var(--sidebar);
+}
+.app-side {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-sizing: border-box;
+  width: var(--space-sidebar);
+  padding: 8px 10px 16px;
+  background: var(--sidebar);
+  color: var(--spruce);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.app-side__top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  margin-bottom: 6px;
+}
+.app-ws {
+  flex: 1;
+  min-width: 0;
+  gap: 8px;
+  padding: 0 6px;
+  font-weight: 500;
+}
+.app-ws__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app-ws__chev {
+  flex: none;
+  color: var(--lichen);
+}
+.app-ws__menu {
+  position: absolute;
+  z-index: 5;
+  top: 46px;
+  left: 0;
+  width: 240px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border-radius: var(--radius-card);
+  background: var(--white);
+  box-shadow: 0 12px 32px rgb(21 26 22 / 12%), 0 0 0 1px var(--hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: crew-lift var(--motion-duration) var(--motion-ease) both;
+}
+.app-ws__menu[hidden] {
+  display: none;
+}
+.app-side__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.app-side__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.app-side__list[hidden] {
+  display: none;
+}
+.app-side__group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 10px;
+}
+.app-side__brand {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.app-side .row .app-icon {
+  flex: none;
+  color: var(--slate);
+}
+.app-side__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The yellow count: Spruce words on yellow with a Spruce ring. */
+.app-side__count {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 11px;
+  background: var(--your-turn);
+  color: var(--spruce);
+  box-shadow: 0 0 0 1.5px var(--spruce);
+  font-size: var(--size-meta);
+  font-weight: 700;
+  line-height: 1;
+}
+/* The team's faces, overlapping a little. */
+.app-side__faces {
+  display: inline-flex;
+  margin-left: auto;
+}
+.app-side__faces .wf + .wf {
+  margin-left: -6px;
+}
+/* A company group: 32 px, 13/600 Lichen, with its chevron. */
+.app-side__grp {
+  min-height: 32px;
+  margin-top: 6px;
+  gap: 6px;
+  color: var(--lichen);
+  font-size: var(--size-meta);
+  font-weight: 600;
+}
+.app-side__grp:hover {
+  color: var(--spruce);
+}
+@media (pointer: coarse) {
+  .app-side__grp {
+    min-height: var(--space-row-touch);
+  }
+}
+.app-side__chev {
+  flex: none;
+  transform: rotate(-90deg);
+  transition: transform var(--motion-fold) var(--motion-ease);
+}
+[aria-expanded="true"] > .app-side__chev {
+  transform: none;
+}
+.app-side__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-left: 4px;
+  border-radius: 50%;
+  background: var(--your-turn);
+  box-shadow: 0 0 0 1.5px var(--spruce);
+}
+/* On a row (Lessons while a lesson waits for your yes), the board's smaller dot. */
+.app-side__dot--row {
+  width: 7px;
+  height: 7px;
+  margin-left: 2px;
+}
+/* A project row: a folder, its name; bold when it waits for you. */
+.app-side__sub .row {
+  padding-left: 18px;
+}
+.app-side__project.is-waiting {
+  font-weight: 600;
+}
+/* The Projects and Setup sections (the design's .sb.sec): a 13/600 Lichen head with its chevron,
+   folding what is under it. Nothing is pinned at the bottom. */
+.app-side__sec {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 10px;
+}
+.app-side__sec-head {
+  min-height: 32px;
+  gap: 6px;
+  color: var(--lichen);
+  font-size: var(--size-meta);
+  font-weight: 600;
+}
+.app-side__sec-head:hover {
+  color: var(--spruce);
+}
+@media (pointer: coarse) {
+  .app-side__sec-head {
+    min-height: var(--space-row-touch);
+  }
+}
+/* The Projects head's row: the fold button, then a + to New project at its right end. */
+.app-side__sec-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.app-side__sec-row > .app-side__sec-head {
+  flex: 1;
+  min-width: 0;
+}
+.app-side__add {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-row);
+  color: var(--lichen);
+}
+.app-side__add:hover {
+  color: var(--spruce);
+  background: rgb(21 26 22 / 4.5%);
+}
+.app-side__add:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+/* On touch: the 48 px hit area every tap target has (e2e/checks.ts). */
+@media (pointer: coarse) {
+  .app-side__add {
+    width: 48px;
+    height: 48px;
+  }
+}
+.app-side__sec .app-side__grp {
+  margin-top: 2px;
+  padding-left: 18px;
+}
+/* A project: the design's 7 px ring in a 16 px slot; filled while it moves, yellow when it waits. */
+.app-side__pmark {
+  flex: none;
+  width: 16px;
+  margin-left: 6px;
+  display: inline-flex;
+  justify-content: center;
+  color: var(--lichen);
+}
+.app-side__pdot {
+  width: 7px;
+  height: 7px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1.5px solid var(--lichen);
+}
+.app-side__pdot--moving {
+  background: var(--lichen);
+}
+.app-side__pdot--needs {
+  background: var(--your-turn);
+  border-color: var(--spruce);
+}
+.app-side__lib {
+  color: var(--lichen);
+}
+.app-side__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 4px 10px 4px 36px;
+  color: var(--lichen);
+  font-size: var(--size-meta);
+}
+
+/* The panel. */
+.app-panel {
+  min-width: 0;
+  background: var(--panel);
+}
+/* The header row: the page's name (14/500), its main project before it. */
+.app-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 52px;
+  padding: 0 12px 0 20px;
+  border-bottom: 1px solid var(--lines);
+}
+.app-head__crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.app-head__crumb:empty {
+  display: none;
+}
+.app-head__crumb-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 4px;
+  border-radius: var(--radius-row);
+  color: var(--lichen);
+  font-weight: 500;
+  text-decoration: none;
+}
+@media (pointer: coarse) {
+  .app-head__crumb-link {
+    min-height: 48px;
+    min-width: 48px;
+    justify-content: center;
+  }
+}
+.app-head__crumb-link:hover {
+  color: var(--spruce);
+  background: rgb(21 26 22 / 5%);
+}
+.app-head__sep {
+  color: var(--decor);
+}
+.app-head__title {
+  margin: 0;
+  padding: 0 4px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--size-page-title);
+  font-weight: 500;
+}
+.app-head__space {
+  flex: 1;
+}
+.app-head__id {
+  padding: 0 4px;
+  color: var(--lichen);
+}
+.app-head__id[hidden],
+.app-head__status[hidden] {
+  display: none;
+}
+.app-head__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 6px;
+  color: var(--lichen);
+  white-space: nowrap;
+}
+.app-head__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--quiet);
+}
+/* Waiting for you: yellow, the one colour that means it's your turn. */
+.app-head__dot--needs {
+  background: var(--color-needs-dot);
+  box-shadow: 0 0 0 1.5px var(--spruce);
+}
+.app-head__dot--moving {
+  background: var(--ok);
+}
+.app-head__dot--done {
+  background: var(--spruce);
+}
+.app-head__dot--stopped {
+  background: var(--danger);
+}
+.app-head__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.app-head__actions:empty {
+  display: none;
+}
+.app-menu-button {
+  position: relative;
+}
+.app-menu-button__badge {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 9px;
+  background: var(--your-turn);
+  color: var(--spruce);
+  box-shadow: 0 0 0 1.5px var(--spruce);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+.app-menu-button__badge[hidden] {
+  display: none;
+}
+
+/* The drawer, on a phone. */
+.app-drawer {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: min(300px, 86vw);
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--sidebar);
+  box-shadow: 8px 0 32px rgb(21 26 22 / 18%);
+}
+.app-drawer[open] {
+  animation: app-drawer-in var(--motion-duration) var(--motion-ease) both;
+}
+.app-drawer::backdrop {
+  background: rgb(21 26 22 / 28%);
+}
+.app-drawer .app-side {
+  width: 100%;
+  height: 100%;
+}
+@keyframes app-drawer-in {
+  from {
+    transform: translateX(-16px);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.crew-sr,
+.app-nav__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Wide: the sidebar stays on the left, the panel floats beside it. */
+@media (min-width: 760px) {
+  body.has-app-nav {
+    padding-left: var(--space-sidebar);
+  }
+  body.has-app-nav > .app-side {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 10;
+  }
+  .app-panel {
+    min-height: calc(100dvh - 16px);
+    margin: 8px 8px 8px 0;
+    border-radius: var(--radius-panel);
+    box-shadow: 0 0 0 1px var(--hairline);
+  }
+  .app-head {
+    border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  }
+  /* Doubled class: @workforce/ui's .ib may load after this file. */
+  .app-menu-button.app-menu-button,
+  .app-head__phone.app-head__phone {
+    display: none;
+  }
+}
+
+/* A phone: a 48 px top line; the sidebar only in the drawer. */
+@media (max-width: 759px) {
+  body.has-app-nav {
+    background: var(--panel);
+  }
+  body.has-app-nav > .app-side {
+    display: none;
+  }
+  .app-menu-button {
+    margin-right: 8px;
+  }
+  .app-head {
+    min-height: 48px;
+    padding: 0 8px;
+    gap: 4px;
+  }
+  .app-head__crumb,
+  .app-head__status,
+  .app-head__id {
+    display: none;
+  }
+  .app-head__title {
+    font-size: 16px;
+    font-weight: 600;
+  }
+  /* A record (RecordPhone): the top line names it, PHO-12; its title is the page's own heading
+     right under it, whole, never cut to "Ad…" by the actions beside it. */
+  .app-head.has-id .app-head__id:not([hidden]) {
+    display: inline;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--spruce);
+    white-space: nowrap;
+  }
+  .app-head.has-id .app-head__title {
+    display: none;
+  }
+}
+
+/* A page that fills the screen (one chat): the panel is the screen, its thread scrolls. */
+body.has-app-nav.chat-page {
+  height: 100dvh;
+  overflow: hidden;
+}
+.chat-page .app-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+}
+@media (min-width: 760px) {
+  .chat-page .app-panel {
+    height: calc(100dvh - 16px);
+    min-height: 0;
+  }
+}
+
+/* A watchdog rule is off (nav.ts): calm words under Settings, never the yellow of your turn. */
+.app-side__note {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: var(--space-1) var(--space-3);
+  color: var(--color-ink2);
+}
+
+/* Shared by every page that links names (chat, the record, Needs you): moved from chats.css. */
+/* A name (PHO-12) in a line opens its record. It reads as part of the line; its tap area is
+   48 px tall without making the line taller (the padding is taken back by the margin). */
+.name-link {
+  display: inline-block;
+  min-width: 48px;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 0 4px;
+  margin: -15px -2px;
+  line-height: 48px;
+  color: inherit;
+  font-family: var(--font-mono);
+  font-size: max(13px, 0.9em);
+  text-align: center;
+  text-decoration: underline;
+  text-decoration-color: var(--color-ink3);
+  text-underline-offset: 3px;
+}
+.name-link:hover {
+  text-decoration-color: currentColor;
+}
+.name-link:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: -8px;
+}
+
+/* The project's tab row (step 14, change 7): Chat · Work · Made of · Show, the one on screen
+   filled light (the prototype's light fill, --selected). In the header row on a wide screen; on a
+   phone, its own row under the 48 px top line. */
+.ptabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.ptabs__tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--color-ink);
+  text-decoration: none;
+  font-weight: 400;
+}
+.ptabs__tab:hover {
+  background: rgb(21 26 22 / 5%);
+}
+.ptabs__tab[aria-current="page"] {
+  background: var(--selected);
+  font-weight: 500;
+}
+.ptabs__tab:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .ptabs__tab {
+    min-height: 48px;
+  }
+}
+.app-ptabs {
+  display: none;
+}
+@media (max-width: 759px) {
+  .app-head .ptabs,
+  .chat__head .ptabs {
+    display: none;
+  }
+  .app-ptabs {
+    display: flex;
+    overflow-x: auto;
+    padding: 4px 12px;
+    border-bottom: 1px solid var(--lines);
+    background: var(--panel);
+  }
+}
+
+.app-side__group[hidden],
+.app-side__list[hidden] {
+  display: none;
+}
+/* The Projects head's menu (Organise projects, Map my servers), under the head's buttons. */
+.app-side__sec-row {
+  position: relative;
+}
+.app-side__menu {
+  top: 100%;
+  left: auto;
+  right: 0;
+  width: 220px;
+}
+.app-side__map {
+  color: var(--color-action);
+}
+/* The head's menu button: an icon like the +, without a button's own frame. */
+.app-side__more {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Chat's collapsed pane (part 5, round 2 b): on a wide screen the sidebar is a 64 px icon rail,
+   with the faces of the 4 most recent threads. The thread on screen gets the active row's soft
+   pill (--selected), never a bar beside it. Only Chat sets has-rail. */
+.app-rail[hidden] {
+  display: none;
+}
+.app-rail {
+  display: none;
+}
+@media (min-width: 760px) {
+  body.has-rail {
+    padding-left: 64px;
+  }
+  body.has-rail > .app-side {
+    width: 64px;
+    padding: 8px 8px 16px;
+    overflow: visible;
+  }
+  body.has-rail .app-ws__name,
+  body.has-rail .app-ws__chev,
+  body.has-rail .app-side__top .ib,
+  body.has-rail .app-side__label,
+  body.has-rail .app-side__count,
+  body.has-rail .app-side__faces,
+  body.has-rail .app-side__sec:not(:last-child),
+  body.has-rail .app-side__sec-row,
+  body.has-rail .app-side__sec-head,
+  body.has-rail .app-side__note {
+    display: none;
+  }
+  body.has-rail .app-side__sec:last-child {
+    margin-top: auto;
+  }
+  body.has-rail .app-side__sec:last-child > .app-side__list {
+    display: flex;
+  }
+  body.has-rail .app-side .row {
+    justify-content: center;
+    padding: 0;
+    min-height: 40px;
+    position: relative;
+  }
+  body.has-rail .app-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 8px 0;
+  }
+  body.has-rail .app-rail[hidden] {
+    display: none;
+  }
+  .app-rail__label {
+    margin: 10px 0 2px;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
+    color: var(--lichen);
+  }
+  .app-rail__face {
+    min-height: 48px;
+  }
+  .app-rail__faces {
+    display: inline-flex;
+  }
+  .app-rail__faces > * + * {
+    margin-left: -14px;
+    margin-top: 10px;
+  }
+  .app-rail__dot {
+    position: absolute;
+    top: 4px;
+    right: 6px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--sidebar);
+  }
+  .app-rail__dot--needs {
+    background: var(--color-needs-dot);
+    box-shadow: 0 0 0 1.5px var(--spruce);
+  }
+  .app-rail__dot--working {
+    background: var(--status-working-dot);
+  }
+  .app-rail__tip {
+    position: absolute;
+    left: calc(100% + 8px);
+    top: 50%;
+    z-index: 20;
+    display: none;
+    flex-direction: column;
+    gap: 2px;
+    width: max-content;
+    max-width: 260px;
+    padding: 8px 10px;
+    transform: translateY(-50%);
+    border-radius: var(--radius-control);
+    background: var(--white);
+    color: var(--spruce);
+    font-size: var(--size-small);
+    text-align: left;
+    box-shadow: 0 12px 32px rgb(21 26 22 / 12%), 0 0 0 1px var(--hairline);
+    pointer-events: none;
+  }
+  .app-rail__face:hover .app-rail__tip,
+  .app-rail__face:focus-visible .app-rail__tip {
+    display: flex;
+  }
+}

@@ -1,0 +1,1088 @@
+/* Onboarding (docs/plans/onboarding.md; the canvas Main.dc.html): Create, Name, Hello, then the
+   five steps in a split frame, the step on the left and its live preview on the right (hidden on a
+   phone), and Duuni's chat at the end (landing.css). Light, hairlines, no shadows or gradients;
+   Spruce for the one action, yellow only for your turn. Reduced motion stops every motion. */
+body.is-onb > header.setup-top {
+  display: none;
+}
+.onb {
+  min-height: 100dvh;
+  background: var(--color-ground);
+  color: var(--color-ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.onb[hidden],
+.first-run[hidden] {
+  display: none;
+}
+.onb h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.onb h1:focus {
+  outline: none;
+}
+.onb .mono,
+.onb-field.mono {
+  font-family: var(--font-mono);
+  font-feature-settings: "zero" 1;
+}
+.onb a:not(.pill) {
+  color: var(--spruce);
+}
+/* A link in a line of text: its hit area grows up and down (24 px with a mouse, 48 on touch). */
+.onb p a:not(.pill),
+.onb-note a,
+.onb-foot a {
+  position: relative;
+}
+.onb p a:not(.pill)::after,
+.onb-note a::after,
+.onb-foot a::after {
+  content: "";
+  position: absolute;
+  inset: -4px -2px;
+}
+@media (pointer: coarse) {
+  .onb p a:not(.pill)::after,
+  .onb-note a::after,
+  .onb-foot a::after {
+    inset: -16px -8px;
+  }
+}
+
+/* Motion: a short rise for what comes in, Hello's hop, the pen's dot. */
+.onb-rise {
+  animation: onb-rise 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes onb-rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes onb-hello {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes onb-hop {
+  0% {
+    transform: translateY(0) scaleY(1);
+  }
+  12% {
+    transform: translateY(0) scaleY(0.9);
+  }
+  30% {
+    transform: translateY(-18px) scaleY(1.04);
+  }
+  46% {
+    transform: translateY(0) scaleY(0.94);
+  }
+  58%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes onb-pen {
+  50% {
+    transform: translate(2px, -1px);
+    opacity: 0.55;
+  }
+}
+
+/* The centred screens: Create your Weemuu, Name your Weemuu. */
+.onb-center {
+  min-height: 100dvh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  padding: var(--space-6) var(--space-4);
+}
+.onb-center__col {
+  width: 100%;
+  max-width: 340px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  text-align: center;
+}
+.onb-center__col > :not(.wf) {
+  width: 100%;
+}
+.onb-head--center {
+  text-align: center;
+}
+.onb-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  text-align: left;
+}
+.onb-foot {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-ink3);
+  text-align: center;
+}
+.onb-small,
+.onb-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-ink3);
+  line-height: 1.45;
+}
+.onb-note.is-ok {
+  color: var(--ok);
+}
+/* The team's own Claude sign-in (setup-claude.ts teamLine): its state, what it is, its button.
+   Once Weemuu's own sign-in is done it is the step's action: a soft card, the yellow pill. */
+.onb-team {
+  display: grid;
+  gap: var(--space-2);
+}
+.onb-team--next {
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--color-sunken);
+}
+.onb-team__state {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-ink2);
+}
+.onb-team__what {
+  font-size: 14px;
+  color: var(--color-ink2);
+}
+.onb-team__act {
+  display: flex;
+}
+.onb-lead {
+  margin: 0;
+  color: var(--color-ink2);
+}
+.onb-lead--center {
+  text-align: center;
+}
+.onb-warn {
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  font-size: 13px;
+  text-align: left;
+}
+
+/* Fields and the address box. */
+.onb-fieldbox {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.onb-lbl {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-ink3);
+}
+fieldset.onb-runs {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+fieldset.onb-runs legend {
+  padding: 0;
+  margin-bottom: 6px;
+}
+.onb-field {
+  width: 100%;
+  box-sizing: border-box;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 14px;
+}
+.onb-field:focus {
+  outline: 2px solid var(--spruce);
+  outline-offset: 1px;
+  border-color: var(--spruce);
+}
+.onb-field[aria-invalid="true"] {
+  border-color: var(--color-broken-ink);
+}
+.onb-hint {
+  font-size: 13px;
+  color: var(--color-ink3);
+}
+.onb-hint.is-ok {
+  color: var(--ok);
+}
+.onb .field__error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-broken-ink);
+}
+.onb .field__error:empty,
+.onb .setup__alert:empty {
+  display: none;
+}
+.onb .setup__alert {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-broken-ink);
+}
+.onb-addr {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  font-size: 14px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Pills: 36 px here, as the canvas; 44 px on touch. */
+.onb .pill {
+  min-height: 36px;
+  padding: 0 16px;
+}
+.onb .pill.onb-wide {
+  width: 100%;
+  min-height: 40px;
+}
+.onb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.onb-chip {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--spruce);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.onb-chip--big {
+  min-height: 36px;
+  font-size: 14px;
+}
+.onb-chip[aria-pressed="true"] {
+  background: var(--spruce);
+  border-color: var(--spruce);
+  color: var(--white);
+}
+.onb-chip:disabled {
+  cursor: default;
+}
+.onb-chip:disabled:not([aria-pressed="true"]) {
+  opacity: 0.55;
+}
+@media (pointer: coarse) {
+  .onb .pill,
+  .onb .pill.onb-wide,
+  .onb-chip,
+  .onb-field,
+  .onb-addr {
+    min-height: var(--space-touch);
+  }
+  .onb-field,
+  .onb-addr {
+    height: var(--space-touch);
+  }
+}
+
+/* Hello: the creature and the wordmark. */
+.onb-hello {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: 0;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.onb-hop {
+  display: inline-flex;
+  animation: onb-hop 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s both;
+}
+/* The wordmark (brand.ts), 48 px tall (x 46 px), its x-line 0.6 x below the creature's feet; 34 px on a phone. */
+.onb-word {
+  display: block;
+  width: 382px;
+  height: 48px;
+  margin-top: 5px;
+  animation: onb-hello 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.onb-yours {
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--color-ink3);
+  animation: onb-hello 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@media (max-width: 640px) {
+  .onb-word {
+    width: 270px;
+    height: 34px;
+    margin-top: 1px;
+  }
+}
+
+/* The split frame: the step, and its preview on wide screens. */
+.onb-split {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.onb-step {
+  position: relative;
+  min-width: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 72px var(--space-4) 64px;
+}
+.onb .onb-back {
+  position: absolute;
+  top: 20px;
+  left: 12px;
+}
+.onb-col {
+  width: 100%;
+  max-width: 360px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.onb-col--wide {
+  max-width: 380px;
+}
+.onb-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.onb-of {
+  font-size: 13px;
+  color: var(--color-ink3);
+}
+.onb-dots {
+  position: absolute;
+  bottom: 28px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+.onb-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--quiet);
+  transition: width 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.onb-dot.is-done {
+  background: var(--color-ink3);
+}
+.onb-dot.is-now {
+  width: 20px;
+  background: var(--spruce);
+}
+.onb-preview {
+  display: none;
+}
+@media (min-width: 900px) {
+  .onb .onb-narrow-only {
+    display: none;
+  }
+  .onb-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .onb-split--one {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .onb-step {
+    padding: 64px 64px 64px 12%;
+  }
+  .onb-col {
+    margin: 0;
+  }
+  .onb .onb-back {
+    left: 20px;
+  }
+  .onb-preview {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 48px;
+    box-sizing: border-box;
+    background: var(--selected);
+    border-left: 1px solid var(--hairline);
+  }
+}
+
+/* The hairline rows under a step's head. */
+.onb-rows {
+  border-bottom: 1px solid var(--lines);
+}
+.onb-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 0;
+  border-top: 1px solid var(--lines);
+}
+.onb-row b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.onb-row span {
+  font-size: 13px;
+  color: var(--color-ink3);
+  line-height: 1.45;
+}
+.onb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.onb-actions__line {
+  margin-right: auto;
+  font-size: 13px;
+  color: var(--color-ink3);
+}
+.onb-ok {
+  margin: 0;
+  font-size: 14px;
+}
+.onb-tick {
+  color: var(--ok);
+  font-weight: 700;
+}
+.onb-muted {
+  font-size: 13px;
+  color: var(--color-ink3);
+}
+
+/* Duuni in pen, settling into type. */
+.onb-hand,
+.onb-said {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.onb-said {
+  font-size: 15px;
+}
+.onb-pen {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 3px;
+  border-radius: 50%;
+  background: var(--spruce);
+  vertical-align: baseline;
+  animation: onb-pen 1.1s ease-in-out infinite;
+}
+.onb-card {
+  width: 100%;
+  max-width: 480px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  border-radius: 16px;
+  background: var(--color-ground);
+  border: 1px solid var(--hairline);
+}
+.onb-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.onb-who b {
+  font-weight: 600;
+}
+
+/* Claude: the share of the plan, Duuni joining, the code. */
+.onb-share {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.onb-pv-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-ink3);
+}
+.onb-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--hairline);
+  overflow: hidden;
+}
+.onb-bar__fill {
+  height: 100%;
+  background: var(--spruce);
+  transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.onb-bar__legend {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--color-ink3);
+}
+.onb-blurb {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-ink2);
+}
+.onb-joining:empty {
+  display: none;
+}
+.onb-joining {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.onb-codeslot:empty {
+  display: none;
+}
+.onb-codeform {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.onb-codeform > .pill {
+  margin-top: 25px;
+  min-height: 40px;
+}
+.onb-codeform .onb-fieldbox {
+  flex: 1;
+  min-width: 0;
+}
+
+/* GitHub: the repos Weemuu may read. */
+.onb-pv-list {
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.onb-repos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.onb-repo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 7px 0;
+  border-top: 1px solid var(--hairline);
+  font-size: 13px;
+}
+.onb-repo__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.onb-repo__note {
+  color: var(--ok);
+}
+.onb-repo__blank {
+  display: block;
+  width: 60%;
+  height: 10px;
+  margin: 4px 0;
+  border-radius: 5px;
+  background: var(--hairline);
+}
+
+/* Servers: hosts, the key, Scan, and the scan's rows. */
+.onb-hostrow {
+  display: flex;
+  gap: 8px;
+}
+.onb-hostrow .onb-field {
+  font-size: 13px;
+}
+.onb-hosts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.onb-host {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 28px;
+  padding: 0 2px 0 10px;
+  border-radius: var(--radius-pill);
+  background: var(--selected);
+  border: 1px solid transparent;
+  font-size: 13px;
+}
+.onb-host.is-picked {
+  border-color: var(--spruce);
+}
+.onb-host__pick,
+.onb-host__drop {
+  min-height: 28px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.onb-host__drop {
+  width: 28px;
+  border-radius: 50%;
+  color: var(--color-ink3);
+}
+@media (pointer: coarse) {
+  .onb-host__pick,
+  .onb-host__drop {
+    min-height: var(--space-touch);
+  }
+  .onb-host__drop {
+    width: var(--space-touch);
+  }
+}
+.onb-key {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+  border-radius: 8px;
+  background: var(--selected);
+}
+.onb-key__line {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--color-ink2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.onb-key__for {
+  font-size: 13px;
+  color: var(--color-ink3);
+}
+.onb-scan {
+  width: 100%;
+  max-width: 520px;
+  display: flex;
+  flex-direction: column;
+}
+.onb-scan__head {
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--color-ink3);
+}
+.onb-scanrows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.onb-scanrow {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr) 190px;
+  gap: 14px;
+  align-items: center;
+  padding: 9px 0;
+  border-top: 1px solid var(--hairline);
+  font-size: 13px;
+}
+.onb-scanrow__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.onb-scanrow__bar {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--hairline);
+  overflow: hidden;
+}
+.onb-scanrow__bar span {
+  display: block;
+  height: 100%;
+  background: var(--spruce);
+  transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.onb-scanrow__note {
+  color: var(--color-ink3);
+}
+.onb-scanrow.is-done .onb-scanrow__note {
+  color: var(--color-ink);
+}
+
+/* Duuni under Servers' rows: the scan is his first job, so he says when it's done. */
+.onb-scansay {
+  display: grid;
+  gap: 8px;
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--hairline);
+}
+.onb-scansay__text {
+  margin: 0;
+  max-width: 46ch;
+}
+
+
+/* Telegram: the three lines, and the phone in the preview. */
+.onb-tg {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.onb-tg__line {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+.onb-tg__n {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--color-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-family: var(--font-mono);
+}
+.onb-tg__line.is-done .onb-tg__n {
+  background: var(--spruce);
+  border-color: var(--spruce);
+  color: var(--white);
+}
+.onb-tg__line.is-todo {
+  color: var(--color-ink3);
+}
+.onb-tg__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.onb-tg__title {
+  font-size: 14px;
+  font-weight: 600;
+  padding-top: 2px;
+}
+.onb-phone {
+  width: 300px;
+  max-width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 28px;
+  background: var(--color-ground);
+  border: 1px solid var(--hairline);
+}
+.onb-phone__top {
+  font-size: 13px;
+  color: var(--color-ink3);
+  text-align: center;
+}
+.onb-phone__msg {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--lines);
+}
+.onb-phone__who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.onb-phone__btns {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px;
+}
+.onb-phone__btns span {
+  padding: 8px 0;
+  border-radius: 10px;
+  background: var(--color-surface);
+  border: 1px solid var(--lines);
+  text-align: center;
+  font-size: 13px;
+}
+.onb-phone__btns span:first-child {
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .onb,
+  .onb *,
+  .onb *::before,
+  .onb *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* The landing: Duuni's chat inside the app's nav, the "Next" column on wide screens. */
+body.is-land .onb {
+  min-height: 0;
+  background: transparent;
+}
+.land {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: calc(100dvh - 56px);
+}
+.land-chat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--color-ground);
+  border-top: 1px solid var(--hairline);
+}
+.land-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--lines);
+}
+.onb h1.land-head__name {
+  font-size: 14px;
+  font-weight: 700;
+}
+.land-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-4);
+}
+.land-col {
+  max-width: 680px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.land-msg {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.land-msg > .crew-face {
+  flex: none;
+  margin-top: 1px;
+}
+.land-msg__body {
+  min-width: 0;
+}
+.land-board:empty {
+  display: none;
+}
+@media (min-width: 640px) {
+  /* The board under Duuni's message, in line with his words. */
+  .land-groups,
+  .land-chips,
+  .land-made {
+    margin-left: 34px;
+  }
+}
+.land-made {
+  margin: 0;
+  font-size: 14px;
+}
+.land-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+a.land-chip-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.land-foot {
+  flex: none;
+}
+.land-create {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px var(--space-4);
+  border-top: 1px solid var(--lines);
+}
+.land-create .pill {
+  margin-left: auto;
+  min-height: 36px;
+  padding: 0 16px;
+  font-weight: 700;
+}
+.land-done {
+  display: flex;
+  justify-content: center;
+  padding: 12px var(--space-4) 0;
+}
+.land-done:empty {
+  display: none;
+}
+.land-composer {
+  padding: 12px var(--space-4) 16px;
+}
+.land-ask {
+  max-width: 680px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 6px 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.land-ask__input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font-size: 14px;
+}
+.land-ask__input:focus {
+  outline: none;
+}
+.land-ask:focus-within {
+  outline: 2px solid var(--spruce);
+  outline-offset: 1px;
+}
+.land-next {
+  display: none;
+}
+@media (min-width: 1100px) {
+  .land {
+    grid-template-columns: minmax(0, 1fr) 280px;
+    background: var(--selected);
+  }
+  .land-chat {
+    margin: 8px 0;
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .land-scroll {
+    padding: 28px 32px;
+  }
+  .land-next {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 20px 16px 20px 8px;
+  }
+  .land-next__head {
+    padding: 0 8px 6px;
+  }
+  .land-next__link {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+    padding: 10px 8px;
+    border-radius: 10px;
+    color: var(--spruce);
+    text-decoration: none;
+  }
+  .land-next__link:hover {
+    background: var(--color-ground);
+  }
+  .land-next__text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .land-next__text b {
+    font-size: 14px;
+    font-weight: 600;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .land *,
+  .land *::before,
+  .land *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

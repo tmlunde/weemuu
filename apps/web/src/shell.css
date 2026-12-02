@@ -1,0 +1,202 @@
+/* Shared shell pieces (shell-parts.ts): the empty state, the tab row, the keys line. */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 60vh;
+  padding: 24px 24px 72px;
+  text-align: center;
+}
+.empty__art {
+  line-height: 0;
+}
+.empty__title {
+  margin: 4px 0 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.empty__body {
+  margin: 0;
+  max-width: 360px;
+  color: var(--lichen);
+  white-space: pre-line;
+}
+.empty__ways {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.empty__keys {
+  margin: 0;
+  color: var(--lichen);
+  font-size: var(--size-meta);
+}
+.page-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 52px;
+  padding: 0 12px 0 16px;
+  border-bottom: 1px solid var(--lines);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.page-tabs__list {
+  display: flex;
+  gap: 4px;
+}
+.page-tabs__space {
+  flex: 1;
+}
+.page-tab {
+  min-height: 28px;
+  padding: 0 12px;
+  background: transparent;
+  color: var(--spruce);
+  font-weight: 400;
+}
+.page-tab:hover {
+  background: rgb(21 26 22 / 5%);
+}
+.page-tab[aria-selected="true"] {
+  background: var(--white);
+  box-shadow: 0 0 0 1px var(--hairline);
+  font-weight: 500;
+}
+.page-tab__count {
+  color: var(--lichen);
+  font-weight: 400;
+}
+/* A page's title block with its tab or chip row close under it. */
+.page-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.page-head .work-title {
+  margin: 0;
+}
+/* A tab or chip row inside a page, under its title (Work's Active/Finished, a library's
+   sections): it starts where the title starts and sits close under it, with no header-row
+   height, inset or rule; tabs and chips keep 8 px between them. */
+.page-tabs--inline {
+  min-height: 0;
+  padding: 0;
+  border-bottom: 0;
+  overflow: visible;
+}
+.page-tabs--inline .page-tabs__list,
+.page-tabs--chips .page-tabs__list {
+  gap: 8px;
+}
+/* Quiet filter chips (Needs you): 13 px, a count on each, the selected one filled. */
+.page-tabs--chips {
+  border-bottom: 0;
+}
+.page-tabs--chips .page-tab {
+  font-size: var(--size-meta);
+  box-shadow: 0 0 0 1px var(--hairline);
+}
+.page-tabs--chips .page-tab__count {
+  margin-left: 6px;
+}
+.page-tabs--chips .page-tab[aria-selected="true"] {
+  background: var(--spruce);
+  color: var(--white);
+  box-shadow: none;
+}
+.page-tabs--chips .page-tab[aria-selected="true"] .page-tab__count {
+  color: var(--white);
+}
+.keys-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 0;
+  color: var(--lichen);
+  font-size: var(--size-meta);
+}
+@media (pointer: coarse) {
+  .keys-line {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  .page-tab {
+    min-height: 32px;
+  }
+}
+
+/* The toast: ink, at the bottom centre, 5 s, with Undo. */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100vw - 32px);
+  padding: 6px 6px 6px 16px;
+  border-radius: 12px;
+  background: var(--spruce);
+  color: var(--white);
+  font-size: var(--size-body);
+  transform: translate(-50%, 20px);
+  visibility: hidden;
+  transition: transform var(--motion-duration) var(--motion-ease), visibility 0s linear var(--motion-duration);
+}
+.toast.is-on {
+  transform: translate(-50%, 0);
+  visibility: visible;
+  transition: transform var(--motion-duration) var(--motion-ease);
+}
+.toast__undo {
+  min-height: 36px;
+  min-width: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 14%);
+  color: var(--white);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+@media (pointer: coarse) {
+  .toast__undo {
+    min-height: 48px;
+  }
+}
+@media (min-width: 760px) {
+  .has-app-nav .toast {
+    left: calc(50% + 130px);
+  }
+}
+
+/* A page that names itself with a 28/700 title (frame-title): on a wide screen the header row
+   keeps crumbs and page actions only, and is gone when it has neither. Its name shows there only
+   as the end of a crumb ("Team › Duuni"). */
+@media (min-width: 760px) {
+  body.head-plain .app-head:not(.has-crumb):not(.has-actions):not(.has-tabs) {
+    display: none;
+  }
+  body.head-plain .app-head:not(.has-crumb) .app-head__title {
+    display: none;
+  }
+}
+.page-col {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 40px 40px 32px;
+}
+@media (max-width: 759px) {
+  .page-col {
+    padding: 20px 16px;
+  }
+}

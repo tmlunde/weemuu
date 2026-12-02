@@ -1,0 +1,116 @@
+/* A run's trail (run-trail.ts): Claude Code's terminal in Weemuu's tokens. Mono tool lines, a
+   small dot per step (green done, grey waiting, the yellow working dot on the current one, the
+   danger colour for a refusal), "⎿ result" indented under it. No bars or stripes beside it. */
+.run-trail {
+  align-self: stretch;
+  font-size: 14px;
+  color: var(--color-ink2);
+}
+.run-trail__line,
+.run-group__line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  cursor: pointer;
+  list-style: none;
+}
+.run-trail__line::-webkit-details-marker,
+.run-group__line::-webkit-details-marker {
+  display: none;
+}
+.run-trail__line::before,
+.run-group__line::before {
+  content: "›";
+  display: inline-block;
+  width: 12px;
+  font-weight: 700;
+  transition: transform var(--motion-duration) var(--motion-ease);
+}
+.run-trail[open] > .run-trail__line::before,
+.run-group[open] > .run-group__line::before {
+  transform: rotate(90deg);
+}
+.run-trail__line:focus-visible,
+.run-group__line:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.run-trail__steps {
+  margin: 0;
+  padding: 0 0 0 4px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.run-trail > .run-trail__steps {
+  margin: 4px 0 8px;
+}
+.run-group__line {
+  color: var(--color-ink3);
+}
+.run-group > .run-trail__steps {
+  padding-left: 18px;
+}
+.run-step__call {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.run-step__line {
+  min-width: 0;
+  font-size: 13px;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+.run-step__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--status-asleep-dot);
+  transform: translateY(-1px);
+}
+.run-step__dot--ok {
+  background: var(--color-ok);
+}
+.run-step__dot--failed {
+  background: var(--danger);
+}
+.run-step__dot--working {
+  background: var(--color-needs-dot);
+  box-shadow: 0 0 0 1.5px var(--spruce);
+  animation: run-step-breathe 1.6s var(--motion-ease) infinite;
+}
+@keyframes run-step-breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .run-step__dot--working {
+    animation: none;
+  }
+}
+.run-step__result {
+  padding-left: 16px;
+  font-size: 13px;
+  color: var(--color-ink3);
+  overflow-wrap: anywhere;
+}
+.run-step__elbow {
+  color: var(--color-ink3);
+}
+.run-say {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--color-ink);
+}
+.run-say > :first-child {
+  margin-top: 0;
+}
+.run-say > :last-child {
+  margin-bottom: 0;
+}

@@ -1,0 +1,11 @@
+import js from "@eslint/js";
+import globals from "globals";
+import tseslint from "typescript-eslint";
+
+export default tseslint.config(
+  { ignores: ["vendor/", ".spike/", ".data/", "**/node_modules/", "coverage/", "docs/", "**/dist/", "**/test-results/", "**/playwright-report/"] },
+  js.configs.recommended,
+  ...tseslint.configs.recommended,
+  { languageOptions: { globals: { ...globals.node } } },
+  { files: ["apps/web/**"], languageOptions: { globals: { ...globals.browser } } },
+);

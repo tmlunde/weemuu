@@ -1,0 +1,470 @@
+// The shell's sidebar, kept apart from the DOM so it can be tested (the approved design,
+// WeemuuApp sidebar; step 14). In order: Needs you (with the yellow count), Chat, Work, Team
+// (the team's faces), Company (the owner's only), then a folding Projects section (a + on its head opens New project) with each brand's group, its projects and
+// its Design library, then a folding Setup section with Connections, Servers, Tools,
+// Budgets, Lessons (with a yellow dot while a lesson waits for the owner's yes) and Members. Part 8b:
+// an admin's Setup holds Members only; a member has no Setup and no Needs you. Nothing is pinned at the bottom. Every fold is kept per viewer; a folded group with
+// something waiting shows one yellow dot. The phone's drawer shows the same.
+
+export type NavId = "home" | "chats" | "queue" | "work" | "projects" | "team" | "company" | "tools" | "servers" | "connections" | "setup" | "library" | "budgets" | "lessons" | "members";
+
+/** Who is signed in (GET /api/shell's me.role, part 8b). */
+export type Role = "owner" | "admin" | "member";
+
+/** The line icons, by name; nav.ts draws them. */
+export type IconName = "needs" | "chat" | "work" | "team" | "company" | "connections" | "servers" | "tools" | "budgets" | "lessons" | "members" | "gear" | "folder";
+
+export interface NavLink {
+  id: NavId;
+  href: string;
+  label: string;
+  icon: IconName;
+}
+
+/** The rows at the top: what waits, then the talk, the team and the company. */
+export const TOP_LINKS: readonly NavLink[] = [
+  { id: "queue", href: "/queue.html", label: "Needs you", icon: "needs" },
+  { id: "chats", href: "/chat.html", label: "Chat", icon: "chat" },
+  { id: "work", href: "/work.html", label: "Work", icon: "work" },
+  { id: "team", href: "/team.html", label: "Team", icon: "team" },
+  // The culture, how the owner thinks and the team's ways: the owner's only.
+  { id: "company", href: "/company.html", label: "Company", icon: "company" },
+];
+
+/** What Setup opens. */
+export const SETUP_LINKS: readonly NavLink[] = [
+  { id: "connections", href: "/connections.html", label: "Connections", icon: "connections" },
+  { id: "servers", href: "/servers.html", label: "Servers", icon: "servers" },
+  { id: "tools", href: "/tools.html", label: "Tools", icon: "tools" },
+  { id: "lessons", href: "/lessons.html", label: "Lessons", icon: "lessons" },
+  { id: "members", href: "/members.html", label: "Members", icon: "members" },
+];
+
+/** What a page is called in its header row. */
+export const PAGE_TITLES: Record<NavId, string> = {
+  home: "All projects",
+  queue: "Needs you",
+  chats: "Chat",
+  work: "Work",
+  team: "Team",
+  company: "Company",
+  projects: "Projects",
+  tools: "Tools",
+  servers: "Servers",
+  connections: "Connections",
+  setup: "Setup",
+  library: "Design library",
+  budgets: "Budgets",
+  lessons: "Lessons",
+  members: "Members",
+};
+
+/** The count on Needs you and the menu button: nothing when nothing waits or the count is unknown. */
+export function badgeText(n: number | null): string | null {
+  if (n === null || n <= 0) return null;
+  return n > 99 ? "99+" : String(n);
+}
+
+/** Whether GET /api/queue's waiting items hold a lesson (the Lessons row's yellow dot). */
+export function lessonWaiting(status: number, body: unknown): boolean | null {
+  if (status !== 200 || typeof body !== "object" || body === null) return null;
+  const items = (body as { items?: unknown }).items;
+  return Array.isArray(items) ? items.some((i) => typeof i === "object" && i !== null && (i as { kind?: unknown }).kind === "lesson") : null;
+}
+
+/** How many items GET /api/queue returned, or null if it didn't answer with a list. */
+export function waitingCount(status: number, body: unknown): number | null {
+  if (status !== 200 || typeof body !== "object" || body === null) return null;
+  const items = (body as { items?: unknown }).items;
+  return Array.isArray(items) ? items.length : null;
+}
+
+/** needs: something waits for the owner. moving: someone works on it. resting: neither. unknown: not read. */
+export type TabState = "needs" | "moving" | "resting" | "unknown";
+
+/** Where a project opens: its thread with the team and its artifacts beside it. */
+/** A project opens on its Conversations (part 5: the old Chat tab). */
+export const projectHref = (id: string) => `/conversations.html?id=${encodeURIComponent(id)}`;
+/** A main project's design library (a placeholder page for now). */
+export const libraryHref = (brandId: string) => `/library.html?brand=${encodeURIComponent(brandId)}`;
+
+const STATE_TEXT: Record<TabState, string> = { needs: "needs you", moving: "moving", resting: "resting", unknown: "" };
+
+/** A project's state from GET /api/projects/<id>/status; unknown when it can't be read. */
+export function tabState(status: unknown): TabState {
+  if (typeof status !== "object" || status === null) return "unknown";
+  const s = status as { waiting?: { count?: unknown }; doing?: unknown };
+  if (typeof s.waiting?.count !== "number" || !Array.isArray(s.doing)) return "unknown";
+  if (s.waiting.count > 0) return "needs";
+  return s.doing.length > 0 ? "moving" : "resting";
+}
+
+/** GET /api/project-states → each project's state; anything else is left out, so it shows unknown. */
+export function statesOf(body: unknown): Record<string, TabState> {
+  const raw = (body as { states?: unknown } | null)?.states;
+  if (typeof raw !== "object" || raw === null) return {};
+  const out: Record<string, TabState> = {};
+  for (const [id, v] of Object.entries(raw)) if (v === "needs" || v === "moving" || v === "resting") out[id] = v;
+  return out;
+}
+
+const named = (p: unknown): p is { id: string; name: string } =>
+  typeof p === "object" && p !== null && typeof (p as { id?: unknown }).id === "string" && typeof (p as { name?: unknown }).name === "string";
+
+function looseProjects(status: number, body: unknown): { id: string; name: string }[] | null {
+  if (status !== 200 || typeof body !== "object" || body === null) return null;
+  const list = (body as { projects?: unknown }).projects;
+  if (!Array.isArray(list)) return null;
+  return list.filter(named).map((p) => ({ id: p.id, name: p.name }));
+}
+
+/** A main project with its projects; "Other" (id "") holds projects without one. */
+export interface NavGroup {
+  id: string;
+  name: string;
+  projects: { id: string; name: string }[];
+}
+
+function brandGroups(body: unknown): NavGroup[] {
+  const raw = (body as { brands?: unknown }).brands;
+  return (Array.isArray(raw) ? raw : [])
+    .filter(named)
+    .map((b) => {
+      const ps = (b as { projects?: unknown }).projects;
+      return { id: b.id, name: b.name, projects: (Array.isArray(ps) ? ps : []).filter(named).map((p) => ({ id: p.id, name: p.name })) };
+    });
+}
+
+/** GET /api/projects as a flat list: those under a main project first, or null if it didn't answer with a list. */
+export function projectList(status: number, body: unknown): { id: string; name: string }[] | null {
+  const loose = looseProjects(status, body);
+  if (!loose) return null;
+  return [...brandGroups(body).flatMap((x) => x.projects), ...loose];
+}
+
+/** GET /api/projects grouped: each main project (with or without projects), and the loose ones. */
+export function navGroups(status: number, body: unknown): { groups: NavGroup[]; loose: { id: string; name: string }[] } | null {
+  const loose = looseProjects(status, body);
+  if (!loose) return null;
+  return { groups: brandGroups(body), loose };
+}
+
+/** The sidebar's groups: each main project, then Other when some projects have none. */
+export function sideGroups(g: { groups: NavGroup[]; loose: { id: string; name: string }[] }): NavGroup[] {
+  return g.loose.length ? [...g.groups, { id: "", name: "Other", projects: g.loose }] : g.groups;
+}
+
+/** A group's state: needs you if any project does, else moving if any moves, else resting. */
+export function groupState(projects: { id: string }[], states: Record<string, TabState>): TabState {
+  const s = projects.map((p) => states[p.id] ?? "unknown");
+  if (s.includes("needs")) return "needs";
+  if (s.includes("moving")) return "moving";
+  return s.includes("resting") ? "resting" : "unknown";
+}
+
+// Folding -------------------------------------------------------------------------------
+
+/** true = folded. Keys: "projects", "setup", and "brand:<id>" ("brand:" is Other). Open by default. */
+export type FoldState = Record<string, boolean>;
+
+/** Where the fold is kept: per viewer, in localStorage. */
+export const foldStorageKey = (viewer: string) => `weemuu.fold.${viewer || "owner"}`;
+export const brandFoldKey = (brandId: string) => `brand:${brandId}`;
+
+/** The stored fold, or nothing folded when it is missing or not ours. */
+export function parseFold(raw: string | null): FoldState {
+  if (!raw) return {};
+  try {
+    const v: unknown = JSON.parse(raw);
+    if (typeof v !== "object" || v === null || Array.isArray(v)) return {};
+    const out: FoldState = {};
+    for (const [k, b] of Object.entries(v)) if (typeof b === "boolean" && k.length <= 200) out[k] = b;
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function toggleFold(fold: FoldState, key: string): FoldState {
+  return { ...fold, [key]: !fold[key] };
+}
+
+// The model -----------------------------------------------------------------------------
+
+export interface TeamFace {
+  id: string;
+  name: string;
+  role: string;
+  status: "waiting" | "working" | "asleep";
+}
+
+export interface SideRow extends NavLink {
+  current: boolean;
+  /** The yellow count (Needs you only). */
+  badge: string | null;
+  /** A yellow dot and what it says: Lessons while a lesson waits for the owner's yes. */
+  dot: string | null;
+  /** The team's faces, for the Team row: waiting first, then working, then the rest; four at most. */
+  faces: { id: string; name: string; role: string; state: "needs" | "think" | "idle" | "asleep" }[];
+}
+
+export interface SideProject {
+  id: string;
+  name: string;
+  href: string;
+  state: TabState;
+  /** Heard after the name: "needs you", "moving", "resting". */
+  stateText: string;
+  current: boolean;
+}
+
+export interface SideBrand {
+  id: string;
+  name: string;
+  foldKey: string;
+  folded: boolean;
+  /** Something in it waits for the owner. */
+  waiting: boolean;
+  /** One yellow dot: folded with something waiting. */
+  dot: boolean;
+  projects: SideProject[];
+  /** The brand's design library (change 15), marked when it is the page on screen; null without a brand. */
+  library: { href: string; current: boolean } | null;
+}
+
+export interface SideModel {
+  top: SideRow[];
+  /** The Projects section: open until folded. */
+  projectsFolded: boolean;
+  groups: SideBrand[];
+  /** No projects at all yet. */
+  empty: boolean;
+  /** The Setup section: open on its own pages, else as the owner left it (open at first, as the design). */
+  setup: { folded: boolean; current: boolean; rows: SideRow[] };
+}
+
+export interface SideInput {
+  current: NavId;
+  /** The open project (?id= on a project page), or null. */
+  projectId: string | null;
+  /** The brand whose library is on screen (library.html?brand=), or null. */
+  brandId?: string | null;
+  waiting: number | null;
+  /** A lesson waits for the owner's yes (a waiting queue item of kind lesson). */
+  lessonWaits?: boolean;
+  groups: NavGroup[];
+  states: Record<string, TabState>;
+  team: TeamFace[];
+  fold: FoldState;
+  /** Who is signed in; the owner until the shell says otherwise. */
+  role?: Role;
+}
+
+/** What each role's nav shows (part 8b): the owner everything; an admin no Needs you and only Members in Setup; a member neither. */
+export function navFor(role: Role): { top: (id: NavId) => boolean; setup: (id: NavId) => boolean } {
+  if (role === "owner") return { top: () => true, setup: () => true };
+  return { top: (id) => id !== "queue" && id !== "company", setup: (id) => role === "admin" && id === "members" };
+}
+
+/** The faces on the Team row: whoever waits first, then who works, then the rest; four at most. */
+export function teamFaces(team: TeamFace[]): SideRow["faces"] {
+  const rank = (m: TeamFace) => (m.status === "waiting" ? 0 : m.status === "working" ? 1 : 2);
+  return [...team]
+    .sort((a, b) => rank(a) - rank(b))
+    .slice(0, 4)
+    .map((m) => ({ id: m.id, name: m.name, role: m.role, state: m.status === "waiting" ? "needs" : m.status === "working" ? "think" : "idle" }));
+}
+
+export function sideModel(i: SideInput): SideModel {
+  const row = (l: NavLink): SideRow => ({
+    ...l,
+    // On a project's page (its Work tab, a record of it) the project is the place marked, once.
+    current: l.id === i.current && !i.projectId,
+    badge: l.id === "queue" ? badgeText(i.waiting) : null,
+    dot: l.id === "lessons" && i.lessonWaits ? "a lesson waits for your yes" : null,
+    faces: l.id === "team" ? teamFaces(i.team) : [],
+  });
+  const groups = i.groups.map((g): SideBrand => {
+    const key = brandFoldKey(g.id);
+    const folded = i.fold[key] === true;
+    const waiting = g.projects.some((p) => i.states[p.id] === "needs");
+    return {
+      id: g.id,
+      name: g.name,
+      foldKey: key,
+      folded,
+      waiting,
+      dot: folded && waiting,
+      projects: g.projects.map((p) => {
+        const state = i.states[p.id] ?? "unknown";
+        return { id: p.id, name: p.name, href: projectHref(p.id), state, stateText: STATE_TEXT[state], current: p.id === i.projectId };
+      }),
+      library: g.id ? { href: libraryHref(g.id), current: i.current === "library" && i.brandId === g.id } : null,
+    };
+  });
+  const may = navFor(i.role ?? "owner");
+  const rows = SETUP_LINKS.filter((l) => may.setup(l.id)).map(row);
+  const inSetup = rows.some((r) => r.current);
+  const here = !!i.projectId || i.current === "library";
+  return {
+    top: TOP_LINKS.filter((l) => may.top(l.id)).map(row),
+    // Projects opens by itself on a project's page or a library; elsewhere as the owner left it.
+    projectsFolded: here ? false : i.fold.projects === true,
+    groups,
+    empty: groups.every((g) => !g.projects.length),
+    // Setup opens by itself on its own pages; elsewhere it stays as the owner left it. The design
+    // shows it open, so Connections, Servers, Tools and Budgets are in sight on a first visit.
+    setup: { folded: inSetup ? false : i.fold.setup === true, current: inSetup, rows },
+  };
+}
+
+/** The header row: the page's name, and on a project's page its main project before it. */
+export function pageHead(current: NavId, projectId: string | null, groups: NavGroup[], brandId: string | null = null): { crumb: string | null; title: string } {
+  if (projectId) {
+    const g = groups.find((x) => x.projects.some((p) => p.id === projectId));
+    const p = g?.projects.find((x) => x.id === projectId);
+    if (p) return { crumb: g!.id ? g!.name : null, title: p.name };
+  }
+  if (current === "library" && brandId) {
+    const g = groups.find((x) => x.id === brandId);
+    if (g) return { crumb: g.name, title: "Design library" };
+  }
+  return { crumb: null, title: PAGE_TITLES[current] };
+}
+
+// The cache: the nav's data in sessionStorage, so it doesn't flash between pages ------------
+
+export const NAV_CACHE_KEY = "weemuu.nav";
+
+export interface NavCache {
+  projects: { groups: NavGroup[]; loose: { id: string; name: string }[] } | null;
+  states: Record<string, TabState>;
+  waiting: number | null;
+  team: TeamFace[];
+  lessonWaits: boolean;
+  /** Who is signed in (part 8b); the owner until the shell says otherwise. */
+  role?: Role;
+  /** The faces the owner gave Weemuus, by id (GET /api/shell): set before any face is drawn, so a saved colour is right on first paint. */
+  faces?: Record<string, { colour: string; ears: string }>;
+}
+
+/** Only faces with a #RRGGBB colour and an ears word, by id. */
+export function facesOf(v: unknown): Record<string, { colour: string; ears: string }> {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return {};
+  const out: Record<string, { colour: string; ears: string }> = {};
+  for (const [id, f] of Object.entries(v as Record<string, unknown>)) {
+    const x = f as { colour?: unknown; ears?: unknown } | null;
+    if (x && typeof x.colour === "string" && /^#[0-9a-f]{6}$/i.test(x.colour) && typeof x.ears === "string" && /^[a-z]{1,10}$/.test(x.ears)) out[id] = { colour: x.colour, ears: x.ears };
+  }
+  return out;
+}
+
+export const emptyCache = (): NavCache => ({ projects: null, states: {}, waiting: null, team: [], lessonWaits: false });
+
+/** The cached nav data, or an empty one when it is missing or not ours. */
+export function parseCache(raw: string | null): NavCache {
+  if (!raw) return emptyCache();
+  try {
+    const v = JSON.parse(raw) as Partial<NavCache> | null;
+    if (typeof v !== "object" || v === null) return emptyCache();
+    const p = v.projects;
+    const projects =
+      p && Array.isArray(p.groups) && Array.isArray(p.loose)
+        ? { groups: p.groups.filter(named).map((g) => ({ id: g.id, name: g.name, projects: (Array.isArray(g.projects) ? g.projects : []).filter(named).map((x) => ({ id: x.id, name: x.name })) })), loose: p.loose.filter(named).map((x) => ({ id: x.id, name: x.name })) }
+        : null;
+    return {
+      projects,
+      states: statesOf({ states: v.states }),
+      waiting: typeof v.waiting === "number" && v.waiting >= 0 ? v.waiting : null,
+      team: teamOf({ members: v.team }),
+      lessonWaits: v.lessonWaits === true,
+      ...(v.role === "admin" || v.role === "member" ? { role: v.role } : {}),
+      ...(v.faces ? { faces: facesOf(v.faces) } : {}),
+    };
+  } catch {
+    return emptyCache();
+  }
+}
+
+/** GET /api/shell (crew-server lean/shell.ts): everything the nav draws, in one answer. */
+export interface ShellData {
+  projects: { groups: NavGroup[]; loose: { id: string; name: string }[] };
+  states: Record<string, TabState>;
+  waiting: number;
+  lessonWaits: boolean;
+  team: TeamFace[];
+  /** The faces the owner gave Weemuus, by agent id. */
+  faces: Record<string, { colour: string; ears: string }>;
+  rulesOff: number;
+  mapWaiting: { open: number; lead: string | null } | null;
+  /** Who is signed in (me.role); the owner when the shell doesn't say. */
+  role: Role;
+}
+
+/** GET /api/shell's answer for the nav, or null when it didn't answer with one. */
+export function shellOf(status: number, body: unknown): ShellData | null {
+  const projects = navGroups(status, body);
+  if (!projects) return null;
+  const b = body as { brands?: unknown; projects?: unknown; waiting?: unknown; lessonWaits?: unknown; team?: unknown; rulesOff?: unknown; mapWaiting?: unknown; me?: { role?: unknown } };
+  const states: Record<string, TabState> = {};
+  for (const p of [...(Array.isArray(b.brands) ? b.brands : []).flatMap((x) => (Array.isArray((x as { projects?: unknown })?.projects) ? ((x as { projects: unknown[] }).projects) : [])), ...(b.projects as unknown[])]) {
+    const o = p as { id?: unknown; state?: unknown } | null;
+    if (o && typeof o.id === "string" && (o.state === "needs" || o.state === "moving" || o.state === "resting")) states[o.id] = o.state;
+  }
+  const faces: ShellData["faces"] = {};
+  for (const m of Array.isArray(b.team) ? b.team : []) {
+    const f = (m as { face?: unknown } | null)?.face as { colour?: unknown; ears?: unknown } | null | undefined;
+    const id = (m as { id?: unknown } | null)?.id;
+    if (typeof id === "string" && f && typeof f.colour === "string" && typeof f.ears === "string") faces[id] = { colour: f.colour, ears: f.ears };
+  }
+  const map = b.mapWaiting as { open?: unknown; lead?: unknown } | null | undefined;
+  return {
+    projects,
+    states,
+    waiting: typeof b.waiting === "number" && b.waiting >= 0 ? b.waiting : 0,
+    lessonWaits: b.lessonWaits === true,
+    team: teamOf({ members: b.team }),
+    faces,
+    rulesOff: typeof b.rulesOff === "number" && Number.isInteger(b.rulesOff) && b.rulesOff >= 0 ? b.rulesOff : 0,
+    mapWaiting: map && typeof map.open === "number" && (map.lead === null || typeof map.lead === "string") ? { open: map.open, lead: map.lead } : null,
+    role: b.me?.role === "admin" || b.me?.role === "member" ? b.me.role : "owner",
+  };
+}
+
+/** GET /api/team's members, as the nav needs them. */
+export function teamOf(body: unknown): TeamFace[] {
+  const list = (body as { members?: unknown } | null)?.members;
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((m): m is TeamFace => named(m) && typeof (m as { role?: unknown }).role === "string" && ["waiting", "working", "asleep"].includes((m as { status?: unknown }).status as string))
+    .map((m) => ({ id: m.id, name: m.name, role: m.role, status: m.status }));
+}
+
+/**
+ * Who "Tell" talks to, in words: the team's own Tech Lead by name, or "the Tech Lead" while the
+ * team isn't read or has none (the dialog then offers to hire one). Never a made-up name.
+ */
+export function tellWho(lead: { name: string } | null): string {
+  return lead ? lead.name : "the Tech Lead";
+}
+
+/** The Tech Lead, whom Tell talks to: by role, else the one called Duuni. */
+export function leadOf(team: TeamFace[]): TeamFace | null {
+  const role = (r: string) => r.trim().toLowerCase().replace(/[_\s]+/g, " ");
+  return team.find((m) => role(m.role) === "tech lead") ?? team.find((m) => m.name.trim().toLowerCase() === "duuni") ?? null;
+}
+
+// Keys ----------------------------------------------------------------------------------
+
+/** A key press the shell answers: ⌘K finds, C tells Duuni, G then N goes to Needs you. */
+export type ShellKey = "palette" | "tell" | "go" | "needs" | null;
+
+export function shellKey(e: { key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; typing: boolean }, afterG: boolean): ShellKey {
+  if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") return "palette";
+  if (e.typing || e.metaKey || e.ctrlKey || e.altKey) return null;
+  const k = e.key.toLowerCase();
+  if (afterG && k === "n") return "needs";
+  if (k === "g") return "go";
+  if (k === "c") return "tell";
+  return null;
+}

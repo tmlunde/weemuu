@@ -1,0 +1,208 @@
+/* The tray under the tabs (step 12, board section 10): the status line as its button, then one
+   chip per task with its stage. A chip filters the thread to its task; the reply bar says so
+   over the composer. */
+.chat-tray {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 var(--space-4) 8px;
+  border-bottom: 1px solid var(--lines);
+  background: var(--panel);
+}
+.chat-tray[hidden] {
+  display: none;
+}
+.chat-tray__sum {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--slate);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.chat-tray__sum b {
+  color: var(--spruce);
+}
+.chat-tray__chev {
+  display: inline-block;
+  width: 1em;
+}
+.chat-tray__sum:focus-visible,
+.chat-tray__chip:focus-visible,
+.chat-filter__all:focus-visible,
+.chat-replyto__x:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.chat-tray__ydot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--your-turn);
+  box-shadow: 0 0 0 1.5px var(--spruce);
+  vertical-align: 1px;
+}
+.chat-tray__chips {
+  /* Holds the chips' screen-reader words, so they scroll with them, not the page. */
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chat-tray__chips[hidden] {
+  display: none;
+}
+.chat-tray__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--white);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  color: var(--spruce);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chat-tray__chip .chat-tray__ydot {
+  margin-right: 2px;
+}
+.chat-tray__chip[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--spruce);
+  font-weight: 700;
+}
+.chat-tray__none {
+  margin: 0;
+  color: var(--lichen);
+  font-size: 13px;
+}
+@media (max-width: 759px) {
+  .chat-tray {
+    padding: 0 12px 8px;
+  }
+  /* On a phone the chips scroll sideways in their row; the page doesn't. */
+  .chat-tray__chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .chat-tray__chip {
+    flex: none;
+  }
+}
+
+/* While the tray shows one task: what isn't about it steps aside. */
+.project-page .chat__list > .chat-off {
+  display: none;
+}
+.chat-filter {
+  flex: none;
+  margin: 0;
+  padding: 0 var(--space-3);
+  background: var(--color-surface);
+  color: var(--lichen);
+  font-size: 13px;
+  text-align: center;
+}
+.chat-filter[hidden],
+.chat-filter__none[hidden],
+.project-page .chat-replyto[hidden] {
+  display: none;
+}
+.chat-filter .mono,
+.chat-replyto .mono,
+.chat-event--stage .mono {
+  color: var(--spruce);
+}
+.chat-filter__all {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--spruce);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.chat-filter__none {
+  max-width: 680px;
+  margin: var(--space-4) auto;
+  color: var(--lichen);
+  font-size: 14px;
+  text-align: center;
+}
+/* A stage line: "PHO-21 moved to Verify · Kooti · 14:02", centred and quiet. */
+.project-page .chat-event--stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 13px;
+  text-align: center;
+}
+.project-page .chat-event--stage a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.project-page .chat-replyto {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  color: var(--slate);
+  font-size: 13px;
+}
+.chat-replyto__x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--slate);
+  font: inherit;
+  cursor: pointer;
+}
+/* 48 px on a touch screen. */
+@media (pointer: coarse) {
+  .chat-tray__sum,
+  .chat-tray__chip,
+  .chat-filter__all,
+  .project-page .chat-event--stage,
+  .project-page .chat-event--stage a {
+    min-height: 48px;
+  }
+  .chat-replyto__x {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+/* On a wide screen the tabs sit in the head: a hairline parts them from the tray, as on the board. */
+@media (min-width: 760px) {
+  .chat-tray {
+    border-top: 1px solid var(--lines);
+  }
+}
+.project-page .chat-msg__about {
+  margin: 0;
+  color: var(--lichen);
+  font-size: 13px;
+}

@@ -1,0 +1,11 @@
+# The jq kit for linux-x64: jq, go-yq from conda-forge.
+# Made by scripts/kit-lock.ts; don't edit by hand.
+@EXPLICIT
+https://conda.anaconda.org/conda-forge/linux-64/_libgcc_mutex-0.1-conda_forge.tar.bz2#sha256:fe51de6107f9edc7aa4f786a70f4a883943bc9d39b3bb7307c04c41410990726
+https://conda.anaconda.org/conda-forge/linux-64/_openmp_mutex-4.5-2_gnu.tar.bz2#sha256:fbe2c5e56a653bebb982eda4876a9178aedfc2b545f25d0ce9c4c0b508253d22
+https://conda.anaconda.org/conda-forge/linux-64/go-yq-4.33.3-h0b41bf4_0.conda#sha256:9bd49c1709adeef9a07d2c0f863462a26b0735ef54b92b03152ed9bb089ffd39
+https://conda.anaconda.org/conda-forge/linux-64/jq-1.7.1-hd590300_0.conda#sha256:a04a1603e405ea9ae5c4a492a8e361086cb441a91ef7299bd4bf3eca0b485b6d
+https://conda.anaconda.org/conda-forge/linux-64/libgcc-14.2.0-h77fa898_1.conda#sha256:53eb8a79365e58849e7b1a068d31f4f9e718dc938d6f2c03e960345739a03569
+https://conda.anaconda.org/conda-forge/linux-64/libgcc-ng-14.2.0-h69a702a_1.conda#sha256:3a76969c80e9af8b6e7a55090088bc41da4cffcde9e2c71b17f44d37b7cb87f7
+https://conda.anaconda.org/conda-forge/linux-64/libgomp-14.2.0-h77fa898_1.conda#sha256:1911c29975ec99b6b906904040c855772ccb265a1c79d5d75c8ceec4ed89cd63
+https://conda.anaconda.org/conda-forge/linux-64/oniguruma-6.9.9-hd590300_0.conda#sha256:dec1c78df7670d34880f71f75ac716f082d087494b4a2c6a90d5d75a82c933ed

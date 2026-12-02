@@ -1,0 +1,816 @@
+/* Who's next? and the hire cards (their trial and Go live). Builds on base.css. */
+.hire {
+  gap: var(--space-6);
+}
+.hire__facts {
+  margin: 0;
+  padding-left: 1.2em;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.hire__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.hire__hired {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.hire__hired-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hire__hired-text span {
+  color: var(--color-ink2);
+  font-size: var(--size-small);
+}
+/* Hire stays in reach at every width while the form scrolls past. */
+.setup__nav.hire__go {
+  justify-content: flex-end;
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  padding: var(--space-3) 0 calc(var(--space-3) + env(safe-area-inset-bottom));
+  background: var(--panel);
+}
+@media (max-width: 599px) {
+  .hire__go .crew-button {
+    flex: 1 1 0;
+  }
+}
+
+/* Each hire, with its trial and Go live. */
+.hire__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.hire__item + .hire__item {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-line);
+}
+.hire__trial {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.hire__trial:empty {
+  display: none;
+}
+.hire__report {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.hire__report-head {
+  margin: 0;
+  font-weight: 600;
+}
+/* Why a run or Go live waits for Claude, next to the disabled button. */
+.hire__needs-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.hire__needs {
+  margin: 0;
+  flex: 1 1 240px;
+  overflow-wrap: anywhere;
+}
+/* The raw reason of a failure on Weemuu's side, collapsed: long server paths break anywhere. */
+.hire__details summary {
+  cursor: pointer;
+  min-height: 48px;
+  min-width: 48px;
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  font-size: var(--size-small);
+  font-weight: 600;
+  color: var(--color-ink2);
+}
+.hire__details-text {
+  margin: var(--space-1) 0 0;
+  font-size: var(--size-small);
+  color: var(--color-ink2);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.hire__tests {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.hire__test {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--color-ground);
+}
+.hire__test-label {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.hire__test-status {
+  font-size: var(--size-small);
+  font-weight: 600;
+  color: var(--color-ink2);
+}
+.hire__test--passed .hire__test-status {
+  color: var(--status-working-fg);
+}
+.hire__test--failed .hire__test-status {
+  color: var(--color-needs-ink);
+}
+.hire__test-detail {
+  grid-column: 1 / -1;
+  font-size: var(--size-small);
+  color: var(--color-ink2);
+  overflow-wrap: anywhere;
+}
+.hire__live {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.setup h2.hire__live-title {
+  margin: var(--space-2) 0 0;
+  font-size: 19px;
+}
+.hire__live-done {
+  margin: 0;
+  font-weight: 600;
+}
+#hire-who {
+  scroll-margin-top: var(--space-4);
+}
+/* A trial's record link (part 7): a 48 px target. */
+.hire__trial-line a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  min-width: 48px;
+}
+
+/* A phone: a hire card's buttons stay in reach, edge to edge. */
+@media (max-width: 599px) {
+  .setup__nav.hire__go {
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+    margin: 0 calc(-1 * var(--space-4));
+    padding-inline: var(--space-4);
+    border-top: 1px solid var(--color-line);
+  }
+}
+
+/* Who's next? (H1; the design's Main and Hire-desktop boards): one hero, a row of roles, one
+   folded row, Meet / Hire. Phone: the two buttons in a bar at the bottom of the screen. Motion
+   only explains a swap: the face fades (0.24 s) and settles from 92% (0.6 s); none when reduced. */
+.setup.wn {
+  max-width: 760px;
+  gap: var(--space-6);
+}
+.wn-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: var(--space-6) var(--space-6) 0;
+}
+.wn-hero__label {
+  margin: 0 0 var(--space-1);
+  font-size: var(--size-meta);
+  font-weight: 600;
+  color: var(--color-ink3);
+}
+.wn-hero__face {
+  width: 144px;
+  height: 144px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.setup .wn-hero__name {
+  margin: var(--space-1) 0 0;
+  font-size: var(--size-head);
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.wn-hero__role {
+  margin: 0;
+  font-size: var(--size-body);
+  color: var(--color-ink3);
+}
+.wn-hero__why {
+  margin: 10px 0 0;
+  max-width: 320px;
+  font-size: var(--size-body);
+  line-height: 1.5;
+  color: var(--color-ink2);
+}
+.wn-hero--swap .wn-hero__face {
+  animation: wn-settle 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.wn-hero--swap .wn-hero__name,
+.wn-hero--swap .wn-hero__role,
+.wn-hero--swap .wn-hero__why {
+  animation: wn-fade 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes wn-settle {
+  from { opacity: 0; transform: scale(0.92); }
+  40% { opacity: 1; }
+  to { transform: scale(1); }
+}
+@keyframes wn-fade {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wn-hero--swap .wn-hero__face,
+  .wn-hero--swap .wn-hero__name,
+  .wn-hero--swap .wn-hero__role,
+  .wn-hero--swap .wn-hero__why {
+    animation: none;
+  }
+}
+.wn-bar {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+.wn-bar [hidden] {
+  display: none;
+}
+
+/* The roles: chips, white with a hairline; the picked one soft grey with a thin outline. */
+.wn-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.wn-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-border);
+  font: inherit;
+  font-size: var(--size-body);
+  font-weight: 600;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+.wn-chip:hover {
+  background: var(--color-sunken);
+}
+.wn-chip--on,
+.wn-chip--on:hover {
+  background: var(--selected);
+  box-shadow: 0 0 0 1px var(--color-ink);
+}
+.wn-chip:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* "I know who I want…": one quiet folded row. */
+.wn-know {
+  width: 100%;
+  max-width: 480px;
+  align-self: center;
+}
+.wn-know__row {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 8px;
+  background: var(--color-sunken);
+  font-size: var(--size-body);
+  color: var(--color-ink3);
+  cursor: pointer;
+  list-style: none;
+}
+.wn-know__row::-webkit-details-marker {
+  display: none;
+}
+.wn-know__soon {
+  margin: var(--space-2) 14px 0;
+  font-size: var(--size-body);
+  color: var(--color-ink2);
+}
+
+/* Claude not connected: one calm line and Connect. */
+.wn-claude {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+}
+.wn-claude__text {
+  flex: 1;
+  margin: 0;
+  font-size: var(--size-ui);
+  line-height: 1.4;
+}
+.wn-claude__text strong {
+  font-weight: 600;
+}
+
+/* Meet: today's form, under the hero. */
+.wn-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.wn-meet[hidden] {
+  display: none;
+}
+.setup .wn-meet__title,
+.setup .wn-pending__title {
+  margin: 0;
+  font-size: var(--size-item-title);
+  font-weight: 600;
+}
+.wn-failed:empty {
+  display: none;
+}
+.wn-failed {
+  margin: 0;
+  font-size: var(--size-ui);
+  line-height: 1.45;
+  color: var(--color-ink);
+}
+.wn-failed p {
+  margin: 0;
+}
+/* A hire that failed: calm, a soft panel and a small dot, no shake. */
+.wn-failed--on {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-radius: 14px;
+  background: var(--color-broken-bg);
+  animation: wn-fade 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.setup .wn-failed__title {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--size-body);
+  font-weight: 600;
+}
+.wn-failed__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-broken-dot);
+}
+@media (prefers-reduced-motion: reduce) {
+  .wn-failed--on {
+    animation: none;
+  }
+}
+
+@media (min-width: 600px) {
+  .wn-hero {
+    padding-top: var(--space-8);
+  }
+  .wn-hero__face {
+    width: 176px;
+    height: 176px;
+  }
+}
+@media (max-width: 599px) {
+  .setup.wn {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+  .wn-hero {
+    padding-top: 0;
+  }
+  /* The phone's bottom bar: explore first, hire second. */
+  .wn-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10;
+    margin: 0;
+    padding: var(--space-3) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--color-line);
+    background: var(--color-ground);
+  }
+  .wn-bar .crew-button {
+    flex: 1 1 0;
+  }
+  .wn-chips {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    margin: 0 calc(-1 * var(--space-4));
+    padding: 2px var(--space-4) var(--space-1);
+  }
+}
+/* The hires not live yet sit in the page; only Who's next's bar stays at the bottom. */
+.wn-pending .setup__nav.hire__go {
+  position: static;
+  z-index: auto;
+  margin: 0;
+  padding: 0;
+  border-top: 0;
+  background: none;
+}
+
+/* "I know who I want…" open: one line and Draft. */
+.wn-know__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.wn-know__label {
+  font-size: var(--size-meta);
+  font-weight: 600;
+  color: var(--color-ink3);
+}
+.wn-know__form textarea {
+  font: inherit;
+  font-size: var(--size-body);
+  line-height: 1.45;
+  padding: 10px 12px;
+  border: 1px solid var(--color-control);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  resize: none;
+}
+.wn-know__form .crew-button {
+  align-self: flex-end;
+}
+
+/* Meet <name> (H2; the canvas's Meet boards): the face and name, Role · Way, one reply in their
+   voice, About folded, one field to change something; Back / Hire in the bar. The face grows in
+   from Who's next? (hire-meet.ts, 0.6 s); nothing else moves. */
+.meet {
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.meet__hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--space-1);
+  padding-top: var(--space-4);
+}
+.meet__face {
+  width: 128px;
+  height: 128px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.setup .meet__name {
+  margin: var(--space-1) 0 0;
+  font-size: var(--size-head);
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.meet__way {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  font: inherit;
+  font-size: var(--size-body);
+  color: var(--color-ink3);
+  cursor: pointer;
+}
+.meet__way:hover:not(:disabled) {
+  background: var(--color-sunken);
+}
+.meet__way:disabled {
+  cursor: default;
+}
+.meet__way[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.meet__ways {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.meet__ways[hidden],
+.meet__from[hidden],
+.meet__inspired[hidden],
+.meet__about[hidden] {
+  display: none;
+}
+.meet__from {
+  margin: var(--space-1) 0 0;
+  max-width: 320px;
+  font-size: var(--size-meta);
+  line-height: 1.4;
+  color: var(--color-ink3);
+}
+.meet__chat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.meet__chat:empty {
+  display: none;
+}
+.meet__q,
+.meet__a {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  font-size: var(--size-body);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.meet__q {
+  align-self: flex-end;
+  max-width: 78%;
+  background: var(--color-sunken);
+}
+.meet__reply {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+.meet__reply .crew-avatar {
+  flex: none;
+}
+.meet__a {
+  max-width: 84%;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+.meet__a--wait {
+  color: var(--color-ink3);
+}
+.meet__status {
+  margin: 0;
+  font-size: var(--size-body);
+  color: var(--color-ink3);
+  text-align: center;
+}
+.meet__status:empty,
+.meet__notice:empty {
+  display: none;
+}
+.meet__notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+}
+.meet__notice-text {
+  flex: 1 1 200px;
+  margin: 0;
+  font-size: var(--size-body);
+  line-height: 1.4;
+}
+.meet__about {
+  border-top: 1px solid var(--color-border);
+}
+.meet__fold {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 4px;
+  font-size: var(--size-body);
+  font-weight: 600;
+  cursor: pointer;
+}
+.meet__about-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-1) 4px var(--space-3);
+}
+.meet__about-body textarea,
+.meet__about-body input {
+  font: inherit;
+  font-size: var(--size-body);
+  line-height: 1.5;
+}
+.meet__inspired {
+  margin: 0;
+  font-size: var(--size-meta);
+  color: var(--color-ink3);
+}
+.meet__change {
+  display: flex;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+.meet__change input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1px solid var(--color-control);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--size-body);
+}
+.meet__send {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-control);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+.meet__send:disabled,
+.meet__change input:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+/* Try <name> first (H4, hire-try.ts; the canvas's Audition board, inside Meet): a quiet row under
+   the reply; the brief, a calm working line, their answer folded after four lines, the verdict as
+   one line under a small label (calm either way, no red). The result settles in, 0.24 s. */
+.meet__try {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.meet__try[hidden],
+.meet__try-start[hidden],
+.meet__try-more[hidden] {
+  display: none;
+}
+.meet__try-start {
+  align-self: flex-start;
+}
+.meet__try-body:empty,
+.meet__try-status:empty {
+  display: none;
+}
+.meet__try-body,
+.meet__try-done {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.meet__try-done--in {
+  animation: meet-try-in 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes meet-try-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.meet__try-brief {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--color-sunken);
+}
+.meet__try-label,
+.meet__verdict-label {
+  margin: 0 0 2px;
+  font-size: var(--size-meta);
+  font-weight: 600;
+  color: var(--color-ink3);
+}
+.meet__try-text {
+  margin: 0;
+  font-size: var(--size-body);
+  line-height: 1.45;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.meet__try-status {
+  margin: 0;
+  font-size: var(--size-body);
+  color: var(--color-ink3);
+}
+.meet__try-reply {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.meet__try-reply .meet__reply {
+  align-self: stretch;
+}
+.meet__try-answer {
+  white-space: pre-line;
+}
+.meet__try-answer--fold {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  overflow: hidden;
+}
+.meet__try-more {
+  min-height: 48px;
+  margin-left: 40px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--size-ui);
+  color: var(--color-ink2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.meet__verdict-line {
+  margin: 0;
+  font-size: var(--size-item-title);
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.meet__try-error {
+  margin: 0;
+  font-size: var(--size-body);
+  line-height: 1.4;
+  color: var(--color-ink2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .meet__try-done--in {
+    animation: none;
+  }
+}
+.meet__bar {
+  justify-content: flex-end;
+}
+@media (min-width: 600px) {
+  .meet__face {
+    width: 160px;
+    height: 160px;
+  }
+}
+
+/* Hired (H3, the design's Hired board): the face, "<name> joined", What they always know, and
+   See the team / Chat with them (a bar at the bottom on a phone). */
+.hired__hero {
+  padding-bottom: 0;
+}
+.hired__knows {
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+}
+@media (min-width: 600px) {
+  .hired__bar {
+    justify-content: center;
+    margin-top: 0;
+  }
+}

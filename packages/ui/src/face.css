@@ -1,0 +1,220 @@
+/* face:start (Weemuu face; face.ts puts the creature's baked still in it, the WebGL creature on top)
+   States are classes on the face (st-idle, st-think, st-read, st-write, st-happy, st-surprised,
+   st-needs, st-asleep), with st-a / st-b alternating so each change replays its keyframes.
+   The still (png-v1) is the creature itself, baked in idle (creature/stills.ts); never a drawing.
+   Where the creature can't draw, the still moves as a whole: idle breathes (3.2 s), think tilts,
+   read breathes, write nods, needs hops once, happy boings once, surprised and asleep hold still,
+   and every change of state starts with a squash from the feet (wf-changed). Once the creature has
+   drawn (wf--gl), its canvas takes the still's place and moves by itself. The needs-you mark is a
+   yellow dot with a Spruce ring over either, in needs only. Reduced motion: nothing moves. */
+.wf {
+  display: inline-block;
+  position: relative;
+  flex: none;
+  width: var(--face-size, 40px);
+  height: var(--face-size, 40px);
+  line-height: 0;
+  vertical-align: middle;
+  color: var(--spruce);
+  /* The breath, the hop and the mark may draw a little past the box, but never widen the page. */
+  overflow: clip;
+  overflow-clip-margin: 8px;
+}
+.wf-still {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 100%;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+/* The WebGL creature (webgl-v1): once it has drawn, its canvas takes the still's place; the still
+   stays in the face as the fallback. */
+.wf-gl {
+  display: none;
+}
+.wf--gl .wf-gl {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.wf--gl .wf-still {
+  visibility: hidden;
+  animation: none !important;
+}
+
+/* The needs-you mark: top right, over the still or the creature. */
+.wf-mark {
+  position: absolute;
+  top: 2%;
+  right: 2%;
+  width: 24%;
+  min-width: 6px;
+  max-width: 14px;
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  border-radius: 50%;
+  opacity: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+/* The dot itself, like the drawn mark it replaces: a mark beside the face, not a yellow surface
+   (the one yellow surface on a screen stays the owner's next press). */
+.wf-mark::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--your-turn);
+  box-shadow: 0 0 0 1.5px var(--spruce);
+}
+.st-needs .wf-mark {
+  opacity: 1;
+}
+/* From 48 px the creature sits inside its frame: the mark sits by its head, not the box's corner. */
+.wf-mark--big {
+  top: 16%;
+  right: 20%;
+}
+
+/* The still, where the creature isn't drawn: each state moves it as a whole. */
+.st-idle .wf-still,
+.st-read .wf-still {
+  animation: wf-breathe 3.2s ease-in-out infinite;
+}
+.wf-changed.st-idle .wf-still {
+  animation: wf-sq-idle 0.34s cubic-bezier(0.2, 0.8, 0.2, 1), wf-breathe 3.2s ease-in-out 0.34s infinite;
+}
+.wf-changed.st-read .wf-still {
+  animation: wf-sq-read 0.34s cubic-bezier(0.2, 0.8, 0.2, 1), wf-breathe 3.2s ease-in-out 0.34s infinite;
+}
+.st-think .wf-still {
+  animation: wf-sq-think 0.34s cubic-bezier(0.2, 0.8, 0.2, 1), wf-hmm 2.8s ease-in-out 0.34s infinite;
+}
+.st-write .wf-still {
+  animation: wf-sq-write 0.34s cubic-bezier(0.2, 0.8, 0.2, 1), wf-nod 0.7s ease-in-out 0.34s infinite;
+}
+.wf-changed.st-asleep .wf-still {
+  animation: wf-sq-asleep 0.34s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.wf-changed.st-surprised .wf-still {
+  animation: wf-sq-surprised 0.34s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.st-surprised .wf-still {
+  transform: scale(0.97, 1.04);
+}
+.wf-changed.st-happy.st-a .wf-still {
+  animation: wf-boing-a 0.56s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.wf-changed.st-happy.st-b .wf-still {
+  animation: wf-boing-b 0.56s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.wf-changed.st-needs.st-a .wf-still {
+  animation: wf-hop-a 0.62s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.wf-changed.st-needs.st-b .wf-still {
+  animation: wf-hop-b 0.62s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.st-asleep .wf-still {
+  filter: saturate(0.8);
+}
+
+/* A laugh (a click or tap, face.ts) on a face drawn as a still sprite: the same boing on its
+   canvas. A live creature boings by itself. */
+.wf-laugh.wf--gl:not([data-live]) .wf-gl {
+  transform-origin: 50% 100%;
+}
+.wf-laugh.wf--gl:not([data-live]).st-a .wf-gl {
+  animation: wf-boing-a 0.56s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.wf-laugh.wf--gl:not([data-live]).st-b .wf-gl {
+  animation: wf-boing-b 0.56s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+/* A squash on every change of state: one keyframe name per state, so it replays. */
+@keyframes wf-sq-idle {
+  0% { transform: none; }
+  35% { transform: scale(1.12, 0.86); }
+  70% { transform: scale(0.95, 1.06); }
+  100% { transform: none; }
+}
+@keyframes wf-sq-read {
+  0% { transform: none; }
+  35% { transform: scale(1.12, 0.86); }
+  70% { transform: scale(0.95, 1.06); }
+  100% { transform: none; }
+}
+@keyframes wf-sq-think {
+  0% { transform: none; }
+  35% { transform: scale(1.12, 0.86); }
+  70% { transform: scale(0.95, 1.06); }
+  100% { transform: none; }
+}
+@keyframes wf-sq-write {
+  0% { transform: none; }
+  35% { transform: scale(1.12, 0.86); }
+  70% { transform: scale(0.95, 1.06); }
+  100% { transform: none; }
+}
+@keyframes wf-sq-asleep {
+  0% { transform: none; }
+  35% { transform: scale(1.12, 0.86); }
+  70% { transform: scale(0.95, 1.06); }
+  100% { transform: none; }
+}
+@keyframes wf-sq-surprised {
+  0% { transform: none; }
+  35% { transform: scale(1.12, 0.86); }
+  70% { transform: scale(0.95, 1.08); }
+  100% { transform: scale(0.97, 1.04); }
+}
+@keyframes wf-breathe {
+  0%, 100% { transform: none; }
+  50% { transform: scale(1.035, 0.965); }
+}
+@keyframes wf-hmm {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3deg); }
+}
+@keyframes wf-nod {
+  0%, 100% { transform: none; }
+  50% { transform: translateY(1px) rotate(2deg); }
+}
+@keyframes wf-boing-a {
+  0% { transform: none; }
+  22% { transform: scale(1.15, 0.84); }
+  55% { transform: scale(0.92, 1.1); }
+  80% { transform: scale(1.03, 0.97); }
+  100% { transform: none; }
+}
+@keyframes wf-boing-b {
+  0% { transform: none; }
+  22% { transform: scale(1.15, 0.84); }
+  55% { transform: scale(0.92, 1.1); }
+  80% { transform: scale(1.03, 0.97); }
+  100% { transform: none; }
+}
+@keyframes wf-hop-a {
+  0% { transform: none; }
+  20% { transform: scale(1.12, 0.86); }
+  50% { transform: translateY(-6px) scale(0.94, 1.08); }
+  78% { transform: translateY(0) scale(1.08, 0.92); }
+  100% { transform: none; }
+}
+@keyframes wf-hop-b {
+  0% { transform: none; }
+  20% { transform: scale(1.12, 0.86); }
+  50% { transform: translateY(-6px) scale(0.94, 1.08); }
+  78% { transform: translateY(0) scale(1.08, 0.92); }
+  100% { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wf *,
+  .wf {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+/* face:end */

@@ -1,0 +1,208 @@
+/* The chat's extras: back to the newest, rich text, voice, memory, a project's thread on Chat
+   home and a guest's answer. */
+/* ↓ back to the newest message, when the owner has scrolled up and something new came. */
+.chat__bottom {
+  position: relative;
+}
+.chat-jump {
+  position: absolute;
+  top: -60px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: 0 2px 14px rgba(22, 25, 29, 0.16), 0 0 0 1px var(--color-line);
+  font: inherit;
+  font-size: 20px;
+  cursor: pointer;
+}
+.chat-jump[hidden] {
+  display: none;
+}
+.chat-jump:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
+/* A Weemuu's reply drawn from its markdown (rich-text.ts), as Claude, ChatGPT and Gemini show
+   one: paragraphs with air between them, real lists, bold lead-ins, code in mono. */
+.chat-msg__bubble.rich {
+  white-space: normal;
+}
+.rich > p,
+.rich > ul,
+.rich > ol,
+.rich > pre {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.rich > * + * {
+  margin-top: 0.75em;
+}
+.rich ul,
+.rich ol {
+  padding-left: 1.4em;
+}
+.rich li + li {
+  margin-top: 0.35em;
+}
+.rich .rich-h {
+  font-weight: 600;
+}
+.rich > .rich-h:not(:first-child) {
+  margin-top: 1.1em;
+}
+.rich strong {
+  font-weight: 600;
+}
+.rich code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--color-sunken);
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+}
+.rich pre {
+  overflow-x: auto;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--color-sunken);
+}
+.rich pre code {
+  padding: 0;
+  background: none;
+  font-size: 14px;
+}
+/* Talk instead of type (voice.ts): a quiet round button beside send. */
+.chat__voice {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--color-ink2);
+  cursor: pointer;
+}
+.chat__voice[aria-pressed="true"] {
+  background: var(--color-needs-bg);
+  color: var(--color-needs-ink);
+}
+.chat__voice:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
+/* Memory in the Context pane (memory-panel.ts): one line per note, Change and Remove on each. */
+.mem-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mem-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px 0;
+}
+.mem-note__words {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.mem-note__by {
+  color: var(--color-ink2);
+  font-size: 13px;
+}
+.mem-btn {
+  flex: none;
+  min-height: 48px;
+  min-width: 48px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-ink);
+  color: var(--color-surface);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.mem-btn--quiet {
+  background: none;
+  color: var(--color-ink2);
+}
+.mem-btn:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
+.mem-add {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  width: 100%;
+}
+.mem-add__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  font: inherit;
+  font-size: 15px;
+}
+/* A project's thread on Chat home (step 14, change 13): a small ring where a face would be. */
+.chats-row__pmark {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.chats-row__pmark::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid var(--lichen);
+}
+
+/* A guest's answer (plan "@ mentions" step 7): its face and name over the bubble. */
+.chat-msg__guest {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.25rem;
+  font-size: 0.875rem;
+  color: var(--color-ink3);
+}
+.chat-msg__offer {
+  min-height: 44px;
+  margin-top: 0.5rem;
+  align-self: flex-start;
+}
+@media (pointer: coarse) {
+  .chat-msg__offer { min-height: 48px; }
+}
+
+/* A person's line (project members): their initials, as on Members (members.css .mb-mark), over the bubble. */
+.chat-person {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 10px;
+  color: var(--color-ink);
+  background: var(--color-sunken);
+}
+.chat-person--owner { background: var(--color-your-turn); color: var(--color-on-your-turn); }

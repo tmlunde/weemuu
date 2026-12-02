@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+import { actionsOf, asksOf, doingNow, failedView, leanOf, RESUME_GRACE_MS, stateLine, yesLine } from "./record-lean-view.ts";
+
+const item = (kind: string, state: string) => ({ id: `i-${kind}-${state}`, kind, state, title: "t", why: "", agent: null, chatId: null, chatTitle: null, taskRef: "PHS-1", project: null, payload: {}, answer: null, answeredAt: null, answeredBy: null, createdAt: "2026-12-01T10:00:00Z" });
+const body = (lean: Record<string, unknown>) => ({ lean: { ref: "PHS-1", state: "todo", running: false, items: [], startProblems: [], agent: { id: "a", name: "Duuni", role: "Builder" }, ...lean } });
+
+describe("a task's record (lean)", () => {
+  it("reads the lean part, and nothing from an older server", () => {
+    expect(leanOf({})).toBeNull();
+    expect(leanOf(body({ state: "later" }))).toBeNull();
+    const l = leanOf(body({ plan: { revision: 2, summary: "s", steps: ["a", 3, "b"], itemId: "p", state: "open" }, failed: { code: "reconnect", reason: "r", at: "x", tries: 1 }, items: [item("plan", "open"), { nope: 1 }] }))!;
+    expect(l.plan).toEqual({ revision: 2, summary: "s", steps: ["a", "b"], itemId: "p", state: "open" });
+    expect(l.items).toHaveLength(1);
+    expect(l.failed?.code).toBe("reconnect");
+  });
+
+  it("offers Start when nothing stops it, Go on after a restart, Push or Merge again after a failure, Drop while open", () => {
+    expect(actionsOf(leanOf(body({}))!).map((a) => a.id)).toEqual(["start", "drop"]);
+    expect(actionsOf(leanOf(body({ startProblems: ["Duuni is paused."] }))!).map((a) => a.id)).toEqual(["drop"]);
+    expect(actionsOf(leanOf(body({ state: "doing", lastRun: { status: "lost", endedAt: "2026-12-01T10:00:00Z" } }))!).map((a) => a.label)).toEqual(["Let Duuni go on", "Drop it"]);
+    expect(actionsOf(leanOf(body({ state: "doing", running: true, lastRun: { status: "running", endedAt: null } }))!).map((a) => a.id)).toEqual(["drop"]);
+    // A failed push with its Ship card open: Push again is on the card, not twice.
+    expect(actionsOf(leanOf(body({ state: "review", failed: { code: "reconnect", reason: "r", at: "x", tries: 1 }, items: [item("ship", "open")] }))!).map((a) => a.label)).toEqual(["Drop it"]);
+    expect(actionsOf(leanOf(body({ state: "review", failed: { code: "reconnect", reason: "r", at: "x", tries: 1 }, items: [item("ship", "no")] }))!).map((a) => a.label)).toEqual(["Push again", "Drop it"]);
+    expect(actionsOf(leanOf(body({ state: "review", failed: { code: "ci_failed", reason: "r", at: "x", tries: 1 }, items: [item("ship", "yes")] }))!).map((a) => a.label)).toEqual(["Merge again", "Drop it"]);
+    expect(actionsOf(leanOf(body({ state: "done" }))!)).toEqual([]);
+  });
+
+  it("an expired install is Reconnect GitHub, never GitHub down", () => {
+    expect(failedView({ code: "reconnect", reason: "GitHub says the install isn't valid any more.", at: "", tries: 1 })).toEqual({ text: "GitHub says the install isn't valid any more.", fix: { label: "Reconnect GitHub", href: "/connections.html" } });
+    expect(failedView({ code: "github_down", reason: "GitHub didn't answer.", at: "", tries: 1 }).fix).toBeNull();
+  });
+
+  it("says where it stands in a line, and splits the asks", () => {
+    expect(stateLine(leanOf(body({ state: "doing", plan: { revision: 1, summary: "s", steps: [], itemId: null, state: "open" } }))!)).toBe("Duuni waits for your OK on the plan.");
+    expect(stateLine(leanOf(body({ state: "done", merged: true }))!)).toBe("Done and merged.");
+    const a = asksOf(leanOf(body({ items: [item("plan", "yes"), item("question", "open")] }))!);
+    expect([a.open.length, a.answered.length]).toEqual([1, 1]);
+  });
+
+  it("a live run is never 'stopped': working and Go on come from the run table only", () => {
+    const now = Date.parse("2026-12-01T10:05:00Z");
+    const doing = (o: Record<string, unknown>) => leanOf(body({ state: "doing", ...o }))!;
+    // The screenshot's case: a run open while an old answer is on record.
+    const live = doing({ running: true, lastRun: { status: "running", endedAt: null }, items: [{ ...item("access", "yes"), answeredAt: "2026-12-01T10:04:00Z" }] });
+    expect(doingNow(live, now)).toBe("working");
+    expect(stateLine(live, now)).toBe("Duuni is working on it.");
+    expect(actionsOf(live, now).map((a) => a.id)).toEqual(["drop"]);
+    // Between the answer and the next turn: it goes on by itself, no button.
+    const between = doing({ lastRun: { status: "done", endedAt: "2026-12-01T10:03:00Z" }, items: [{ ...item("access", "yes"), answeredAt: "2026-12-01T10:04:30Z" }] });
+    expect(stateLine(between, now)).toBe("Duuni goes on with your answer.");
+    expect(actionsOf(between, now).map((a) => a.id)).toEqual(["drop"]);
+    // …unless the turn never came.
+    expect(doingNow(between, Date.parse("2026-12-01T10:04:30Z") + RESUME_GRACE_MS + 1)).toBe("ended");
+    expect(stateLine(doing({}), now)).toBe("Duuni is getting started.");
+    expect(actionsOf(doing({}), now).map((a) => a.id)).toEqual(["drop"]);
+    const lost = doing({ lastRun: { status: "lost", endedAt: "2026-12-01T10:00:00Z" } });
+    expect(stateLine(lost, now)).toBe("Duuni's last run stopped. Let Duuni go on when you're ready.");
+  });
+
+  it("Your yes says the task's real yeses: the plan OK'd, a server allowed, Ship", () => {
+    const l = leanOf(body({ items: [{ ...item("plan", "yes"), answeredAt: "2026-12-01T12:42:43Z" }, { ...item("access", "yes"), payload: { server: "photon02" }, answeredAt: "2026-12-01T12:42:47Z" }, { ...item("ship", "yes"), answeredAt: "2026-12-01T12:43:01Z" }, item("question", "no")] }))!;
+    expect(yesLine(l, "Europe/Oslo")).toBe("Plan OK'd 13:42 · photon02 allowed for this task · Ship yes 13:43");
+    expect(yesLine(leanOf(body({ items: [item("plan", "open")] }))!)).toBe("Waiting for it");
+    expect(yesLine(leanOf(body({ items: [item("plan", "undone")] }))!)).toBe("Waiting for it");
+    expect(yesLine(leanOf(body({}))!)).toBe("Not asked yet");
+  });
+});

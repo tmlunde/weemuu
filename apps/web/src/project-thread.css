@@ -1,0 +1,184 @@
+/* The thread: the owner's words in a soft grey bubble on the right, the team's as plain text,
+   what happened as quiet grey lines that fold to one. Centred at 680 px. */
+.project-page .chat__panel,
+.project-page .chat__log {
+  background: var(--color-surface);
+}
+.project-page .chat__list,
+.project-page .chat__bottom > * {
+  max-width: 680px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.project-page .chat__list {
+  gap: var(--space-5);
+}
+.project-page .chat-msg {
+  gap: 2px;
+}
+.project-page .chat-msg__bubble {
+  max-width: none;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--color-ink);
+  font-size: 16px;
+  line-height: 1.55;
+}
+.project-page .chat-msg--owner {
+  align-items: flex-end;
+}
+.project-page .chat-msg--owner .chat-msg__bubble {
+  max-width: 85%;
+  padding: 10px 16px;
+  border-radius: 20px 20px 6px 20px;
+  background: var(--color-sunken);
+  color: var(--color-ink);
+}
+.project-page .chat-msg__meta {
+  padding: 0;
+  color: var(--color-ink3);
+  font-size: 13px;
+}
+.project-page .chat-msg--empty {
+  align-items: flex-start;
+  color: var(--color-ink3);
+}
+.project-page .chat-event {
+  align-self: stretch;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--color-ink3);
+  font-size: 14px;
+  text-align: left;
+}
+.project-page .chat-event + .chat-event,
+.project-page .chat-fold + .chat-event {
+  margin-top: calc(-1 * var(--space-5));
+}
+.project-page .chat-event:not(:has(a)) {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+}
+.project-page .chat-event[hidden] {
+  display: none;
+}
+.project-page .chat-event a {
+  min-height: 48px;
+  text-decoration: none;
+}
+.project-page .chat-event a:hover,
+.project-page .chat-event a:focus-visible {
+  text-decoration: underline;
+}
+.project-page .chat-event--stopped {
+  background: none;
+  color: var(--color-needs-ink);
+  font-weight: 600;
+}
+.chat-fold {
+  list-style: none;
+}
+.chat-fold__button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 48px;
+  padding: 0 0 0 18px;
+  border: 0;
+  background: none;
+  color: var(--color-ink3);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.chat-fold__count {
+  flex: none;
+  color: var(--color-ink2);
+  font-weight: 600;
+}
+.chat-fold__count::before {
+  content: "▸" / "";
+  display: inline-block;
+  width: 1em;
+  margin-left: -18px;
+  margin-right: 2px;
+  color: var(--color-control);
+}
+.chat-fold__button[aria-expanded="true"] .chat-fold__count::before {
+  content: "▾" / "";
+}
+.chat-fold__last {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-fold__last::before {
+  content: "· " / "";
+}
+.chat-fold__button[aria-expanded="true"] .chat-fold__last {
+  display: none;
+}
+.chat-fold__button:hover .chat-fold__count {
+  color: var(--color-ink);
+}
+
+/* What waits for the owner, as lines like the permission lines (permit.ts): a dot, the words,
+   one pill. Its answer opens under the line. No amber box. */
+.project-page .chat-needs {
+  margin: 0 auto var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.project-page .chat-needs__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.project-page .chat-needs__row {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+.project-page .chat-needs__text {
+  flex: 1 1 16rem;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.project-page .chat-needs__text::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--your-turn);
+  box-shadow: 0 0 0 1.5px var(--spruce);
+}
+/* The one action that waits for the owner: yellow, with Spruce words and a Spruce ring. */
+.project-page .chat-needs__row .crew-button {
+  min-height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--your-turn);
+  color: var(--spruce);
+  box-shadow: 0 0 0 1px var(--spruce);
+  font-weight: 600;
+}
+.project-page .chat-needs__answer {
+  padding: var(--space-2) 0 var(--space-2) var(--space-5);
+  border-radius: 0;
+  background: none;
+}

@@ -1,0 +1,48 @@
+{
+  "name": "workforce",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "type": "module",
+  "packageManager": "pnpm@12.17.0",
+  "engines": {
+    "node": ">=24.0.0 <25.0.0"
+  },
+  "scripts": {
+    "typecheck": "pnpm -r --parallel typecheck && tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "audit": "pnpm audit --audit-level=moderate",
+    "secrets": "gitleaks git --redact --no-banner .",
+    "a11y": "pnpm --filter @workforce/web a11y",
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm run audit && pnpm secrets && pnpm a11y",
+    "check:fast": "node scripts/check-fast.ts",
+    "vt": "node scripts/vt.ts",
+    "wt": "node scripts/wt.ts",
+    "bootstrap": "node scripts/setup.ts",
+    "prereqs": "node scripts/prereqs.ts",
+    "sandbox": "node --env-file-if-exists=.env scripts/sandbox.ts",
+    "owner-password": "node scripts/owner-password.ts",
+    "setup-link": "node scripts/setup-link.ts",
+    "import:old": "node --env-file-if-exists=.env scripts/import-old.ts",
+    "release": "node scripts/release.ts",
+    "dev": "pnpm --filter \"./apps/*\" --parallel dev",
+    "build": "node scripts/build.ts",
+    "start": "node scripts/serve.ts",
+    "smoke": "bash scripts/smoke.sh",
+    "safety": "node scripts/safety.ts",
+    "kit-lock": "node scripts/kit-lock.ts",
+    "map": "node scripts/map.ts",
+    "logo": "node scripts/render-logo.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.2",
+    "@types/pg": "8.23.1",
+    "eslint": "10.14.0",
+    "globals": "17.13.0",
+    "pg": "8.23.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.1",
+    "vitest": "5.0.5"
+  }
+}

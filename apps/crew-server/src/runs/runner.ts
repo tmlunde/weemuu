@@ -1,0 +1,406 @@
+// The one Claude runner (lean spec §4.1, replace-paperclip.md "Target design"): every claude -p
+// a Weemuu runs (tasks, chats, trials, describe, mapping, lead answers, asking a teammate)
+// starts here, and nothing here talks to Paperclip.
+//   1. A paused Weemuu doesn't run: checked before the spawn, its run is a closed "stopped" row
+//      with exit reason "paused". There is no budget (caps got in the way more than they helped);
+//      each run's cost is still recorded, and Claude's own usage limit is its stop line.
+//   2. The run gets its own token for Weemuu's agent tools: only its sha256 is stored (run
+//      .token_hash), the token itself is only in this run's MCP config, in a private temp
+//      folder, and the hash is cleared when the run ends, however it ends.
+//   3. claude -p runs with the agent's run profile (hire/runconfig.ts: sandbox, deny lists,
+//      --restricted), its skills as a plugin, its personality and values in the system prompt,
+//      the mode as --permission-mode, stream-json out; the prompt goes on stdin.
+//      Its stdout goes to run_log as it comes; its stderr is only read for a sign-in refusal
+//      (it may echo the prompt).
+//   4. The result message gives the cost, the tokens and the session; a run without one has
+//      cost_known = false. A sign-in refusal calls onSignedOut.
+//   4b. Tools the owner granted the agent on Tools (lean.tool_grant, part 8) join the run's
+//      built-ins: its granted agent tools join CREW_TOOLS (only names in LEAN_GRANTABLE_TOOLS),
+//      its granted MCP servers join the MCP config, and both are allowed without an ask. A grant
+//      lookup that fails gives the run its built-ins only. Active lessons (lean.lesson) for the
+//      run's project and every project go into the system prompt, with the agent's way of
+//      thinking, the owner's culture, the project's design system and the house rule (skills.ts).
+//   4c. The owner's sandbox switch per Weemuu (agent.sandbox, default off). On: as
+//      before, its profile's OS sandbox, as Weemuu's user with runEnv; its added MCP servers boxed
+//      (agent-user.ts boxServer). Off: as the agent OS user (CREW_AGENT_USER, through sudo) or, unset,
+//      the current user, with agentEnv's clean env either way; its private folder (MCP config,
+//      settings, skills) is readable by that user, and a cwd outside the work folders becomes that
+//      folder. A failed start-up self-check, or a sandbox lookup that fails, refuses the run.
+//   4d. Claude keeps its sessions per OS user, so a session made under the other sandbox setting
+//      (run.sandboxed of its newest run) can't be resumed: the run starts a fresh session instead,
+//      with the spec's freshPrompt (the whole context) when it has one, and says so (freshSession),
+//      so its thread can say "started fresh". A sign-in refusal names whose sign-in it was: the
+//      agent user's own (CREW_AGENT_USER, "team") or Weemuu's ("server").
+//   5. stop(): SIGINT to the process group (claude writes its result), SIGTERM after the grace
+//      (10 s), SIGKILL after twice that. A restart marks runs left open "lost" (markLost); their
+//      left-over claude processes are stopped by runs/leftovers.ts (pid and command line checked).
+import { spawn as nodeSpawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { chmod, copyFile, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir, userInfo } from "node:os";
+import { dirname, join } from "node:path";
+import { isInside } from "@workforce/shared/sandbox";
+import { agentEnv, asAgentUser, type AgentUser, type Server, type SignInOf } from "./agent-user.ts";
+import { LEAN_GRANTABLE_TOOLS } from "@workforce/agent-tools/names";
+import { claudeArgs, runEnv, runMcpConfig, type GrantedServer, type McpServer, type RunProfile } from "./args.ts";
+import { mintToken } from "./identify.ts";
+import type { AgentMode } from "./mode.ts";
+import { mountSkills, systemPrompt, type PromptCompany } from "./skills.ts";
+import type { RunEnd, RunKind, RunStatus, RunStore } from "./store.ts";
+import { signedOut, StreamReader } from "./stream.ts";
+
+export interface RunAgent {
+  id: string;
+  mode: AgentMode;
+  model: string | null;
+  /** Said in the system prompt after the run's own (skills.ts systemPrompt). */
+  personality?: string | null;
+  values?: string | null;
+  /** Skill names from the library (skills.ts), mounted into the run as Claude Code skills. */
+  skills?: readonly string[];
+}
+
+export interface RunSpec {
+  agent: RunAgent;
+  kind: RunKind;
+  prompt: string;
+  system?: string;
+  cwd: string;
+  /** The claude session to resume, or to start under this id; a fresh id when left out. */
+  session?: { id: string; resume: boolean };
+  /** The prompt for when the session can't be resumed and starts fresh (4d); the prompt otherwise. */
+  freshPrompt?: string;
+  /** Weemuu's agent tools this run may call (CREW_TOOLS); the lists are in agent-tools/names.ts. */
+  tools: readonly string[];
+  /** The agent's run profile: hire/runconfig.ts's args, env and MCP server. */
+  profile: RunProfile;
+  limits: { timeoutMs: number; maxLogBytes?: number };
+  /** A chat's own mode; the agent's otherwise. */
+  mode?: AgentMode;
+  taskId?: string;
+  stepId?: string;
+  chatId?: string;
+  /** The project the run works for: its lessons join every project's. */
+  projectId?: string | null;
+  /**
+   * Sees each stdout chunk as it comes (a chat's live reply, lean/chats.ts). It only reads: the
+   * run's log, end and token are the runner's either way, and a throw here is ignored.
+   */
+  onOutput?: (chunk: string) => void;
+}
+
+export interface RunResult {
+  runId: string;
+  status: Exclude<RunStatus, "running" | "lost">;
+  exitReason: string;
+  costUsd: number | null;
+  costKnown: boolean;
+  tokensIn: number | null;
+  tokensOut: number | null;
+  sessionId: string | null;
+  signedOut: boolean;
+  /** Whose sign-in Claude refused: the agent user's own ("team") or Weemuu's ("server"). */
+  signedOutAs?: SignInOf | null;
+  /** Its claude wasn't found: whose (the agent user's, "team", or Weemuu's own, "server") and that OS user; else null. */
+  notInstalled?: { as: SignInOf; user: string } | null;
+  /** The new session's id when the run started fresh, its old one made under the other sandbox setting (4d). */
+  freshSession?: string | null;
+}
+
+
+/** sudo's words when the command its sudoers line names isn't there ("sudo: /home/a/.local/bin/claude: command not found"). */
+export const NOT_FOUND_BY_SUDO = /^sudo: [^\n]*: command not found$/m;
+const currentUser = (): string => {
+  try {
+    return userInfo().username;
+  } catch {
+    return "this server's user";
+  }
+};
+
+export interface RunnerDeps {
+  store: RunStore;
+  /** Whether the agent is paused now (a hire before Go live runs only its trial task). */
+  paused: (agent: RunAgent, kind: RunKind) => Promise<boolean>;
+  /** Claude refused the run for its sign-in: setup and Home say "Sign in again". */
+  onSignedOut: (who: SignInOf) => void;
+  /** What a sign-in refusal looks like (setup/claude.ts AUTH_REFUSED). */
+  authRefused: RegExp;
+  bin: string;
+  defaultModel: string;
+  crewUrl: string;
+  /** Weemuu's agent-tools MCP server; a profile's own (runconfig's mcp) wins. */
+  mcpServer: McpServer;
+  env?: NodeJS.ProcessEnv;
+  /** The tools the owner granted this agent on Tools (lean/tools.ts granted). Left out: none. */
+  granted?: (agentId: string) => Promise<{ tools: readonly string[]; servers: readonly GrantedServer[] }>;
+  /** The active lessons for a project and every project (lean/lessons.ts forRun). Left out: none. */
+  lessons?: (projectId: string | null) => Promise<readonly string[]>;
+  /** The agent's way, the culture and the project's design system (lean/company.ts forRun). Left out: none. */
+  company?: (agentId: string, projectId: string | null) => Promise<PromptCompany>;
+  /** Where each run's private folder (its MCP config) goes. */
+  tmpRoot?: string;
+  /** The agent's sandbox switch (agent.sandbox). Left out: on, as before. A throw refuses the run. */
+  sandboxed?: (agentId: string) => Promise<boolean>;
+  /** CREW_AGENT_USER: unsandboxed runs start as this user through sudo. Left out: the current user. */
+  agentUser?: AgentUser | null;
+  /** Why unsandboxed runs are refused now (the start-up self-check failed), or null. */
+  unsandboxedRefused?: () => string | null;
+  /** With agentUser: where its runs' private folders go (the agent user may read it; agent-user.sh). */
+  agentRunRoot?: string;
+  /** With agentUser: the folders it may work in; a cwd elsewhere becomes the run's own folder. */
+  workRoots?: readonly string[];
+  /** An added MCP server boxed for a sandboxed run, or null where it can't be (then it's left out). */
+  boxServer?: (s: Server, o: { cwd: string; tmp: string }) => Server | null;
+  spawn?: typeof nodeSpawn;
+  /** SIGINT → SIGTERM after this, SIGKILL after twice this. 10 s. */
+  graceMs?: number;
+  now?: () => number;
+}
+
+export const GRACE_MS = 10_000;
+/** The exit reason of a run its Weemuu's pause held back (lean/chat-reply.ts stopOf: "paused"). */
+export const PAUSED = "paused";
+export const MAX_LOG_BYTES = 8 * 1024 * 1024;
+
+type Live = { child: ChildProcessWithoutNullStreams; stopping: string | null; timers: NodeJS.Timeout[] };
+
+export function runner(d: RunnerDeps) {
+  const live = new Map<string, Live>();
+  const grace = d.graceMs ?? GRACE_MS;
+  const now = d.now ?? Date.now;
+  const spawn = d.spawn ?? nodeSpawn;
+
+  /** Runs that started through sudo: signals go to sudo alone, which relays them to claude. */
+  const viaSudo = new WeakSet<ChildProcessWithoutNullStreams>();
+  const signal = (child: ChildProcessWithoutNullStreams, sig: NodeJS.Signals) => {
+    try {
+      if (child.pid && viaSudo.has(child)) process.kill(child.pid, sig);
+      else if (child.pid) process.kill(-child.pid, sig);
+    } catch {
+      // Gone already, or no group of its own: the child itself.
+      try {
+        child.kill(sig);
+      } catch {
+        /* gone */
+      }
+    }
+  };
+
+  function stop(runId: string, why: string): boolean {
+    const r = live.get(runId);
+    if (!r) return false;
+    if (r.stopping) return true;
+    r.stopping = why;
+    signal(r.child, "SIGINT");
+    r.timers.push(setTimeout(() => signal(r.child, "SIGTERM"), grace), setTimeout(() => signal(r.child, "SIGKILL"), grace * 2));
+    return true;
+  }
+
+  async function start(spec: RunSpec): Promise<{ runId: string; done: Promise<RunResult> }> {
+    const model = spec.agent.model ?? d.defaultModel;
+    const where = { agentId: spec.agent.id, kind: spec.kind, taskId: spec.taskId ?? null, stepId: spec.stepId ?? null, chatId: spec.chatId ?? null, cwd: spec.cwd, model };
+
+    // 1. A paused Weemuu, before anything starts.
+    if (await d.paused(spec.agent, spec.kind)) {
+      const runId = await d.store.refused(where, PAUSED);
+      const result: RunResult = { runId, status: "stopped", exitReason: PAUSED, costUsd: 0, costKnown: true, tokensIn: null, tokensOut: null, sessionId: null, signedOut: false };
+      return { runId, done: Promise.resolve(result) };
+    }
+
+    // 4c. The sandbox switch: a lookup that fails refuses the run below, never guesses.
+    let boxed: boolean | null = null;
+    let lookup: Error | null = null;
+    try {
+      boxed = d.sandboxed ? await d.sandboxed(spec.agent.id) : true;
+    } catch (e) {
+      lookup = e as Error;
+    }
+    // 4d. A session made under the other sandbox setting starts fresh; one no run speaks for resumes.
+    let session = spec.session ?? { id: randomUUID(), resume: false };
+    let prompt = spec.prompt;
+    let freshSession: string | null = null;
+    if (session.resume && boxed !== null && d.store.sessionSandboxed) {
+      const was = await d.store.sessionSandboxed(session.id).catch(() => null);
+      if (was !== null && was !== boxed) {
+        session = { id: randomUUID(), resume: false };
+        prompt = spec.freshPrompt ?? spec.prompt;
+        freshSession = session.id;
+      }
+    }
+
+    // 2. The run's token and its row (busy if a task run is open), then its private MCP config.
+    const { token, hash } = mintToken();
+    // The run's mode is on its row: the SSH broker reads it (plan runs only read on servers).
+    const mode = spec.mode ?? spec.agent.mode;
+    const runId = await d.store.open({ ...where, sessionId: session.id, tokenHash: hash, mode, sandboxed: boxed });
+    const started = now();
+    let dir: string | null = null;
+    let asTeam = false;
+    let missingFor: { as: SignInOf; user: string } | null = null;
+    const end = async (e: Omit<RunEnd, "durationMs" | "model"> & { model?: string | null }, out = false): Promise<RunResult> => {
+      await d.store.finish(runId, { ...e, model: e.model ?? null, durationMs: now() - started });
+      if (dir) await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+      if (out) {
+        try {
+          d.onSignedOut(asTeam ? "team" : "server");
+        } catch {
+          /* the run's end is recorded either way */
+        }
+      }
+      return { runId, status: e.status as RunResult["status"], exitReason: e.exitReason, costUsd: e.costUsd, costKnown: e.costKnown, tokensIn: e.tokensIn, tokensOut: e.tokensOut, sessionId: e.sessionId, signedOut: out, signedOutAs: out ? (asTeam ? "team" : "server") : null, notInstalled: missingFor, freshSession };
+    };
+    const failed = (why: string) => end({ status: "failed", exitReason: why, costUsd: null, costKnown: false, tokensIn: null, tokensOut: null, sessionId: null });
+
+    let child: ChildProcessWithoutNullStreams;
+    let sudo = false;
+    let runsAs: string | null = null;
+    try {
+      if (lookup || boxed === null) throw lookup ?? new Error("no sandbox setting");
+      const refused = boxed ? null : (d.unsandboxedRefused?.() ?? null);
+      if (refused) throw new Error(`unsandboxed runs are off: ${refused}`);
+      const user = boxed ? null : (d.agentUser ?? null);
+      asTeam = !!user;
+      runsAs = user?.name ?? null;
+      dir = await mkdtemp(join((user ? d.agentRunRoot : null) ?? d.tmpRoot ?? tmpdir(), "weemuu-run-"));
+      // The agent user reads its run's folder through the group/ACL scripts/agent-user.sh sets.
+      if (user) await chmod(dir, 0o750);
+      const mcpPath = join(dir, "mcp.json");
+      const server = spec.profile.mcp?.mcpServers.crew ?? d.mcpServer;
+      // The owner's grants: a failed lookup gives none (the built-ins only), never more.
+      const grants = d.granted ? await d.granted(spec.agent.id).catch(() => ({ tools: [], servers: [] })) : { tools: [], servers: [] };
+      const grantable: readonly string[] = LEAN_GRANTABLE_TOOLS;
+      const extra = [...new Set(grants.tools)].filter((t) => grantable.includes(t) && !spec.tools.includes(t));
+      const named = grants.servers.filter((x) => /^[a-z][a-z0-9_-]{1,39}$/.test(x.name) && x.name !== "crew");
+      // Sandboxed: each added server in a box of its own, or left out where none can run.
+      const cwd = user && !(d.workRoots ?? []).some((r) => isInside(spec.cwd, r)) ? dir : spec.cwd;
+      const servers = boxed && d.boxServer ? named.flatMap((x) => {
+        const b = d.boxServer!({ command: x.command, args: [...x.args] }, { cwd, tmp: dir! });
+        return b ? [{ name: x.name, ...b }] : [];
+      }) : named;
+      const tools = [...spec.tools, ...extra];
+      await writeFile(mcpPath, JSON.stringify(runMcpConfig({ server: { command: server.command, args: [...server.args] }, crewUrl: d.crewUrl, token, tools, servers })), { mode: user ? 0o640 : 0o600 });
+      const pluginDir = await mountSkills(dir, spec.agent.skills ?? []);
+      // The agent user can't read Weemuu's own files: the profile's settings file goes in the run's folder.
+      let profile = spec.profile;
+      const at = profile.args.indexOf("--settings");
+      if (user && at !== -1 && at + 1 < profile.args.length) {
+        const copy = join(dir, "settings.json");
+        await copyFile(profile.args[at + 1]!, copy);
+        await chmod(copy, 0o640);
+        profile = { ...profile, args: profile.args.map((a, i) => (i === at + 1 ? copy : a)) };
+      }
+      const lessons = d.lessons ? await d.lessons(spec.projectId ?? null).catch(() => []) : [];
+      // How it thinks, the culture and its project's design system (lean/company.ts); a failed read adds none.
+      const co = d.company ? await d.company(spec.agent.id, spec.projectId ?? null).catch(() => null) : null;
+      const system = systemPrompt(spec.system, spec.agent, lessons, { ...(co ?? {}), designTool: spec.tools.includes("read_design_system") });
+      const granted = [...extra.map((t) => `mcp__crew__${t}`), ...servers.map((x) => `mcp__${x.name}`)];
+      const args = claudeArgs({ profile, mcpConfigPath: mcpPath, model, mode, session, pluginDir, granted, ...(system ? { system } : {}) });
+      if (boxed) {
+        child = spawn(d.bin, args, { cwd: spec.cwd, env: runEnv(d.env ?? process.env, spec.profile), detached: true, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+      } else {
+        // Its own clean env, built from nothing; as the agent user through sudo, which keeps only these names.
+        const env = agentEnv({ env: d.env ?? process.env, crewUrl: d.crewUrl, user, nodeDir: dirname(process.execPath), ...(profile.env ? { profile: profile.env } : {}) });
+        const run = user ? asAgentUser(user, user.claude ?? d.bin, args, env) : { command: d.bin, args };
+        sudo = !!user;
+        child = spawn(run.command, run.args, { cwd, env, detached: true, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+      }
+    } catch (e) {
+      return { runId, done: failed(`didn't start: ${(e as Error).message}`) };
+    }
+
+    // 3. The process: stdout to run_log and the reader, stderr's tail kept for the sign-in check.
+    if (sudo) viaSudo.add(child);
+    const entry: Live = { child, stopping: null, timers: [] };
+    live.set(runId, entry);
+    if (child.pid) await d.store.setPid(runId, child.pid).catch(() => undefined);
+    const reader = new StreamReader();
+    const maxLog = spec.limits.maxLogBytes ?? MAX_LOG_BYTES;
+    let seq = 0;
+    let bytes = 0;
+    let writes: Promise<void> = Promise.resolve();
+    let stderr = "";
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (chunk: string) => {
+      reader.push(chunk);
+      try {
+        spec.onOutput?.(chunk);
+      } catch {
+        /* an observer never changes the run */
+      }
+      if (bytes >= maxLog) return;
+      bytes += Buffer.byteLength(chunk);
+      const n = seq++;
+      writes = writes.then(() => d.store.append(runId, n, "stdout", chunk)).catch(() => undefined);
+      if (bytes >= maxLog) stop(runId, "its output passed the cap");
+    });
+    child.stderr.on("data", (chunk: string) => {
+      stderr = (stderr + chunk).slice(-8192);
+    });
+    child.stdin.on("error", () => undefined);
+    child.stdin.end(prompt);
+    entry.timers.push(setTimeout(() => stop(runId, "it ran past its time limit"), spec.limits.timeoutMs));
+
+    // 4. The end, once: from "close", or from "error" when it never started.
+    const done = new Promise<RunResult>((resolve, reject) => {
+      let settled = false;
+      const finish = (code: number | null, sig: NodeJS.Signals | null, startError?: Error) => {
+        if (settled) return;
+        settled = true;
+        for (const t of entry.timers) clearTimeout(t);
+        live.delete(runId);
+        const o = reader.end();
+        // Its claude isn't there: not found here (ENOENT), or sudo saying so for the agent user's.
+        const missing = !o.sawResult && (sudo ? NOT_FOUND_BY_SUDO.test(stderr) : (startError as NodeJS.ErrnoException | undefined)?.code === "ENOENT");
+        if (missing) missingFor = sudo && runsAs ? { as: "team", user: runsAs } : { as: "server", user: currentUser() };
+        const out = !missing && !startError && signedOut(o, stderr, code, d.authRefused);
+        const ok = o.sawResult && !o.isError && code === 0;
+        const exit = code !== null ? `exit ${code}` : `signal ${sig ?? "unknown"}`;
+        const status: RunEnd["status"] = startError ? "failed" : entry.stopping ? "stopped" : ok ? "done" : "failed";
+        const exitReason = missing
+          ? `didn't start: Claude Code isn't installed for ${missingFor?.user}`
+          : startError
+          ? `didn't start: ${startError.message}`
+          : entry.stopping
+            ? `stopped: ${entry.stopping}`
+            : out
+              ? "Claude is signed out"
+              : !o.sawResult
+                ? `no result (${exit})`
+                : o.isError
+                  ? `error: ${o.subtype ?? "unknown"}`
+                  : code !== 0
+                    ? exit
+                    : "done";
+        writes
+          .then(() =>
+            end(
+              { status, exitReason, costUsd: o.costUsd, costKnown: o.sawResult && o.costUsd !== null, tokensIn: o.tokensIn, tokensOut: o.tokensOut, sessionId: o.sessionId, model: o.model },
+              out,
+            ),
+          )
+          .then(resolve, reject);
+      };
+      child.on("error", (e) => finish(null, null, e));
+      child.on("close", (code, sig) => finish(code, sig));
+    });
+    return { runId, done };
+  }
+
+  return {
+    /** Starts a run; `done` settles when it has ended and its row is closed. */
+    start,
+    /** Starts a run and waits for its end. */
+    async runClaude(spec: RunSpec): Promise<RunResult> {
+      return (await start(spec)).done;
+    },
+    stop,
+    /** Runs this process holds open now. */
+    live: () => [...live.keys()],
+    /** Start-up, before any run: runs left open by a restart are lost, their tokens revoked. */
+    markLost: () => d.store.markLost(),
+  };
+}
+
+export type Runner = ReturnType<typeof runner>;

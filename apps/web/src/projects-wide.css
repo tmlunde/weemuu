@@ -1,0 +1,69 @@
+/* Project spaces on a phone and on wider screens: the parts stack, then tiles, projects, the
+   shelf and panel, and the pipeline rows get their room. */
+
+/* On a phone the parts stack, one under the other, each detail under its part. There are no
+   arrows, so the stubs outside the repo go too: the chips name them. */
+@media (max-width: 599px) {
+  .spaces-place--outside {
+    display: none;
+  }
+  .spaces-place__list {
+    flex-direction: column;
+  }
+  .spaces-place__list > li {
+    flex: none;
+  }
+}
+@media (min-width: 600px) {
+  .spaces-tiles {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: var(--space-4);
+  }
+  .spaces-tile__thumb {
+    height: 96px;
+  }
+}
+@media (min-width: 720px) {
+  .spaces-projects {
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  }
+}
+@media (min-width: 900px) {
+  .spaces-split {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+  .spaces-shelf {
+    flex: 1 1 auto;
+  }
+  .spaces-panel {
+    flex: 0 0 360px;
+    position: sticky;
+    top: var(--space-6);
+  }
+}
+@media (min-width: 760px) {
+  .spaces-pipe__head,
+  .spaces-pipe__row {
+    display: grid;
+    grid-template-columns: 1.4fr 1.4fr 1.2fr 140px;
+    align-items: center;
+    gap: var(--space-4);
+  }
+  .spaces-pipe__head {
+    padding: var(--space-3) var(--space-4);
+    font-size: var(--size-label);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-ink3);
+  }
+  .spaces-pipe__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

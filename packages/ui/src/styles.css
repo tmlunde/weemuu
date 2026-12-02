@@ -1,0 +1,511 @@
+/* Weemuu base styles (design system v1, canvas note L2): fonts, tokens, page basics and the
+   base pieces. Import once at the app entry: import "@workforce/ui/styles.css";
+   Pieces: .pill (--primary, --your-turn, --secondary, --ghost), .ib (icon button), .row
+   (a sidebar or list row), .kbd, .mono (with the slashed zero), .crew-reading, .crew-hand.
+   With a mouse, pills, icon buttons and rows stay 32 px for density; on a touch screen
+   (pointer: coarse) their hit area grows to 48 px through ::after, and rows grow to 44 px. */
+@import "@fontsource-variable/atkinson-hyperlegible-next/index.css";
+@import "@fontsource-variable/atkinson-hyperlegible-mono/index.css";
+/* full.css: every axis, so a Weemuu's hand keeps Informal (INFM) and Bounce (BNCE). */
+@import "@fontsource-variable/shantell-sans/full.css";
+@import "./tokens.css";
+@import "./face.css";
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-ground);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: var(--size-body);
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+h1,
+h2,
+h3,
+.crew-serif {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  line-height: 1.2;
+  margin: 0;
+}
+
+/* Facts: names, files, branches, hosts, commits. Digits line up, and zero has its slash. */
+code,
+kbd,
+samp,
+.crew-mono,
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--size-meta);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "zero" 1;
+}
+
+a {
+  color: var(--color-action);
+}
+a:hover {
+  color: var(--color-action-hover);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+input,
+textarea,
+select {
+  font: inherit;
+  color: var(--color-ink);
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-control);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    min-height: var(--space-touch);
+  }
+}
+
+/* Reading text: a chat, a record. 15 px. */
+.crew-reading {
+  font-size: var(--size-reading);
+  line-height: 1.55;
+}
+/* A Weemuu's hand: pencil (thinking aloud) and ink (the answer being written). */
+.crew-hand {
+  font-family: var(--font-hand);
+  font-feature-settings: "calt" 1;
+  /* Informal and Bounce, per Weemuu (hand.ts: applyHand on a parent). */
+  font-variation-settings: "INFM" var(--hand-informal, 50), "BNCE" var(--hand-bounce, 10);
+}
+.crew-hand--pencil {
+  color: var(--slate);
+  font-weight: 300;
+}
+.crew-hand--ink {
+  color: var(--spruce);
+  font-weight: 400;
+}
+.crew-meta {
+  font-size: var(--size-meta);
+  color: var(--lichen);
+}
+.crew-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Section and group labels: 13 px, Lichen, 600. */
+.crew-label {
+  font-size: var(--size-label);
+  font-weight: 600;
+  color: var(--color-ink3);
+}
+
+/* Pills: 32 px, round, 14/600. One Spruce primary per screen; yellow only for the one action
+   that waits for you, with Spruce words and a Spruce ring. */
+.pill,
+.crew-button {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--space-control);
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-size: var(--size-body);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--motion-duration) var(--motion-ease), box-shadow var(--motion-duration) var(--motion-ease);
+}
+/* A pill that steps aside (one way to answer at a time) is gone, not just behind inline-flex. */
+.pill[hidden],
+.crew-button[hidden] {
+  display: none;
+}
+.pill::after,
+.crew-button::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+.pill--primary,
+.crew-button--primary {
+  background: var(--spruce);
+  color: var(--white);
+}
+.pill--primary:hover,
+.crew-button--primary:hover {
+  background: var(--color-action-hover);
+  color: var(--white);
+}
+.pill--your-turn {
+  background: var(--your-turn);
+  color: var(--spruce);
+  box-shadow: 0 0 0 1px var(--spruce);
+}
+.pill--your-turn:hover {
+  background: #f2cb00;
+  color: var(--spruce);
+  box-shadow: 0 0 0 1.5px var(--spruce);
+}
+.pill--secondary,
+.crew-button--quiet {
+  background: var(--white);
+  color: var(--spruce);
+  box-shadow: 0 0 0 1px var(--color-border);
+}
+.pill--secondary:hover,
+.crew-button--quiet:hover {
+  background: var(--color-sunken);
+  color: var(--spruce);
+}
+.pill--ghost,
+.crew-button--link {
+  background: transparent;
+  color: var(--spruce);
+  padding: 0 10px;
+}
+.pill--ghost:hover,
+.crew-button--link:hover {
+  background: rgb(21 26 22 / 5%);
+  color: var(--spruce);
+}
+.crew-button--block {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+}
+.pill:disabled,
+.crew-button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+/* Icon button: 32 px round, a 16 px line icon, always with an aria-label. */
+.ib {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-control);
+  height: var(--space-control);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--slate);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color var(--motion-duration) var(--motion-ease);
+}
+.ib::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+}
+.ib:hover {
+  background: rgb(21 26 22 / 6%);
+}
+.ib svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* A row: 32 px with a mouse, 44 px on touch; 8 px corners; the current one on the active grey. */
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--space-row);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--spruce);
+  font: inherit;
+  font-size: var(--size-body);
+  font-weight: 400;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--motion-duration) var(--motion-ease);
+}
+.row:hover {
+  background: rgb(21 26 22 / 4.5%);
+  color: var(--spruce);
+}
+.row[aria-current="page"],
+.row[aria-current="true"] {
+  background: var(--active);
+  font-weight: 600;
+}
+.row::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+/* A face sits above its row's or pill's hit area, so a click on it reaches it (its laugh); the
+   click still goes on to the row or pill. */
+.row .wf,
+.pill .wf,
+.ib .wf,
+.crew-button .wf {
+  position: relative;
+  z-index: 1;
+}
+
+/* A key: 20 px, mono, on a faint grey. */
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: rgb(21 26 22 / 7%);
+  color: var(--spruce);
+  font-family: var(--font-mono);
+  font-size: var(--size-meta);
+  font-feature-settings: "zero" 1;
+  line-height: 1;
+}
+
+@media (pointer: coarse) {
+  /* Up and down only, as in the design: a hit area wider than the pill would widen the page. */
+  .pill,
+  .crew-button {
+    min-width: var(--space-touch);
+  }
+  .pill::after,
+  .crew-button::after {
+    inset: -8px 0;
+  }
+  .ib::after {
+    inset: -8px;
+  }
+  .row {
+    min-height: var(--space-row-touch);
+  }
+  .row::after {
+    inset: -2px 0;
+  }
+}
+
+/* Dialogs and menus lift 4 px into place: no fade, so they always read. */
+@keyframes crew-lift {
+  from {
+    transform: translateY(4px);
+  }
+  to {
+    transform: none;
+  }
+}
+/* New lines rise 4 px as they arrive; no fade, so they always read (and contrast checks see them). */
+.crew-rise {
+  animation: crew-rise var(--motion-duration) var(--motion-ease) both;
+}
+@keyframes crew-rise {
+  from {
+    transform: translateY(4px);
+  }
+  to {
+    transform: none;
+  }
+}
+
+/* Status: 13 px muted words with a 6 px dot, no tint (approved 26 Nov). Only "Waiting for you"
+   gets weight, in ink. Yellow is never a status. */
+.crew-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  font-size: var(--size-meta);
+  font-weight: 400;
+  line-height: 1.3;
+  white-space: nowrap;
+  color: var(--lichen);
+}
+.crew-pill__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+}
+.crew-pill--waiting {
+  color: var(--status-waiting-fg);
+  font-weight: 700;
+}
+.crew-pill--waiting .crew-pill__dot {
+  background: var(--status-waiting-dot);
+}
+.crew-pill--working {
+  color: var(--status-working-fg);
+}
+.crew-pill--working .crew-pill__dot {
+  background: var(--status-working-dot);
+}
+.crew-pill--asleep {
+  color: var(--status-asleep-fg);
+}
+.crew-pill--asleep .crew-pill__dot {
+  background: var(--status-asleep-dot);
+}
+
+/* A big pill (44 px, 15/600): the one decision on a card. */
+.pill--big {
+  min-height: 44px;
+  padding: 0 18px;
+  font-size: var(--size-body);
+}
+.pill--plain {
+  background: transparent;
+  color: var(--spruce);
+  box-shadow: 0 0 0 1px #c9d0ca;
+}
+.pill--plain:hover {
+  background: rgb(21 26 22 / 5%);
+  color: var(--spruce);
+}
+.pill--your-turn.pill--big {
+  box-shadow: 0 0 0 1.5px var(--spruce);
+}
+@media (pointer: coarse) {
+  .pill--big::after {
+    inset: -2px 0;
+  }
+}
+
+/* Type: four sizes. */
+.t28 {
+  margin: 0;
+  font-size: var(--size-head);
+  font-weight: 700;
+  line-height: 1.2;
+}
+.t17 {
+  margin: 0;
+  font-size: var(--size-item-title);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.t15 {
+  margin: 0;
+  font-size: var(--size-body);
+  line-height: 1.5;
+}
+.t13 {
+  margin: 0;
+  font-size: var(--size-meta);
+  line-height: 1.4;
+  color: var(--lichen);
+}
+
+/* Avatar: the Weemuu face (face.css) where a dot used to be. 40 px unless the page sizes it. */
+.crew-avatar {
+  user-select: none;
+}
+
+/* The logo, the horizontal lockup (brand.ts LOCKUP; the design library's Logo section). The mark is
+   a 32 px PNG whose visible creature is 30 px tall (y 1 to 31, its right edge at 28.5), so
+   x = 30 / 1.75 = 17.2 px: the word (viewBox 104.7 tall for x 100) is 18 px tall and 143.2 wide;
+   0.45 x (7.7 px) from the creature's right edge leaves 4 px after the PNG; the feet sit 0.03 x
+   below the baseline, which puts the word's top 12.9 px below the mark's (margin-top 11.8 px
+   against the centred line). Change one number, change them all. */
+.crew-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--space-touch);
+  color: var(--spruce);
+  text-decoration: none;
+}
+.crew-brand:hover {
+  color: var(--spruce);
+}
+.crew-brand__mark {
+  display: inline-flex;
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+.crew-wordmark {
+  display: block;
+  flex: none;
+  width: 143.2px;
+  height: 18px;
+  margin-top: 11.8px;
+  color: var(--spruce);
+}
+
+/* Card: white on the panel with a hairline, 14 px corners; the "needs you" one a firmer ring. */
+.crew-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+.crew-card--needs {
+  background: var(--color-needs-card);
+  border-color: var(--color-needs-card-border);
+}
+.crew-card--needs .crew-label {
+  color: var(--color-needs-ink);
+}
+
+@media (max-width: 480px) {
+  .crew-card {
+    padding: var(--space-4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

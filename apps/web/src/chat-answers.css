@@ -1,0 +1,262 @@
+/* In the chat, what the owner answers and what came of it: an answered item, a question, a
+   task's updates, permissions and setup changes with Undo. */
+/* An item answered in the chat (answer-form.ts): its one-line why, the numbered answers,
+   and a quiet way to its full page. */
+.chat-item__why {
+  margin: 0;
+  color: var(--color-ink2);
+  font-size: var(--size-small);
+  overflow-wrap: anywhere;
+}
+.chat-item__answer .queue-item__answer {
+  margin: 0;
+}
+.chat-item__details {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  font-size: var(--size-small);
+  font-weight: 600;
+}
+
+/* A question in the chat (design "Map & decide"): a ◆ line and a terminal list, no box. */
+.chat-ask {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 6px;
+  max-width: 44em;
+}
+.chat-ask__mark {
+  color: var(--color-ink);
+  line-height: 1.6;
+}
+.chat-ask__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.chat-ask__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--space-2);
+  margin: 0;
+}
+.chat-ask__label {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-needs-ink);
+}
+.chat-ask__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.chat-ask__kind {
+  font-size: 13px;
+  color: var(--color-ink3);
+}
+
+/* What became of a task the chat proposed (task-updates.ts): a terminal-like line, with
+   pictures of what was handed in and a link that fixes a failure. */
+.chat-update {
+  list-style: none;
+  align-self: stretch;
+  margin: var(--space-1) 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  color: var(--color-ink2);
+  overflow-wrap: anywhere;
+}
+.chat-update--ok {
+  border-color: var(--status-working-dot);
+}
+.chat-update--bad {
+  border-color: var(--color-broken-dot);
+  background: var(--color-needs-bg);
+  color: var(--color-needs-ink);
+}
+.chat-update__line {
+  margin: 0;
+  font-weight: 600;
+}
+.chat-update__mark {
+  display: inline-block;
+  width: 1.4em;
+  font-family: var(--font-mono);
+}
+.chat-update__detail {
+  margin: var(--space-1) 0 0 1.4em;
+  font-size: 14px;
+  white-space: pre-line;
+}
+.chat-update__pictures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0 1.4em;
+}
+.chat-update__picture-link {
+  display: block;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+}
+.chat-update__picture {
+  display: block;
+  width: 160px;
+  max-width: 100%;
+  height: 120px;
+  object-fit: cover;
+  background: var(--color-sunken);
+}
+.chat-update__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  margin-left: 1.4em;
+  color: inherit;
+  font-weight: 600;
+}
+
+/* Permissions (permit.ts), as quiet as the rest of the chat: a line per question, plain lists. */
+.chat-asks[hidden],
+.chat-give[hidden] {
+  display: none;
+}
+.chat-asks {
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+.ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-1) 0;
+}
+.ask__dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--spruce);
+}
+.ask__text {
+  flex: 1 1 16rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ask__acts {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.ask__yes {
+  min-height: 48px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-ink);
+  color: var(--color-surface);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ask__later {
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--color-ink2);
+  font: inherit;
+  cursor: pointer;
+}
+.ask__yes:focus-visible,
+.ask__later:focus-visible,
+.pick__list:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
+.chat-give {
+  margin: 0 0 var(--space-2);
+}
+.pick__q {
+  margin: 0 0 var(--space-1);
+  color: var(--color-ink2);
+}
+.pick__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: 8px;
+}
+.pick__opt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  cursor: pointer;
+  color: var(--color-ink2);
+}
+.pick__cursor {
+  width: 1ch;
+  visibility: hidden;
+  font-family: var(--font-mono);
+  color: var(--color-action);
+}
+.pick__opt[aria-selected="true"] {
+  color: var(--color-ink);
+}
+.pick__opt[aria-selected="true"] .pick__cursor {
+  visibility: visible;
+}
+.pick__opt[aria-disabled="true"] .pick__label {
+  color: var(--color-ink3);
+}
+.pick__hint {
+  color: var(--color-ink3);
+}
+.pick__error {
+  margin: 0;
+  color: var(--color-needs-ink);
+}
+.pick__error:empty {
+  display: none;
+}
+.chat-event--given {
+  color: var(--color-ink);
+}
+/* What the Tech Lead changed in Weemuu's setup from the chat, with Undo while it is the newest. */
+.chat-change {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  color: var(--color-ink);
+}
+.chat-change--undone .chat-change__text {
+  color: var(--color-ink2);
+}
+.chat-change__undo {
+  min-height: 48px;
+  min-width: 48px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--color-action);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.chat-change__undo:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}

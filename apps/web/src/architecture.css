@@ -1,0 +1,264 @@
+/* ---- Architecture ---- */
+.spaces-scan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+}
+.spaces-scan__text {
+  flex: 1 1 320px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+.spaces-places {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+/* Room between the places, and between the parts of a place, for the arrows and their labels
+   (arch-links-view.ts route: at least twice its LABEL_GAP of 24 px). */
+@media (min-width: 600px) {
+  .spaces-places--linked {
+    gap: var(--space-10);
+  }
+  .spaces-places--linked .spaces-place__list {
+    gap: var(--space-12) 72px;
+  }
+}
+.spaces-place {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-panel);
+  background: var(--color-sunken);
+}
+.spaces .spaces-place__name {
+  font-family: var(--font-sans);
+  font-size: var(--size-small);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+/* A place's parts in a row that wraps; the clicked part's detail takes the next line, right under it. */
+.spaces-place__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.spaces-place__list > li {
+  flex: 0 1 220px;
+  min-width: 0;
+}
+.spaces-svc {
+  width: 100%;
+  height: 100%;
+  min-height: var(--space-touch);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border: 2px solid var(--color-surface);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.spaces-svc:hover {
+  border-color: var(--color-border);
+}
+.spaces-svc[aria-expanded="true"] {
+  background: var(--selected);
+  border-color: var(--selected);
+}
+/* The clicked part's detail, under the drawing as the design's part card: the one emphasised
+   element, a white card with a dark ring, at a reading width rather than the drawing's. */
+.spaces-part {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 720px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--white);
+  box-shadow: 0 0 0 1.5px var(--spruce);
+}
+.spaces .spaces-part__title {
+  margin: 0;
+  font-size: var(--size-item-title);
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.spaces-part__title:focus {
+  outline: none;
+}
+.spaces-part .spaces-facts dd {
+  text-align: left;
+}
+.spaces-part .crew-label {
+  margin: 0;
+}
+.spaces-svc:focus-visible,
+.spaces-pipe__row:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.spaces-svc__name {
+  font-size: var(--size-small);
+  font-weight: 600;
+  overflow-wrap: break-word;
+  max-width: 100%;
+}
+.spaces-svc__what {
+  font-size: var(--size-label);
+  color: var(--color-ink2);
+  overflow-wrap: anywhere;
+}
+.spaces-svc--retired .spaces-svc__name {
+  text-decoration: line-through;
+}
+
+/* ---- What each part connects to (step 13) ---- */
+/* The arrows lie under the parts and over the places: a line runs behind a part it passes. */
+.spaces-places--linked {
+  position: relative;
+}
+.spaces-links {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 1;
+  overflow: visible;
+  pointer-events: none;
+}
+.spaces-places--linked .spaces-place__list > li,
+.spaces-places--linked .spaces-place__name {
+  position: relative;
+  z-index: 2;
+}
+/* A line passing a place's name goes behind it, not through its letters. */
+.spaces-places--linked .spaces-place__name {
+  width: fit-content;
+  background: var(--color-sunken);
+}
+.spaces-links__arrow path {
+  fill: none;
+  stroke: var(--color-ink3);
+  stroke-width: 1.5;
+}
+.spaces-links__arrow--lit path {
+  stroke: var(--color-ink);
+  stroke-width: 2.5;
+}
+.spaces-links__arrow--dim path {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+.spaces-links__head--base {
+  fill: var(--color-ink3);
+}
+.spaces-links__head--lit {
+  fill: var(--color-ink);
+}
+.spaces-links__head--dim {
+  fill: var(--color-border);
+}
+.spaces-links__label rect {
+  fill: var(--color-surface);
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+.spaces-links__label--lit rect {
+  stroke: var(--color-ink);
+}
+.spaces-links__label text {
+  fill: var(--color-ink2);
+  font-family: var(--font-sans);
+  font-size: var(--size-label);
+}
+.spaces-links__label--lit text {
+  fill: var(--color-ink);
+  font-weight: 600;
+}
+/* A part the clicked one doesn't connect to steps back; it stays readable and clickable, and
+   opaque, so the lines behind it stay behind it. */
+.spaces-svc--dim {
+  background: var(--color-sunken);
+  border-color: var(--color-sunken);
+}
+.spaces-svc--dim:hover {
+  border-color: var(--color-border);
+}
+.spaces-svc--dim .spaces-svc__name {
+  font-weight: 400;
+  color: var(--color-ink2);
+}
+/* An end outside the repo: a stub with a name, not a part. */
+.spaces-stub {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: var(--space-touch);
+  padding: var(--space-2) var(--space-3);
+  border: 1.5px dashed var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-sunken);
+  color: var(--color-ink);
+}
+.spaces-stub--dim .spaces-svc__name {
+  font-weight: 400;
+  color: var(--color-ink2);
+}
+.spaces-scan__links {
+  margin: 0;
+}
+/* The same connections in words, in the part's card: on a phone these are all there is. */
+.spaces-links-words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.spaces-links-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.spaces .spaces-links-row__label {
+  margin: 0;
+  min-width: 9em;
+  font-size: var(--size-label);
+  color: var(--color-ink2);
+}
+.spaces-links-row__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.spaces-chip--outside {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  border-style: dashed;
+  cursor: default;
+}
+.spaces-chip__note {
+  color: var(--color-ink2);
+  font-weight: 400;
+}
+.spaces-panel__differs {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--color-needs-card);
+  color: var(--color-needs-ink);
+  overflow-wrap: anywhere;
+}

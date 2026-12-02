@@ -1,0 +1,6 @@
+# The jq kit for darwin-arm64: jq, go-yq from conda-forge.
+# Made by scripts/kit-lock.ts; don't edit by hand.
+@EXPLICIT
+https://conda.anaconda.org/conda-forge/osx-arm64/go-yq-4.54.3-h602ebc4_0.conda#sha256:ef7fb6fdaed2c681bbee58f1578b6966aa4b912f2268bb5da30808dc3fe76460
+https://conda.anaconda.org/conda-forge/osx-arm64/jq-1.8.2-h1a92334_1.conda#sha256:2d345464da308424f15322fb848b0f845291fdf2383f709866e94825d722f550
+https://conda.anaconda.org/conda-forge/osx-arm64/oniguruma-6.9.10-h74c22ad_1.conda#sha256:d27ba8980696e12c7b2893ca99a22ab40c8417dc5f0bcde66234938b20ba3a24

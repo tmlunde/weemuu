@@ -1,0 +1,218 @@
+/* Layout for the gallery page only. Components carry their own styles. */
+.gallery {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: var(--space-12) var(--space-10);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+.gallery__intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.gallery__intro h1 {
+  font-size: var(--size-head);
+  font-weight: 700;
+  line-height: 1.1;
+}
+.gallery__h {
+  font-size: var(--size-label);
+  font-weight: 600;
+  color: var(--lichen);
+}
+.gallery__swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gallery__swatch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.gallery__chip {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-row);
+  background: var(--chip);
+  box-shadow: inset 0 0 0 1px rgb(21 26 22 / 12%);
+}
+.gallery__chip--round {
+  border-radius: 50%;
+}
+.gallery__swatch-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.gallery__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--your-turn);
+  color: var(--spruce);
+  box-shadow: 0 0 0 1.5px var(--spruce);
+  font-size: var(--size-meta);
+  font-weight: 500;
+}
+.gallery__wait-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--your-turn);
+  box-shadow: 0 0 0 1.5px var(--spruce);
+}
+.gallery__type {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.gallery__type p {
+  margin: 0;
+}
+.gallery__head {
+  font-size: var(--size-head);
+  font-weight: 700;
+}
+.gallery__title {
+  font-size: var(--size-page-title);
+  font-weight: 500;
+}
+.gallery__pencil {
+  font-size: var(--size-reading);
+  font-variation-settings: "INFM" 55, "BNCE" 15, "wght" 300;
+}
+.gallery__ink {
+  font-size: 16px;
+  font-variation-settings: "INFM" 55, "BNCE" 15, "wght" 400;
+}
+.gallery__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 260px;
+  padding: var(--space-2);
+  border-radius: var(--radius-card);
+  background: var(--sidebar);
+}
+.gallery__lead {
+  margin: 0;
+  font-size: var(--size-lead);
+  color: var(--color-ink2);
+}
+.gallery__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.gallery__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+.gallery__faces,
+.gallery__team {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.gallery__faces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+}
+.gallery__face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--size-small);
+  color: var(--color-ink2);
+}
+.gallery__ticket-title {
+  font-size: 18px;
+  line-height: 1.25;
+}
+.gallery__muted {
+  margin: 0;
+  font-size: var(--size-small);
+  color: var(--color-ink2);
+}
+.gallery__member {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-sunken);
+}
+.gallery__member:last-child {
+  border-bottom: 0;
+}
+.gallery__member-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.gallery__member-name {
+  font-weight: 600;
+}
+.gallery__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 420px;
+}
+.gallery__field label {
+  font-size: var(--size-small);
+  font-weight: 600;
+}
+
+@media (max-width: 480px) {
+  .gallery {
+    padding: var(--space-6) var(--space-4) var(--space-12);
+    gap: var(--space-10);
+  }
+  .gallery__intro h1 {
+    font-size: 20px;
+  }
+  .gallery__member {
+    flex-wrap: wrap;
+  }
+}
+
+.gallery__states {
+  border-collapse: collapse;
+}
+.gallery__states th,
+.gallery__states td {
+  padding: var(--space-2) var(--space-4) var(--space-2) 0;
+  text-align: left;
+  vertical-align: middle;
+  font-weight: 400;
+}
+.gallery__states thead th {
+  color: var(--lichen);
+  font-size: var(--size-meta);
+  font-weight: 600;
+}
+.gallery__states tbody th {
+  font-weight: 500;
+}
+@media (max-width: 480px) {
+  .gallery__states th,
+  .gallery__states td {
+    padding-right: var(--space-2);
+  }
+}

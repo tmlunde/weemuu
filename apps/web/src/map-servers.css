@@ -1,0 +1,233 @@
+/* Map my servers (map-servers.ts; design "Map & decide"): the terminal's density, the house's type. */
+.map-page {
+  box-sizing: border-box;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4) var(--space-8);
+  color: var(--color-ink);
+}
+.map-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.map-title {
+  margin: 0;
+  font-size: 24px;
+}
+.map-who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.map-face {
+  --avatar-size: 32px;
+}
+.map-who__name,
+.map-who__role {
+  margin: 0;
+}
+.map-who__name {
+  font-weight: 700;
+  font-size: 15px;
+}
+.map-who__role,
+.map-hint {
+  font-size: 13px;
+  color: var(--color-ink3);
+}
+.map-intro {
+  max-width: 68ch;
+  margin: var(--space-3) 0 var(--space-5);
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--color-ink2);
+}
+.map-ask {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 640px;
+}
+.map-ask__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+.map-label {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  color: var(--color-ink3);
+}
+.map-servers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.map-server {
+  display: grid;
+  grid-template-columns: 10px minmax(120px, 220px) minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  min-height: 32px;
+  font-size: 14px;
+}
+.map-server__name,
+.map-mono {
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+}
+.map-server__line {
+  color: var(--color-ink2);
+}
+.map-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--status-asleep-dot);
+}
+.map-dot--ok {
+  background: var(--status-working-dot);
+}
+.map-dot--bad {
+  background: var(--color-broken-dot);
+}
+.map-dot--busy {
+  background: var(--status-working-dot);
+  animation: map-pulse 1.2s ease-in-out infinite;
+}
+@keyframes map-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-dot--busy {
+    animation: none;
+  }
+}
+.map-status {
+  margin: var(--space-3) 0 0;
+  font-size: 14px;
+  color: var(--color-ink2);
+}
+.map-found {
+  max-width: 72ch;
+  margin: 0 0 var(--space-2);
+  font-size: 15px;
+  line-height: 1.5;
+}
+/* The board (project-board.css) at a readable width, Create held at the bottom while it scrolls. */
+.map-board {
+  max-width: 760px;
+  margin-top: var(--space-3);
+}
+.map-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  max-width: 760px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding: var(--space-3) 8px;
+  border-top: 1px solid var(--color-line);
+  background: var(--color-ground);
+}
+.map-actions .pill {
+  margin-left: auto;
+  min-height: 40px;
+  padding: 0 16px;
+  font-weight: 700;
+}
+.map-actions .field__error {
+  flex-basis: 100%;
+  margin: 0;
+}
+.map-actions .field__error:empty {
+  display: none;
+}
+/* Why a project is there, folded under its repos. */
+.map-why > summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  font-size: 13px;
+  color: var(--color-action);
+  cursor: pointer;
+}
+.map-why > summary::-webkit-details-marker {
+  display: none;
+}
+.map-why > summary::before {
+  content: "▸";
+  width: 1em;
+}
+.map-why[open] > summary::before {
+  content: "▾";
+}
+.map-why[open] > summary {
+  margin-bottom: 4px;
+}
+@media (pointer: coarse) {
+  .map-why > summary {
+    min-height: var(--space-touch);
+  }
+}
+.map-why__text {
+  margin: 0 0 var(--space-2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.map-why__facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px var(--space-3);
+  margin: 0 0 var(--space-2);
+  font-size: 13px;
+}
+.map-why__facts dt {
+  color: var(--color-ink3);
+}
+.map-why__facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+.map-why .map-hint {
+  margin: 0;
+}
+.map-again {
+  margin-top: var(--space-5);
+}
+.map-again > summary {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  color: var(--color-action);
+  font-weight: 600;
+  cursor: pointer;
+}
+.map-made__title {
+  margin: 0 0 var(--space-2);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--status-working-fg);
+}
+.map-made__list {
+  padding-left: var(--space-5);
+}
+.map-made__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+}

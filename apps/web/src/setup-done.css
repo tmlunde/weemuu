@@ -1,0 +1,100 @@
+/* Setup, once done: the prepare card, the finished setup's parts, and the design library's
+   placeholder. Imported after first-run.css. */
+/* "Hiring isn't ready on this server" (prepare-card.ts), on Set up, Home and Team. */
+.prepare-slot {
+  display: contents;
+}
+.prepare p {
+  margin: 0;
+}
+
+/* The finished setup: each part, to change again. */
+.setup-hub {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.setup-hub__link {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 44px;
+  padding: var(--space-3) var(--space-8) var(--space-3) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  color: inherit;
+  text-decoration: none;
+}
+/* A chevron: each row opens its part. */
+.setup-hub__link::after {
+  content: "›";
+  position: absolute;
+  right: var(--space-3);
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--color-ink3);
+}
+.setup-hub__link:hover {
+  border-color: var(--color-ink3);
+}
+.setup-hub__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.setup-hub__label {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.setup-hub__state {
+  font-size: 0.875rem;
+}
+/* What isn't done yet stands out. */
+.setup-hub li.is-todo .setup-hub__link {
+  border: 2px solid var(--color-ink);
+  background: var(--color-needs-card);
+}
+.setup-hub__state.is-todo {
+  font-weight: 600;
+  color: var(--color-needs-ink);
+}
+.setup-hub__link:hover .setup-hub__label {
+  text-decoration-thickness: 2px;
+}
+
+.setup-hub__trials {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.setup-hub__trials p {
+  margin: 0 0 var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+/* A design library (library.ts): a placeholder with the spec's empty state. */
+.library__head {
+  font-size: var(--size-head);
+  font-weight: 700;
+}
+.library__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  max-width: 560px;
+}
+.library__empty p {
+  margin: 0;
+}

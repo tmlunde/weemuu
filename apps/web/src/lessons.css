@@ -1,0 +1,209 @@
+/* Lessons (lessons.ts; the app board WeemuuApp, Setup › Lessons): one column of 760 px, the
+   count, a retro's proposed lesson on a card with an ink ring, the lessons in use as numbered rows
+   with their stage chip, and the closing note. Grey and hairlines; yellow only for Add the lesson. */
+.lsn {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 36px 32px 80px;
+}
+.lsn p {
+  margin: 0;
+}
+.lsn-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.lsn-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.lsn-muted {
+  color: var(--color-ink3);
+}
+.lsn-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  color: var(--color-ink2);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.lsn-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1.5px var(--color-ink);
+}
+.lsn-card__head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.lsn-card__by {
+  flex: 1;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-ink3);
+}
+.lsn-card__task {
+  color: var(--color-ink);
+}
+.lsn-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+.lsn-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lsn-form[hidden],
+.lsn-acts[hidden],
+.lsn-confirm[hidden],
+.lsn-err[hidden] {
+  display: none;
+}
+.lsn-label {
+  color: var(--color-ink2);
+}
+.lsn-note {
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--color-control);
+  font: inherit;
+  resize: vertical;
+}
+.lsn-done {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-ink3);
+  font-size: 14px;
+}
+.lsn-tick {
+  color: var(--color-ok);
+}
+.lsn-undo {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  padding: 12px 6px;
+  color: var(--color-ink);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.lsn-err,
+.lsn-alert {
+  padding: var(--space-3) var(--space-4);
+  border-radius: 8px;
+  background: var(--color-broken-bg);
+  color: var(--color-broken-ink);
+}
+.lsn-in-use {
+  display: flex;
+  flex-direction: column;
+}
+.lsn-sec {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-ink3);
+}
+.lsn-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lsn-item {
+  border-bottom: 1px solid var(--selected);
+}
+/* A row opens to Retire it (the owner's own confirm). It reads as the board's row, not a button. */
+.lsn-row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 2px 14px;
+  align-items: baseline;
+  width: 100%;
+  padding: 14px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.lsn-row:hover {
+  background: rgb(21 26 22 / 3%);
+}
+.lsn-row__n {
+  color: var(--color-ink3);
+}
+.lsn-row__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.lsn-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 0 14px 42px;
+}
+@media (max-width: 759px) {
+  .lsn {
+    padding: 20px 16px 48px;
+    gap: 24px;
+  }
+  /* The board's phone card: the answers one under the other, full width; the why line at 13 px. */
+  .lsn-card {
+    padding: 14px;
+  }
+  .lsn-card .lsn-acts {
+    flex-direction: column;
+  }
+  .lsn-card .lsn-acts > .pill {
+    width: 100%;
+  }
+  .lsn-card__why {
+    font-size: 13px;
+  }
+  .lsn-row {
+    grid-template-columns: 24px minmax(0, 1fr);
+  }
+  .lsn-row .lsn-chip {
+    grid-column: 2;
+    justify-self: start;
+    margin-top: 4px;
+  }
+  .lsn-confirm {
+    padding-left: 38px;
+  }
+}
+@media (pointer: coarse) {
+  .lsn-undo {
+    min-width: 48px;
+    min-height: 48px;
+  }
+}

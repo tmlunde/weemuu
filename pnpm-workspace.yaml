@@ -1,0 +1,21 @@
+packages:
+  - apps/*
+  - packages/*
+savePrefix: ""
+engineStrict: true
+overrides:
+  # GHSA-g3hv-75wg-m249, and minimatch 11.0.3-11.0.7's own advisories (quadratic compile time,
+  # escape() mismatch, pattern-cache memory): typescript-eslint 8.72.1 asks for minimatch ^10 / ^11.0.1.
+  # Remove when typescript-eslint's range resolves to minimatch >= 11.0.8 by itself.
+  "minimatch@<11.0.8": "11.0.8"
+  # axe-core 4.14.1 came out on 16 Nov 2026; hold at 4.14.0 until it has had time in the wild.
+  "axe-core": "4.14.0"
+  # GHSA-ghv9-86vm-4v8m (Windows batch-file injection): eslint still pulls cross-spawn 7.0.x.
+  # Remove when eslint depends on cross-spawn >= 7.1.0.
+  "cross-spawn@>=7.0.0 <7.1.0": "7.1.2"
+auditConfig:
+  ignoreGhsas:
+    # picomatch ReDoS (17 Nov 2026), no fixed version yet. Only our dev tools use it
+    # (vitest, vite, typescript-eslint), on our own glob patterns. Remove this as soon
+    # as a fixed picomatch is out: `pnpm audit` will then pass without it.
+    - GHSA-fc5q-39xc-vjpf

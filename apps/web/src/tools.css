@@ -1,0 +1,416 @@
+/* Tools (tools.ts; the design's Tools page and review 2's tools-calm): one 880 px column, the
+   title, the one ask, then each Weemuu with a row per tool (name, version in mono, switch). */
+.tools-page {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--space-8) var(--space-8) var(--space-10);
+}
+@media (max-width: 759px) {
+  .tools-page {
+    padding: var(--space-5) 16px var(--space-8);
+  }
+}
+.tools-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  max-width: 880px;
+  min-width: 0;
+  margin: 0 auto;
+}
+.tools-face {
+  flex: none;
+  width: var(--tools-face, 30px);
+  height: var(--tools-face, 30px);
+  font-size: 13px;
+}
+.tools-intro h1 {
+  margin: 0 0 var(--space-2);
+}
+.tools-intro h1:focus {
+  outline: none;
+}
+.tools-intro p {
+  margin: 0;
+  color: var(--lichen);
+}
+
+/* A Weemuu and its tools. */
+.tools-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tools-who__title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 var(--space-1);
+  font-size: 17px;
+  font-weight: 600;
+}
+.tools-who__role {
+  font-weight: 400;
+  color: var(--lichen);
+}
+.tools-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tools-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: start;
+  column-gap: var(--space-4);
+  border-bottom: 1px solid var(--hairline);
+}
+.tools-row > :not(.tools-row__more) {
+  align-self: start;
+  margin-top: 12px;
+}
+.tools-row__end {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+.tools-row__ver {
+  min-width: 7em;
+  color: var(--color-ink2);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.tools-row__more {
+  min-width: 0;
+}
+.tools-row__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  min-height: 48px;
+  padding: 12px 0;
+  box-sizing: border-box;
+  cursor: pointer;
+  list-style: none;
+}
+.tools-row__name::-webkit-details-marker {
+  display: none;
+}
+.tools-row__label {
+  font-weight: 500;
+}
+.tools-row__name:hover .tools-row__label {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.tools-row__state {
+  color: var(--lichen);
+}
+.tools-row__state--needs {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.tools-row__detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0 0 var(--space-4);
+  color: var(--color-ink2);
+}
+.tools-row__detail p {
+  margin: 0;
+}
+.tools-row__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+/* The switch: a 40 × 24 track in a hit area of 24 px with a mouse and 48 px on touch. */
+.tools-switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.tools-row > .tools-switch {
+  margin-top: 12px;
+}
+@media (pointer: coarse) {
+  .tools-switch {
+    min-width: 48px;
+    min-height: 48px;
+  }
+  .tools-row > .tools-switch {
+    margin-top: 0;
+  }
+}
+.tools-switch__track {
+  position: relative;
+  display: block;
+  width: 40px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--color-border);
+  transition: background 0.2s;
+}
+.tools-switch__knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--white);
+  transition: left 0.2s;
+}
+.tools-switch[aria-checked="true"] .tools-switch__track {
+  background: var(--spruce);
+}
+.tools-switch[aria-checked="true"] .tools-switch__knob {
+  left: 19px;
+}
+.tools-switch:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: 999px;
+}
+.tools-switch:disabled {
+  cursor: wait;
+}
+.tools-disk {
+  margin: 0;
+  color: var(--lichen);
+}
+@media (max-width: 599px) {
+  .tools-row__ver {
+    min-width: 0;
+  }
+}
+
+/* A compact action in a row (Install, Remove): 32 px with a mouse, 48 px on touch. */
+.tools-act {
+  flex: none;
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--spruce);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+@media (pointer: coarse) {
+  .tools-act {
+    min-width: 48px;
+    min-height: 48px;
+  }
+}
+.tools-act:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.tools-search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.tools-search__label {
+  font-weight: 600;
+}
+.tools-search__row,
+.tools-search__for-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.tools-search__input {
+  flex: 1 1 260px;
+  min-width: 0;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  font: inherit;
+}
+.tools-search__for {
+  min-height: 48px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  font: inherit;
+}
+.tools-search__note,
+.tools-results__status {
+  margin: 0;
+  font-size: var(--size-small);
+}
+.tools-results__status:empty {
+  display: none;
+}
+.tools-results {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: 14px;
+  background: var(--color-surface);
+}
+.tools-results:empty {
+  display: none;
+}
+.tools-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-line);
+}
+.tools-result:first-child {
+  border-top: 0;
+}
+.tools-result__src {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--color-ground);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--color-ink2);
+}
+.tools-result__text {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.tools-result__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.tools-result__about {
+  font-size: var(--size-small);
+  color: var(--color-ink2);
+}
+
+/* Review 2, tools-ask: the oldest ask as the one decision on the page (like Needs you's hero). */
+.tools-hero {
+  display: grid;
+  grid-template-columns: 48px 1fr;
+  gap: 6px 16px;
+  padding: 24px;
+  border-radius: 16px;
+  background: var(--white);
+  box-shadow: 0 0 0 1px var(--lines);
+}
+.tools-hero .tools-face {
+  font-size: 17px;
+}
+.tools-hero__text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.tools-hero__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.tools-hero__why {
+  overflow-wrap: anywhere;
+}
+.tools-hero__text .field__error:empty {
+  display: none;
+}
+.tools-hero__acts {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+@media (max-width: 759px) {
+  .tools-hero {
+    padding: 18px;
+  }
+  .tools-hero__acts {
+    grid-column: 1 / -1;
+  }
+  .tools-hero__acts .pill {
+    flex: 1;
+  }
+}
+/* The other asks, calm rows that open the ask's own page. */
+.tools-then__h {
+  margin: 0 0 6px;
+  font-size: var(--size-meta);
+  font-weight: 600;
+  color: var(--lichen);
+}
+.tools-thens__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tools-thens__list li + li {
+  box-shadow: 0 -1px 0 var(--lines);
+}
+.tools-then {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  color: var(--spruce);
+  text-decoration: none;
+}
+a.tools-then:hover {
+  background: rgb(21 26 22 / 4%);
+  color: var(--spruce);
+}
+.tools-then__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.tools-then__title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+/* Review 2, tools-calm: where a tool comes from, folded under it. */
+.tools-card__detail {
+  font-size: 13px;
+  color: var(--lichen);
+}
+.tools-card__more {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.tools-card__detail p {
+  margin: 0 0 var(--space-2);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}

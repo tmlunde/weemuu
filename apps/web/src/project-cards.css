@@ -1,0 +1,60 @@
+/* What waits for the owner, as a card in the thread under the Weemuu's message (approved 26 Nov):
+   17/600 title, three short lines, the yellow pill and a plain Look. */
+.chat-plan {
+  list-style: none;
+  padding-left: 44px;
+}
+.chat-plan__card {
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: var(--white);
+  box-shadow: 0 0 0 1px var(--lines);
+}
+.chat-plan__title {
+  margin: 0;
+  font-size: var(--size-item-title);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.chat-plan__lines {
+  margin: 10px 0 0;
+  padding-left: 20px;
+  font-size: var(--size-body);
+  line-height: 1.5;
+}
+.chat-plan__lines:empty {
+  display: none;
+}
+.chat-plan__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+.chat-plan__answer {
+  margin-top: 12px;
+}
+.chat-wait {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 4px var(--space-4) 12px;
+  color: var(--lichen);
+  font-size: var(--size-meta);
+}
+.chat-wait[hidden] {
+  display: none;
+}
+@media (max-width: 759px) {
+  .chat-plan {
+    padding-left: 0;
+  }
+  .chat-plan__acts .pill {
+    flex: 1;
+  }
+}
+.project-foot[hidden] {
+  display: none;
+}

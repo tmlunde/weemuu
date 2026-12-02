@@ -1,0 +1,146 @@
+/* A project's status line: Doing, Waiting on, Done last, This month. */
+.status-line {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-3);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+  border-radius: 12px;
+}
+.status-line__label {
+  font-weight: 600;
+}
+.status-line__label--alert {
+  color: var(--color-needs-ink);
+}
+.status-line__text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.status-line__label,
+.status-line__text {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+}
+.status-line__text a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+}
+
+/* What the Tech Lead may do without asking: the owner's switches for a project. */
+.autonomy {
+  margin: 0 0 var(--space-4);
+}
+.autonomy__summary {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.autonomy__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.autonomy__row {
+  padding: var(--space-2) 0;
+}
+.autonomy__switch {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+/* A 48 px tap area with a 22 px box drawn in it, as in Connections. */
+.autonomy__switch input {
+  appearance: none;
+  width: 48px;
+  height: 48px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-card);
+  flex: none;
+  cursor: pointer;
+  background: center / 22px 22px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Crect x='1' y='1' width='20' height='20' rx='5' fill='%23fff' stroke='%238A857A' stroke-width='2'/%3E%3C/svg%3E");
+}
+.autonomy__switch input:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Crect width='22' height='22' rx='6' fill='%233D2A5C'/%3E%3Cpath d='M6 11.5l3.2 3.2L16 8' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.autonomy__label {
+  padding: 12px 0;
+  cursor: pointer;
+}
+.autonomy .autonomy__hint {
+  margin: 0 0 0 calc(48px + var(--space-2));
+}
+.autonomy__note {
+  margin: var(--space-2) 0 0;
+}
+
+/* "Let the team work here", per repo (work-repos-panel.ts): the autonomy switch, with the repo above. */
+.work-repos__summary {
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.work-repos__sum {
+  font-weight: 400;
+  color: var(--color-ink3);
+}
+.work-repos__hint {
+  margin: 0 0 var(--space-2);
+}
+.work-repos__repo {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.work-repos .autonomy__switch input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.work-repos__row + .work-repos__row {
+  border-top: 1px solid var(--color-line);
+}
+
+/* The project's test stack address (board WeemuuProcess, section 13). */
+.tstack__body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: var(--space-2);
+}
+.tstack__label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-ink3);
+}
+.tstack__field {
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-family: var(--font-mono);
+  font-size: 15px;
+}
+.tstack__field:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+.tstack__help {
+  margin: 0;
+}
+.tstack__note {
+  margin: 0;
+  font-size: 13px;
+}
+.tstack__note:empty {
+  display: none;
+}

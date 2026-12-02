@@ -1,0 +1,833 @@
+/* Work and one task's page. Builds on base.css (alerts). Phone first. */
+.work-panel:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.work-panel[hidden] {
+  display: none;
+}
+.work-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.work-task {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.work-task__top {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  min-width: 0;
+}
+.work-task__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.work-task__title {
+  margin: 0;
+  font-size: var(--size-lead);
+  overflow-wrap: anywhere;
+}
+.work-task__head p,
+.work-task__proof,
+.work-stuck p {
+  overflow-wrap: anywhere;
+}
+.work-task__status {
+  margin: 0;
+  font-weight: 600;
+  color: var(--color-ink2);
+}
+.work-task__status--stuck {
+  color: var(--color-needs-ink);
+}
+.work-task__proof {
+  margin: 0;
+  white-space: pre-line;
+}
+.work-task__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.work-stuck {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--color-needs-bg);
+}
+.work-stuck p {
+  margin: 0;
+}
+.work-stuck__why {
+  color: var(--color-needs-ink);
+}
+.work-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.work-section h3 {
+  margin: 0;
+}
+.work-lines,
+.work-limits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.work-lines li {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  overflow-wrap: anywhere;
+}
+.work-lines__mark {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid var(--color-control);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+}
+.work-lines__mark--ticked {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+  color: var(--color-surface);
+}
+.work-limits li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+.work-limits__hint {
+  width: 100%;
+  margin: 0;
+  font-size: var(--size-small);
+  color: var(--color-needs-ink);
+}
+.work-limits__meter {
+  width: 160px;
+  max-width: 100%;
+  height: 12px;
+}
+
+/* The stage track: Approved → Working → Review → Done. */
+.work-track {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+.work-track__step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--size-label);
+  color: var(--color-ink3);
+}
+.work-track__step::before {
+  content: "";
+  position: absolute;
+  top: 13px;
+  left: -50%;
+  right: 50%;
+  height: 2px;
+  background: var(--color-line);
+}
+.work-track__step:first-child::before {
+  display: none;
+}
+.work-track__step--past::before,
+.work-track__step--current::before,
+.work-track__step--stuck::before {
+  background: var(--color-ink);
+}
+.work-track__dot {
+  position: relative;
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--color-border);
+  background: var(--color-surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: var(--size-label);
+}
+.work-track__step--past .work-track__dot {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+}
+.work-track__step--current .work-track__dot {
+  background: var(--color-action);
+  border-color: var(--color-action);
+}
+.work-track__step--stuck .work-track__dot {
+  background: var(--white);
+  border-color: var(--spruce);
+  color: var(--color-ink);
+}
+.work-track__step--current,
+.work-track__step--stuck {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+@media (max-width: 599px) {
+  .work-task__actions .crew-button {
+    flex: 1 1 100%;
+  }
+}
+
+/* One task's page: the timeline of Crew's task log entries. */
+.work-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.work-timeline li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  min-width: 0;
+}
+.work-timeline__at {
+  flex: 0 0 auto;
+  min-width: 7.5em;
+  font-size: var(--size-small);
+  color: var(--color-ink3);
+  font-variant-numeric: tabular-nums;
+}
+.work-timeline__what {
+  flex: 1 1 16em;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The work an agent handed in: the commit, its files, what approving does. */
+.work-handin__summary {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.work-files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--size-small);
+}
+.work-files li {
+  display: flex;
+  gap: var(--space-3);
+  justify-content: space-between;
+  min-width: 0;
+}
+.work-files__path {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.work-files__change {
+  flex: none;
+  color: var(--color-ink2);
+  font-variant-numeric: tabular-nums;
+}
+.work-files__more summary {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-size: var(--size-small);
+  font-weight: 600;
+}
+.work-handin__after {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.work-handin__after--ok {
+  color: var(--status-working-fg);
+}
+.work-handin__after--broken {
+  color: var(--color-broken-ink);
+  font-weight: 600;
+}
+
+/* What the work looks like: the pictures it handed in (renders, drawings), each opening full size. */
+.work-pictures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+.work-pictures__link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: 48px;
+  color: var(--color-ink2);
+  font-size: var(--size-small);
+  text-decoration: none;
+}
+.work-pictures__img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-surface);
+}
+.work-pictures__link:hover .work-pictures__img,
+.work-pictures__link:focus-visible .work-pictures__img {
+  outline: 2px solid var(--color-action);
+}
+.work-pictures__path {
+  overflow-wrap: anywhere;
+}
+
+/* The pages a result hands in (hand-in-pages.ts): Weemuu's pictures of each, phone and desktop,
+   and "Open the page" over the screen in a sandboxed frame. */
+.hpages {
+  display: grid;
+  gap: var(--space-4);
+  margin: var(--space-3) 0;
+}
+.hpages__line {
+  margin: 0;
+}
+.hpages__page {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.hpages__name {
+  margin: 0;
+  font-size: var(--size-small);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.hpages__shots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: var(--space-3);
+  align-items: end;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hpages__item--desk {
+  grid-column: span 2;
+}
+.hpages__shot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: 48px;
+  color: var(--color-ink2);
+  font-size: var(--size-small);
+  text-decoration: none;
+}
+.hpages__img {
+  display: block;
+  width: 100%;
+  object-fit: cover;
+  object-position: top;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-surface);
+}
+.hpages__img--phone {
+  aspect-ratio: 390 / 844;
+}
+.hpages__img--desk {
+  aspect-ratio: 1280 / 800;
+}
+.hpages__shot:hover .hpages__img,
+.hpages__shot:focus-visible .hpages__img {
+  outline: 2px solid var(--color-action);
+}
+.hpages__cap {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.hpages__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.hpage-full {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+.hpage-full__top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--color-line);
+}
+.hpage-full__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+}
+.hpage-full__chips {
+  display: flex;
+  gap: 6px;
+}
+.hpage-full__chip {
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+.hpage-full__chip[aria-pressed="true"] {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+  color: var(--color-surface);
+}
+.hpage-full__x {
+  min-width: 48px;
+  min-height: 48px;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font-size: 18px;
+  cursor: pointer;
+}
+.hpage-full__chip:focus-visible,
+.hpage-full__x:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
+.hpage-full__note {
+  margin: 0;
+  padding: 6px 16px;
+  color: var(--color-ink2);
+  font-size: var(--size-small);
+}
+.hpage-full__box {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  min-height: 0;
+  padding: 0 16px 16px;
+}
+.hpage-full__frame {
+  width: 100%;
+  height: 100%;
+  border: 1px solid var(--color-line);
+  background: var(--white);
+}
+.hpage-full__box--phone .hpage-full__frame {
+  max-width: 390px;
+}
+@media (max-width: 700px) {
+  .hpage-full__chips {
+    display: none;
+  }
+  .hpage-full__box {
+    padding: 0;
+  }
+}
+
+/* Work, review 2 (work.ts): two tabs, groups of rows, status in words, no yellow. */
+.work-title {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-display);
+  font-size: 28px;
+  line-height: 1.25;
+  font-weight: 600;
+}
+.work-group {
+  margin-top: var(--space-4);
+}
+.setup h2.work-group__head,
+h2.work-group__head {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  margin: 0 0 4px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-ink2);
+}
+.work-group__count {
+  font-family: var(--font-mono);
+  font-weight: 400;
+}
+.work-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.work-rows li + li {
+  border-top: 1px solid var(--color-line);
+}
+.work-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: 8px 4px;
+  color: var(--color-ink);
+  text-decoration: none;
+  border-radius: 8px;
+}
+.work-row:hover {
+  background: var(--selected, var(--color-sunken));
+}
+.work-row:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 1px;
+}
+.work-row__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.work-row__title {
+  font-size: 15px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.work-row__name {
+  margin-right: 6px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-ink2);
+}
+.work-row__detail {
+  font-size: 13px;
+  color: var(--color-ink2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.work-row .crew-avatar {
+  flex: none;
+}
+.work-row__status {
+  flex: none;
+  width: 128px;
+  font-size: 13px;
+  color: var(--color-ink2);
+  text-align: right;
+}
+.work-row__status--you {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+@media (max-width: 759px) {
+  .work-row__status {
+    width: auto;
+    max-width: 96px;
+  }
+}
+.work-none,
+.work-plans {
+  margin: var(--space-4) 0 0;
+  font-size: 13px;
+  color: var(--color-ink2);
+}
+.work-plans a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+}
+.work-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: 48px;
+  text-align: center;
+}
+.work-empty__title {
+  margin: var(--space-3) 0 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+.work-empty__text {
+  margin: 0 0 var(--space-3);
+  font-size: 13px;
+  color: var(--color-ink2);
+}
+.work-plans--center {
+  text-align: center;
+}
+
+/* Now and Next up (one fixed process, step 12; the board's section 9). Calm 13 px words; the
+   only yellow is the action that answers a stuck task, and the stuck dot. */
+.work-lanes {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-4);
+}
+.work-lanes__meta,
+.work-lanes__note,
+.work-lanes__say {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-ink3);
+}
+.work-lanes__say:empty {
+  display: none;
+}
+.work-lanes__say {
+  margin-top: 12px;
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.work-lanes__note {
+  margin-top: 12px;
+}
+.work-lanes__stuck {
+  margin-top: 18px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--color-sunken);
+  box-shadow: inset 0 0 0 1.5px var(--spruce);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.work-lanes__stuck p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.work-lanes__name {
+  white-space: nowrap;
+}
+.setup h2.work-lanes__head,
+h2.work-lanes__head {
+  display: flex;
+  gap: 8px;
+  margin: 18px 0 0;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-ink3);
+}
+/* Now opens the lists: the board's column gap and the head's own margin. */
+.setup h2.work-lanes__head--first,
+h2.work-lanes__head--first {
+  margin-top: 36px;
+}
+.work-lanes__headrest {
+  font-weight: 400;
+}
+.work-lanes__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.work-lane {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  /* The board's 56 px row plus its 6 px padding above and below. */
+  min-height: 68px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  font-size: 15px;
+  color: var(--color-ink);
+  text-decoration: none;
+}
+a.work-lane:hover,
+a.work-lane__tx--link:hover {
+  background: var(--selected);
+}
+a.work-lane:focus-visible,
+a.work-lane__tx--link:focus-visible,
+.work-lane__move:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 1px;
+}
+.work-lane .crew-avatar {
+  flex: none;
+}
+.work-lane__tx {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+}
+a.work-lane__tx--link {
+  min-height: 44px;
+  margin: -4px 0;
+  padding: 4px 0;
+  border-radius: 8px;
+  color: var(--color-ink);
+  text-decoration: none;
+}
+.work-lane__title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.work-lane__name {
+  margin-right: 6px;
+  font-weight: 400;
+}
+.work-lane__sub {
+  font-size: 13px;
+  color: var(--color-ink3);
+  overflow-wrap: anywhere;
+}
+.work-lane__n {
+  flex: none;
+  width: 18px;
+  color: var(--color-ink3);
+}
+.work-st {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--color-ink2);
+  white-space: nowrap;
+}
+.work-st i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+.work-st--rest i {
+  background: var(--decor);
+}
+.work-st--stuck i {
+  background: var(--your-turn);
+  box-shadow: 0 0 0 1.5px var(--spruce);
+}
+.work-lane__ord {
+  flex: none;
+  display: flex;
+  gap: 4px;
+}
+.work-lane__move {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  background: var(--white);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+.work-lane__move:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+@media (pointer: coarse) {
+  .work-lane__move {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+/* Part 7: New task, under the page's title. */
+.work-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.work-new {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 40rem;
+  margin-block: var(--space-4) var(--space-6);
+  padding: var(--space-5);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+.work-new__head {
+  margin: 0;
+  font-size: var(--size-lead);
+}
+.work-new__select {
+  width: 100%;
+  min-height: 48px;
+}
+/* The same drawn box as Connections' checks (connections.css .conn-check). */
+.work-new__check input {
+  appearance: none;
+  width: 48px;
+  height: 48px;
+  margin: 0 0 0 -13px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-card);
+  flex: none;
+  cursor: pointer;
+  background: center / 22px 22px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Crect x='1' y='1' width='20' height='20' rx='5' fill='%23fff' stroke='%238A857A' stroke-width='2'/%3E%3C/svg%3E");
+}
+.work-new__check input:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Crect width='22' height='22' rx='6' fill='%233D2A5C'/%3E%3Cpath d='M6 11.5l3.2 3.2L16 8' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.work-new__check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+}

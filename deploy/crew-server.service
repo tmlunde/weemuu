@@ -1,0 +1,23 @@
+# crew-server: Weemuu's API and its built web app on one port. Written by scripts/install.sh (scripts/lib/units.ts); deploy/ holds the default render.
+# Settings and secrets come from the app's .env (EnvironmentFile=), never from this file.
+# Postgres is a system service, which a user unit can't order itself after (After= on it
+# does nothing here), so a start before Postgres is up fails and Restart= tries again.
+# X-Crew-Needs= is ignored by systemd; it tells Crew's architecture view what this needs.
+[Unit]
+Description=crew-server, Crew's API and web app (127.0.0.1 only)
+X-Crew-Needs=postgresql.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/crew/app
+EnvironmentFile=%h/crew/app/.env
+Environment=PATH=%h/.local/share/crew/node/bin:%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=CREW_HOST=127.0.0.1 CREW_PORT=3290
+ExecStart=%h/.local/share/crew/node/bin/node scripts/serve.ts
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+MemoryMax=1G
+
+[Install]
+WantedBy=default.target

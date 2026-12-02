@@ -1,0 +1,127 @@
+/* The live line (live-reply.ts; review 2, pchat-live): one 13 px line under the last message,
+   whose words change: "Duuni is reading api/src/upload.ts · 6 s". No face and no amber here:
+   amber is only for what waits for the owner. 240 ms ease-out; the dots stop for reduced motion. */
+.working {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  min-height: 24px;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 2px var(--space-4);
+  box-sizing: border-box;
+  color: var(--color-ink2);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.working[data-state="idle"],
+.working[data-state="done"] {
+  display: none;
+}
+.working__said {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.working__words {
+  display: inline-block;
+  animation: working-rise 240ms cubic-bezier(0, 0, 0.2, 1);
+}
+.working__time {
+  flex: none;
+  white-space: pre;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.working__dots {
+  display: inline-flex;
+  gap: 3px;
+  margin-left: 8px;
+}
+.working__dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: working-blink 900ms ease-in-out infinite alternate;
+}
+.working__dots i:nth-child(2) {
+  animation-delay: 150ms;
+}
+.working__dots i:nth-child(3) {
+  animation-delay: 300ms;
+}
+.working[data-state="stopped"] .working__dots {
+  display: none;
+}
+/* What it looked at, folded under the finished reply. */
+.chat-trail {
+  margin-top: 4px;
+  color: var(--color-ink2);
+  font-size: 13px;
+}
+.chat-trail__sum {
+  cursor: pointer;
+  list-style: none;
+  min-height: 24px;
+}
+.chat-trail__sum::-webkit-details-marker {
+  display: none;
+}
+.chat-trail__sum::after {
+  content: " ▾";
+}
+.chat-trail[open] .chat-trail__sum::after {
+  content: " ▴";
+}
+.chat-trail__note {
+  margin: 4px 0 0;
+  font-size: 15px;
+}
+/* Lines rise 4 px as they arrive; fully opaque all the way, so they always read. */
+@keyframes working-rise {
+  from {
+    transform: translateY(4px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+/* The reply as it is written. */
+.chat-msg--live {
+  animation: working-rise 240ms cubic-bezier(0, 0, 0.2, 1);
+}
+.chat-live__earlier {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+.chat-live__dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 4px;
+  border-radius: 50%;
+  vertical-align: middle;
+  background: var(--color-ink2);
+  animation: working-blink 1000ms ease-in-out infinite alternate;
+}
+@keyframes working-blink {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .working *,
+  .chat-msg--live,
+  .chat-msg--live * {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+}

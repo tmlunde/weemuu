@@ -1,0 +1,17 @@
+vendor/
+.env
+.env.*
+!.env.example
+node_modules/
+.spike/
+coverage/
+*.tsbuildinfo
+.data/
+dist/
+test-results/
+playwright-report/
+
+# pnpm release output
+dist-release/
+# Written by scripts/install.sh into the app folder
+.weemuu-app

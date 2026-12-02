@@ -1,0 +1,318 @@
+/* Servers: the list beside one server on a desktop; the list, then one server, on a phone. */
+.srv-page {
+  display: grid;
+  gap: var(--space-5);
+}
+.conn-pill--warn {
+  background: var(--color-needs-bg);
+  color: var(--color-needs-ink);
+}
+.srv-grid {
+  display: grid;
+  gap: var(--space-5);
+}
+@media (min-width: 760px) {
+  .srv-grid {
+    grid-template-columns: minmax(260px, 340px) 1fr;
+    align-items: start;
+  }
+}
+.srv-list-box {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+}
+.srv-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.srv-card {
+  display: grid;
+  gap: var(--space-1, 4px);
+  min-height: 48px;
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card, 16px);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  text-decoration: none;
+}
+.srv-card:hover {
+  border-color: var(--color-border);
+}
+.srv-card.is-current {
+  border-color: var(--color-action);
+  box-shadow: inset 3px 0 0 var(--color-action);
+}
+.srv-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+.srv-card__name {
+  font-weight: 600;
+}
+.srv-card__line {
+  color: var(--color-ink2);
+  font-size: var(--size-small);
+  overflow-wrap: anywhere;
+}
+.srv-detail {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card, 16px);
+  background: var(--color-surface);
+  min-width: 0;
+}
+.srv-detail__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+.srv-name {
+  margin: 0;
+}
+.srv-back {
+  justify-self: start;
+}
+.srv-check {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: end;
+}
+.srv-checked {
+  margin: 0;
+  align-self: center;
+  font-weight: 600;
+}
+.srv-schedule {
+  margin: 0;
+}
+.srv-check .conn-status,
+.srv-check .setup__alert {
+  flex-basis: 100%;
+}
+.srv-gauges {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+.srv-gauge {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-1, 4px) var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--color-ground);
+}
+.srv-gauge__label {
+  font-size: var(--size-small);
+  color: var(--color-ink2);
+}
+.srv-gauge__pct {
+  font-weight: 600;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.srv-gauge__bar {
+  grid-column: 1 / -1;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--color-sunken);
+  overflow: hidden;
+}
+.srv-gauge__fill {
+  height: 100%;
+  background: var(--color-control); /* a measure, not a status: grey until it needs you */
+}
+.srv-gauge__fill.is-high {
+  background: var(--danger);
+}
+.srv-gauge__of {
+  grid-column: 1 / -1;
+  font-size: var(--size-small);
+}
+.srv-section {
+  display: grid;
+  gap: var(--space-3);
+}
+.srv-h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.srv-svcs,
+.srv-deploys {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.srv-svc {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-1, 4px) var(--space-3);
+  align-items: center;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--color-line);
+}
+.srv-svc__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.srv-svc__kind {
+  font-size: var(--size-small);
+}
+.srv-svc__detail {
+  grid-column: 1 / -1;
+  font-size: var(--size-small);
+}
+.srv-deploys li {
+  display: grid;
+  gap: var(--space-1, 4px);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--color-line);
+  overflow-wrap: anywhere;
+}
+.srv-deploy__path {
+  font-size: var(--size-small);
+}
+.srv-empty {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+/* This server: the quiet offer to check the machine Weemuu runs on. */
+.srv-this {
+  display: grid;
+  gap: var(--space-1, 4px);
+  justify-items: start;
+}
+.srv-this p {
+  margin: 0;
+}
+
+/* To Map my servers (map-servers.ts). */
+.srv-map-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  color: var(--color-action);
+  font-weight: 600;
+}
+
+/* Review 2, srv-status: words with weight, no dot and no colour; a failed check is the one alert. */
+.srv-card__status {
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--color-ink);
+}
+.srv-card__status.is-failed {
+  color: var(--color-broken-ink);
+}
+/* Review 2, srv-map: Map my servers as the hero while the servers aren't mapped. */
+.srv-hero {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-5);
+  margin-bottom: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+.srv-hero p {
+  margin: 0;
+}
+.srv-hero__title {
+  font-weight: 700;
+}
+
+/* Step 14, change 3: projects here, worth fixing with Fix, and the fixes asked. */
+.srv-projects,
+.srv-worth,
+.srv-fixes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.srv-projects__row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--lines);
+}
+.srv-projects__head,
+.srv-projects__urls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+.srv-projects__name {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.srv-projects__name,
+.srv-projects__more,
+.srv-projects__url,
+.srv-fix__name {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+.srv-projects__more,
+.srv-projects__url {
+  font-size: 13px;
+  color: var(--lichen);
+}
+@media (pointer: coarse) {
+  .srv-projects__name,
+  .srv-projects__more,
+  .srv-projects__url,
+  .srv-fix__name {
+    min-height: 48px;
+  }
+}
+.srv-worth__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--lines);
+}
+.srv-worth__text {
+  flex: 1;
+  min-width: 200px;
+}
+.srv-worth__pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.srv-fix {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 12px;
+  align-items: center;
+  border-bottom: 1px solid var(--lines);
+}
+.srv-fix__name {
+  font-family: var(--font-mono);
+  color: var(--color-ink);
+}
+.srv-fix__state {
+  font-size: 13px;
+  color: var(--color-ink3);
+}

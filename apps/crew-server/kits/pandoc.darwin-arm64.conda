@@ -1,0 +1,4 @@
+# The pandoc kit for darwin-arm64: pandoc from conda-forge.
+# Made by scripts/kit-lock.ts; don't edit by hand.
+@EXPLICIT
+https://conda.anaconda.org/conda-forge/osx-arm64/pandoc-3.14-hce30654_1.conda#sha256:902bf4a0ca432dcd2f1c500cd2d814f678df0ef69ef3edb5ab2690c64b2de35d

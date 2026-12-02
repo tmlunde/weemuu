@@ -1,0 +1,216 @@
+/* Chats and one chat. Builds on base.css (intro, alerts). Phone first, from the phone
+   and desktop Chats designs. */
+
+/* The list: rows in white cards, "Waiting for you" on top in amber words. */
+.chats {
+  gap: var(--space-6);
+}
+.chats-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+/* A small label, not a heading's serif: .setup h2 would otherwise size it. */
+.setup h2.chats-group__label,
+h2.chats-group__label {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--size-label);
+  line-height: 1.4;
+  color: var(--color-ink3);
+}
+.setup h2.chats-group__label--waiting,
+h2.chats-group__label--waiting {
+  color: var(--color-needs-ink);
+}
+.chats-list {
+  margin: 0;
+  padding: 0 var(--space-3);
+  list-style: none;
+  background: var(--color-surface);
+  border-radius: var(--radius-card);
+}
+.chats-list li + li {
+  border-top: 1px solid var(--color-line);
+}
+.chats-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 72px;
+  padding: var(--space-3) var(--space-1);
+  color: var(--color-ink);
+  text-decoration: none;
+  border-radius: var(--radius-control);
+}
+.chats-row:hover {
+  background: var(--color-ground);
+}
+.chats-row[aria-current="page"] {
+  background: var(--color-sunken);
+}
+.chats-row .crew-avatar {
+  flex: 0 0 auto;
+}
+.chats-row__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.chats-row__top {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.chats-row__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.chats-row__role {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--size-small);
+  color: var(--color-ink3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chats-row__time {
+  flex: 0 0 auto;
+  font-size: var(--size-label);
+  color: var(--color-ink3);
+}
+.chats-row__preview {
+  font-size: var(--size-small);
+  color: var(--color-ink2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chats-row--waiting .chats-row__preview {
+  color: var(--color-needs-ink);
+  font-weight: 600;
+}
+
+/* Chat home (review 2, chat-hero, chat-threads): the composer is the hero. */
+.chats-hero {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 680px;
+}
+.setup h1.chats-hero__title,
+h1.chats-hero__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 28px;
+  line-height: 1.25;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.chats-hero__none {
+  margin: 0;
+  font-size: var(--size-reading);
+  color: var(--color-ink2);
+}
+.chats-hero__compose {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  padding: 14px 14px 10px 18px;
+  background: var(--color-surface);
+  border-radius: 20px;
+  box-shadow: 0 2px 18px rgba(21, 26, 22, 0.08), 0 0 0 1px var(--color-line);
+}
+.chats-hero__draft {
+  flex: 1;
+  min-width: 0;
+  min-height: 56px;
+  border: 0;
+  resize: vertical;
+  background: transparent;
+  font: inherit;
+  font-size: var(--size-reading);
+  color: var(--color-ink);
+}
+.chats-hero__draft:focus {
+  outline: none;
+}
+.chats-hero__compose:focus-within {
+  box-shadow: 0 2px 18px rgba(21, 26, 22, 0.08), 0 0 0 2px var(--color-focus, var(--color-ink));
+}
+.chats-hero__send {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-ink);
+  color: var(--color-surface);
+  cursor: pointer;
+}
+.chats-hero__send:disabled {
+  opacity: 0.5;
+}
+.chats-hero__error:empty {
+  display: none;
+}
+.chats-hero__error {
+  margin: 0;
+  color: var(--color-needs-ink);
+  font-size: var(--size-meta);
+}
+.chats-sugg {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.chats-sugg__line {
+  min-height: 36px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  color: var(--color-ink2);
+  text-align: left;
+  cursor: pointer;
+}
+@media (pointer: coarse) {
+  .chats-sugg__line {
+    min-height: 48px;
+  }
+}
+.chats-sugg__line:hover {
+  color: var(--color-ink);
+  text-decoration: underline;
+}
+.chats-threads {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: 680px;
+}
+.setup h2.chats-threads__title,
+h2.chats-threads__title {
+  margin: var(--space-4) 0 0;
+  font-family: var(--font-sans);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.chats-list--threads .chats-row {
+  min-height: 56px;
+}
+.chats-list--threads .chats-row__name {
+  font-size: 15px;
+}
+.chats-list--threads .chats-row__preview,
+.chats-list--threads .chats-row__role,
+.chats-list--threads .chats-row__time {
+  font-size: 13px;
+}

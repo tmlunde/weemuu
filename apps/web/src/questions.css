@@ -1,0 +1,343 @@
+/* A Weemuu's question as a card (plan "Questions"; prototype q16). Atkinson at 28/20/17/15/13,
+   names in mono, Spruce ink, one grey (lichen), one hairline, yellow only for the owner's turn. */
+.q-asked {
+  margin: 0;
+  font-size: 13px;
+  color: var(--lichen);
+}
+.q-asked .mono,
+.q-meta .mono {
+  font-family: var(--font-mono);
+}
+.q-card__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.q-card__box {
+  margin: 8px 0 0 38px;
+  padding: 16px 18px;
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  background: var(--white);
+}
+.q-card__q {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--spruce);
+}
+.q-card__why {
+  margin: 4px 0 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--spruce);
+}
+.q-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.q-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--spruce);
+  text-decoration: none;
+  background: var(--white);
+}
+a.q-chip:hover {
+  border-color: var(--lichen);
+}
+.q-chip__ref {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+.q-chip__state--no {
+  color: var(--danger);
+}
+.q-chip__state--ok {
+  color: var(--ok);
+}
+.q-opts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 14px 0 0;
+}
+.q-opts--row {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+.q-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.q-opt .pill {
+  min-height: 44px;
+}
+.q-opt__note {
+  font-size: 13px;
+  color: var(--lichen);
+}
+.q-opts--stacked .q-opt {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+.q-opts--stacked .q-opt .pill {
+  width: 100%;
+  justify-content: center;
+}
+.q-opts--stacked .q-opt__note {
+  text-align: center;
+}
+.q-card__own {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--lichen);
+}
+.q-alert:empty {
+  display: none;
+}
+.q-card__fold {
+  margin: 6px 0 0 38px;
+}
+.q-chosen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 15px;
+  color: var(--spruce);
+}
+.q-chosen__tick {
+  color: var(--ok);
+}
+.q-chosen__name {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--lichen);
+}
+.q-chosen__undo {
+  min-height: 44px;
+  margin-left: 6px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  color: var(--spruce);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.q-closed {
+  font-size: 13px;
+  color: var(--lichen);
+}
+.q-confirm-chips {
+  margin: 6px 0 0 38px;
+}
+
+/* Needs you: the question's row, its options in the row, and the panel on the right. */
+.needs-row.needs-q {
+  display: block;
+  padding: 10px 10px 8px;
+  border-radius: 12px;
+}
+.needs-row.needs-q.is-on {
+  background: var(--selected);
+}
+.needs-q__title {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--spruce);
+}
+.needs-q .q-meta {
+  display: block;
+  font-size: 13px;
+  color: var(--lichen);
+}
+.needs-q .q-opts {
+  margin: 10px 0 0 40px;
+}
+.needs-q__more {
+  display: flex;
+  gap: 4px;
+  margin: 4px 0 0 40px;
+}
+.needs-q__more .pill {
+  min-height: 44px;
+}
+.needs-q--done .needs-row__text {
+  flex: 1;
+  min-width: 0;
+}
+.needs-q--done .q-chosen {
+  flex-wrap: nowrap;
+  font-size: 13px;
+}
+.needs-q--done .q-chosen > span:nth-child(2) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.needs-q--done .q-chosen__name {
+  flex: none;
+}
+.needs-q--done .q-chosen__undo {
+  flex: none;
+  margin-left: auto;
+}
+.needs-qd__ways {
+  margin-top: 4px;
+}
+.needs-qd__open {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+.needs-qd__open .q-opt__note {
+  font-size: 13px;
+}
+.needs-hero .q-opts {
+  margin-top: 12px;
+}
+@media (max-width: 759px) {
+  .q-card__box,
+  .q-card__fold,
+  .q-confirm-chips {
+    margin-left: 0;
+  }
+  .q-card__box {
+    padding: 14px;
+  }
+  .needs-q .q-opts,
+  .needs-q__more {
+    margin-left: 0;
+  }
+  .needs-q__more {
+    justify-content: space-around;
+  }
+}
+
+/* The project chat: the card is a line of the thread; the last line puts the reply bar on it. */
+.chat-q {
+  list-style: none;
+  margin: 12px 0;
+}
+.q-card__ownb {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--lichen);
+  text-align: left;
+  cursor: pointer;
+}
+.q-card__ownb:hover {
+  color: var(--spruce);
+  text-decoration: underline;
+}
+.q-card__own:has(.q-card__ownb) {
+  margin-top: 4px;
+}
+.project-page .chat-replyto--q .chat-replyto__lead,
+.project-page .chat-replyto--q .chat-replyto__name {
+  font-weight: 700;
+  color: var(--spruce);
+}
+
+/* The asker's own chat: one line per question waiting for the owner. */
+.chat-qwait {
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--slate);
+}
+.chat-qwait li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.chat-qwait .mono {
+  font-family: var(--font-mono);
+  color: var(--spruce);
+}
+.chat-qwait__open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 44px;
+  padding: 0 4px;
+  color: var(--spruce);
+}
+.chat-qwait .chat-tray__ydot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--your-turn);
+  box-shadow: 0 0 0 1.5px var(--spruce);
+}
+
+/* Touch screens: every target 48 px (the checks' touch rule; the phone board asks 44 or more). */
+@media (pointer: coarse) {
+  .q-chip,
+  .q-card__ownb,
+  .q-chosen__undo,
+  .chat-qwait__open,
+  .q-opt .pill,
+  .needs-q__more .pill {
+    min-height: 48px;
+  }
+  .q-chosen__undo {
+    min-width: 48px;
+  }
+}
+
+/* The hero card (few asks, or a phone): the question, then the options stacked full width. */
+.needs-hero.needs-hero--q {
+  display: block;
+}
+.needs-hero--q .needs-row__pick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 0;
+}
+.needs-hero--q .needs-q__title {
+  margin: 0;
+  font-size: 17px;
+}
+.needs-hero--q .q-meta {
+  display: block;
+  font-size: 13px;
+  color: var(--lichen);
+}
+.needs-hero--q .q-opts,
+.needs-hero--q .needs-q__more {
+  margin-left: 0;
+}
+.needs-hero--q .needs-q__more {
+  justify-content: space-around;
+  margin-top: 8px;
+}

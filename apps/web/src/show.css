@@ -1,0 +1,461 @@
+/* Show (review 2, "show"): the title, the one question, then the deck; Present on a dark ground. */
+#show {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 40px 40px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+#show h1:focus {
+  outline: none;
+}
+@media (max-width: 759px) {
+  #show {
+    padding: 20px 16px 32px;
+    gap: 18px;
+  }
+}
+
+/* The question: the page's one decision, like Needs you's hero. */
+.show-ask {
+  display: grid;
+  grid-template-columns: 48px 1fr;
+  gap: 6px 16px;
+  padding: 24px;
+  border-radius: 16px;
+  background: var(--white);
+  box-shadow: 0 0 0 1px var(--lines);
+}
+.show-ask__text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.show-ask__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.show-ask__form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+.show-ask__field {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--white);
+  font: inherit;
+}
+.show-ask__form .field__error:empty {
+  display: none;
+}
+.show-ask__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+@media (max-width: 759px) {
+  .show-ask {
+    padding: 18px;
+  }
+  .show-ask__text {
+    grid-column: 1 / -1;
+  }
+  .show-ask__acts .pill {
+    flex: 1;
+  }
+}
+
+/* The description: the Tech Lead's words under fixed headings, Weemuu's own links plain. */
+.show-about {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px;
+  border-radius: 16px;
+  background: var(--white);
+  box-shadow: 0 0 0 1px var(--lines);
+}
+.show-about__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.show-about__status {
+  margin: 0;
+  color: var(--slate);
+}
+.show-about__status:empty {
+  display: none;
+}
+.show-about__status:focus {
+  outline: none;
+}
+.show-about__grid {
+  display: flex;
+  flex-direction: column;
+}
+.show-about__row {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 4px 20px;
+  padding: 12px 0;
+  border-top: 1px solid var(--lines);
+}
+.show-about__head {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--lichen);
+}
+.show-about__body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  font-size: 17px;
+  line-height: 1.45;
+}
+.show-about__text {
+  margin: 0;
+}
+.show-about__steps {
+  margin: 0;
+  padding-left: 22px;
+}
+.show-about__steps li + li {
+  margin-top: 2px;
+}
+.show-about__lines {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.show-about__lines > li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.show-about__label {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.show-about__note {
+  font-size: 15px;
+  color: var(--slate);
+}
+.show-about a {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 24px;
+  color: var(--spruce);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+@media (pointer: coarse) {
+  .show-about a {
+    min-width: 48px;
+    min-height: 48px;
+  }
+  .show-about__lines {
+    gap: 4px;
+  }
+  .show-about__lines > li {
+    gap: 0;
+  }
+}
+.show-about__extra {
+  font-size: 15px;
+}
+.show-about__tables {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--slate);
+}
+.show-about__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--lines);
+}
+.show-about__by {
+  margin: 0;
+  font-size: 13px;
+  color: var(--lichen);
+}
+@media (max-width: 759px) {
+  .show-about {
+    padding: 18px;
+  }
+  .show-about__row {
+    grid-template-columns: 1fr;
+    padding: 10px 0;
+  }
+  .show-about__body {
+    font-size: 15px;
+  }
+  .show-about__foot .crew-button {
+    flex: 1;
+  }
+}
+
+/* The people on the project: the same card as About, one row per person with their initials (as on Members). */
+.show-people__lead {
+  margin: 0;
+  color: var(--slate);
+}
+.show-people__list > .show-people__row {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--lines);
+}
+.show-people__mark {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--color-ink);
+  background: var(--color-sunken);
+}
+.show-people__who {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.show-people__add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  width: 100%;
+}
+.show-people__picklabel {
+  flex-basis: 100%;
+  font-size: 15px;
+  font-weight: 600;
+}
+.show-people__pick {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 10px;
+  font-size: 15px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+/* A slide: white, 16:9 where there is room, the same in the page and in Present. */
+.slide {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
+  padding: 48px 56px;
+  border-radius: 16px;
+  background: var(--white);
+  color: var(--spruce);
+  box-shadow: 0 8px 30px rgb(21 26 22 / 8%), 0 0 0 1px var(--lines);
+}
+.show-deck__view .slide {
+  aspect-ratio: 16 / 9;
+}
+.slide:focus {
+  outline: none;
+}
+.slide__kicker {
+  margin: 0;
+  font-size: 13px;
+  color: var(--lichen);
+}
+.slide__big {
+  margin: 0;
+  font-size: 38px;
+  font-weight: 600;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.slide__text {
+  margin: 0;
+  max-width: 640px;
+  font-size: 19px;
+  line-height: 1.45;
+  color: var(--slate);
+}
+.slide__lines {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 16px 20px;
+  margin: auto 0 0;
+  padding: 0;
+  list-style: none;
+}
+.slide__lines li {
+  padding-top: 10px;
+  border-top: 1px solid var(--lines);
+  font-size: 15px;
+}
+@media (max-width: 759px) {
+  .show-deck__view .slide {
+    aspect-ratio: auto;
+    padding: 22px 20px;
+    gap: 10px;
+  }
+  .slide__big {
+    font-size: 24px;
+  }
+  .slide__text {
+    font-size: 15px;
+  }
+  .slide__lines {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+}
+
+/* Thumbnails: one button per slide; the one on screen has a dark ring. */
+.show-thumbs {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 2px;
+  overflow-x: auto;
+}
+.show-thumb {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 150px;
+  min-height: 84px;
+  padding: 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--white);
+  box-shadow: 0 0 0 1px var(--lines);
+  color: var(--spruce);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.show-thumb[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--spruce);
+}
+.show-thumb__big {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 759px) {
+  .show-thumb {
+    width: 120px;
+    min-height: 72px;
+  }
+}
+
+/* Present: the slide alone on a dark ground, the count in the corner. */
+.present {
+  box-sizing: border-box;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 40px;
+  border: 0;
+  background: var(--spruce);
+}
+.present[open] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.present::backdrop {
+  background: var(--spruce);
+}
+.present:focus {
+  outline: none;
+}
+.present__stage {
+  width: 100%;
+  max-width: 1100px;
+  cursor: pointer;
+}
+.present__stage .slide {
+  aspect-ratio: 16 / 9;
+  max-height: calc(100dvh - 80px);
+  margin: 0 auto;
+}
+.present__count {
+  position: absolute;
+  right: 20px;
+  bottom: 16px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-border);
+}
+.present__leave {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 24px;
+  background: transparent;
+  color: var(--color-border);
+  font: inherit;
+  font-size: 24px;
+  cursor: pointer;
+}
+.present__leave:hover,
+.present__leave:focus-visible {
+  background: rgb(255 255 255 / 10%);
+}
+@media (max-width: 759px) {
+  .present {
+    padding: 56px 12px;
+  }
+  .present__stage .slide {
+    aspect-ratio: auto;
+    padding: 22px 20px;
+  }
+  .present__stage .slide__big {
+    font-size: 24px;
+  }
+}

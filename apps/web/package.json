@@ -1,0 +1,21 @@
+{
+  "name": "@workforce/web",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc -p tsconfig.json",
+    "a11y": "playwright test"
+  },
+  "dependencies": {
+    "@workforce/shared": "workspace:*",
+    "@workforce/ui": "workspace:*"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@playwright/test": "1.64.1",
+    "vite": "8.3.5"
+  }
+}

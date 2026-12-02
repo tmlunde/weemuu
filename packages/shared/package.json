@@ -1,0 +1,8 @@
+{
+  "name": "@workforce/shared",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./sandbox": "./src/sandbox.ts", "./template-library": "./src/template-library.ts", "./site-path": "./src/site-path.ts", "./names-find": "./src/names-find.ts", "./signed-token": "./src/signed-token.ts" },
+  "scripts": { "typecheck": "tsc -p tsconfig.json" }
+}

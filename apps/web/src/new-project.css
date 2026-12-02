@@ -1,0 +1,239 @@
+/* Projects › New project (c-NewProject, then the onboarding steps). */
+.np-page {
+  gap: var(--space-6);
+}
+.np-page h1 {
+  font-family: var(--font-sans);
+  font-weight: 700;
+}
+.np-crumbs {
+  color: var(--color-ink2);
+}
+.np-crumbs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  color: var(--color-action);
+  font-weight: 600;
+}
+.np-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  color: var(--color-ink2);
+}
+.np-steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.np-steps__n {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--color-border);
+  font-size: var(--size-small);
+  font-weight: 700;
+}
+.np-steps li[aria-current="step"] {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.np-steps li[aria-current="step"] .np-steps__n {
+  background: var(--color-action);
+  border-color: var(--color-action);
+  color: var(--color-on-action);
+}
+.np-steps li.is-done .np-steps__n {
+  background: var(--status-working-bg);
+  border-color: var(--status-working-bg);
+  color: var(--status-working-fg);
+}
+.np-form,
+.np-status {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.np-search {
+  max-width: 520px;
+}
+.np-search input {
+  width: 100%;
+}
+.np-repos,
+.np-servers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.np-repo,
+.np-server {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+}
+.np-repo:has(input:checked) {
+  border: 2px solid var(--color-action);
+}
+.np-repo[hidden] {
+  display: none;
+}
+.np-repo__pick {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.np-repo__spacer {
+  width: 35px;
+}
+.np-repo__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.np-repo__name {
+  font-weight: 600;
+}
+.np-server {
+  flex-direction: column;
+  align-items: stretch;
+}
+.np-server__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.np-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  max-width: 900px;
+}
+@media (min-width: 720px) {
+  .np-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.np-grid .field input {
+  width: 100%;
+}
+.np-who {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.np-who legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-weight: 600;
+}
+.np-who__picks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+/* The name, then the main project it goes under. */
+.np-namebox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.np-who select,
+.np-namebox select,
+.np-page textarea {
+  width: 100%;
+  min-height: 48px;
+}
+.np-faces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.np-faces:empty {
+  display: none;
+}
+.np-face {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 2px 12px 2px 2px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  font-weight: 600;
+}
+.np-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+.np-plain {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.np-bullets {
+  list-style: disc;
+  padding-left: 1.2em;
+  gap: var(--space-3);
+}
+.np-progress {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+}
+.np-progress__step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+  min-height: 54px;
+  padding: var(--space-3) var(--space-4);
+}
+.np-progress__step + .np-progress__step {
+  border-top: 1px solid var(--color-line);
+}
+.np-progress__label {
+  font-weight: 600;
+}
+.np-progress__reason {
+  grid-column: 1 / -1;
+}
+.np-server__more {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.np-server__more[hidden] {
+  display: none;
+}

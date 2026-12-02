@@ -1,0 +1,152 @@
+/* The context column (context-view.ts; design "Map & decide"): repos, servers, tools and designs,
+   each a fold with a one-line summary, in the terminal's density. ] or its button hides it. */
+.ctx-toggle {
+  display: none;
+}
+@media (min-width: 1000px) {
+  .ctx-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 48px;
+    padding: 0 var(--space-3);
+    border: 0;
+    background: none;
+    color: var(--color-ink2);
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .ctx-toggle[aria-expanded="true"] {
+    color: var(--color-action);
+  }
+  .project-page--no-context .project-pane:not([hidden]) {
+    display: none;
+  }
+  .project-page--no-context > .chat__convo {
+    max-width: none;
+    border-right: 0;
+  }
+  .project-page .project-pane:not([hidden]) {
+    flex: 1 1 380px;
+    max-width: 560px;
+    gap: 0;
+    padding: var(--space-4) var(--space-5);
+  }
+}
+.ctx-head {
+  padding-bottom: var(--space-3);
+}
+.ctx-head__name {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+.ctx-head__about {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--color-ink2);
+}
+.ctx-sec {
+  border-top: 1px solid var(--color-line);
+}
+.ctx-sec__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-height: 48px;
+  padding: 12px 0 8px;
+  list-style: none;
+  cursor: pointer;
+}
+.ctx-sec__head::-webkit-details-marker {
+  display: none;
+}
+.ctx-sec__head::before {
+  content: "▸";
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--color-ink3);
+}
+.ctx-sec[open] > .ctx-sec__head::before {
+  content: "▾";
+}
+.ctx-sec__title {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-ink2);
+}
+.ctx-sec__sum {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--color-ink3);
+}
+.ctx-sec__sum--needs {
+  color: var(--color-needs-ink);
+}
+.ctx-rows {
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+.ctx-row {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  min-height: 32px;
+  font-size: 14px;
+}
+.ctx-row__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--status-asleep-dot);
+}
+.ctx-row__dot--ok {
+  background: var(--status-working-dot);
+}
+.ctx-row__dot--needs {
+  background: var(--spruce);
+}
+.ctx-row__dot--bad {
+  background: var(--color-broken-dot);
+}
+.ctx-row__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-ink);
+}
+a.ctx-row__name {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  text-decoration: none;
+}
+a.ctx-row__name:hover {
+  text-decoration: underline;
+}
+.ctx-row__name--mono {
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+}
+.ctx-row__state {
+  font-size: 13px;
+  color: var(--color-ink3);
+  white-space: nowrap;
+}
+.ctx-empty {
+  margin: 0 0 var(--space-3);
+  font-size: 14px;
+  color: var(--color-ink3);
+}
+.ctx-designs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+}

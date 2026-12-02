@@ -1,0 +1,522 @@
+/* A Weemuu's own page (weemuu.ts; H3, the design's Weemuu-phone and Weemuu-desktop boards): one
+   hero (face, name, role · way, what they're doing now, Talk to), then quiet rows that open in
+   place. Desktop: the hero on the left, the rows on the right. */
+.wm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  max-width: 1080px;
+}
+.wm-side,
+.wm-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+@media (min-width: 900px) {
+  .wm {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 56px;
+    padding-top: var(--space-8);
+  }
+  .wm-side {
+    flex: 0 1 300px;
+  }
+  .wm-main {
+    flex: 1 1 420px;
+  }
+}
+.wm p,
+.wm h1 {
+  margin: 0;
+}
+.wm .t13 {
+  color: var(--color-ink2);
+}
+.wm-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--space-1);
+  padding-top: var(--space-4);
+}
+.wm .wm-hero__name {
+  margin-top: var(--space-1);
+  font-size: var(--size-head);
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.wm .wm-hero__role {
+  font-size: var(--size-body);
+  color: var(--color-ink3);
+}
+.wm-now {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 44px;
+  margin-top: 6px !important;
+  font-size: var(--size-ui);
+}
+.wm-hero > .crew-button {
+  margin-top: var(--space-2);
+  min-width: 220px;
+}
+
+/* The quiet rows (H3): a name, a few words, a chevron; a hairline between; open in place. */
+.wm-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--color-line);
+}
+.wm-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 52px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-top: 1px solid var(--color-line);
+  background: none;
+  font: inherit;
+  font-size: var(--size-reading);
+  color: var(--color-ink);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.wm-row:hover {
+  background: var(--color-sunken);
+  color: var(--color-ink);
+}
+.wm-row:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+.wm-row svg {
+  flex: none;
+  color: var(--color-ink3);
+}
+.wm-row__name {
+  flex: 1 0 auto;
+  max-width: 60%;
+}
+.wm-row__value {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+  font-size: var(--size-ui);
+  color: var(--color-ink3);
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wm-row__chev {
+  transition: transform var(--motion-duration, 0.2s) var(--motion-ease, ease);
+}
+.wm-row[aria-expanded="true"] .wm-row__chev {
+  transform: rotate(180deg);
+}
+.wm-fold {
+  padding: var(--space-1) var(--space-1) var(--space-5);
+}
+.wm-fold > .wm-part:first-child,
+.wm-fold > .wm-part--flat {
+  margin-top: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wm-row__chev {
+    transition: none;
+  }
+}
+.wm-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.wm-status::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--quiet);
+}
+.wm-status--working::before {
+  background: var(--ok);
+}
+.wm-status--waiting::before {
+  background: var(--spruce);
+}
+.wm-part {
+  margin-top: var(--space-6);
+}
+.wm-sec {
+  margin: 0 0 var(--space-2);
+  font-size: 17px;
+  font-weight: 700;
+}
+.wm-handbox {
+  padding: var(--space-4);
+  border-radius: 12px;
+  background: var(--white);
+  box-shadow: 0 0 0 1px var(--hairline);
+  font-size: 17px;
+}
+.wm-handbox p + p {
+  margin-top: var(--space-2);
+}
+.wm-slider {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) 40px;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: 48px;
+}
+.wm-range {
+  width: 100%;
+  min-height: 24px;
+  accent-color: var(--spruce);
+}
+.wm-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin-top: var(--space-2);
+}
+.wm-notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.wm-note {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: 48px;
+  border-bottom: 1px solid var(--color-line);
+}
+.wm-note > .t15 {
+  flex: 1;
+}
+.wm-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.wm-input {
+  flex: 1 1 220px;
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 15px;
+}
+.wm-budget {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+.wm-alert {
+  padding: var(--space-3) var(--space-4);
+  border-radius: 8px;
+  background: var(--color-broken-bg);
+  color: var(--color-broken-ink);
+}
+@media (pointer: coarse) {
+  .wm-range,
+  .wm-input {
+    min-height: 48px;
+  }
+}
+.wm [hidden] {
+  display: none;
+}
+
+/* The face editor (review 2, profile): the hero face is its button. */
+.wm-facebtn {
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.wm-facebtn:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 4px;
+}
+.wm-sheet {
+  margin: 16px 0 8px;
+  padding: 16px;
+  border: 1px solid var(--lines);
+  border-radius: 14px;
+  background: var(--color-surface);
+}
+.wm-sheet .t13 {
+  margin: 12px 0 6px;
+}
+.wm-face-preview {
+  display: block;
+  margin-top: 8px;
+}
+.wm-swatches,
+.wm-ears {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.wm-swatch {
+  width: 48px;
+  height: 48px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 3px var(--color-surface);
+  cursor: pointer;
+}
+.wm-swatch[aria-pressed="true"] {
+  border-color: var(--color-ink);
+}
+.wm-seg {
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--lines);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+.wm-seg[aria-pressed="true"] {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+  color: var(--color-surface);
+}
+
+/* Personality (Edit in place) and the end of the page (Let go, behind a confirm). */
+.wm-sec__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.wm-persona {
+  white-space: pre-wrap;
+}
+.wm-persona__text {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--lines);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.wm-alert:empty {
+  display: none;
+}
+.wm-end {
+  margin-top: 40px;
+  padding-top: 20px;
+  border-top: 1px solid var(--lines);
+}
+.wm-letgo .t15 {
+  margin: 0 0 10px;
+}
+/* The sandbox switch's one-line confirm, under its line. */
+.wm-boxconfirm {
+  margin-top: var(--space-2);
+}
+.wm-boxconfirm .wm-acts {
+  margin-top: var(--space-1);
+}
+
+/* Talk to <name> and their work (step 14, change 9). */
+.wm-talk {
+  align-items: center;
+}
+.wm-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  color: var(--lichen);
+}
+@media (pointer: coarse) {
+  .wm-link {
+    min-height: 48px;
+  }
+}
+
+/* Hand (profile-cut): the sliders open with Adjust. */
+.wm-tune {
+  margin-top: var(--space-3);
+}
+
+/* Tools and budget (profile-cut): Model, Tools and This month as one quiet list. */
+.wm-kv {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: var(--space-3) var(--space-4);
+  margin: 0;
+}
+.wm-kv dt {
+  padding-top: 4px;
+  color: var(--color-ink2);
+}
+.wm-kv dd {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin: 0;
+  min-width: 0;
+}
+.wm-kv__val {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.wm-models {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+@media (pointer: fine) {
+  .wm-seg--sm {
+    min-height: 32px;
+    padding: 0 14px;
+  }
+}
+@media (max-width: 759px) {
+  .wm-kv {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+  .wm-kv dd {
+    margin-bottom: var(--space-3);
+  }
+}
+.wm-rules-line {
+  margin-top: var(--space-4) !important;
+}
+.wm-inline-link {
+  display: inline;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.wm-inline-link:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .wm-inline-link {
+    display: inline-block;
+    min-height: 48px;
+  }
+}
+
+/* The house rules dialog: read only. */
+.wm-rules {
+  box-sizing: border-box;
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: var(--space-5);
+  border: 1px solid var(--lines);
+  border-radius: 14px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+.wm-rules::backdrop {
+  background: rgb(21 26 22 / 40%);
+}
+.wm-rules__title {
+  margin: 0 0 var(--space-1);
+  font-size: 20px;
+  font-weight: 700;
+}
+.wm-rules__group {
+  margin: var(--space-4) 0 var(--space-1);
+  font-weight: 600;
+}
+.wm-rules__list {
+  margin: 0;
+  padding-left: 1.2em;
+}
+.wm-rules__list li + li {
+  margin-top: var(--space-1);
+}
+
+/* How it works: its skills, one row each (a toggle and the skill's one line). */
+.wm-skills {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.wm-skill {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.wm-skill .wm-seg {
+  flex: none;
+  min-width: 96px;
+}
+
+/* <name>'s numbers (weemuu.ts numbersPart; the canvas board SNumbers): one sentence, four bars,
+   the last in ink, then more numbers and where it acts. Bars and words from company.css (nb-*, cx-*). */
+.wm-nums {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 12px 0 8px;
+}
+.wm-nums__h {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.wm .wm-nums .cx-sub {
+  font-size: var(--size-body);
+}
+.wm-nums__bars.nb-bars {
+  height: 160px;
+  padding-top: 8px;
+}
+.wm-nums__bars .nb-bar {
+  width: 44px;
+}
+.wm-nums__more {
+  font-size: var(--size-body);
+  color: var(--color-ink2);
+}
+.wm-nums .cx-row__name {
+  font-size: var(--size-reading);
+  font-weight: 400;
+}

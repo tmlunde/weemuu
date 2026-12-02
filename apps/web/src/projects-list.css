@@ -1,0 +1,234 @@
+/* Project spaces: the Projects page and a project's views. Builds on base.css (intro,
+   lead, alerts). Phone first; from 900px a project's shelf and panel sit side by side. */
+.setup--wide.spaces {
+  max-width: 1240px;
+}
+.spaces h2,
+.spaces h3,
+.spaces p,
+.spaces ul,
+.spaces dl {
+  margin: 0;
+}
+.spaces ul {
+  list-style: none;
+  padding: 0;
+}
+
+/* The word-and-dot flag on a view row, a badge, a tile. */
+.spaces-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--size-label);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.spaces-flag__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.spaces-flag--ok,
+.spaces-flag--real {
+  color: var(--status-working-fg);
+}
+.spaces-flag--warn,
+.spaces-flag--waiting,
+.spaces-flag--progress {
+  color: var(--status-waiting-fg);
+}
+.spaces-flag--quiet,
+.spaces-flag--retired {
+  color: var(--color-ink3);
+}
+.spaces-panel .spaces-flag {
+  align-self: flex-start;
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-pill);
+  font-size: var(--size-small);
+  background: var(--status-asleep-bg);
+}
+.spaces-panel .spaces-flag--real {
+  background: var(--status-working-bg);
+}
+.spaces-panel .spaces-flag--waiting,
+.spaces-panel .spaces-flag--progress {
+  background: var(--status-waiting-bg);
+}
+
+/* Toggle chips: All / Brands / Products, and the design kinds. */
+.spaces-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.spaces-chip {
+  min-height: var(--space-touch);
+  min-width: var(--space-touch);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--size-small);
+  font-weight: 500;
+  cursor: pointer;
+}
+.spaces-chip:hover {
+  border-color: var(--color-control);
+}
+.spaces-chip[aria-pressed="true"] {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+  color: var(--color-surface);
+}
+.spaces-chip:focus-visible,
+.spaces-tile:focus-visible,
+.spaces-view:focus-visible,
+.spaces-tab:focus-visible,
+.spaces-back:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* ---- Projects page ---- */
+.spaces-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-5);
+}
+.spaces-intro .setup__intro {
+  flex: 1 1 480px;
+  max-width: 680px;
+}
+.spaces-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.spaces-group__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.spaces-group__text {
+  min-width: 0;
+}
+.spaces-group__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+.spaces .spaces-group__name {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: var(--size-title);
+  overflow-wrap: anywhere;
+}
+.spaces-mark {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-action);
+  color: var(--color-on-action);
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: var(--size-heading);
+}
+.spaces-mark--product {
+  background: var(--color-ink);
+}
+.spaces-projects {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-5);
+}
+.spaces-project {
+  height: 100%;
+  box-sizing: border-box;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.spaces-project__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.spaces-project__title {
+  flex: 1;
+  min-width: 0;
+}
+.spaces .spaces-project__name {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: var(--size-heading);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.spaces-project__about {
+  margin-top: var(--space-1);
+  font-size: var(--size-small);
+  color: var(--color-ink2);
+  overflow-wrap: anywhere;
+}
+.spaces-team {
+  display: flex;
+  flex: 0 0 auto;
+}
+.spaces-team li + li {
+  margin-left: -8px;
+}
+.spaces-team .crew-avatar {
+  --face-size: 28px;
+}
+.spaces-views {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.spaces-view {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-height: var(--space-touch);
+  padding: var(--space-2) var(--space-3);
+  box-sizing: border-box;
+  border: 1px solid var(--color-sunken);
+  border-radius: var(--radius-control);
+  color: var(--color-ink);
+  text-decoration: none;
+}
+.spaces-view:hover {
+  border-color: var(--color-border);
+  background: var(--color-ground);
+}
+.spaces-view__name {
+  flex: 0 0 112px;
+  font-size: var(--size-small);
+  font-weight: 600;
+}
+.spaces-view__summary {
+  flex: 1 1 140px;
+  min-width: 0;
+  font-size: var(--size-small);
+  color: var(--color-ink2);
+  overflow-wrap: anywhere;
+}
+.spaces-project__now {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-sunken);
+  font-size: var(--size-small);
+  color: var(--color-ink3);
+  overflow-wrap: anywhere;
+}

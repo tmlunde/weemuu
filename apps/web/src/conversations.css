@@ -1,0 +1,66 @@
+/* A project's Conversations (round 2 c): one column of thread groups, 760 px at most. */
+.convs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: 760px;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4) var(--space-8);
+}
+.convs__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.convs__title {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--size-title);
+  font-weight: 700;
+}
+.convs__count {
+  margin-left: 8px;
+  font-size: var(--size-body);
+  font-weight: 400;
+  color: var(--color-ink3);
+}
+.convs__new {
+  margin-left: auto;
+}
+.convs__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.convs__group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 40px;
+}
+.convs__h {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--size-body);
+  font-weight: 600;
+}
+.convs__on {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  font-size: var(--size-small);
+  color: var(--color-ink2);
+}
+.convs__empty {
+  color: var(--color-ink3);
+}
+.convs .chats-list {
+  border: 1px solid var(--color-line);
+}
+@media (pointer: coarse) {
+  .convs__on {
+    min-height: 48px;
+  }
+}

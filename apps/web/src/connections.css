@@ -1,0 +1,774 @@
+/* Set up › Connections (c-Connections, c-Connect; phone cm-*). */
+.conn-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+.conn-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+.conn-mono,
+.conn-code,
+.conn-key {
+  font-family: var(--font-mono);
+  font-feature-settings: "zero" 1;
+}
+
+/* The Set up side nav: desktop only; on a phone Set up is one list. */
+.conn-side {
+  display: none;
+}
+.conn-side__list {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.conn-side__link {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-control);
+  color: var(--color-ink);
+  text-decoration: none;
+}
+.conn-side__link:hover {
+  background: var(--color-sunken);
+}
+.conn-side__link[aria-current="page"] {
+  background: var(--color-surface);
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--color-action);
+}
+
+/* A connection's row: icon, name and one line, a pill that always has words, one action. */
+.conn-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  container-type: inline-size;
+}
+.conn-row {
+  display: grid;
+  grid-template-columns: 40px auto minmax(0, 1fr);
+  grid-template-areas: "icon text text" ". pill action";
+  align-items: center;
+  column-gap: var(--space-3);
+  row-gap: var(--space-2);
+  min-height: 54px;
+  padding: var(--space-3) var(--space-4);
+}
+.conn-row + .conn-row {
+  border-top: 1px solid var(--color-line);
+}
+.conn-row__icon {
+  grid-area: icon;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-card);
+  background: var(--color-sunken);
+  color: var(--color-ink);
+  font-weight: 700;
+  font-size: 14px;
+}
+.conn-row__icon--add {
+  background: transparent;
+  border: 1px dashed var(--color-control);
+}
+.conn-row__text {
+  grid-area: text;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.conn-row__name {
+  font-weight: 600;
+}
+.conn-access {
+  margin: 0;
+  font-weight: 600;
+}
+.conn-access--ok {
+  color: var(--status-working-fg);
+}
+.conn-access--warn {
+  color: var(--color-needs-ink);
+}
+.conn-flags {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.conn-flag {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  font-size: var(--size-small);
+}
+.conn-flag--warn {
+  background: var(--color-needs-bg);
+  color: var(--color-needs-ink);
+  font-weight: 600;
+}
+.conn-flag--unknown {
+  background: var(--color-sunken);
+  color: var(--color-ink2);
+}
+.conn-script {
+  max-height: 16rem;
+  overflow: auto;
+  white-space: pre;
+}
+.conn-row__warn {
+  color: var(--color-needs-ink);
+  font-size: var(--size-small);
+  font-weight: 600;
+}
+.conn-steps {
+  margin: 0;
+  padding-left: 1.25rem;
+  color: var(--color-ink2);
+}
+.conn-steps li + li {
+  margin-top: var(--space-2);
+}
+.conn-row__detail {
+  color: var(--color-ink2);
+  font-size: var(--size-small);
+  overflow-wrap: break-word;
+}
+/* An address or fingerprint breaks only where it must, never mid-IP when it fits. */
+.conn-address {
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+.conn-sure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--color-broken-bg);
+  color: var(--color-broken-ink);
+}
+.conn-sure .setup__muted {
+  color: var(--color-broken-ink);
+}
+.conn-sure__title {
+  margin: 0;
+  font-weight: 600;
+}
+.conn-sure__title:focus {
+  outline: none;
+}
+.conn-row .conn-pill {
+  grid-area: pill;
+  justify-self: start;
+}
+.conn-row__action {
+  grid-area: action;
+  justify-self: end;
+}
+/* One line per row only when the list itself is wide: beside the side panel at 1440 it is
+   ~460 px, and the pill and button squeezed the words to three a line (session 12). */
+@container (min-width: 600px) {
+  .conn-row {
+    grid-template-columns: 40px minmax(0, 1fr) auto auto;
+    grid-template-areas: "icon text pill action";
+  }
+  .conn-row .conn-pill {
+    justify-self: end;
+  }
+  .conn-row__action {
+    min-width: 120px;
+  }
+}
+
+.conn-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  font-size: var(--size-small);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.conn-pill--ok {
+  background: var(--status-working-bg);
+  color: var(--status-working-fg);
+}
+.conn-pill--testing {
+  background: var(--color-needs-bg);
+  color: var(--color-needs-ink);
+}
+.conn-pill--failed,
+.conn-pill--expired {
+  background: var(--color-broken-bg);
+  color: var(--color-broken-ink);
+}
+.conn-pill--none {
+  background: var(--color-sunken);
+  color: var(--color-ink2);
+}
+
+.conn-add .crew-button {
+  min-height: 54px;
+}
+@media (min-width: 720px) {
+  .conn-add {
+    align-self: flex-start;
+  }
+  .conn-add .crew-button {
+    min-height: 48px;
+    width: auto;
+  }
+}
+
+/* Who can use GitHub, beside the list on a wide screen. */
+.conn-aside {
+  display: none;
+}
+.conn-who-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.conn-who-box--aside {
+  padding: var(--space-6);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+}
+.conn-who__title {
+  font-family: var(--font-sans);
+  font-weight: 700;
+}
+.conn-who {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.conn-who__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 54px;
+  padding: var(--space-2) 0;
+}
+.conn-who__row + .conn-who__row {
+  border-top: 1px solid var(--color-line);
+}
+.conn-who__name {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.conn-who__row select {
+  flex: 1 1 200px;
+  min-height: 48px;
+  max-width: 100%;
+}
+
+@media (min-width: 720px) {
+  .conn-page {
+    grid-template-columns: 200px minmax(0, 1fr);
+  }
+  .conn-side {
+    display: block;
+    position: sticky;
+    top: var(--space-6);
+  }
+}
+@media (min-width: 1200px) {
+  .conn-page.setup--wide {
+    max-width: 1360px;
+  }
+  .conn-page {
+    grid-template-columns: 200px minmax(0, 1fr) 380px;
+  }
+  .conn-aside {
+    display: block;
+    position: sticky;
+    top: var(--space-6);
+  }
+}
+
+/* A panel: over the list on a desktop, the whole screen on a phone. */
+.conn-panel {
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  padding: var(--space-6);
+  border: 0;
+  border-radius: var(--radius-panel);
+  background: var(--color-ground);
+  color: var(--color-ink);
+  border: 1px solid var(--color-border);
+  overflow: auto;
+}
+.conn-panel[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.conn-panel::backdrop {
+  background: rgb(43 30 68 / 0.4);
+}
+.conn-panel__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.conn-panel__back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  color: var(--color-action);
+  font-weight: 600;
+}
+.conn-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.conn-panel__title {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: var(--size-head);
+}
+.conn-panel__title:focus {
+  outline: none;
+}
+.conn-panel .setup__lead,
+.conn-panel .setup__muted {
+  margin: 0;
+}
+.conn-panel .crew-button {
+  white-space: nowrap;
+}
+@media (max-width: 719px) {
+  .conn-panel {
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: var(--space-4) var(--space-4) calc(var(--space-8) + env(safe-area-inset-bottom));
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .conn-panel__close {
+    display: none;
+  }
+  .conn-panel .crew-button {
+    min-height: 48px;
+  }
+  .conn-desk-only {
+    display: none;
+  }
+}
+@media (min-width: 720px) {
+  .conn-panel__back {
+    display: none;
+  }
+  .conn-phone-only {
+    display: none;
+  }
+}
+
+.conn-step,
+.conn-stack,
+.conn-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.conn-step {
+  padding: var(--space-5);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+}
+.conn-step__title {
+  margin: 0;
+  font-size: var(--size-body);
+  font-weight: 700;
+}
+.conn-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.conn-form .setup__nav {
+  justify-content: flex-start;
+}
+.conn-code {
+  margin: 0;
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--color-ink);
+}
+.conn-status {
+  margin: 0;
+  color: var(--color-ink2);
+}
+.conn-status:empty {
+  display: none;
+}
+.conn-status--ok {
+  color: var(--status-working-fg);
+  font-weight: 600;
+}
+.conn-status--needs {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--color-broken-bg);
+  color: var(--color-broken-ink);
+}
+
+.conn-key-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.conn-key {
+  margin: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--color-ink);
+  color: var(--color-on-action);
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.conn-key:focus-visible {
+  outline: 2px solid var(--white);
+  outline-offset: 2px;
+}
+
+.conn-checks {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.conn-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 48px;
+}
+/* A 48 px tap area with a 22 px box drawn in it; the tick shows when it's picked. */
+.conn-check input {
+  appearance: none;
+  width: 48px;
+  height: 48px;
+  margin: 0 0 0 -13px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-card);
+  flex: none;
+  cursor: pointer;
+  background: center / 22px 22px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Crect x='1' y='1' width='20' height='20' rx='5' fill='%23fff' stroke='%238A857A' stroke-width='2'/%3E%3C/svg%3E");
+}
+.conn-check input:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Crect width='22' height='22' rx='6' fill='%233D2A5C'/%3E%3Cpath d='M6 11.5l3.2 3.2L16 8' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.conn-more summary {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  color: var(--color-action);
+  font-weight: 600;
+}
+.conn-more[open] > .conn-form {
+  margin-top: var(--space-3);
+}
+.conn-link-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 54px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+.conn-link-row::after {
+  content: "›";
+  font-size: 22px;
+  color: var(--color-ink3);
+}
+.conn-project {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.conn-project + .conn-project {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-line);
+}
+.conn-project__name {
+  margin: 0;
+  font-size: var(--size-body);
+}
+.conn-panel__close {
+  margin-left: auto;
+}
+.conn-key-box > .crew-button {
+  align-self: flex-start;
+}
+
+/* A GitHub app that may only read: the one step on GitHub, marked as needing the owner. */
+.conn-write-fix {
+  display: grid;
+  gap: var(--space-3);
+  border-top: 3px solid var(--color-needs-card-border);
+}
+.conn-write-fix__line {
+  margin: 0;
+  color: var(--color-needs-ink);
+  font-weight: 600;
+}
+
+/* Review 2, conn-hero: the one connection worth making, at the top of the list. */
+/* Its own areas: the tile borrows .conn-row__icon's look, and with it grid-area: icon, which put
+   the tile, the text and the buttons in one row on a phone (session 12). */
+.conn-hero {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  grid-template-areas: "icon text" "acts acts";
+  gap: var(--space-3) var(--space-4);
+  align-items: start;
+  padding: var(--space-5);
+  margin-bottom: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+}
+.conn-hero__icon {
+  width: 48px;
+  height: 48px;
+}
+.conn-hero__text {
+  grid-area: text;
+}
+.conn-hero__text p {
+  margin: 0;
+}
+.conn-hero__title {
+  font-weight: 700;
+  margin-bottom: var(--space-1) !important;
+}
+.conn-hero__acts {
+  grid-area: acts;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.conn-later,
+.conn-meta {
+  color: var(--color-ink2);
+}
+.conn-meta {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-3);
+}
+/* Review 2, tg-steps: one step on screen at a time. */
+.conn-step {
+  padding: var(--space-4);
+  margin: var(--space-3) 0;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+}
+.conn-step > p:first-child {
+  margin: 0;
+  color: var(--color-ink2);
+}
+.conn-step__title {
+  margin: var(--space-1) 0 var(--space-2);
+  font-weight: 700;
+}
+.conn-step[hidden] {
+  display: none;
+}
+
+/* The merge switch per repo (one fixed process, step 9; board WeemuuProcess, section 13). */
+.conn-merge__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--color-line);
+}
+/* "This repo runs no CI" (M-1), under its repo's switch: the same row, set in under the name. */
+.conn-merge__repo-rows > .conn-merge__row:first-child {
+  border-bottom: 0;
+}
+.conn-merge__row--sub {
+  min-height: 48px;
+  padding-left: var(--space-4);
+}
+.conn-merge__name {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.conn-merge__repo {
+  font-family: var(--font-mono);
+  font-size: var(--size-body);
+  overflow-wrap: anywhere;
+}
+.conn-merge__line,
+.conn-merge__what {
+  font-size: var(--size-small);
+  color: var(--color-ink3);
+}
+.conn-merge__line--on {
+  color: var(--color-ink);
+}
+.conn-switch {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.conn-switch__track {
+  position: absolute;
+  left: 4px;
+  top: 10px;
+  width: 44px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--color-border);
+}
+.conn-switch__knob {
+  position: absolute;
+  top: 13px;
+  left: 7px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--color-surface);
+  transition: left 0.2s;
+}
+.conn-switch[aria-checked="true"] .conn-switch__track {
+  background: var(--color-ink);
+}
+.conn-switch[aria-checked="true"] .conn-switch__knob {
+  left: 27px;
+}
+.conn-switch:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+/* Can't turn on yet (This server without its agent user): the line under it says why. */
+.conn-switch:disabled {
+  cursor: not-allowed;
+}
+.conn-switch:disabled .conn-switch__track {
+  background: var(--color-line);
+}
+.conn-merge__confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-needs-card-border);
+  border-radius: var(--radius-card);
+  background: var(--color-needs-bg);
+}
+.conn-merge__confirm p {
+  margin: 0;
+}
+/* Touch: 48 px hit areas; the track stays where it is. */
+@media (pointer: coarse) {
+  .conn-switch {
+    width: 56px;
+    height: 48px;
+  }
+  .conn-switch__track {
+    left: 6px;
+    top: 12px;
+  }
+  .conn-switch__knob {
+    top: 15px;
+    left: 9px;
+  }
+  .conn-switch[aria-checked="true"] .conn-switch__knob {
+    left: 29px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .conn-switch__knob {
+    transition: none;
+  }
+}
+/* A shared repo with what comes next on its row: Make a project, or the project it is in. */
+/* One repo, one unit: its name, then its project line right under the name (indented to it), and
+   a rule and a clear gap before the next repo. */
+.conn-repo-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0 0 var(--space-2);
+  border-bottom: 1px solid var(--color-line);
+}
+.conn-repo-row + .conn-repo-row {
+  padding-top: var(--space-2);
+}
+.conn-repo-row > .conn-check {
+  min-width: 0;
+}
+.conn-repo-row__end {
+  display: flex;
+  margin: -8px 0 0 calc(35px + var(--space-3));
+}
+.conn-repo-row__end:empty {
+  display: none;
+}
+.conn-repo-project {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  color: var(--lichen);
+  font-size: var(--size-meta);
+}

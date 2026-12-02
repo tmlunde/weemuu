@@ -1,0 +1,714 @@
+/* Company's culture picker (company-culture.ts; the canvas "Company, culture and team", B). The
+   culture map is a sunken panel with two hairline axes and eight ink dots with their names; a
+   picked style is a white pill with an ink ring and a filled dot. No colours for styles (each
+   Weemuu owns a colour), no bars or stripes. Tokens only. */
+.co {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 28px 16px 80px;
+}
+.co p {
+  margin: 0;
+}
+.co-head,
+.co-part,
+.co-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.co-title {
+  margin: 0;
+}
+.co-sec {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+.co-muted {
+  color: var(--color-ink2);
+}
+.co-err {
+  color: var(--color-broken-ink);
+}
+.co-err[hidden],
+.co-acts[hidden] {
+  display: none;
+}
+.co-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* The map: up flexible, down stable, left on their own, right together. */
+.co-map {
+  position: relative;
+  height: 380px;
+  border-radius: var(--radius-panel);
+  background: var(--color-sunken);
+}
+.co-axis {
+  position: absolute;
+  background: var(--color-line);
+}
+.co-axis--v {
+  left: 50%;
+  top: 24px;
+  bottom: 24px;
+  width: 1px;
+}
+.co-axis--h {
+  top: 50%;
+  left: 12px;
+  right: 12px;
+  height: 1px;
+}
+.co-axis-label {
+  position: absolute;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-ink2);
+  white-space: nowrap;
+}
+.co-axis-label--top {
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.co-axis-label--bottom {
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+/* On the axis itself, between the rows of styles above and below it. */
+.co-axis-label--left,
+.co-axis-label--right {
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 0 4px;
+  background: var(--color-sunken);
+}
+.co-axis-label--left {
+  left: 8px;
+}
+.co-axis-label--right {
+  right: 8px;
+}
+.co-style {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--color-sunken);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.co-style:hover {
+  border-color: var(--lines);
+}
+.co-style--on {
+  border: 2px solid var(--color-ink);
+  background: var(--color-surface);
+  font-weight: 700;
+}
+.co-dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--color-ink);
+}
+.co-dot--on {
+  background: var(--color-ink);
+}
+
+/* What the focused style means. */
+.co-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+.co-detail__name {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+@media (min-width: 760px) {
+  .co {
+    padding: 36px 32px 80px;
+  }
+  .co-map {
+    height: 420px;
+  }
+}
+
+/* Company, simple (company.ts; the canvas page "Simple"). One answer per screen, with air: the
+   sentence, the bars, one calm line or one card; quiet rows at the foot. Phone: the answer sits in
+   the middle of the screen and the rows at the bottom. Desktop: one 600 px column, more air. No
+   accent bars or stripes; the only ink block is this week's bar. */
+.cx {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-height: calc(100dvh - 64px);
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 8px 24px 20px;
+}
+.cx p,
+.cx h1,
+.cx h2,
+.cx figure {
+  margin: 0;
+}
+.cx-hero {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 40px;
+  padding-bottom: 16px;
+}
+.cx-hero--card {
+  gap: 28px;
+}
+.cx-hero--card .nb-bars {
+  height: 150px;
+}
+.cx-say {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cx-h1 {
+  font-size: var(--size-head);
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.cx-sub {
+  font-size: var(--size-item-title);
+  color: var(--color-ink3);
+}
+.nb-count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The bars: rise from the baseline left to right, 40 ms apart, this week last in ink. */
+.nb-bars {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  height: 190px;
+  padding-top: 28px;
+  box-sizing: border-box;
+}
+.nb-bar {
+  position: relative;
+  width: 32px;
+  height: calc(var(--h) * 100%);
+  border-radius: 8px 8px 2px 2px;
+  background: var(--active);
+  transform: scaleY(0);
+  transform-origin: bottom;
+  transition: transform var(--motion-cause) var(--motion-settle);
+  transition-delay: calc(var(--i) * 40ms);
+}
+.nb-bar--now {
+  background: var(--color-ink);
+  transition-delay: calc(var(--i) * 40ms + 80ms);
+}
+.nb-bar--none {
+  background: var(--color-sunken);
+}
+.nb-bars--up .nb-bar,
+.nb-bar--still {
+  transform: scaleY(1);
+}
+.nb-bar__label {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translate(-50%, -8px);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+
+/* Quality held: one calm line, after the count. */
+.nb-held {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  background: var(--color-ok-bg);
+  color: var(--color-ok);
+  font-size: var(--size-ui);
+  font-weight: 700;
+  animation: nb-fade var(--motion-duration) var(--motion-ease) var(--motion-cause) both;
+}
+.nb-held--still {
+  animation: none;
+}
+@keyframes nb-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The one noticed card: a title, a line, one button, a small X. */
+.cx-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+}
+.cx-card--calm {
+  border-color: var(--color-line);
+}
+.cx-card--arrive {
+  animation: cx-arrive var(--motion-cause) var(--motion-settle) var(--motion-cause) both;
+}
+@keyframes cx-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+.cx-card__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 40px;
+}
+.cx-card__title {
+  font-size: var(--size-item-title);
+  font-weight: 700;
+}
+.cx-card__body {
+  font-size: var(--size-body);
+  line-height: 1.45;
+  color: var(--color-ink2);
+}
+.cx-card__acts {
+  margin-top: 6px;
+}
+.cx-card__x {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  color: var(--color-ink3);
+}
+.cx-compare {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 4px 10px;
+  align-items: center;
+  font-size: var(--size-meta);
+  color: var(--color-ink3);
+}
+.cx-compare__gap {
+  margin-top: 8px;
+}
+.cx-hbar {
+  height: 10px;
+  width: calc(var(--w) * 100%);
+  border-radius: 0 4px 4px 0;
+  background: var(--active);
+}
+.cx-hbar--now {
+  background: var(--color-ink);
+}
+
+/* Day one: three marks, dashed until a task ships. */
+.cx-marks {
+  display: flex;
+  gap: 16px;
+}
+.cx-mark {
+  flex: 1;
+  height: 96px;
+  border-radius: 16px;
+  box-sizing: border-box;
+  border: 2px dashed var(--hairline);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cx-mark--next {
+  border-color: var(--color-border);
+}
+.cx-mark--done {
+  border: 2px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+/* The quiet rows. */
+.cx-rows {
+  display: flex;
+  flex-direction: column;
+}
+.cx-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  border-top: 1px solid var(--color-line);
+  color: var(--color-ink);
+  text-decoration: none;
+}
+.cx-row:hover {
+  background: var(--color-sunken);
+}
+.cx-row:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+.cx-row__name {
+  flex: 1;
+  font-size: var(--size-item-title);
+  font-weight: 600;
+}
+.cx-row__value {
+  font-size: var(--size-body);
+  color: var(--color-ink3);
+}
+.cx-row svg {
+  flex: none;
+  color: var(--color-ink3);
+}
+.cx-faces {
+  display: flex;
+}
+.cx-faces > * + * {
+  margin-left: -6px;
+}
+
+.cx--deep {
+  min-height: 0;
+  gap: 24px;
+  padding-top: 16px;
+}
+
+@media (min-width: 900px) {
+  .cx {
+    min-height: 0;
+    padding: 96px 24px 64px;
+    gap: 56px;
+  }
+  .cx-hero {
+    flex: none;
+    gap: 48px;
+    padding: 0;
+  }
+  .nb-bars,
+  .cx-hero--card .nb-bars {
+    height: 240px;
+  }
+  .nb-bar {
+    width: 48px;
+    border-radius: 10px 10px 2px 2px;
+  }
+  .nb-bar__label {
+    font-size: var(--size-item-title);
+  }
+  .cx-rows {
+    border-bottom: 1px solid var(--color-line);
+  }
+  .cx--deep {
+    padding-top: 48px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nb-bar,
+  .nb-held,
+  .cx-card--arrive {
+    transition: none;
+    animation: none;
+  }
+}
+
+/* Culture, one tap deeper (company-culture.ts cultureScreen; the canvas board SCulture): the map
+   to look at, the owner's styles ringed, each Weemuu's face where it acts. */
+.cu-map {
+  height: 384px;
+}
+.cu-style {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--size-meta);
+  color: var(--color-ink3);
+  white-space: nowrap;
+}
+.cu-style .co-dot {
+  width: 8px;
+  height: 8px;
+  box-shadow: inset 0 0 0 1.5px var(--color-ink3);
+}
+.cu-style--on {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  box-shadow: 0 0 0 2px var(--color-ink);
+  color: var(--color-ink);
+  font-size: var(--size-ui);
+  font-weight: 700;
+}
+.cu-style--on .co-dot {
+  box-shadow: none;
+  background: var(--color-ink);
+}
+.cu-face {
+  position: absolute;
+  z-index: 1;
+  transform: translate(-50%, -50%);
+  display: flex;
+  transition:
+    left var(--motion-cause-large) var(--motion-settle),
+    top var(--motion-cause-large) var(--motion-settle);
+  transition-delay: calc(var(--i) * 60ms);
+}
+.cu .cx-rows {
+  margin-top: 8px;
+}
+button.cx-row {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--color-line);
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  padding: 0;
+}
+.cu-fold[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.cu-fold svg {
+  transition: transform var(--motion-duration) var(--motion-ease);
+}
+.cu-fold__box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 0 18px;
+  font-size: var(--size-body);
+  line-height: 1.5;
+  color: var(--color-ink2);
+  animation: nb-fade var(--motion-duration) var(--motion-ease);
+}
+.cu-fold__box[hidden] {
+  display: none;
+}
+.cu-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cu-note {
+  color: var(--color-ink3);
+}
+@media (min-width: 900px) {
+  .cu-map {
+    height: 440px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cu-face,
+  .cu-fold svg,
+  .cu-fold__box {
+    transition: none;
+    animation: none;
+  }
+}
+
+/* Your week (company-week.ts; the canvas board SWeek): one dot per ask per day, open outside the
+   owner's hours; the columns rise Monday to Sunday, the open dots last. */
+.wk-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  align-items: end;
+}
+.wk-col {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 8px;
+  min-height: 88px;
+  animation: wk-rise var(--motion-cause) var(--motion-settle) calc(var(--i) * 40ms) both;
+}
+@keyframes wk-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+.wk-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--color-ink);
+}
+.wk-dot--out {
+  box-sizing: border-box;
+  background: none;
+  border: 2px solid var(--color-ink);
+  animation: nb-fade var(--motion-duration) var(--motion-ease) calc(var(--motion-cause) + 280ms) both;
+}
+.wk-more {
+  font-size: var(--size-meta);
+  color: var(--color-ink3);
+}
+.wk-letter {
+  text-align: center;
+  font-size: var(--size-meta);
+  color: var(--color-ink3);
+  border-top: 1px solid var(--hairline);
+  padding-top: 8px;
+}
+.wk-days--still .wk-col,
+.wk-days--still .wk-dot--out {
+  animation: none;
+}
+.wk-under {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.wk-line {
+  font-size: var(--size-body);
+  line-height: 1.45;
+  color: var(--color-ink2);
+}
+.wk-guard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.wk-hours,
+.wk-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.wk-fields {
+  flex-direction: row;
+}
+.wk-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  font-size: var(--size-ui);
+  color: var(--color-ink2);
+}
+.wk-select {
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--size-body);
+}
+.wk-monday {
+  justify-content: space-between;
+}
+.wk-monday__words {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 0;
+}
+.wk-hint {
+  font-size: var(--size-meta);
+  color: var(--color-ink3);
+}
+.wk-switch {
+  flex: none;
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.wk-switch::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 12px;
+  height: 24px;
+  border-radius: var(--radius-pill);
+  background: var(--color-control);
+  transition: background var(--motion-duration) var(--motion-ease);
+}
+.wk-switch[aria-checked="true"]::before {
+  background: var(--color-ink);
+}
+.wk-switch__knob {
+  position: absolute;
+  top: 15px;
+  left: 5px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--color-surface);
+  transition: transform var(--motion-duration) var(--motion-ease);
+}
+.wk-switch[aria-checked="true"] .wk-switch__knob {
+  transform: translateX(20px);
+}
+.wk-switch:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+.wk .cu-fold__box a {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wk-col,
+  .wk-dot--out,
+  .wk-switch::before,
+  .wk-switch__knob {
+    animation: none;
+    transition: none;
+  }
+}

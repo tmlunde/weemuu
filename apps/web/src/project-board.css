@@ -1,0 +1,317 @@
+/* The map's board (project-board.ts), on onboarding's landing and on Map my servers: repos as
+   chips in projects under main projects, dragged or tapped to move, names tapped to rename, the
+   tray of repos that couldn't be placed. Imported after onboarding.css on the landing. */
+.land-groups .mono {
+  font-family: var(--font-mono);
+  font-feature-settings: "zero" 1;
+}
+.land-muted {
+  font-size: 13px;
+  color: var(--color-ink3);
+  line-height: 1.45;
+}
+.land-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.land-hint {
+  padding: 0 8px;
+  font-size: 13px;
+  color: var(--color-ink3);
+}
+/* The landing's parts: what runs on a server, GitHub only (folded), running with no repo. */
+.land-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.land-section__head {
+  margin: 0;
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.land-gh > summary {
+  min-height: 32px;
+  display: list-item;
+  cursor: pointer;
+  list-style-position: outside;
+  margin-left: 16px;
+  padding: 6px 8px;
+}
+.land-gh[open] > summary {
+  margin-bottom: 4px;
+}
+.land-norepo__list {
+  list-style: none;
+  margin: 0;
+  padding: 0 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+/* A name to tap and rename: looks like text, shows it can be edited on hover and focus. */
+.land-rename {
+  padding: 0 2px;
+  margin: 0 -2px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: text;
+  min-height: 24px;
+}
+.land-rename:hover {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.land-name-input {
+  min-width: 12ch;
+  max-width: 100%;
+  padding: 1px 6px;
+  border: 1px solid var(--spruce);
+  border-radius: 6px;
+  background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+}
+.land-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.land-brand__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 8px 2px;
+  font-size: 14px;
+}
+.land-proj {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  align-items: start;
+  padding: 6px 8px;
+  border-radius: 10px;
+  transition: background-color 0.16s, box-shadow 0.16s;
+}
+.land-proj.is-live {
+  background: var(--color-sunken);
+}
+.land-proj.is-hot,
+.land-tray.is-hot {
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1.5px var(--spruce);
+}
+/* Left out: the name goes quiet (in colour, not opacity, so every text keeps its contrast). */
+.land-proj.is-off .land-proj__name {
+  color: var(--color-ink3);
+}
+.land-box {
+  width: 30px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--spruce);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.land-box[aria-pressed="false"] {
+  color: var(--color-ink3);
+}
+.land-proj__body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.land-proj__top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.land-proj__name {
+  flex: none;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.land-proj__where {
+  font-size: 13px;
+  color: var(--color-ink3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.land-repos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 26px;
+}
+.land-repo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 0 10px 0 6px;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--spruce);
+  font-size: 13px;
+  cursor: grab;
+}
+.land-repo.is-picked {
+  background: var(--spruce);
+  border-color: var(--spruce);
+  color: var(--white);
+}
+.land-repo.is-dragging {
+  opacity: 0.4;
+}
+.land-repo:disabled {
+  cursor: default;
+}
+.land-grip {
+  flex: none;
+  opacity: 0.5;
+}
+.land-empty {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px dashed var(--quiet);
+  font-size: 13px;
+  color: var(--color-ink3);
+}
+.land-sure {
+  padding-top: 2px;
+  font-size: 13px;
+  color: var(--color-ink3);
+}
+.land-sure.is-guess {
+  color: var(--color-broken-ink);
+}
+.land-sure.is-new {
+  color: var(--ok);
+}
+.land-proj .pill {
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.land-new {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  margin: 2px 0 0 38px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px dashed var(--hairline);
+  background: transparent;
+  color: var(--color-ink3);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  transition: background-color 0.16s, border-color 0.16s;
+}
+.land-new.is-live {
+  min-height: 36px;
+  border-color: var(--color-control);
+  color: var(--spruce);
+  cursor: pointer;
+}
+.land-new.is-hot {
+  border-color: var(--spruce);
+  background: var(--selected);
+}
+.land-new:disabled {
+  cursor: default;
+}
+.land-plus {
+  font-size: 14px;
+  line-height: 1;
+}
+.land-tray {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px dashed var(--quiet);
+}
+.land-tray__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.land-tray__head .pill {
+  margin-left: auto;
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.land-moved {
+  margin: 0;
+  padding: 0 8px;
+  font-size: 13px;
+  color: var(--color-ink2);
+}
+.land-undo {
+  min-height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--spruce);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+@media (pointer: coarse) {
+  .land-repo,
+  .land-box,
+  .land-undo,
+  .land-proj .pill,
+  .land-tray__head .pill,
+  .land-new,
+  .land-rename,
+  .land-name-input,
+  .land-gh > summary {
+    min-height: var(--space-touch);
+  }
+  .land-box {
+    width: var(--space-touch);
+  }
+  .land-rename,
+  .land-undo {
+    min-width: var(--space-touch);
+  }
+  .land-proj {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .land-groups *,
+  .land-groups *::before,
+  .land-groups *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,0 +1,81 @@
+/* Organise projects (organise.ts): Map my servers' page and board (map-servers.css,
+   project-board.css), for the projects there are: no Keep box, an "Under" list on each row. */
+.org-intro {
+  margin-bottom: var(--space-3);
+}
+/* Map my servers' proposal waiting: one quiet line, its link the only colour. */
+.org-map {
+  max-width: 72ch;
+  margin: var(--space-3) 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-ink2);
+}
+.org-map__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  color: var(--color-action);
+  font-weight: 600;
+}
+@media (pointer: coarse) {
+  .org-map__link {
+    min-height: var(--space-touch);
+  }
+}
+.org-board {
+  gap: 18px;
+}
+/* An existing project's row: the body, then its side (Move here, or Under). */
+.land-proj--own {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.land-proj__note {
+  font-size: 13px;
+}
+.land-under__wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.land-under {
+  max-width: 12em;
+  min-height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 13px;
+}
+.org-saved {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 13px;
+  color: var(--ok);
+}
+@media (pointer: coarse) {
+  .land-under {
+    min-height: var(--space-touch);
+  }
+  .land-proj--own {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+/* On a phone the side goes under the repos, so names and chips get the width. */
+@media (max-width: 560px) {
+  .land-proj--own {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .land-proj--own > :last-child {
+    justify-self: start;
+  }
+}
+/* What a project has ("4 repos · keepers may read") is read whole, never cut. */
+.land-proj--own .land-proj__where {
+  white-space: normal;
+}
+.land-proj--own .land-proj__top {
+  flex-wrap: wrap;
+}

@@ -1,0 +1,275 @@
+/* The / palette (palette.ts): commands in the mono face, what they do in the text face. */
+.palette-anchor {
+  position: relative;
+}
+.palette--above {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 5;
+}
+.palette--above[hidden] {
+  display: none;
+}
+.palette {
+  box-sizing: border-box;
+  padding: 6px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: var(--color-surface);
+  box-shadow: 0 12px 32px rgb(22 25 29 / 0.12);
+}
+.palette--dialog {
+  width: min(560px, calc(100vw - 32px));
+  margin-top: 14vh;
+  color: var(--color-ink);
+}
+.palette--dialog::backdrop {
+  background: rgb(22 25 29 / 0.3);
+}
+.palette__input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  margin-bottom: 6px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-bottom: 1px solid var(--color-line);
+  font-family: var(--font-mono);
+  font-size: 15px;
+}
+.palette__input:focus {
+  outline: none;
+}
+.palette__list {
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.palette__item {
+  display: grid;
+  grid-template-columns: minmax(120px, 160px) minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: baseline;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.palette__item[aria-selected="true"] {
+  background: var(--selected);
+}
+.palette__name {
+  font-family: var(--font-mono);
+  font-size: var(--size-reading);
+  color: var(--color-action);
+}
+.palette__what {
+  font-size: var(--size-meta);
+  color: var(--color-ink2);
+}
+/* The slash menu above a composer: 15 px, mono only for the command itself (review 2, pchat-slash). */
+.palette--above .palette__what {
+  font-size: var(--size-reading);
+  color: var(--color-ink);
+}
+.palette__group {
+  margin: 8px 10px 2px;
+  color: var(--lichen);
+  font-size: var(--size-meta);
+}
+.palette__none {
+  padding: 6px 10px;
+  font-size: var(--size-meta);
+  color: var(--color-ink3);
+}
+
+/* ⌘K: find anything (design system v1). 640 px, rows 48 px, the kind in a column. */
+.finder {
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100dvh - 120px);
+  margin: 96px auto auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-panel);
+  background: var(--white);
+  color: var(--spruce);
+  box-shadow: 0 24px 64px rgb(21 26 22 / 24%), 0 0 0 1px var(--hairline);
+  overflow: hidden;
+}
+.finder[open] {
+  display: flex;
+  flex-direction: column;
+  animation: crew-lift var(--motion-duration) var(--motion-ease) both;
+}
+.finder::backdrop {
+  background: rgb(21 26 22 / 22%);
+}
+.finder__bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--lines);
+}
+.finder__icon {
+  flex: none;
+  color: var(--lichen);
+}
+.finder__input {
+  flex: 1;
+  min-width: 0;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: var(--size-reading);
+}
+.finder__input:focus,
+.finder__input:focus-visible {
+  outline: none;
+}
+.finder__list {
+  flex: 1;
+  min-height: 0;
+  max-height: 400px;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.finder__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.finder__item:hover {
+  background: var(--color-sunken);
+}
+.finder__item[aria-selected="true"] {
+  background: var(--selected);
+}
+.finder__kind {
+  flex: none;
+  min-width: 72px;
+  color: var(--lichen);
+  font-size: var(--size-meta);
+}
+.finder__label {
+  font-size: var(--size-reading);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.finder__hint {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--lichen);
+  font-size: var(--size-meta);
+}
+.finder__none {
+  margin: 12px;
+  color: var(--lichen);
+}
+.finder__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 0;
+  padding: 10px 16px;
+  border-top: 1px solid var(--lines);
+  color: var(--lichen);
+  font-size: var(--size-meta);
+}
+@media (max-width: 759px) {
+  .finder {
+    margin-top: 16px;
+  }
+  .finder__hint,
+  .finder__foot {
+    display: none;
+  }
+}
+
+/* Tell Duuni: one line to the Tech Lead from anywhere. */
+.tell {
+  box-sizing: border-box;
+  width: min(640px, calc(100vw - 32px));
+  margin: 120px auto auto;
+  padding: 18px 18px 14px 22px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--white);
+  color: var(--spruce);
+  box-shadow: 0 24px 64px rgb(21 26 22 / 24%), 0 0 0 1px var(--hairline);
+}
+.tell[open] {
+  animation: crew-lift var(--motion-duration) var(--motion-ease) both;
+}
+.tell::backdrop {
+  background: rgb(21 26 22 / 22%);
+}
+.tell__form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tell__to {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--lichen);
+}
+.tell__input {
+  min-height: 48px;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  font-size: 16px;
+}
+.tell__input:focus,
+.tell__input:focus-visible {
+  outline: none;
+}
+.tell__foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tell__hint {
+  flex: 1;
+  color: var(--lichen);
+  font-size: var(--size-meta);
+}
+.tell__space {
+  flex: 1;
+}
+.tell__said {
+  margin: 0;
+  color: var(--slate);
+  font-size: var(--size-meta);
+}
+.tell__said:empty {
+  display: none;
+}
+@media (max-width: 759px) {
+  .tell {
+    margin-top: 16px;
+  }
+}

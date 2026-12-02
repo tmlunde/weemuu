@@ -1,0 +1,123 @@
+/* The project page's smaller parts (step 14): shared repos, a Weemuu's head link, designs named
+   in a message, Context on a phone, and the chat with no Tech Lead yet. */
+/* A repo other projects use too (step 14, change 12): one 13 px line under the row. */
+.ctx-row__also {
+  grid-column: 2 / -1;
+  font-size: 13px;
+  color: var(--color-ink3);
+}
+.ctx-row__also-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  min-width: 48px;
+  color: var(--color-ink);
+}
+/* A Weemuu's name and face in their chat's head open their page (step 14, change 9). */
+.chat__name-link {
+  color: inherit;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 24px;
+  min-width: 24px;
+}
+.chat__name-link:hover {
+  text-decoration: underline;
+}
+@media (pointer: coarse) {
+  .chat__name-link {
+    min-height: 48px;
+    min-width: 48px;
+  }
+}
+/* A design a Weemuu's message names, under the message (step 14, change 8). */
+.chat-designs {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chat-design {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 12px 6px 6px;
+  border-radius: 12px;
+  background: var(--white);
+  box-shadow: 0 0 0 1px var(--hairline);
+  color: var(--color-ink);
+  text-decoration: none;
+}
+.chat-design__img {
+  width: 72px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.chat-design__title {
+  font-weight: 600;
+}
+.chat-design__open {
+  font-size: 13px;
+  color: var(--lichen);
+}
+.chat-design:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
+
+/* A phone (step 14, journey 4): Context is one tap away in the head, and while it is open it
+   takes the thread's place, as Now does in a 1:1 chat. Back to the thread with the same button. */
+@media (max-width: 759px) {
+  .project-head .ctx-toggle {
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+    min-width: 48px;
+    justify-content: center;
+    border: 0;
+    background: none;
+    color: var(--color-ink2);
+    font: inherit;
+    font-size: 14px;
+  }
+  .project-head .ctx-toggle[aria-expanded="true"] {
+    color: var(--color-action);
+  }
+  .project-page:not(.project-page--no-context):not(.agent-chat) > .chat__convo .chat__panel {
+    display: none;
+  }
+  .project-page:not(.project-page--no-context):not(.agent-chat) > .project-pane:not([hidden]) {
+    display: block;
+    padding: var(--space-4);
+    overflow-y: auto;
+  }
+  .project-page.project-page--no-context:not(.agent-chat) > .project-pane {
+    display: none;
+  }
+}
+
+/* The project chat with no Tech Lead yet: the words and Hire a Tech Lead in the page's gutter,
+   at the width of a message column. */
+.chat__nolead {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 880px;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-6);
+}
+@media (max-width: 759px) {
+  .chat__nolead {
+    padding: var(--space-4) 16px;
+  }
+}

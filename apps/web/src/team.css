@@ -1,0 +1,247 @@
+/* Team (H1; the design canvas's Team boards). Builds on base.css; Who's next's hero and chips
+   come from hire.css (wn-*). Phone first: four columns of faces by way, one line on the mix, a
+   row per Weemuu and one Who's next row; from 600px the faces grow and the page keeps 900px. */
+.setup.team-page {
+  max-width: 900px;
+  gap: var(--space-8);
+}
+@media (min-width: 900px) {
+  /* The design keeps Team at the left of the panel, 86px in. */
+  .setup.team-page {
+    margin: 0;
+    padding-inline: 86px;
+  }
+}
+.team-mix {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.setup .team-mix__title {
+  margin: 0;
+  font-size: var(--size-head);
+  font-weight: 700;
+  line-height: 1.2;
+}
+.team-mix__line {
+  margin: 0;
+  font-size: var(--size-body);
+  line-height: 1.5;
+  color: var(--color-ink2);
+}
+
+/* Four columns; the faces stand at the bottom of each, the way's name under them. */
+.team-ways {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-1);
+  align-items: end;
+}
+.team-way {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.team-way__faces {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  justify-content: center;
+  align-content: flex-start;
+  min-height: 50px;
+  max-width: 100px;
+}
+.team-way__name {
+  font-size: var(--size-meta);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.team-way--empty .team-way__name {
+  color: var(--color-ink3);
+}
+
+/* The owner: the one yellow mark. */
+.team-you {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: 3px;
+  border-radius: 50%;
+  background: var(--color-your-turn);
+  box-shadow: 0 0 0 1px var(--color-ink);
+  color: var(--color-on-your-turn);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--size-meta);
+  font-weight: 700;
+}
+/* An empty way: a dashed circle. */
+.team-gap {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  margin: 2px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1.5px dashed var(--color-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-ink3);
+}
+.team-gap--plus {
+  width: 48px;
+  height: 48px;
+  margin: 0;
+}
+
+/* A row per Weemuu; the last one is Who's next. */
+.team-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--color-line);
+}
+.team-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  border-top: 1px solid var(--color-line);
+}
+.team-row__link {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 64px;
+  padding: var(--space-2) var(--space-1);
+  color: var(--color-ink);
+  text-decoration: none;
+}
+.team-row__link:hover {
+  background: var(--color-sunken);
+}
+.team-row__link > svg {
+  flex: none;
+  color: var(--color-ink3);
+}
+.team-row__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+}
+.team-row__head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.team-row__name {
+  font-size: var(--size-body);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.team-row__role,
+.team-row__now {
+  font-size: var(--size-meta);
+  color: var(--color-ink3);
+}
+.team-row__now {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.team-row .pill {
+  flex: none;
+  margin-right: var(--space-1);
+}
+
+/* Day one: You (with the ways folded under it), then Who's next as the page. */
+.team-me {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 64px;
+  padding: var(--space-2) var(--space-1);
+  border: 0;
+  border-bottom: 1px solid var(--color-line);
+  background: none;
+  font: inherit;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+.team-me:hover {
+  background: var(--color-sunken);
+}
+.team-me .team-you {
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  font-size: var(--size-body);
+}
+.team-me > svg {
+  color: var(--color-ink3);
+}
+.team-me[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+.team-me__ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: calc(-1 * var(--space-4));
+}
+.team-me__ways[hidden] {
+  display: none;
+}
+.team-else {
+  margin-top: var(--space-2);
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--size-ui);
+  color: var(--color-ink2);
+  text-underline-offset: 3px;
+}
+.team-page--day-one {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 600px) {
+  .team-ways {
+    gap: var(--space-4);
+    max-width: 640px;
+  }
+  .team-way__faces {
+    max-width: 160px;
+    min-height: 72px;
+  }
+  .team-you {
+    width: 60px;
+    height: 60px;
+    margin: 6px;
+    font-size: var(--size-item-title);
+  }
+  .team-way .team-gap {
+    width: 64px;
+    height: 64px;
+    margin: 4px;
+  }
+  .team-row__link {
+    min-height: 72px;
+    padding: var(--space-2);
+  }
+  .team-page--day-one {
+    padding-bottom: var(--space-12);
+  }
+}

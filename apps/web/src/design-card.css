@@ -1,0 +1,486 @@
+/* The design-and-plan card and the design's full view: the board WeemuuProcess, section 3. */
+.dcard__lab {
+  margin: 12px 0 4px;
+  font-size: var(--size-meta);
+  color: var(--lichen);
+}
+.dcard__h {
+  margin: 16px 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.dcard__meta {
+  font-size: var(--size-meta);
+  color: var(--lichen);
+}
+.dcard__grow {
+  flex: 1;
+  min-width: 200px;
+}
+.dcard__mono,
+.dcard__cap {
+  font-family: var(--font-mono, "Atkinson Hyperlegible Mono", monospace);
+}
+.dcard__cap {
+  color: var(--spruce);
+}
+.dcard__renders {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) repeat(2, minmax(0, 0.45fr));
+  gap: 8px;
+  align-items: start;
+}
+.dcard__render {
+  display: grid;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--color-surface);
+  text-align: left;
+  cursor: zoom-in;
+  overflow: hidden;
+}
+.dcard__render .dcard__meta {
+  padding: 0 8px 6px;
+}
+/* The top-left of each render at its own size, as the board crops them: readable, not a postage stamp. */
+.dcard__img {
+  display: block;
+  width: 100%;
+  height: 200px;
+  object-fit: none;
+  object-position: left top;
+  border-bottom: 1px solid var(--hairline);
+}
+.dcard__under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.dcard__chg,
+.dcard__steps,
+.dcard__list {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+}
+.dcard__chg li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 0;
+  border-top: 1px solid var(--hairline);
+  font-size: 15px;
+}
+.dcard__chg li:first-child {
+  border-top: 0;
+}
+.dcard__k {
+  font-family: var(--font-mono, "Atkinson Hyperlegible Mono", monospace);
+  font-size: 13px;
+  color: var(--lichen);
+}
+.dcard__yn {
+  display: inline-flex;
+  gap: 4px;
+}
+.dcard__ynb {
+  min-width: 64px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--spruce);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+.dcard__ynb[aria-pressed="true"] {
+  border-color: var(--spruce);
+  background: var(--spruce);
+  color: var(--color-surface);
+}
+.dcard__ynb:focus-visible,
+.dcard__render:focus-visible,
+.dfull__chip:focus-visible,
+.dfull__x:focus-visible {
+  outline: 2px solid var(--spruce);
+  outline-offset: 2px;
+}
+.dcard__step {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--hairline);
+  font-size: 15px;
+}
+.dcard__step.is-dropped > span:nth-child(2) {
+  text-decoration: line-through;
+  color: var(--lichen);
+}
+.dcard__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.dcard__notewrap {
+  margin-top: 6px;
+}
+.dcard__note {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--spruce);
+  font: inherit;
+  font-size: 15px;
+}
+.dcard__acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+/* Grey until it can go: Send until every row is answered, Ship's yes until every check is ticked. */
+.dcard__acts .pill[aria-disabled="true"] {
+  background: var(--color-sunken);
+  color: var(--lichen);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.dcard__alert:empty {
+  display: none;
+}
+.dcard__alert {
+  margin: 8px 0 0;
+  font-size: 15px;
+  color: var(--spruce);
+}
+.dcard__list li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--hairline);
+  font-size: 15px;
+}
+
+/* The full view, over the page (choice 6). */
+.dfull {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  color: var(--spruce);
+}
+.dfull__top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--hairline);
+}
+.dfull__title {
+  font-size: 15px;
+  font-weight: 600;
+}
+.dfull__x {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--spruce);
+  font-size: 18px;
+  cursor: pointer;
+}
+.dfull__body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  min-height: 0;
+}
+.dfull__left {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  overflow: auto;
+}
+.dfull__right {
+  padding: 16px;
+  border-left: 1px solid var(--hairline);
+  overflow: auto;
+}
+.dfull__h {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 600;
+}
+.dfull__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dfull__chip {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--spruce);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+.dfull__chip[aria-pressed="true"] {
+  border-color: var(--spruce);
+  background: var(--spruce);
+  color: var(--color-surface);
+}
+.dfull__frame {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+.dfull__img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--hairline);
+}
+.dfull__iframe {
+  width: 100%;
+  min-height: 420px;
+  border: 1px solid var(--hairline);
+  background: var(--white);
+}
+@media (max-width: 720px) {
+  .dcard__renders {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dcard__chg li {
+    grid-template-columns: 22px minmax(0, 1fr);
+  }
+  .dcard__chg li .dcard__yn {
+    grid-column: 2;
+  }
+  .dfull__body {
+    grid-template-columns: minmax(0, 1fr);
+    overflow: auto;
+  }
+  .dfull__left,
+  .dfull__right {
+    overflow: visible;
+  }
+  .dfull__right {
+    border-left: 0;
+    border-top: 1px solid var(--hairline);
+  }
+}
+
+/* A touch screen's targets are 48 px (the Foundations check). */
+@media (pointer: coarse) {
+  .dcard__ynb,
+  .dfull__chip,
+  .dfull__x,
+  .dcard__note {
+    min-height: 48px;
+  }
+  .dfull__x {
+    min-width: 48px;
+  }
+}
+
+/* The Ship card (board section 8): its lines, and Verify's checks for the owner to tick. */
+.ship__lines {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.ship__ticks {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+}
+.ship__ticks li {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+  font-size: 15px;
+}
+.ship__box {
+  width: 44px;
+  height: 44px;
+  margin-left: -11px;
+  padding: 0;
+  border: 0;
+  background: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.ship__mark {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1.5px var(--spruce);
+  background: var(--color-surface);
+  color: var(--color-on-action);
+  font-size: 13px;
+  line-height: 20px;
+  text-align: center;
+}
+.ship__box[aria-checked="true"] .ship__mark {
+  background: var(--spruce);
+}
+.ship__box:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -4px;
+  border-radius: 10px;
+}
+@media (pointer: coarse) {
+  .ship__ticks li {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+  .ship__box {
+    width: 48px;
+    height: 48px;
+    margin-left: -13px;
+  }
+}
+
+/* The mini strip on the Ship and Change cards (board sections 7 and 8, `.ss`): one line, ✓ for a
+   stage done, a yellow dot for your turn. On a phone it doesn't wrap: the line clips at the card's
+   edge, as on the board, and the stages it hides are still read out. */
+.ship__strip {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  /* Relative, so the clip holds the read-out words (.ship__sr, absolute) too. */
+  position: relative;
+  overflow: hidden;
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  font-size: 13px;
+  color: var(--color-ink);
+}
+.ship__stage {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+.ship__stage + .ship__stage::before {
+  content: "·";
+  margin: 0 4px;
+  color: var(--color-control);
+}
+.ship__stage--bold {
+  font-weight: 700;
+}
+.ship__stage--failed {
+  color: var(--color-broken-ink);
+}
+.ship__stage--later {
+  color: var(--color-ink3);
+}
+.ship__glyph {
+  font-family: var(--font-mono);
+}
+.ship__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-your-turn);
+  box-shadow: inset 0 0 0 1px var(--color-ink);
+}
+.ship__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The Change card (board section 7): each approved part, Changes or No change, and where it goes back to. */
+.change__parts {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.change__part {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 2px 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--selected);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.change__name {
+  font-weight: 600;
+}
+.change__word {
+  font-weight: 600;
+  color: var(--lichen);
+}
+.change__word--ch {
+  color: var(--spruce);
+}
+.change__line {
+  margin: 0;
+  font-size: 15px;
+}
+.change__why {
+  margin: 4px 0 0;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.change__meta {
+  margin: 8px 0 0;
+  line-height: 1.45;
+}
+@media (max-width: 720px) {
+  .change__part {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* On a phone the two answers stack, full width, as on the board. */
+  .change__acts .pill {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+}
+
+/* Verify it yourself (library L5): built beside design, two columns, one on a phone. */
+.look { display: grid; gap: 12px; margin-top: 16px; }
+.look__title { margin: 0; }
+.look__pairs { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.look__name { margin: 0 0 6px; }
+.look__row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.look__side { margin: 0; display: grid; gap: 4px; align-content: start; }
+.look__img { width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--hairline); display: block; }
+.look__acts { display: grid; gap: 8px; justify-items: start; }
+@media (max-width: 599px) { .look__row { grid-template-columns: 1fr; } }

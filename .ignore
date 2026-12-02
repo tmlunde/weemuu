@@ -1,0 +1,3 @@
+# Searches (ripgrep, Claude Code's Grep and Glob) skip these; git still tracks them.
+pnpm-lock.yaml
+apps/crew-server/kits/**/*.conda

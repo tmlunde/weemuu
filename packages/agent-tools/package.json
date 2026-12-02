@@ -1,0 +1,9 @@
+{
+  "name": "@workforce/agent-tools",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "type": "module",
+  "exports": { ".": "./src/mcp.ts", "./names": "./src/names.ts" },
+  "bin": { "crew-agent-tools": "./src/main.ts" },
+  "scripts": { "typecheck": "tsc -p tsconfig.json" }
+}

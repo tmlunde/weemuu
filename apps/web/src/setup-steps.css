@@ -1,0 +1,501 @@
+/* Setup A–D. Phone first; wider screens get more room. Tokens come from @workforce/ui. */
+/* A Welcome */
+.welcome {
+  align-items: center;
+  text-align: center;
+}
+.welcome__faces {
+  display: flex;
+  justify-content: center;
+}
+.welcome__faces .crew-avatar {
+  --face-size: 56px;
+}
+.welcome__faces .crew-avatar + .crew-avatar {
+  margin-left: -18px;
+}
+.welcome h1 {
+  font-size: 40px;
+  max-width: 860px;
+}
+.welcome .setup__lead {
+  max-width: 620px;
+  font-size: var(--size-lead);
+}
+.welcome__steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  text-align: left;
+}
+.welcome__steps li {
+  padding: var(--space-5);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.welcome__steps .crew-serif {
+  font-size: 22px;
+  line-height: 1.2;
+}
+.welcome__go {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* B Connect your tools */
+.tools {
+  list-style: none;
+  margin: 0;
+  padding: 0 var(--space-4);
+  background: var(--color-surface);
+  border-radius: var(--radius-panel);
+}
+.tool {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
+  align-items: flex-start;
+  padding: var(--space-5) 0;
+  border-bottom: 1px solid var(--color-sunken);
+}
+.tool:last-child {
+  border-bottom: 0;
+}
+.tool__mark {
+  flex: 0 0 44px;
+  height: 44px;
+  border-radius: var(--radius-control);
+  background: var(--color-ground);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 20px;
+}
+.tool__body {
+  flex: 1 1 240px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.tool__title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: baseline;
+}
+.tool__name {
+  font-size: 19px;
+  font-weight: 600;
+}
+.tool__why {
+  margin: 0;
+  color: var(--color-ink2);
+}
+.tool__detail {
+  margin: 0;
+  font-weight: 500;
+}
+.tool--done .tool__detail,
+.tool--chosen .tool__detail {
+  color: var(--status-working-fg);
+}
+.tool__side {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.tool__note {
+  margin: 0;
+  font-size: var(--size-small);
+  color: var(--color-needs-ink);
+  background: var(--color-needs-card);
+  border: 1px solid var(--color-needs-card-border);
+  border-radius: var(--radius-control);
+  padding: var(--space-3) var(--space-4);
+}
+.repos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+.repos__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.repos__list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+.repos__add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: flex-end;
+}
+.repos__field {
+  flex: 1 1 200px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.repos__field input {
+  width: 100%;
+}
+
+/* C Company and goals */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.field label {
+  font-weight: 600;
+}
+.field input,
+.field textarea {
+  width: 100%;
+}
+.field textarea {
+  padding: var(--space-3) var(--space-4);
+  line-height: 1.55;
+  resize: vertical;
+}
+.field__error {
+  margin: 0;
+  color: var(--color-needs-ink);
+  font-size: var(--size-small);
+}
+.field__error:empty {
+  display: none;
+}
+.goals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.goals__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+}
+.goals__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.goal {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+.goal__n {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 20px;
+  color: var(--color-ink3);
+}
+.goal input {
+  flex: 1;
+  min-width: 0;
+}
+.plans {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.plans__legend {
+  font-weight: 600;
+  padding: 0;
+  margin-bottom: var(--space-3);
+}
+.plans__list {
+  list-style: none;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.plan {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  min-height: 48px;
+}
+/* A 48 px tap area with a 22 px circle drawn in it; the dot shows when it's picked. */
+.plan input,
+.first-run__option input {
+  appearance: none;
+  width: 48px;
+  height: 48px;
+  margin: 0;
+  flex: none;
+  border-radius: 50%;
+  cursor: pointer;
+  background: radial-gradient(circle, transparent 9px, var(--color-control) 9px 11px, transparent 11.5px);
+}
+.plan input:checked,
+.first-run__option input:checked {
+  background: radial-gradient(circle, var(--color-action) 5px, transparent 5.5px 9px, var(--color-action) 9px 11px, transparent 11.5px);
+}
+.plans[aria-invalid="true"] .plan input {
+  background: radial-gradient(circle, transparent 9px, var(--color-needs-ink) 9px 11px, transparent 11.5px);
+}
+.plan__text {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-2) 0;
+  cursor: pointer;
+}
+.plan__label {
+  font-weight: 600;
+}
+.plan__line {
+  color: var(--color-ink2);
+}
+
+/* D First hires */
+.roles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.role {
+  height: 100%;
+}
+.role__pick {
+  width: 100%;
+  height: 100%;
+  font: inherit;
+  color: var(--color-ink);
+  text-align: left;
+  cursor: pointer;
+  border: 2px solid var(--color-border);
+}
+.role__pick[aria-pressed="true"] {
+  border-color: var(--color-ink);
+}
+.role__pick:hover:not(:disabled) {
+  border-color: var(--color-control);
+}
+.role__pick:disabled {
+  cursor: not-allowed;
+  border-style: dashed;
+  background: var(--color-surface);
+}
+.role--later {
+  border: 2px solid transparent;
+  background: var(--color-surface);
+  opacity: 1;
+}
+.role__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.role__label {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: var(--size-heading);
+  line-height: 1.15;
+}
+.role__blurb {
+  margin: 0;
+  color: var(--color-ink2);
+}
+.role__tick {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-card);
+  border: 2px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-surface);
+}
+.role__pick[aria-pressed="true"] .role__tick {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+}
+
+@media (min-width: 720px) {
+  .setup-top {
+    padding: var(--space-3) var(--space-10);
+    flex-wrap: nowrap;
+  }
+  .setup-steps {
+    order: 0;
+    width: auto;
+    gap: var(--space-6);
+  }
+  .setup {
+    padding: var(--space-12) var(--space-10) 96px;
+    gap: var(--space-10);
+  }
+  .setup h1 {
+    font-size: var(--size-display);
+    font-weight: 700;
+  }
+  .welcome {
+    gap: 56px;
+  }
+  .welcome h1 {
+    font-size: 64px;
+    line-height: 1.05;
+  }
+  .welcome__steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-5);
+  }
+  .welcome__steps li {
+    padding: var(--space-8);
+  }
+  .welcome__steps .crew-serif {
+    font-size: 26px;
+  }
+  .tools {
+    padding: 0 var(--space-8);
+  }
+  .roles {
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: var(--space-4);
+  }
+}
+
+.setup__form {
+  display: contents;
+}
+
+/* Components set their own display, which would beat the hidden attribute. */
+.setup [hidden] {
+  display: none !important;
+}
+
+/* Small fixes from looking at the screens. */
+.setup .crew-button {
+  white-space: nowrap;
+}
+.welcome .setup__intro {
+  align-items: center;
+}
+.tool__side {
+  flex-basis: 100%;
+  padding-left: 60px;
+}
+.hires__summary {
+  font-size: var(--size-heading);
+}
+.role > .crew-card {
+  height: 100%;
+}
+@media (min-width: 720px) {
+  .tool__side {
+    flex-basis: auto;
+    padding-left: 0;
+  }
+}
+
+/* Phone pass (m-Setup): the step's main button is pinned in a white footer along the
+   bottom, full width, so it is always in reach. Focused fields scroll clear of it. */
+@media (max-width: 719px) {
+  html:has(.setup__foot) {
+    scroll-padding-bottom: 160px;
+  }
+  /* A short step still puts the footer at the bottom of the screen. */
+  body:has(.setup__foot) {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+  }
+  body:has(.setup__foot) .setup {
+    flex: 1 0 auto;
+  }
+  .setup__foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    margin: auto calc(-1 * var(--space-4)) calc(-1 * var(--space-12));
+    padding: var(--space-3) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
+    background: var(--color-surface);
+    border: 0;
+    border-top: 1px solid var(--color-line);
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .setup__foot .setup__nav,
+  .setup__foot.setup__nav {
+    flex-wrap: nowrap;
+    gap: var(--space-3);
+  }
+  .setup__foot .setup__nav {
+    flex-wrap: wrap;
+  }
+  .setup__foot .setup__nav-end {
+    flex: 1 1 auto;
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: var(--space-1);
+    text-align: center;
+  }
+  .setup__foot .hires__summary {
+    width: 100%;
+  }
+  .setup__foot .hires__summary + .setup__nav-end {
+    flex-direction: row;
+    align-items: center;
+  }
+  .setup__foot .crew-button--primary,
+  .setup__foot button[type="submit"] {
+    flex: 1 1 auto;
+  }
+  .welcome__go {
+    align-items: stretch;
+  }
+  .goal {
+    flex-wrap: wrap;
+  }
+  .goal input {
+    flex-basis: calc(100% - 40px);
+  }
+  .goal .crew-button--link {
+    margin-left: auto;
+  }
+}

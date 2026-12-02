@@ -1,0 +1,144 @@
+/* The base most pages build on: sr-only, the setup head and its steps, the page column and its
+   headings, intro, lead, muted, alert and nav lines, a disabled button. Phone first; tokens come
+   from @workforce/ui. Pages import it first, then setup-steps.css, first-run.css, setup-done.css. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.setup-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+  min-height: 72px;
+  padding: var(--space-2) var(--space-4);
+}
+.setup-top--steps {
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-line);
+}
+.setup-steps {
+  order: 3;
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.setup-steps[hidden] {
+  display: none;
+}
+.setup-steps li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--size-small);
+  font-weight: 500;
+  color: var(--color-ink3);
+}
+.setup-steps__n {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+}
+.setup-steps li[aria-current="step"] {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.setup-steps li[aria-current="step"] .setup-steps__n {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+  color: var(--color-surface);
+}
+.setup-steps li.is-done {
+  color: var(--status-working-fg);
+}
+.setup-steps li.is-done .setup-steps__n {
+  background: var(--status-working-bg);
+  border-color: var(--status-working-bg);
+  font-weight: 700;
+}
+
+.setup {
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4) var(--space-12);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+.setup--wide {
+  max-width: 1080px;
+}
+.setup h1 {
+  font-size: var(--size-head);
+  font-weight: 700;
+  line-height: 1.1;
+}
+.setup h1:focus {
+  outline: none;
+}
+.setup h2 {
+  font-size: var(--size-heading);
+}
+.setup__intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.setup__lead {
+  margin: 0;
+  font-size: var(--size-body);
+  color: var(--color-ink2);
+}
+.setup__muted {
+  margin: 0;
+  font-size: var(--size-small);
+  color: var(--color-ink3);
+}
+.setup__alert {
+  margin: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--color-needs-bg);
+  color: var(--color-needs-ink);
+}
+.setup__alert:empty {
+  display: none;
+}
+.setup__nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-4);
+}
+.setup__nav-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+.crew-button:disabled {
+  background: var(--color-sunken);
+  border-color: var(--color-sunken);
+  color: var(--color-ink3);
+  cursor: not-allowed;
+}

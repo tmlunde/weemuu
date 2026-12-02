@@ -1,0 +1,63 @@
+/* One Weemuu's own chat (chat.ts) in the same Quiet manner: Chats › its face, name and role,
+   then Now ] for what it is doing, beside the thread on a wide screen and instead of it on a
+   phone. */
+.agent-chat .project-head__title .crew-avatar {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+.agent-chat__role {
+  flex: 0 1 auto;
+  overflow: hidden;
+  color: var(--color-ink2);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agent-chat .project-head .ctx-toggle {
+  display: inline-flex !important;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  min-width: 48px;
+  padding: 0 var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--color-ink2);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.agent-chat .project-head .ctx-toggle[aria-expanded="true"] {
+  color: var(--color-action);
+}
+.agent-chat__now .now {
+  max-width: none;
+}
+@media (max-width: 999px) {
+  .agent-chat:not(.project-page--no-context) > .chat__convo .chat__panel {
+    display: none;
+  }
+  .agent-chat:not(.project-page--no-context) > .chat__convo {
+    flex: 0 0 auto;
+  }
+  .agent-chat:not(.project-page--no-context) {
+    flex-direction: column;
+  }
+  .agent-chat:not(.project-page--no-context) > .agent-chat__now {
+    display: block;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--space-4);
+  }
+}
+@media (max-width: 759px) {
+  .agent-chat__role {
+    display: none;
+  }
+}
+.agent-chat .project-head__title {
+  gap: var(--space-2);
+}
