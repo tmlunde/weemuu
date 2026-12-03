@@ -346,6 +346,8 @@ export interface OrganiseHooks extends BoardHooks {
   closedWhy: (key: string) => string | null;
   /** The last change and its Undo, or null when there is none. */
   undo: { text: string; onUndo: () => void } | null;
+  /** Hide a project, or show it again (saved with the rest). */
+  hide: (key: string, hide: boolean) => void;
 }
 
 /**
@@ -354,7 +356,7 @@ export interface OrganiseHooks extends BoardHooks {
  * with its "Under" list. Undo takes the last change back; the page saves them all at once.
  */
 export function organiseView(b: Board, hooks: OrganiseHooks): HTMLElement[] {
-  const { redraw, place, targets, fixedBrands, closedWhy, undo } = hooks;
+  const { redraw, place, targets, fixedBrands, closedWhy, undo, hide } = hooks;
   const { hint, rowFor, brandBlock } = kit(b, hooks);
   const under = (x: Board["projects"][number]): HTMLElement | null => {
     if (x.fixed) return null;
@@ -369,11 +371,23 @@ export function organiseView(b: Board, hooks: OrganiseHooks): HTMLElement[] {
     sel.addEventListener("change", () => place(x.key, sel.value));
     return h("label", "land-under__wrap", [h("span", "land-muted", ["Under"]), sel]);
   };
+  const hideButton = (key: string, hiding: boolean): HTMLButtonElement => {
+    const name = nameOf(b, key);
+    const btn = h("button", "land-undo org-hide", [hiding ? "Hide" : "Show again"]) as HTMLButtonElement;
+    btn.type = "button";
+    btn.setAttribute("aria-label", hiding ? `Hide ${name}` : `Show again: ${name}`);
+    btn.addEventListener("click", () => hide(key, hiding));
+    return btn;
+  };
+  const side = (x: Board["projects"][number]): HTMLElement => h("span", "org-side", [...[under(x)].filter((e): e is HTMLElement => !!e), hideButton(x.key, true)]);
+  const shown = b.projects.filter((x) => !b.hidden?.[x.key]);
+  const hiddenOnes = b.projects.filter((x) => b.hidden?.[x.key]);
   const blocks = b.brands
-    .map((br) => ({ br, projects: b.projects.filter((x) => x.brand === br) }))
-    .filter((g) => g.projects.length || !fixedBrands.includes(g.br))
+    .map((br) => ({ br, projects: shown.filter((x) => x.brand === br) }))
+    // A main project whose every project is hidden goes with them; an empty new one stays to drop into.
+    .filter((g) => g.projects.length || (!fixedBrands.includes(g.br) && !hiddenOnes.some((x) => x.brand === g.br)))
     .map((g) => {
-      const block = brandBlock(g.br, g.projects, false, (x) => rowFor(x, { side: under(x), note: closedWhy(x.key) }), !fixedBrands.includes(g.br));
+      const block = brandBlock(g.br, g.projects, false, (x) => rowFor(x, { side: side(x), note: closedWhy(x.key) }), !fixedBrands.includes(g.br));
       block.setAttribute("role", "group");
       block.setAttribute("aria-label", `Main project ${brandName(b, g.br)}`);
       return block;
@@ -388,7 +402,18 @@ export function organiseView(b: Board, hooks: OrganiseHooks): HTMLElement[] {
         return [line];
       })()
     : [];
-  const group = h("div", "land-groups org-board", [hint, ...blocks, ...last]);
+  // Hidden projects: kept whole, out of sight everywhere else, each one tap from coming back.
+  const hiddenList = hiddenOnes.length
+    ? [
+        (() => {
+          const list = h("ul", "org-hidden__list", hiddenOnes.map((x) => h("li", "org-hidden__row", [h("span", "org-hidden__name", [nameOf(b, x.key)]), h("span", "land-muted", [brandName(b, x.brand)]), hideButton(x.key, false)])));
+          const sec = h("section", "org-hidden", [h("h2", "org-hidden__head", [`Hidden · ${hiddenOnes.length}`]), list]);
+          sec.setAttribute("aria-label", "Hidden projects");
+          return sec;
+        })(),
+      ]
+    : [];
+  const group = h("div", "land-groups org-board", [hint, ...blocks, ...hiddenList, ...last]);
   group.setAttribute("role", "group");
   group.setAttribute("aria-label", "Your projects");
   escapes(group, redraw);

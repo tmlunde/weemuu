@@ -11,7 +11,9 @@ import { shellBody } from "./shell-fixtures.ts";
 type Level = "off" | "read" | "work" | "ship";
 const proj = (id: string, name: string, brandId: string | null, repos: string[], more: { access?: Level; busy?: string | null; fixed?: boolean } = {}) => {
   const access = more.access ?? "off";
-  return { id, name, brandId, repos: repos.map((r) => `example-org/${r}`), readYes: access !== "off", access, busy: more.busy ?? null, fixed: more.fixed ?? false };
+  // As the server says it (projects.ts whyNotHide): open work, or repos read while not Off.
+  const mayHide = more.busy ? `${name} has open work. Finish or drop it first.` : repos.length && access !== "off" ? `${name} reads its repos. Turn it Off first, or move its repos out.` : null;
+  return { id, name, brandId, repos: repos.map((r) => `example-org/${r}`), readYes: access !== "off", access, busy: more.busy ?? null, fixed: more.fixed ?? false, hidden: false, mayHide };
 };
 const STATE = {
   brands: [
@@ -166,6 +168,36 @@ test("Organise projects: move a repo, rename, put a project under another main p
   await shot(page, "organise-saved");
   await expect(page.getByRole("button", { name: "Nothing to save" })).toBeDisabled();
   await expect(group(page, "Cashbook API")).toBeVisible();
+});
+
+test("Organise projects: hide a project and show it again; one that's read or busy says why first", async ({ page }) => {
+  const f: Fake = { saved: [] };
+  await open(page, f);
+  // A project the team reads: Hide says what to do, and nothing changes.
+  await page.getByRole("button", { name: "Hide Cashbook" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Cashbook reads its repos. Turn it Off first, or move its repos out.");
+  await expect(page.getByRole("button", { name: "Nothing to save" })).toBeDisabled();
+  // Weemuu's example: hidden, it leaves its group and waits in Hidden; Undo and Show again bring it back.
+  await page.getByRole("button", { name: "Hide Weemuu" }).click();
+  await expect(page.getByText("Hid Weemuu.")).toBeVisible();
+  await expect(group(page, "Main project Weemuu")).toHaveCount(0);
+  const hidden = page.getByRole("region", { name: "Hidden projects" });
+  await expect(hidden).toContainText("Hidden · 1");
+  await expect(hidden).toContainText("Weemuu");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(hidden).toHaveCount(0);
+  await page.getByRole("button", { name: "Hide Weemuu" }).click();
+  // An Off project with repos may go too.
+  await page.getByRole("button", { name: "Hide Crew sandbox" }).click();
+  await expect(hidden).toContainText("Hidden · 2");
+  await hidden.getByRole("button", { name: "Show again: Crew sandbox" }).click();
+  await expect(page.getByText("Showed Crew sandbox again.")).toBeVisible();
+  await expectNoAxeViolations(page);
+  await expectTouchTargets(page);
+  await expectNoSidewaysScroll(page);
+  await shot(page, "organise-hidden");
+  await page.getByRole("button", { name: "Save 1 change" }).click();
+  await expect.poll(() => f.saved).toEqual([{ hidden: { weemuu: true } }]);
 });
 
 test("Organise projects: + New project leads to New project; + New main project is named and takes a project", async ({ page }) => {

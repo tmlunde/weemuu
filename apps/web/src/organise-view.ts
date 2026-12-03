@@ -16,6 +16,10 @@ export interface OrganiseProject {
   access: Level;
   busy: string | null;
   fixed: boolean;
+  /** Hidden by the owner: out of the nav, Home, search and the chat pickers, kept whole. */
+  hidden: boolean;
+  /** Why it can't be hidden now (open work; repos while not Off); null when it can. */
+  mayHide: string | null;
 }
 export interface OrganiseState {
   brands: { id: string; name: string; fixed: boolean }[];
@@ -29,7 +33,7 @@ export type MapWaiting = OrganiseState["map"];
 const isStr = (v: unknown): v is string => typeof v === "string";
 function isProject(x: unknown): x is OrganiseProject {
   const p = x as OrganiseProject | null;
-  return !!p && isStr(p.id) && isStr(p.name) && (p.brandId === null || isStr(p.brandId)) && Array.isArray(p.repos) && p.repos.every(isStr) && typeof p.readYes === "boolean" && isLevel(p.access) && (p.busy === null || isStr(p.busy)) && typeof p.fixed === "boolean";
+  return !!p && isStr(p.id) && isStr(p.name) && (p.brandId === null || isStr(p.brandId)) && Array.isArray(p.repos) && p.repos.every(isStr) && typeof p.readYes === "boolean" && isLevel(p.access) && (p.busy === null || isStr(p.busy)) && typeof p.fixed === "boolean" && typeof p.hidden === "boolean" && (p.mayHide === null || isStr(p.mayHide));
 }
 export function isMapWaiting(x: unknown): x is MapWaiting {
   const m = x as MapWaiting | null;
@@ -117,7 +121,24 @@ export function boardOf(s: OrganiseState): Board {
     labels: { ...Object.fromEntries(s.brands.map((b) => [b.id, b.name])), [NO_BRAND]: NO_BRAND_NAME },
     locked,
     closed,
+    hidden: Object.fromEntries(s.projects.filter((p) => p.hidden).map((p) => [p.id, true as const])),
   };
+}
+
+/** Hide a project, or show it again, on the board (saved with the rest). */
+export function setHidden(b: Board, key: string, hide: boolean): Board {
+  const hidden = { ...(b.hidden ?? {}) };
+  if (hide) hidden[key] = true;
+  else delete hidden[key];
+  return { ...b, hidden };
+}
+
+/** Why Hide can't go through for a project now, or null. Moving its repos out on the board counts. */
+export function hideRefusal(s: OrganiseState, b: Board, key: string): string | null {
+  const p = s.projects.find((x) => x.id === key);
+  if (!p?.mayHide) return null;
+  if (p.busy || /open work/.test(p.mayHide)) return p.mayHide;
+  return Object.values(b.at).includes(key) ? p.mayHide : null;
 }
 
 /** The quiet line after a project's name: its repos, and what keeps repos in or out. */
@@ -143,6 +164,8 @@ export interface SaveBody {
   brands?: Record<string, string | null>;
   /** Main projects to make, by their board key; `brands` may put a project under one. */
   newBrands?: Record<string, string>;
+  /** Projects to hide (true) or show again (false). */
+  hidden?: Record<string, boolean>;
 }
 
 /** What Save sends: only what differs from the projects as they are. */
@@ -161,17 +184,20 @@ export function changes(s: OrganiseState, b: Board): SaveBody {
     const before = was.brandId && s.brands.some((x) => x.id === was.brandId) ? was.brandId : null;
     if (now !== before) brands[p.key] = now;
   }
+  const hidden: Record<string, boolean> = {};
+  for (const p of s.projects) if (!!b.hidden?.[p.id] !== p.hidden) hidden[p.id] = !!b.hidden?.[p.id];
   return {
     ...(moves.length ? { moves } : {}),
     ...(Object.keys(names).length ? { names } : {}),
     ...(Object.keys(brandNames).length ? { brandNames } : {}),
     ...(Object.keys(brands).length ? { brands } : {}),
     ...(Object.keys(newBrands).length ? { newBrands } : {}),
+    ...(Object.keys(hidden).length ? { hidden } : {}),
   };
 }
 
 export const changeCount = (body: SaveBody) =>
-  (body.moves?.length ?? 0) + Object.keys(body.names ?? {}).length + Object.keys(body.brandNames ?? {}).length + Object.keys(body.brands ?? {}).length + Object.keys(body.newBrands ?? {}).length;
+  (body.moves?.length ?? 0) + Object.keys(body.names ?? {}).length + Object.keys(body.brandNames ?? {}).length + Object.keys(body.brands ?? {}).length + Object.keys(body.newBrands ?? {}).length + Object.keys(body.hidden ?? {}).length;
 
 /** The button: "Save 3 changes", or "Nothing to save". */
 export const saveLabel = (n: number, busy = false) => (busy ? "Saving…" : n ? `Save ${n} change${n === 1 ? "" : "s"}` : "Nothing to save");
@@ -197,6 +223,8 @@ export function undoLast(d: Draft): Draft {
 
 /** The last change, in words: "Moved photon-map to Photon lens." */
 export function describe(a: Board, b: Board): string | null {
+  const hid = b.projects.find((p) => !!a.hidden?.[p.key] !== !!b.hidden?.[p.key]);
+  if (hid) return b.hidden?.[hid.key] ? `Hid ${nameOf(b, hid.key)}.` : `Showed ${nameOf(b, hid.key)} again.`;
   const added = b.brands.find((x) => !a.brands.includes(x));
   if (added) return `Added the main project ${brandName(b, added)}.`;
   const repo = Object.keys(b.at).find((r) => a.at[r] !== b.at[r]);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { canMove, moveProject, moveRepo, rename, renameBrand, reposIn } from "./map-servers-view.ts";
-import { addBrand, apply, boardOf, refusedText, savedText, changeCount, changes, closedText, describe as say, draftOf, isMapWaiting, isOrganiseState, mapLine, mapLinkText, NO_BRAND, saveLabel, undoLast, whereText, type OrganiseState } from "./organise-view.ts";
+import { addBrand, apply, boardOf, hideRefusal, refusedText, setHidden, savedText, changeCount, changes, closedText, describe as say, draftOf, isMapWaiting, isOrganiseState, mapLine, mapLinkText, NO_BRAND, saveLabel, undoLast, whereText, type OrganiseState } from "./organise-view.ts";
 
 const S: OrganiseState = {
   brands: [
@@ -9,12 +9,12 @@ const S: OrganiseState = {
     { id: "weemuu", name: "Weemuu", fixed: true },
   ],
   projects: [
-    { id: "atlas", name: "Atlas forecast", brandId: "atlas", repos: ["example-org/atlas", "example-org/atlas-api"], readYes: false, access: "off", busy: null, fixed: false },
-    { id: "insight", name: "Photon Insight", brandId: "photon", repos: ["example-org/photon-insight", "example-org/photon-map"], readYes: false, access: "off", busy: null, fixed: false },
-    { id: "lens", name: "Photon lens", brandId: "photon", repos: ["example-org/photon-licemodel"], readYes: false, access: "off", busy: `Work is open there ("Add the lens layer"). Move its repos once it's done or dropped.`, fixed: false },
-    { id: "streaming", name: "Photon streaming", brandId: "photon", repos: ["example-org/photon-streamer"], readYes: true, access: "read", busy: null, fixed: false },
-    { id: "sandbox", name: "Crew sandbox", brandId: null, repos: [], readYes: false, access: "off", busy: null, fixed: false },
-    { id: "weemuu", name: "Weemuu", brandId: "weemuu", repos: [], readYes: false, access: "off", busy: null, fixed: true },
+    { id: "atlas", name: "Atlas forecast", brandId: "atlas", repos: ["example-org/atlas", "example-org/atlas-api"], readYes: false, access: "off", busy: null, fixed: false, hidden: false, mayHide: null },
+    { id: "insight", name: "Photon Insight", brandId: "photon", repos: ["example-org/photon-insight", "example-org/photon-map"], readYes: false, access: "off", busy: null, fixed: false, hidden: false, mayHide: null },
+    { id: "lens", name: "Photon lens", brandId: "photon", repos: ["example-org/photon-licemodel"], readYes: false, access: "off", busy: `Work is open there ("Add the lens layer"). Move its repos once it's done or dropped.`, fixed: false, hidden: false, mayHide: null },
+    { id: "streaming", name: "Photon streaming", brandId: "photon", repos: ["example-org/photon-streamer"], readYes: true, access: "read", busy: null, fixed: false, hidden: false, mayHide: null },
+    { id: "sandbox", name: "Crew sandbox", brandId: null, repos: [], readYes: false, access: "off", busy: null, fixed: false, hidden: false, mayHide: null },
+    { id: "weemuu", name: "Weemuu", brandId: "weemuu", repos: [], readYes: false, access: "off", busy: null, fixed: true, hidden: false, mayHide: null },
   ],
   map: { open: 17, lead: "Duuni" },
 };
@@ -168,5 +168,28 @@ describe("organise projects: a refused save", () => {
     expect(refusedText(409, { error: "would_widen" })).toMatch(/Lower that project's level first/);
     expect(refusedText(0, null)).toMatch(/can't reach/);
     expect(refusedText(400, { error: "bad_input" })).toBe("Weemuu couldn't save them. Try again.");
+  });
+});
+
+describe("hiding", () => {
+  it("hides on the board, saves only what differs, counts it and says it for Undo", () => {
+    
+    const b = boardOf(S);
+    const hid = setHidden(b, "weemuu", true);
+    expect(changes(S, hid)).toEqual({ hidden: { weemuu: true } });
+    expect(changeCount(changes(S, hid))).toBe(1);
+    expect(say(b, hid)).toBe("Hid Weemuu.");
+    expect(say(hid, setHidden(hid, "weemuu", false))).toBe("Showed Weemuu again.");
+    expect(changes(S, setHidden(hid, "weemuu", false))).toEqual({});
+    // Saved hidden: on the board as hidden, and Show again is the change.
+    const saved = { ...S, projects: S.projects.map((p) => (p.id === "sandbox" ? { ...p, hidden: true } : p)) };
+    expect(boardOf(saved).hidden).toEqual({ sandbox: true });
+    expect(changes(saved, setHidden(boardOf(saved), "sandbox", false))).toEqual({ hidden: { sandbox: false } });
+    // The server's reason comes first; a project whose repos all moved out on the board may go.
+    const read = { ...S, projects: S.projects.map((p) => (p.id === "streaming" ? { ...p, mayHide: "Photon streaming reads its repos. Turn it Off first, or move its repos out." } : p)) };
+    expect(hideRefusal(read, boardOf(read), "streaming")).toMatch(/Turn it Off first/);
+    const emptied = { ...boardOf(read), at: Object.fromEntries(Object.entries(boardOf(read).at).filter(([, k]) => k !== "streaming")) };
+    expect(hideRefusal(read, emptied, "streaming")).toBeNull();
+    expect(hideRefusal(read, boardOf(read), "weemuu")).toBeNull();
   });
 });

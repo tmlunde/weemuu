@@ -402,7 +402,7 @@ export function createLeanChats(d: ChatDeps) {
     const projectArgs: unknown[] = [];
     const projects = await q<{ id: string; name: string; lead_id: string | null }>(
       `SELECT p.id, p.name, (SELECT pm.agent_id FROM ${s}.project_member pm JOIN ${s}.agent a ON a.id = pm.agent_id AND a.stage = 'live' WHERE pm.project_id = p.id AND pm.role = 'lead' ORDER BY pm.added_at LIMIT 1) AS lead_id
-         FROM ${s}.project p WHERE ${projectWhere(viewer, projectArgs, { schema: s, id: "p.id" })} ORDER BY p.name, p.id`,
+         FROM ${s}.project p WHERE p.hidden_at IS NULL AND ${projectWhere(viewer, projectArgs, { schema: s, id: "p.id" })} ORDER BY p.name, p.id`,
       projectArgs,
     );
     const taskArgs: unknown[] = [];
@@ -904,7 +904,7 @@ export function createLeanChats(d: ChatDeps) {
     if (!text.includes("@")) return null;
     const args: unknown[] = [];
     const where = viewer.role === "owner" ? "true" : projectWhere(viewer, args, { schema: s, id: "p.id" });
-    const all = await q<{ id: string; name: string }>(`SELECT p.id, p.name FROM ${s}.project p WHERE ${where}`, args);
+    const all = await q<{ id: string; name: string }>(`SELECT p.id, p.name FROM ${s}.project p WHERE p.hidden_at IS NULL AND ${where}`, args);
     const lower = text.toLowerCase();
     let best: { id: string; name: string; at: number } | null = null;
     // Longest names first, so "@earnest.io API 2" isn't read as "@earnest.io API".

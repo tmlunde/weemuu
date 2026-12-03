@@ -81,6 +81,21 @@ describe.skipIf(!testDatabaseUrl)("part 1: shell, home and names over the lean t
       expect(shell.rulesOff).toBe(0);
     });
 
+    it("a hidden project is out of the nav, Home and names (its key still links), and so is a main project with only hidden ones", async () => {
+      await db.pool.query(`UPDATE ${s}.project SET hidden_at = now() WHERE id = $1`, [ids.scan]);
+      const r = createShell({ pool: db.pool, schema: s });
+      const shell = await r.shell();
+      expect(shell.brands).toEqual([]);
+      expect(shell.projects.map((p) => p.id)).toEqual([ids.loose]);
+      expect((await r.home()).projects.map((p) => p.id)).toEqual([ids.loose]);
+      const names = await r.names();
+      expect(names.entries.filter((e) => e.kind === "project").map((e) => e.id)).toEqual([`project:${ids.loose}`]);
+      expect(names.keys).toEqual(["PHO"]);
+      // A main project with no projects yet stays: it was just made.
+      await db.pool.query(`INSERT INTO ${s}.brand (name) VALUES ('Fresh')`);
+      expect((await r.shell()).brands.map((b) => b.name)).toEqual(["Fresh"]);
+    });
+
     it("GET /api/home: needs as queue items, team, projects with a status line, setup and readiness", async () => {
       const home = await createShell({ pool: db.pool, schema: s, setupState: async () => ({ claimed: true, signedIn: true }), readiness: () => Promise.reject(new Error("no")) }).home();
       expect(home.needs.map((n) => n.id)).toEqual([ids.item, ids.lesson]);

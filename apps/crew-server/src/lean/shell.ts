@@ -136,15 +136,18 @@ export function createShell(d: ShellDeps) {
     return rows.map((r) => ({ id: r.id, name: r.name, role: roleText(r.role), status: r.paused || isBob(r.name) ? "asleep" : r.working ? "working" : r.waiting ? "waiting" : "asleep", face: asFace(r.face), way: r.way }));
   }
 
-  async function projectRows() {
-    return q<{ id: string; name: string; key: string | null; brand_id: string | null; brand_name: string | null; example: boolean; waiting: number; first_id: string | null; first_title: string | null }>(
-      `SELECT p.id, p.name, p.key, p.brand_id, b.name AS brand_name, p.example,
+  /** The projects on show; with `hidden`, the hidden ones too (their keys still link old refs). */
+  async function projectRows(hidden = false) {
+    return q<{ id: string; name: string; key: string | null; brand_id: string | null; brand_name: string | null; example: boolean; hidden: boolean; waiting: number; first_id: string | null; first_title: string | null }>(
+      `SELECT p.id, p.name, p.key, p.brand_id, b.name AS brand_name, p.example, p.hidden_at IS NOT NULL AS hidden,
               (SELECT count(*)::int FROM ${s}.item i WHERE i.project_id = p.id AND i.state IN ('open', 'undone')) AS waiting,
               f.id AS first_id, f.title AS first_title
          FROM ${s}.project p
          LEFT JOIN ${s}.brand b ON b.id = p.brand_id
          LEFT JOIN LATERAL (SELECT i.id, i.title FROM ${s}.item i WHERE i.project_id = p.id AND i.state IN ('open', 'undone') ORDER BY i.created_at, i.id LIMIT 1) f ON true
+        WHERE $1 OR p.hidden_at IS NULL
         ORDER BY p.name, p.id`,
+      [hidden],
     );
   }
   // Moving needs tasks, which come with Work (part 7): until then a project needs you or rests.
@@ -161,7 +164,11 @@ export function createShell(d: ShellDeps) {
   return {
     async shell(): Promise<Shell> {
       const [brands, projects, counts, members, rulesOff] = await Promise.all([
-        q<{ id: string; name: string }>(`SELECT id, name FROM ${s}.brand ORDER BY name, id`),
+        q<{ id: string; name: string }>(
+          `SELECT b.id, b.name FROM ${s}.brand b
+            WHERE NOT EXISTS (SELECT 1 FROM ${s}.project p WHERE p.brand_id = b.id) OR EXISTS (SELECT 1 FROM ${s}.project p WHERE p.brand_id = b.id AND p.hidden_at IS NULL)
+            ORDER BY b.name, b.id`,
+        ),
         projectRows(),
         q<{ n: number; lesson: boolean }>(`SELECT count(*)::int AS n, coalesce(bool_or(kind = 'lesson'), false) AS lesson FROM ${s}.item WHERE state IN ('open', 'undone')`),
         team(),
@@ -225,14 +232,15 @@ export function createShell(d: ShellDeps) {
     },
 
     async names(): Promise<Names> {
-      const [projects, members] = await Promise.all([projectRows(), team()]);
+      const [all, members] = await Promise.all([projectRows(true), team()]);
+      const projects = all.filter((p) => !p.hidden);
       const entries: Names["entries"] = [];
       for (const p of projects) {
         const group = p.brand_id ? { id: p.brand_id, name: p.brand_name ?? "" } : null;
         entries.push({ id: `project:${p.id}`, kind: "project", name: p.name, key: p.key, terms: [], ...(group ? { groupTerms: [group.name] } : {}), group });
       }
       for (const m of members) entries.push({ id: `weemuu:${m.id}`, kind: "weemuu", name: m.name, terms: [], role: m.role, status: m.status });
-      return { entries, keys: projects.flatMap((p) => (p.key ? [p.key] : [])) };
+      return { entries, keys: all.flatMap((p) => (p.key ? [p.key] : [])) };
     },
   };
 }

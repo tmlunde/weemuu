@@ -258,6 +258,33 @@ describe.skipIf(!testDatabaseUrl)("projects, made of, library and show routes (l
     expect((await send("/api/organise", "POST", { newBrands: { "x": "Bad key" } })).status).toBe(400);
   });
 
+  it("organise: hide keeps a project whole and out of sight; only with no open work, and Off when it has repos; show again", async () => {
+    const a = (await create()).body.projectId as string;
+    const row = async () => (await get("/api/organise")).body.projects.find((p: Body) => p.id === a);
+    expect(await row()).toMatchObject({ hidden: false, mayHide: expect.stringMatching(/reads its repos\. Turn it Off first/) });
+    const refused = await send("/api/organise", "POST", { hidden: { [a]: true } });
+    expect(refused.status).toBe(400);
+    expect((await row()).hidden).toBe(false);
+    expect((await send(`/api/projects/${a}/access`, "PUT", { level: "off" })).status).toBe(200);
+    expect((await row()).mayHide).toBeNull();
+    const hid = await send("/api/organise", "POST", { hidden: { [a]: true } });
+    expect(hid.status).toBe(200);
+    expect(hid.body.projects.find((p: Body) => p.id === a)).toMatchObject({ hidden: true });
+    expect((await db.pool.query(`SELECT count(*)::int AS n FROM ${s}.repo WHERE project_id = $1`, [a])).rows[0].n).toBe(1);
+    // Open work stops it.
+    const b = (await db.pool.query(`INSERT INTO ${s}.project (name, key, access) VALUES ('Busy', 'BSY', 'off') RETURNING id`)).rows[0].id;
+    await db.pool.query(`INSERT INTO ${s}.task (ref, project_id, n, title) VALUES ('BSY-1', $1, 1, 'Open')`, [b]);
+    const busy = (await get("/api/organise")).body.projects.find((p: Body) => p.id === b);
+    expect(busy.mayHide).toMatch(/has open work/);
+    expect((await send("/api/organise", "POST", { hidden: { [b]: true } })).status).toBe(400);
+    // Done, it may go.
+    await db.pool.query(`UPDATE ${s}.task SET state = 'done', ended_at = now() WHERE ref = 'BSY-1'`);
+    expect((await send("/api/organise", "POST", { hidden: { [b]: true } })).status).toBe(200);
+    const shown = await send("/api/organise", "POST", { hidden: { [a]: false } });
+    expect(shown.body.projects.find((p: Body) => p.id === a).hidden).toBe(false);
+    expect((await send("/api/organise", "POST", { hidden: { [a]: "yes" } })).status).toBe(400);
+  });
+
   it("library: Weemuu's own from code; a brand starts from it, comments, makes real; send back says when it comes", async () => {
     const weemuu = await get("/api/brands/weemuu/library");
     expect(weemuu.body).toMatchObject({ brand: { id: "weemuu", name: "Weemuu" }, readOnly: true });

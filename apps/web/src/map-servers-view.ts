@@ -135,6 +135,8 @@ export interface Board {
   locked?: Record<string, string>;
   /** Organise projects: projects no repo may go into now (the read yes, open work). */
   closed?: Record<string, true>;
+  /** Organise projects: projects hidden (saved, or hidden on the board and not saved yet). */
+  hidden?: Record<string, true>;
 }
 
 /** owner/name → name, as the chips show it. */

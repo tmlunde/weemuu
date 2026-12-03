@@ -73,7 +73,7 @@ export interface ProjectServerRow {
 
 export interface OrganiseState {
   brands: { id: string; name: string; fixed: boolean }[];
-  projects: { id: string; name: string; brandId: string | null; repos: string[]; readYes: boolean; access: Level; busy: string | null; fixed: boolean }[];
+  projects: { id: string; name: string; brandId: string | null; repos: string[]; readYes: boolean; access: Level; busy: string | null; fixed: boolean; hidden: boolean; mayHide: string | null }[];
   map: { open: number; lead: string | null };
 }
 
@@ -351,7 +351,11 @@ export function createLeanProjects(d: LeanProjectsDeps) {
   async function organise(): Promise<OrganiseState> {
     const [brands, projects, repos, map] = await Promise.all([
       pool.query<{ id: string; name: string; fixed: boolean }>(`SELECT id, name, builtin IS NOT NULL AS fixed FROM ${s}.brand ORDER BY name, id`),
-      pool.query<{ id: string; name: string; brand_id: string | null; access: Level; example: boolean }>(`SELECT id, name, brand_id, access, example FROM ${s}.project ORDER BY name, id`),
+      pool.query<{ id: string; name: string; brand_id: string | null; access: Level; example: boolean; hidden: boolean; open: number }>(
+        `SELECT p.id, p.name, p.brand_id, p.access, p.example, p.hidden_at IS NOT NULL AS hidden,
+                (SELECT count(*)::int FROM ${s}.task t WHERE t.project_id = p.id AND t.state NOT IN ('done', 'dropped')) AS open
+           FROM ${s}.project p ORDER BY p.name, p.id`,
+      ),
       pool.query<{ project_id: string; full_name: string }>(`SELECT project_id, full_name FROM ${s}.repo ORDER BY project_id, position`),
       pool.query<{ open: number }>(`SELECT coalesce(jsonb_array_length(proposal->'projects'), 0) AS open FROM ${s}.map_proposal WHERE created_at IS NULL ORDER BY at DESC LIMIT 1`),
     ]);
@@ -368,12 +372,22 @@ export function createLeanProjects(d: LeanProjectsDeps) {
         access: p.access,
         busy: running.has(p.id) ? "Weemuu is reading its repos now." : null,
         fixed: p.example,
+        hidden: p.hidden,
+        mayHide: whyNotHide(p, repos.rows.some((r) => r.project_id === p.id)),
       })),
       map: { open: map.rows[0]?.open ?? 0, lead: null },
     };
   }
 
-  /** Save: moves, names, brand names and brands, all in one transaction or none. */
+  /** Why a project can't be hidden now, in the owner's words; null when it can. */
+  function whyNotHide(p: { name: string; access: Level; open: number }, hasRepos: boolean): string | null {
+    if (p.open > 0) return `${p.name} has open work. Finish or drop it first.`;
+    // Hidden, nobody looks at it: so nothing may keep reading its repos either.
+    if (hasRepos && p.access !== "off") return `${p.name} reads its repos. Turn it Off first, or move its repos out.`;
+    return null;
+  }
+
+  /** Save: moves, names, brand names, brands and what's hidden, all in one transaction or none. */
   async function saveOrganise(raw: unknown): Promise<{ changed: number; rescan: string[] }> {
     if (!isObj(raw)) throw new ProjectError("bad_input", "body");
     const moves = raw.moves === undefined ? [] : raw.moves;
@@ -381,8 +395,9 @@ export function createLeanProjects(d: LeanProjectsDeps) {
     const brandNames = raw.brandNames === undefined ? {} : raw.brandNames;
     const brands = raw.brands === undefined ? {} : raw.brands;
     const newBrands = raw.newBrands === undefined ? {} : raw.newBrands;
-    if (!Array.isArray(moves) || !isObj(names) || !isObj(brandNames) || !isObj(brands) || !isObj(newBrands)) throw new ProjectError("bad_input", "body");
-    if (moves.length + Object.keys(names).length + Object.keys(brandNames).length + Object.keys(brands).length > 200) throw new ProjectError("bad_input", "body");
+    const hidden = raw.hidden === undefined ? {} : raw.hidden;
+    if (!Array.isArray(moves) || !isObj(names) || !isObj(brandNames) || !isObj(brands) || !isObj(newBrands) || !isObj(hidden)) throw new ProjectError("bad_input", "body");
+    if (moves.length + Object.keys(names).length + Object.keys(brandNames).length + Object.keys(brands).length + Object.keys(hidden).length > 200) throw new ProjectError("bad_input", "body");
     if (Object.keys(newBrands).length > 20 || Object.keys(newBrands).some((k) => !NEW_BRAND.test(k))) throw new ProjectError("bad_input", "newBrands");
     return tx(async (c) => {
       const log: NewEntry[] = [];
@@ -447,6 +462,21 @@ export function createLeanProjects(d: LeanProjectsDeps) {
         const r = await c.query(`UPDATE ${s}.project SET brand_id = $2 WHERE id = $1 AND brand_id IS DISTINCT FROM $2`, [p.id, bid]);
         if (!r.rowCount) continue;
         log.push(entry("project.brand", p.id, `The owner put ${p.name} ${bid ? "under another main project" : "in no main project"}`, { projectId: p.id, brandId: bid }));
+        changed++;
+      }
+      // Hide or show again last: after the moves, so a project whose repos just moved out may go.
+      for (const [pid, h] of Object.entries(hidden)) {
+        if (typeof h !== "boolean") throw new ProjectError("bad_input", "hidden");
+        const p = await project(pid, "hidden");
+        if (h) {
+          const open = Number((await c.query<{ n: string }>(`SELECT count(*)::text AS n FROM ${s}.task WHERE project_id = $1 AND state NOT IN ('done', 'dropped')`, [p.id])).rows[0]!.n);
+          const hasRepos = !!(await c.query(`SELECT 1 FROM ${s}.repo WHERE project_id = $1 LIMIT 1`, [p.id])).rowCount;
+          const why = whyNotHide({ ...p, open }, hasRepos);
+          if (why) throw new ProjectError("bad_input", "hidden", why);
+        }
+        const r = await c.query(`UPDATE ${s}.project SET hidden_at = ${h ? "now()" : "NULL"} WHERE id = $1 AND (hidden_at IS NULL) = $2`, [p.id, h]);
+        if (!r.rowCount) continue;
+        log.push(entry(h ? "project.hidden" : "project.shown", p.id, h ? `The owner hid ${p.name}` : `The owner showed ${p.name} again`, { projectId: p.id }));
         changed++;
       }
       if (log.length) await appendInTransaction(c, log);

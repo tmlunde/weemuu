@@ -17,7 +17,7 @@ import "./organise.css";
 import { actionPill } from "@workforce/ui";
 import { moveProject, type Board } from "./map-servers-view.ts";
 import { mountNav } from "./nav.ts";
-import { addBrand, apply, boardOf, refusedText, savedText, changeCount, changes, closedText, draftOf, isOrganiseState, mapLine, NO_BRAND, saveLabel, undoLast, type Draft, type OrganiseState } from "./organise-view.ts";
+import { addBrand, apply, boardOf, hideRefusal, refusedText, setHidden, savedText, changeCount, changes, closedText, draftOf, isOrganiseState, mapLine, NO_BRAND, saveLabel, undoLast, type Draft, type OrganiseState } from "./organise-view.ts";
 import { organiseView, resetBoard } from "./project-board.ts";
 import { h } from "./work-parts.ts";
 import { request } from "./request.ts";
@@ -120,6 +120,16 @@ function render(): void {
     fixedBrands: [...s.brands.filter((b) => b.fixed).map((b) => b.id), NO_BRAND],
     closedWhy: (key) => closedText(s, key),
     undo: last ? { text: last.text, onUndo: () => ((draft = undoLast(d)), (said = null), render()) } : null,
+    hide: (key, hiding) => {
+      // What the server would refuse is said now, before Save: open work, or repos read while not Off.
+      const why = hiding ? hideRefusal(s, d.board, key) : null;
+      if (why) {
+        said = { text: why, tone: "bad" };
+        render();
+        return;
+      }
+      set(setHidden(d.board, key, hiding));
+    },
   }));
   const n = pending();
   const button = actionPill({ label: saveLabel(n, busy), kind: "your-turn", onClick: () => void save() }) as HTMLButtonElement;

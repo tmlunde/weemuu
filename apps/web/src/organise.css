@@ -109,3 +109,38 @@
 .org-add:hover {
   border-color: var(--color-ink);
 }
+/* A row's side: Under, then Hide (quiet, like Undo). */
+.org-side {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+/* Hidden projects: one quiet list under the board, each with Show again. */
+.org-hidden {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
+}
+.org-hidden__head {
+  margin: 0 0 var(--space-2);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-ink2);
+}
+.org-hidden__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+.org-hidden__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.org-hidden__name {
+  font-weight: 600;
+}
