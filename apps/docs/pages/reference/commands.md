@@ -38,6 +38,8 @@ Run these in the weemuu folder, for example `pnpm check`. They are for people wo
 | `pnpm docs:build` | `node scripts/docs.ts build` | docs.weemuu.com from apps/docs (docs/plans/docs-site.md). |
 | `pnpm docs:reference` | `node scripts/docs-reference.ts` | pnpm docs:reference: writes the reference pages that come from the code, so nobody types them. |
 | `pnpm docs:stale` | `node scripts/docs-stale.ts` | pnpm docs:stale: the docs pages a change touches. |
+| `pnpm site` | `node scripts/site.ts serve` | pnpm site: weemuu.com from apps/site/public. |
+| `pnpm site:footer` | `node scripts/site.ts footer` | pnpm site: weemuu.com from apps/site/public. |
 | `pnpm docs:shots` | `pnpm --filter @workforce/web exec playwright test -c playwright.docs.config.ts` | Retakes the docs' screenshots: Playwright on the built web app with faked data. |
 | `pnpm start` | `node scripts/serve.ts` | crew-server under a small supervisor: setup saves settings that need a fresh start, and crew-server then exits with code 75; this starts it again. |
 | `pnpm smoke` | `bash scripts/smoke.sh` | The whole stack end to end on a clean machine, as CI runs it. |

@@ -205,3 +205,12 @@ export function llmsFull(pages: Page[]): string {
   const order = [...KINDS.flatMap((k) => ofKind(pages, k)), ...ofKind(pages, "reference", true)];
   return order.map(pageMarkdown).join("\n---\n\n");
 }
+
+/** sitemap.xml for docs.weemuu.com: every page, home first. */
+export function sitemapXml(pages: Page[]): string {
+  const rows = [...pages].sort((a, b) => (a.url === "/" ? -1 : b.url === "/" ? 1 : a.url.localeCompare(b.url))).map((p) => `  <url><loc>${SITE_URL}${p.url}</loc></url>`);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${rows.join("\n")}\n</urlset>\n`;
+}
+
+/** robots.txt for docs.weemuu.com: everything open, for people, search engines and AI assistants. */
+export const ROBOTS = `User-agent: *\nAllow: /\n\nSitemap: ${SITE_URL}/sitemap.xml\n`;

@@ -11,7 +11,7 @@ weemuu is a responsive web app that gives each AI agent (a weemuu) a face, a rol
 - Crew has its own Postgres database (and its `_test` database for `pnpm vt`). Never touch other databases on the machine.
 
 ## Repo layout and checks
-- pnpm monorepo: `apps/crew-server`, `apps/web`, `apps/account` (weemuu.com's central sign-in, part 8b), `apps/docs` (docs.weemuu.com: Markdown pages built by `scripts/docs.ts`; a change users can see updates its pages in the same PR, see the Docs recipe in `docs/map/CHANGES.md`), `packages/*`. Package scope is `@workforce/*`, because "Crew" is only a code name and stays out of package names.
+- pnpm monorepo: `apps/crew-server`, `apps/web`, `apps/account` (weemuu.com's central sign-in, part 8b), `apps/docs` (docs.weemuu.com: Markdown pages built by `scripts/docs.ts`; a change users can see updates its pages in the same PR, see the Docs recipe in `docs/map/CHANGES.md`), `apps/site` (weemuu.com: static pages in `public/`; the footer's links live in `scripts/lib/site.ts`, `pnpm site:footer` writes them; `tests/site.test.ts` checks every link), `packages/*`. Package scope is `@workforce/*`, because "Crew" is only a code name and stays out of package names.
 - Local stack (see README): `pnpm bootstrap` once, then `pnpm dev`, and `pnpm setup-link` for the one-time link that claims it. `pnpm smoke` checks all of it end to end, and CI runs it on a clean Ubuntu machine.
 - `pnpm check` runs everything CI runs: `typecheck`, `lint`, `test`, `audit` (fails on moderate or worse), `secrets` (gitleaks over git history; `brew install gitleaks`), `a11y`.
 - Versions are exact everywhere (`savePrefix: ""`); GitHub Actions are pinned to commit SHAs. `tests/repo.test.ts` enforces both.

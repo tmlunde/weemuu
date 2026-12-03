@@ -1,0 +1,29 @@
+# weemuu
+
+> weemuu gives you a small software team of AI colleagues, weemuus, each with a face, a role and a way of thinking. They work on your own server (Linux or macOS) through Claude Code, on your own Claude plan. They plan, build and check the work, ask you only when it matters, and ship nothing without your yes. Source available on GitHub, free to self-host. Made by Unheardheard AS, Bergen, Norway.
+
+What it does, in short:
+- Hire weemuus by role (Tech Lead, Designer, Tester, Writer, Ops and more). weemuu suggests who's next, by the ways of thinking your team is missing.
+- Every task goes brief, design, plan, build, verify, ship. Anything that leaves the room waits for your yes in Needs you, one card at a time.
+- Each project has one access level: Off, Read, Work or Ship. Weemuus never get your keys; weemuu itself pushes code and runs server commands, and logs each one.
+- Your design library, your culture and the lessons you approve go into every task.
+- Install with one line as an ordinary user: curl -fsSL https://weemuu.com/install | sh
+
+## Docs
+
+- [All the docs, for AI assistants](https://docs.weemuu.com/llms.txt): every page, one line each, with plain Markdown copies.
+- [Your first hour](https://docs.weemuu.com/start/first-hour.md): install, set up in the browser, meet the team.
+- [Nothing ships without your yes](https://docs.weemuu.com/why/your-yes.md): how the approval gate works.
+- [Why weemuus aren't in a box](https://docs.weemuu.com/why/not-in-a-box.md): how they work like Claude Code, without your keys.
+
+## About
+
+- [About weemuu and its founder](https://weemuu.com/about/): why it exists: AI colleagues, not bots, and more time outside.
+- [Security](https://weemuu.com/security/): keys, access levels, servers, and how to report a problem.
+- [Changelog](https://weemuu.com/changelog/): what each release added.
+- [Source on GitHub](https://github.com/tmlunde/weemuu)
+
+## Optional
+
+- [Privacy](https://weemuu.com/privacy/)
+- [Terms](https://weemuu.com/terms/)

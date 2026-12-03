@@ -4,6 +4,8 @@ summary: Weemuus work like Claude Code on your server, as their own user and wit
 kind: why
 order: 3
 covers:
+  - scripts/install.sh
+  - apps/crew-server/src/runs/agent-user.ts
   - apps/crew-server/src/hire/runconfig.ts
   - scripts/agent-user.sh
   - apps/web/src/weemuu-view.ts
@@ -13,7 +15,9 @@ A Weemuu runs Claude Code. By default it works the way Claude Code works for a d
 
 ## Free to work, never holding the keys
 
-With the sandbox **Off** (the default), a Weemuu *works like Claude Code on the server, as its own user, without access to Weemuu's keys*. That user is a separate account on the server that weemuu makes once. It can't read weemuu's settings, its key vault or its SSH keys. weemuu checks this at start and refuses to run a Weemuu without a sandbox if that user could read them.
+With the sandbox **Off** (the default), a Weemuu *works like Claude Code on the server, as its own user, without access to Weemuu's keys*. That user is a separate account on a Linux server. An admin makes it once, with the line the installer shows (`sudo bash scripts/agent-user.sh …`), because it needs root. It can't read weemuu's settings, its key vault or its SSH keys. weemuu checks this at start and refuses to run a Weemuu without a sandbox if that user could read them.
+
+Until that line has run, and on a Mac, a Weemuu runs as weemuu's own user, with a clean environment. It still gets no key from weemuu, but nothing stops it reading files that user can read. Run the line, or turn the sandbox on.
 
 So a Weemuu can work freely, but anything that needs a key goes through weemuu itself:
 
