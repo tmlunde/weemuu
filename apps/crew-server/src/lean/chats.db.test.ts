@@ -175,6 +175,35 @@ describe.skipIf(!testDatabaseUrl)("chats (lean)", () => {
     expect((await replyIn(thread.id, 4))[3]).toMatchObject({ agent: { name: "Olli" } });
   });
 
+  it("everyone named answers, and a Weemuu that names another hands the word on: at most twice each, then it's the owner's turn", async () => {
+    const { thread } = await chats.create({ members: [olli, duuni] });
+    // The fake echoes the last line it hears, so each answer names the other: they go back and forth.
+    await chats.post(thread.id, { text: "@Duuni @Olli plan this" });
+    const all = await until(async () => {
+      const t = await chats.thread(thread.id);
+      return !t.replying && t.messages.some((m) => m.kind === "note") && t.messages;
+    });
+    expect(all.map((m) => m.agent?.name ?? m.kind)).toEqual(["text", "Duuni", "Olli", "Duuni", "Olli", "note"]);
+    expect(all.at(-1)!.text).toBe("Duuni and Olli stopped here: your turn.");
+    // Olli first hears the owner and Duuni, as lines since Olli last spoke.
+    expect(all[2]!.text).toContain("Duuni: Echo");
+    // A message naming no one: one answer, no discussion.
+    await chats.post(thread.id, { text: "thanks" });
+    const after = await replyIn(thread.id, 8);
+    expect(after.slice(6).map((m) => m.agent?.name ?? m.kind)).toEqual(["text", "Olli"]);
+  });
+
+  it("writing while they discuss ends the discussion after the answer being written", async () => {
+    const { thread } = await chats.create({ members: [olli, duuni] });
+    await chats.post(thread.id, { text: "@Duuni @Olli SLOW plan this" });
+    await expect(chats.post(thread.id, { text: "wait" })).rejects.toMatchObject({ code: "replying" });
+    await new Promise((r) => setTimeout(r, 1500));
+    const t = await replyIn(thread.id, 2);
+    expect(t.map((m) => m.agent?.name ?? m.kind)).toEqual(["text", "Duuni"]);
+    await chats.post(thread.id, { text: "now Olli" });
+    expect((await replyIn(thread.id, 4)).map((m) => m.agent?.name ?? m.kind)).toEqual(["text", "Duuni", "text", "Olli"]);
+  });
+
   it("starts Olli fresh, with the whole context, when the sandbox switched since its session, and says so quietly once", async () => {
     let boxed = true;
     const store = await runStore(db.pool, s);
