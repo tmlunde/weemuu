@@ -13,14 +13,14 @@ Why:
 - **CI minutes.** The docs checks run inside `pnpm test` (`tests/docs.test.ts`), so `ci.yml` doesn't change. They add seconds, not a job.
 - **A public repo.** Pages name no real servers, addresses, customers or people. `tests/docs.test.ts` refuses generic leaks in `apps/docs`: IP addresses, email addresses and home-folder paths (`/Users/…`, `/home/…`). Examples use `example.com`, `team.example.com` and made-up server names.
 
-**Framework: VitePress, pinned.** It is built on Vite, which the repo already uses, so it brings fewer new dependencies past `pnpm audit` (which fails on moderate). It has local search built in, and Markdown with front matter is its native format. `llms.txt` and the `.md` copies come from our own small script, not a plugin. Fallback if VitePress fails the audit at install: Astro Starlight.
+**No framework: a small builder of our own** (`scripts/docs.ts`, `scripts/lib/docs.ts`, `scripts/lib/docs-render.ts`, a few hundred lines). Built on two pinned packages, `markdown-it` and `yaml`. VitePress 1 pulls in Vite 5 beside our Vite 8, and Starlight brings Astro's dozens of packages, all of which `pnpm audit` would have to pass. Ours renders the four kinds, the home page, search (`search.json` plus `apps/docs/theme/docs.js`), the `.md` copies and `llms.txt` in one pass, in the Weemuu look, and an agent can read all of it in one go.
 
 ## Steps (one branch `feat/docs-site`, one draft PR, commit per step after `pnpm check:fast`)
 
-**1. The site runs locally.** `apps/docs`, package `@workforce/docs`.
-- `apps/docs/.vitepress/config.ts`: nav and sidebar by folder.
+**1. The site runs locally.** `apps/docs` (pages, theme, public files; no package of its own).
+- `scripts/docs.ts`: sidebar by kind, from the pages' front matter.
 - A theme that imports `@workforce/ui` tokens.css and fonts. Light, Spruce, yellow only for the Start button.
-- Folders `src/start/`, `src/how-to/`, `src/reference/`, `src/why/` and `index.md` (the home page).
+- Folders `pages/start/`, `pages/how-to/`, `pages/reference/`, `pages/why/` and `pages/index.md` (the home page).
 - Root scripts: `pnpm docs` (dev server) and `pnpm docs:build`.
 - Check: the home page and an empty page of each kind open at desktop and phone width.
 
@@ -32,7 +32,7 @@ Why:
 - `tests/docs.test.ts` runs this, so `pnpm test` (and CI) refuses a broken page.
 
 **3. Generated reference.** `scripts/docs-reference.ts` (`pnpm docs:reference`) writes:
-- `src/reference/agent-tools/<name>.md` and `agent-tools.json` from `TOOLS` and `names.ts`. Each page gives the parameters, limits, which runs have the tool and whether it is plan-safe.
+- `reference/agent-tools.md` (one section per tool) and `public/reference/agent-tools.json` from `TOOLS` and `names.ts`: the fields, limits, where each tool is offered and whether it is plan-safe.
 - `settings.md` from the comments in `.env.example`.
 - `commands.md` from root `package.json` and `scripts/`.
 - `tests/docs.test.ts` fails when the generated files differ from a fresh run, so a tool change can't ship stale reference pages.
@@ -44,36 +44,39 @@ Rules:
 - Pages describe the current release as it behaves when you click through it, not plans. Nothing from `docs/plans/` or an open PR goes in until it ships. A page that would need "soon" is not written yet.
 - Every user-facing screen has a page. Words, buttons and order are copied from the running app. `verified:` names the release it was clicked on (0.2.0-rc.46 at the start).
 - First, an inventory: walk every menu item, card kind and button in the release, on a local stack with live-shaped data. The inventory is a table in this plan (screen → what a user can do there → page). It is the list of pages, and it shows what is missing.
-- Screenshots come from Playwright (`apps/docs/e2e/shots.ts`, reusing `apps/web`'s setup and fixtures), never drawn, and only of made-up data.
+- Screenshots come from Playwright (`pnpm docs:shots`: `apps/web/playwright.docs.config.ts` runs `apps/docs/shots/*.shots.ts` against the built web app with every API answer faked from `apps/web/e2e` fixtures), never drawn, and only of made-up data. PNGs land in `apps/docs/public/shots/`, `-phone` where the phone layout differs.
 - User pages come first. The agent-tool, settings and command reference sits in a "For builders" section and is not on the home page's first screen.
 
-Pages, by what the menu shows (`apps/web/src/nav-view.ts`):
+Inventory of rc.46 (walked through the code of every screen, 3 Dec), and the page for each:
 
-| In the app | Page kind: title |
-|---|---|
-| First run (`setup`) | Tutorial: Your first hour: install, sign in, meet the team, a first task |
-| Needs you | How-to: Answer what's waiting (plan, question, Ship, tool, Allow cards) · Reference: every Needs you card |
-| Chat | How-to: Talk to a Weemuu, or to the team · Turn a chat into a task |
-| Work | How-to: Follow a task from brief to ship · Move a task or its parts |
-| Team | How-to: Hire a Weemuu · Let a Weemuu go · Reference: roles |
-| Company | How-to: Set the company's culture and ways of thinking · Read the company's numbers |
-| Projects (+ New project, Organise, Design library) | Tutorial: Your first project · How-to: Start a project · Let the team work on a repo · Use a design library |
-| Connections | How-to: Connect GitHub · Connect a server |
-| Servers (+ map) | How-to: Read the server map · Mark a server "may change" · Mark a problem as fine |
-| Tools | How-to: Give a Weemuu a program · Turn the sandbox on for one Weemuu |
-| Lessons | How-to: Keep a lesson the team should learn |
-| Members | How-to: Invite a member · Reference: what a member may reach |
+| In the app | What a user can do there | Page |
+|---|---|---|
+| First run (`setup`) | Create the Weemuu, connect Claude, meet Duuni, hire a designer, skip GitHub | Tutorial: `start/first-hour` |
+| Projects › New project, Made of | Connect GitHub, make a project, let the team read it, ask about it | Tutorial: `start/first-project` |
+| Needs you | Answer plan, question, proposal, Ship, result, Allow, program and lesson cards; Undo | How-to: `answer-needs-you` · Reference: `needs-you-cards` |
+| Chat | Start a thread, bring in a Weemuu or project, attach files, set the mode | How-to: `chat` |
+| Work | Make or start a task, read the pipeline and a task's page, move it or its parts | How-to: `new-task`, `follow-a-task`, `move-a-task` |
+| Team, Who's next?, a Weemuu's page | Hire, meet first; mode, model, skills, thinking, personality, notes, face; sandbox; let go | How-to: `hire`, `weemuu-settings`, `sandbox` · Reference: `roles`, `modes` |
+| Tools | Install a program, switch tools per Weemuu, add an MCP server | How-to: `tools` |
+| Lessons | Accept a proposed lesson, write one, retire one | How-to: `lessons` |
+| Members | Invite by link or email, change role, remove, cancel an invite | How-to: `members` · Reference: `who-may` |
+| Company | Culture styles, the numbers, hours, Monday message | How-to: `culture` |
+| A project's Access | Off / Read / Work / Ship | How-to: `access-levels` |
+| New project, Organise | Make a project from repos; move repos, rename, nest, save | How-to: `new-project`, `organise` |
+| Design library, Show | Copy, approve drafts, ask for changes; four slides, who is on it | How-to: `design-library`, `show` |
+| Connections | GitHub app and repos; add a server, who can use it, This server | How-to: `connect-github`, `connect-server` |
+| Servers, Map my servers | Check now or on a schedule, needs a look, plan a fix; map servers to projects | How-to: `servers`, `map-servers` |
 
-- Why pages: Nothing ships without your yes · From brief to ship · Why Weemuus aren't in a box · What a Weemuu can never do.
-- Reference: Glossary (hand-written).
-- The inventory may rename or merge rows above. It is the source of truth; this table is the starting guess.
+- Why pages: `your-yes`, `brief-to-ship`, `not-in-a-box`, `never`.
+- Reference: `glossary` (hand-written); `agent-tools`, `settings`, `commands` (generated, "For builders").
+- Found while writing, for the product (not documented as promises): a server's **No access** still lets every Weemuu run the read-only checks; the Ship card sits under the Permissions tab; the Stuck tab never fills; on a phone the chat's ask card runs past the screen edge.
 
 **5. Kept true.**
 - `pnpm docs:stale` matches the files changed against origin/main with each page's `covers:` and lists the pages to look at.
 - `check:fast` prints its list.
 - `docs/map/CHANGES.md` gains a "Docs" recipe. The Agent tool recipe gains "run `pnpm docs:reference`", and `tests/recipes.test.ts` guards it.
 
-**6. For AI readers.** `scripts/docs-llms.ts` runs after the build and writes:
+**6. For AI readers.** The build (`scripts/docs.ts`) also writes:
 - `llms.txt`: one line per page, grouped by kind.
 - `llms-full.txt`.
 - A `.md` copy beside each page, and the reference JSON.
@@ -90,7 +93,7 @@ Pages, by what the menu shows (`apps/web/src/nav-view.ts`):
 - HTTP API reference once routes are declared.
 
 ## Critical files
-- New: `apps/docs/**`, `scripts/docs-reference.ts`, `scripts/docs-llms.ts`, `scripts/docs-stale.ts`, `scripts/lib/docs.ts`, `tests/docs.test.ts`.
+- New: `apps/docs/**`, `scripts/docs.ts`, `scripts/docs-reference.ts`, `scripts/docs-stale.ts`, `scripts/lib/docs.ts`, `scripts/lib/docs-render.ts`, `tests/docs.test.ts`, `apps/web/playwright.docs.config.ts`, `apps/web/e2e/docs.e2e.ts`.
 - Changed: root `package.json` (scripts), `pnpm-lock.yaml`, `docs/map/CHANGES.md`, `tests/recipes.test.ts`, `scripts/release.ts` (bundle the built docs), `README.md` (one line).
 - Reused: `TOOLS` and `ToolDef` (`packages/agent-tools/src/mcp.ts`), the tool lists (`names.ts`), `packages/ui/src/tokens.css`, the `@fontsource-variable` fonts in `packages/ui`, `apps/web` Playwright setup and e2e fixtures, `.env.example`.
 
@@ -100,10 +103,10 @@ Pages, by what the menu shows (`apps/web/src/nav-view.ts`):
   - home, one page of each kind, phone and desktop
   - search finds "sandbox"
   - `/llms.txt` lists every page
-  - `/how-to/repo-work.md` is plain Markdown
+  - `/how-to/access-levels.md` is plain Markdown
 - Break it on purpose:
   - Edit a tool's description in `mcp.ts`: `pnpm test` fails until `pnpm docs:reference` runs.
-  - Touch `lean/connections.ts`: `pnpm docs:stale` names "Let the team work on a repo".
+  - Touch `lean/connections.ts`: `pnpm docs:stale` names "Connect a server".
   - Put an IP address in a page: `pnpm test` fails.
-- Axe run over the built docs pages, added to `pnpm a11y`.
+- `pnpm a11y` also serves the built docs and runs `apps/web/e2e/docs.e2e.ts`: axe (WCAG 2.2 AA), no sideways scroll, hit areas for the site's own controls (links in running text are exempt, WCAG 2.5.8), search, and every `.md` in `llms.txt`.
 - Screenshots of every page in the PR description. The owner then reads the site locally, or on docs.weemuu.com after the server step.
