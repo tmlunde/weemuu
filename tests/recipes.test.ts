@@ -34,6 +34,12 @@ describe("change recipes (docs/map/CHANGES.md)", () => {
     expect(paths.filter((p) => !existsSync(join(root, p)))).toEqual([]);
   });
 
+  it("Agent tool and Docs: the recipes send you to pnpm docs:reference and pnpm docs:stale", () => {
+    const md = read("docs/map/CHANGES.md");
+    expect(md, "the Agent tool recipe runs pnpm docs:reference").toContain("`pnpm docs:reference` rewrites the docs' Agent tools page");
+    expect(md, "Any change starts with pnpm docs:stale").toContain("pnpm docs:stale");
+  });
+
   it("Front end: every page's html is a build entry", () => {
     const vite = read("apps/web/vite.config.ts");
     const missing = ls("apps/web").filter((n) => n.endsWith(".html") && !vite.includes(`"${n}"`));

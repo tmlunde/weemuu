@@ -4,7 +4,7 @@ A software team of your own.
 
 weemuu gives you a few AI colleagues on your own server. Each one has a face, a role and a way of thinking: a Tech Lead, a Designer, a Tester, Ops and more. You talk to them from your desktop or phone; they plan, build and check the work, and nothing ships without your yes. They run Claude Code on your own plan, and your keys never reach a weemuu: the server holds them and acts for them.
 
-Website: https://weemuu.com
+Website: https://weemuu.com · Docs: https://docs.weemuu.com
 
 [Star on GitHub](https://github.com/tmlunde/weemuu)
 
@@ -37,7 +37,7 @@ pnpm setup-link --base-url http://127.0.0.1:5173   # the one-time link that clai
 pnpm check       # typecheck, lint, tests, audit, secret scan, accessibility
 ```
 
-The code still says crew in places (`@workforce/*` packages, `CREW_*` settings, crew-server): weemuu was code-named Crew. [docs/running.md](docs/running.md) has the long version: the installer, the agent sandbox, sign-in, the checks. [CLAUDE.md](CLAUDE.md) and [docs/map/](docs/map/) are the code map.
+The code still says crew in places (`@workforce/*` packages, `CREW_*` settings, crew-server): weemuu was code-named Crew. [docs/running.md](docs/running.md) has the long version: the installer, the agent sandbox, sign-in, the checks. [CLAUDE.md](CLAUDE.md) and [docs/map/](docs/map/) are the code map. The user docs live in `apps/docs` (`pnpm docs` serves them on :4321).
 
 ## Licence
 

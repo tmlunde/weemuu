@@ -50,6 +50,7 @@ Guard: migration numbers are unique and follow each other.
 2. Its definition (description, input schema) in `packages/agent-tools/src/mcp.ts`.
 3. Its handler: a task run's tools in `apps/crew-server/src/lean/task-tools.ts` (`POST /api/agent/tools/<name>`, the run's own token), `ask_agent` in `apps/crew-server/src/lean/chat-routes.ts`, `ssh` in `apps/crew-server/src/broker/routes.ts`. A tool a Weemuu is given on Tools goes in `LEAN_GRANTABLE_TOOLS`.
 4. Check: `pnpm vt packages/agent-tools apps/crew-server/src/lean`, then `pnpm safety`.
+5. `pnpm docs:reference` rewrites the docs' Agent tools page from it (`tests/docs.test.ts` fails until you do).
 
 Who gets a tool is a safety rule: the owner's yes before merge. Guards: `packages/agent-tools/src/names.test.ts` and `tests/repo.test.ts`.
 
@@ -61,5 +62,15 @@ Who gets a tool is a safety rule: the owner's yes before merge. Guards: `package
 
 Guard: every file in a rule's folder is reached by that rule's tests.
 
+## Docs (docs.weemuu.com, `apps/docs`)
+Plan and rules: `docs/plans/docs-site.md`. Every page is one kind (tutorial in `start/`, how-to, why, reference) and describes the current release as it behaves, not plans.
+1. A change users can see: `pnpm docs:stale` lists the pages whose `covers:` names a file you changed. Read each, fix it in the same pull request, and set `verified:` to the release you clicked it through on.
+2. Something new users can do: a how-to page in `apps/docs/pages/how-to/`, with front matter as in its neighbours (`scripts/lib/docs.ts` checks it). Words and buttons exactly as the app shows them, in bold.
+3. Code-made reference (agent tools, settings, commands): never by hand; `pnpm docs:reference`.
+4. Screenshots: `pnpm docs:shots` (Playwright on faked data, `apps/docs/shots`).
+5. Check: `pnpm vt tests/docs.test.ts`, then `pnpm docs` and look at the page.
+
+Guard: `tests/docs.test.ts` (front matter, covers that exist, links, nothing private, a current reference). The docs are public: no real server names, addresses, emails or people.
+
 ## Any change, at the end
-`pnpm map` (refreshes `docs/map`; fill the What and Split cells of new files), update the folder's CLAUDE.md if you moved code, then `pnpm check`.
+`pnpm docs:stale` (the docs pages your change touches), `pnpm map` (refreshes `docs/map`; fill the What and Split cells of new files), update the folder's CLAUDE.md if you moved code, then `pnpm check`.
