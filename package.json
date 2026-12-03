@@ -38,7 +38,8 @@
     "safety": "node scripts/safety.ts",
     "kit-lock": "node scripts/kit-lock.ts",
     "map": "node scripts/map.ts",
-    "logo": "node scripts/render-logo.ts"
+    "logo": "node scripts/render-logo.ts",
+    "promo": "node scripts/promo.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

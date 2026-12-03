@@ -188,6 +188,7 @@ describe("the cache", () => {
     const faces = { a: { colour: "#2E8C83", ears: "tuft" }, b: { colour: "red", ears: "tuft" }, c: { colour: "#000000", ears: "<b>" }, d: null };
     expect(parseCache(JSON.stringify({ faces })).faces).toEqual({ a: { colour: "#2E8C83", ears: "tuft" } });
     expect(parseCache(JSON.stringify({})).faces).toBeUndefined();
+    expect(parseCache(JSON.stringify({ ways: { a: "maker", b: "boss", c: 3 } })).ways).toEqual({ a: "maker" });
   });
 
   it("reads the team, and finds the Tech Lead to tell", () => {
@@ -243,14 +244,14 @@ describe("shellOf (GET /api/shell)", () => {
     waiting: 3,
     lessonWaits: true,
     team: [
-      { id: "a1", name: "Duuni", role: "Tech Lead", status: "waiting", face: { colour: "teal", ears: "round" } },
-      { id: "a2", name: "Ola", role: "Ops", status: "working", face: null },
+      { id: "a1", name: "Duuni", role: "Tech Lead", status: "waiting", face: { colour: "teal", ears: "round" }, way: "finisher" },
+      { id: "a2", name: "Ola", role: "Ops", status: "working", face: null, way: "wizard" },
     ],
     leadId: "a1",
     mapWaiting: null,
     rulesOff: 1,
   };
-  it("gives the nav its groups, states, counts, team and faces", () => {
+  it("gives the nav its groups, states, counts, team, faces and ways (only the four)", () => {
     expect(shellOf(200, shell)).toEqual({
       projects: { groups: [{ id: "b1", name: "Photon", projects: [{ id: "p1", name: "Scan" }] }], loose: [{ id: "p2", name: "Light" }] },
       states: { p1: "needs", p2: "resting" },
@@ -261,6 +262,7 @@ describe("shellOf (GET /api/shell)", () => {
         { id: "a2", name: "Ola", role: "Ops", status: "working" },
       ],
       faces: { a1: { colour: "teal", ears: "round" } },
+      ways: { a1: "finisher" },
       rulesOff: 1,
       mapWaiting: null,
       role: "owner",

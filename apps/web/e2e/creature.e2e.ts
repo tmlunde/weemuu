@@ -49,6 +49,35 @@ test("under reduced motion no face is live, and each shows its state's still pos
   await expect(page.locator(".wf[data-live]")).toHaveCount(0);
 });
 
+test("personalities: a gesture plays on a live face, a new way redraws it, the controls say what is picked", async ({ page }) => {
+  await open(page);
+  test.skip(!(await hasWebGL2(page)), "no WebGL2 in this browser");
+  const persona = page.locator("[data-testid=personalities]");
+  await persona.scrollIntoViewIfNeeded();
+  const stage = persona.locator(".gallery__persona-stage .wf");
+  await expect(stage).toHaveAttribute("data-live", "true");
+  await persona.getByRole("group", { name: "Gesture" }).getByRole("button", { name: "yawn", exact: true }).click();
+  await expect(stage).toHaveAttribute("data-gesture", "yawn");
+  await expect(stage).not.toHaveAttribute("data-gesture", /.+/, { timeout: 5000 });
+  const skeptic = persona.getByRole("group", { name: "Way" }).getByRole("button", { name: "skeptic", exact: true });
+  await skeptic.click();
+  await expect(skeptic).toHaveAttribute("aria-pressed", "true");
+  await expect(persona.locator(".gallery__persona-stage .wf")).toHaveAttribute("data-live", "true");
+  await page.screenshot({ path: test.info().outputPath("personalities.png") });
+});
+
+test("under reduced motion a gesture does nothing", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page);
+  test.skip(!(await hasWebGL2(page)), "no WebGL2 in this browser");
+  const persona = page.locator("[data-testid=personalities]");
+  await persona.scrollIntoViewIfNeeded();
+  await persona.getByRole("group", { name: "Gesture" }).getByRole("button", { name: "stretch", exact: true }).click();
+  await page.waitForTimeout(400);
+  await expect(page.locator(".wf[data-gesture]")).toHaveCount(0);
+  await expect(page.locator(".wf[data-live]")).toHaveCount(0);
+});
+
 test("without WebGL2 each face is the creature's baked still, never a drawing, with the needs-you mark", async ({ page }) => {
   await page.addInitScript(() => {
     const get = HTMLCanvasElement.prototype.getContext;

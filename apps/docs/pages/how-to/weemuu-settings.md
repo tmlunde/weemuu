@@ -38,6 +38,8 @@ The page is a list of rows. Press a row to open it.
 
 Kooti stands for the Weemuu's name.
 
+Its way of thinking also shows in how its face moves. An explorer glances around and peeks, a maker bounces and fidgets, a finisher keeps steady and nods, and a skeptic is slow, with one brow up. Now and then it stretches, yawns or hums while it waits. With reduced motion turned on in your system settings, the faces stay still.
+
 Each change is saved at once. A message says when it counts, such as *Kooti works in Auto mode from its next start. It's logged.* Press **Undo** in that message to take the change back.
 
 Notes have no Undo: press **Remove** instead. They are read before every task. A Weemuu keeps 25 notes at most.

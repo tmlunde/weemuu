@@ -346,6 +346,20 @@ export interface NavCache {
   role?: Role;
   /** The faces the owner gave Weemuus, by id (GET /api/shell): set before any face is drawn, so a saved colour is right on first paint. */
   faces?: Record<string, { colour: string; ears: string }>;
+  /** How each Weemuu thinks, by id (GET /api/shell): how its face moves, from first paint. */
+  ways?: Record<string, Way>;
+}
+
+/** How a Weemuu thinks (culture.ts): how its face moves. */
+export type Way = "explorer" | "maker" | "finisher" | "skeptic";
+const WAY_WORDS: readonly string[] = ["explorer", "maker", "finisher", "skeptic"];
+
+/** Only the four ways, by id. */
+export function waysOf(v: unknown): Record<string, Way> {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return {};
+  const out: Record<string, Way> = {};
+  for (const [id, w] of Object.entries(v as Record<string, unknown>)) if (typeof w === "string" && WAY_WORDS.includes(w)) out[id] = w as Way;
+  return out;
 }
 
 /** Only faces with a #RRGGBB colour and an ears word, by id. */
@@ -380,6 +394,7 @@ export function parseCache(raw: string | null): NavCache {
       lessonWaits: v.lessonWaits === true,
       ...(v.role === "admin" || v.role === "member" ? { role: v.role } : {}),
       ...(v.faces ? { faces: facesOf(v.faces) } : {}),
+      ...(v.ways ? { ways: waysOf(v.ways) } : {}),
     };
   } catch {
     return emptyCache();
@@ -395,6 +410,8 @@ export interface ShellData {
   team: TeamFace[];
   /** The faces the owner gave Weemuus, by agent id. */
   faces: Record<string, { colour: string; ears: string }>;
+  /** How each Weemuu thinks, by agent id: how its face moves. */
+  ways: Record<string, Way>;
   rulesOff: number;
   mapWaiting: { open: number; lead: string | null } | null;
   /** Who is signed in (me.role); the owner when the shell doesn't say. */
@@ -417,6 +434,7 @@ export function shellOf(status: number, body: unknown): ShellData | null {
     const id = (m as { id?: unknown } | null)?.id;
     if (typeof id === "string" && f && typeof f.colour === "string" && typeof f.ears === "string") faces[id] = { colour: f.colour, ears: f.ears };
   }
+  const ways = waysOf(Object.fromEntries((Array.isArray(b.team) ? b.team : []).map((m) => [(m as { id?: unknown } | null)?.id, (m as { way?: unknown } | null)?.way]).filter(([id]) => typeof id === "string")));
   const map = b.mapWaiting as { open?: unknown; lead?: unknown } | null | undefined;
   return {
     projects,
@@ -425,6 +443,7 @@ export function shellOf(status: number, body: unknown): ShellData | null {
     lessonWaits: b.lessonWaits === true,
     team: teamOf({ members: b.team }),
     faces,
+    ways,
     rulesOff: typeof b.rulesOff === "number" && Number.isInteger(b.rulesOff) && b.rulesOff >= 0 ? b.rulesOff : 0,
     mapWaiting: map && typeof map.open === "number" && (map.lead === null || typeof map.lead === "string") ? { open: map.open, lead: map.lead } : null,
     role: b.me?.role === "admin" || b.me?.role === "member" ? b.me.role : "owner",

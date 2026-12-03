@@ -25,6 +25,8 @@ export interface ShellMember {
   status: MemberStatus;
   /** The face the owner gave this Weemuu ({colour, ears}), or null for its cast's. */
   face: { colour: string; ears: string } | null;
+  /** How it thinks (culture.ts): the UI kit makes its face move that way. Null for none. */
+  way: string | null;
 }
 
 /** GET /api/shell: the nav of every signed-in page. */
@@ -126,7 +128,7 @@ export function createShell(d: ShellDeps) {
   const q = <R extends pg.QueryResultRow>(sql: string, args: unknown[] = []) => d.pool.query<R>(sql, args).then((r) => r.rows);
 
   /** The nav's team: live Weemuus only. A hire shows on Team and Hire until it goes live. */
-  async function team(): Promise<(ShellMember & { way: string | null })[]> {
+  async function team(): Promise<ShellMember[]> {
     const rows = await q<{ id: string; name: string; role: string; face: unknown; way: string | null; working: boolean; waiting: boolean; paused: boolean }>(
       `SELECT a.id, a.name, a.role, a.face, a.way, a.paused_at IS NOT NULL AS paused,
               EXISTS (SELECT 1 FROM ${s}.run r WHERE r.agent_id = a.id AND r.status = 'running') AS working,
@@ -180,7 +182,7 @@ export function createShell(d: ShellDeps) {
         projects: projects.filter((p) => p.brand_id === null).map(row),
         waiting: counts[0]?.n ?? 0,
         lessonWaits: counts[0]?.lesson ?? false,
-        team: members.map(({ id, name, role, status, face }) => ({ id, name, role, status, face })),
+        team: members.map(({ id, name, role, status, face, way }) => ({ id, name, role, status, face, way: way ?? null })),
         leadId: members.find((m) => isLead(m.role))?.id ?? null,
         mapWaiting: null,
         rulesOff: rulesOff ?? 0,

@@ -12,6 +12,7 @@ import { TEMPLATE_CAST, TEMPLATE_STATES } from "@workforce/shared/template-libra
 import { whoKeeps } from "./keeps-picker.ts";
 import { keptSaid } from "./keeps-view.ts";
 import { creature, creatureName, preview, stateWord } from "./library-preview.ts";
+import { playSound } from "./library-sound.ts";
 import {
   cardOf,
   changeAsk,
@@ -396,6 +397,10 @@ function creaturesHero(): HTMLElement {
 // ---- the panel ---------------------------------------------------------------------------------
 
 function actionNode(a: PanelAction): HTMLElement {
+  if (a.play) {
+    const what = a.play;
+    return actionPill({ label: a.label, kind: "primary", onClick: () => void playSound(what) });
+  }
   if (a.href && a.download) {
     const l = h("a", "pill pill--secondary", [a.label]);
     l.href = a.href;

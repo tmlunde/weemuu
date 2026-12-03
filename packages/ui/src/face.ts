@@ -14,6 +14,7 @@ import { castFor } from "./brand.ts";
 import { attachCreature } from "./creature/renderer.ts";
 import { SMALL_MAX, STILL_LOOKS, stillName, stillSrc } from "./creature/stills.ts";
 import { colourFor } from "./avatar.ts";
+import { isGesture, isWay, type GestureKind, type Way } from "./creature/temperament.ts";
 import { palette, weemuu } from "./tokens.ts";
 
 export type FaceState = "idle" | "think" | "read" | "write" | "happy" | "surprised" | "needs" | "asleep";
@@ -51,6 +52,8 @@ export interface FaceOptions {
   decorative?: boolean | undefined;
   /** Override the look (the face editor). */
   look?: Partial<FaceLook> | undefined;
+  /** How it thinks (agent.way): how it moves. Defaults to the one the shell gave for its id. */
+  way?: Way | null | undefined;
 }
 
 export interface FaceElement extends HTMLSpanElement {
@@ -62,6 +65,8 @@ export interface FaceElement extends HTMLSpanElement {
   lookAt(target: Element | null): void;
   /** A sip from its mug (the coffee room's idle beat); nothing with reduced motion or as a still. */
   sip(): void;
+  /** A small gesture now (a stretch, a yawn, a peek...); nothing with reduced motion or as a still. */
+  gesture(kind: GestureKind): void;
 }
 
 /** How long a laugh shows: the 560 ms boing, then the open smile a moment, then back. */
@@ -113,6 +118,15 @@ export function setSavedFaces(faces: Record<string, SavedFace>): void {
   savedFaces.clear();
   for (const [id, f] of Object.entries(faces)) if (f && typeof f.colour === "string" && typeof f.ears === "string") savedFaces.set(id, { colour: f.colour, ears: f.ears });
 }
+const faceWays = new Map<string, Way>();
+/** How each Weemuu thinks (GET /api/shell's team), by agent id: how every face drawn after moves. */
+export function setFaceWays(ways: Record<string, unknown>): void {
+  faceWays.clear();
+  for (const [id, w] of Object.entries(ways)) if (isWay(w)) faceWays.set(id, w);
+}
+/** The way the shell gave this Weemuu, if any. */
+export const faceWay = (id: string | undefined): Way | null => (id ? (faceWays.get(id) ?? null) : null);
+
 /** The face the owner gave this Weemuu, if any. */
 export const savedFace = (id: string | undefined): SavedFace | null => (id ? (savedFaces.get(id) ?? null) : null);
 
@@ -195,7 +209,7 @@ export function face(opts: FaceOptions): FaceElement {
     if (!laughing) paint(s, changed);
   };
   apply(FACE_STATES.includes(opts.state as FaceState) ? (opts.state as FaceState) : "idle", false);
-  const creature = attachCreature(node, { key: found.key, colour, ears: look.ears, seed: opts.id ?? opts.name, size, state: current });
+  const creature = attachCreature(node, { key: found.key, colour, ears: look.ears, seed: opts.id ?? opts.name, size, state: current, way: opts.way ?? faceWay(opts.id) });
   Object.defineProperty(node, "faceState", { get: () => current });
   node.setState = (s: FaceState) => {
     if (!FACE_STATES.includes(s) || s === current) return;
@@ -220,6 +234,9 @@ export function face(opts: FaceOptions): FaceElement {
   // A sip: never with reduced motion (the room keeps still).
   node.sip = () => {
     if (!reducedMotion()) creature?.sip();
+  };
+  node.gesture = (kind: GestureKind) => {
+    if (!reducedMotion() && isGesture(kind)) creature?.gesture(kind);
   };
   // A click or tap on the face. The click goes on: in a button or a link, its own action still
   // happens. No tabindex, so the face is no extra keyboard stop.

@@ -24,10 +24,12 @@ A design library holds what a project looks like: its logo, colours, type, icons
 
 ## Find and copy what you need
 
-1. Pick a tab: **Overview**, **Rules**, **Logo**, **Weemuus**, **Colour**, **Type**, **Space and motion**, **Icons**, **Voice**, **Components** or **Screens**. A tab shows how many items it holds.
+1. Pick a tab: **Overview**, **Rules**, **Logo**, **Weemuus**, **Sound**, **Colour**, **Type**, **Space and motion**, **Icons**, **Voice**, **Components** or **Screens**. A tab shows how many items it holds.
 2. In a project under a main project, pick **Everything** or **Only …'s own** to see only what the project adds or overrides.
 3. Press an item. Its panel shows **Value**, **Where it lives**, **Who keeps it** and **Record**.
-4. Press what you need, such as **Copy #…** for a colour, **Copy the import** for a component, **PNG** or **SVG** for a logo or icon, **Copy path**, or **Open it**.
+4. Press what you need, such as **Copy #…** for a colour, **Copy the import** for a component, **PNG** or **SVG** for a logo or icon, **Play** for a sound, **Copy path**, or **Open it**.
+
+Weemuu's own library also has **Weemuus** and **Sound**. **Weemuus** shows each face, its states, how it moves its way of thinking, its gestures, and Suomu, a sketch of a big pangolin. **Sound** has each Weemuu's voice, the sound each makes as it arrives, the four-note signature, Weemuu singing it, and the tune. A sound plays only when you press **Play**.
 
 Press **Download all** at the top to get the whole library in one file.
 

@@ -6,7 +6,8 @@
 // tab. Without WebGL2, on a software renderer, or if the shader won't build, faces stay stills.
 import type { Ears, FaceState } from "../face.ts";
 import { Creature, CREATURE_STATE, defFor, type Uniforms } from "./brain.ts";
-import { frameFor, pickLive, pixelsFor, smallness, spriteKey } from "./select.ts";
+import { temperamentFor, type GestureKind, type Way } from "./temperament.ts";
+import { frameFor, LIVE_MAX, pickLive, pixelsFor, smallness, spriteKey } from "./select.ts";
 import { FS, VS } from "./shader.ts";
 
 const UNIFORMS = ["uG0", "uG1", "uG2", "uG3", "uRes", "uOff", "uTime", "uCol", "uBelly", "uCheek", "uCoatA", "uCoatB", "uCoat", "uBody", "uPose", "uLook", "uEye", "uLid", "uLidTilt", "uBrL", "uBrR", "uMouth", "uMouth2", "uFace", "uTeeth", "uTuft", "uTuftA", "uArm", "uFx", "uFrame"] as const;
@@ -152,6 +153,15 @@ interface Entry {
 }
 
 const entries = new Set<Entry>();
+let liveMax = LIVE_MAX;
+/**
+ * How many faces may be live at once on this page: three (select.ts) unless a page with a few big
+ * faces and nothing else asks for more (the commercial, promo.html). At most eight.
+ */
+export function setLiveMax(n: number): void {
+  liveMax = Math.max(1, Math.min(8, Math.round(n)));
+  schedule();
+}
 const sprites = new Map<string, HTMLCanvasElement>();
 const SPRITE_CACHE = 240;
 let nextId = 1;
@@ -239,6 +249,7 @@ function tick(now: number): void {
   const live = pickLive(
     shown.map((e) => ({ id: e.id, size: e.size, onScreen: true, needs: e.state === "needs" })),
     reducedQuery()?.matches ?? false,
+    liveMax,
   );
   for (const e of entries) {
     if (!shown.includes(e) && e.live) {
@@ -274,6 +285,10 @@ function tick(now: number): void {
         e.creature.pointerT = pointerAt;
       }
       e.creature.update(dt, t);
+      // The gesture under way, for tests and the gallery.
+      const g = e.creature.gestureNow;
+      if (g) e.node.dataset.gesture = g;
+      else delete e.node.dataset.gesture;
       draw(R, e.creature.uniforms({ frame: frameFor(e.size) }), px);
       blit(R, e.ctx, px);
       e.shows = "live";
@@ -307,6 +322,8 @@ export interface CreatureFace {
   seed: string;
   size: number;
   state: FaceState;
+  /** How it thinks (agent.way): picks how it moves (temperament.ts). */
+  way?: Way | null | undefined;
 }
 
 /**
@@ -319,6 +336,8 @@ export interface CreatureControls {
   lookAt(target: Element | null): void;
   /** A sip from the mug: a squash, a glance down, a blink (live faces only). */
   sip(): void;
+  /** A gesture now (live faces only); false when it can't do one now. */
+  gesture(kind: GestureKind): boolean;
 }
 
 export function attachCreature(node: HTMLElement, o: CreatureFace): CreatureControls | null {
@@ -330,7 +349,7 @@ export function attachCreature(node: HTMLElement, o: CreatureFace): CreatureCont
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
   const def = defFor({ key: o.key, colour: o.colour, ears: o.ears, seed: o.seed });
-  const creature = new Creature(def);
+  const creature = new Creature(def, Math.random, temperamentFor({ key: o.key, seed: o.seed, way: o.way, energy: def.energy, calm: def.calm }));
   creature.setState(CREATURE_STATE[o.state]);
   const e: Entry = {
     id: nextId++,
@@ -373,6 +392,12 @@ export function attachCreature(node: HTMLElement, o: CreatureFace): CreatureCont
       if (!e.live) return;
       e.creature.sip();
       schedule();
+    },
+    gesture: (kind) => {
+      if (!e.live) return false;
+      const ok = e.creature.gesture(kind);
+      schedule();
+      return ok;
     },
   };
 }

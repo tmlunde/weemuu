@@ -216,3 +216,17 @@
     padding-right: var(--space-2);
   }
 }
+
+.gallery__persona {
+  display: grid;
+  gap: var(--space-3);
+}
+.gallery__persona-stage {
+  min-height: 112px;
+}
+.gallery__persona-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}

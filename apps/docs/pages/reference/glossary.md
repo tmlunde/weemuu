@@ -72,7 +72,7 @@ covers:
 
 **Tech Lead.** The role that writes the brief, plans and hands each task to you. Setup hires one, Duuni. See [Roles](/reference/roles/).
 
-**Way of thinking.** One of four: Explorer, Maker, Finisher or Skeptic. Every Weemuu has one, and so may every person. See [Roles](/reference/roles/).
+**Way of thinking.** One of four: Explorer, Maker, Finisher or Skeptic. Every Weemuu has one, and so may every person; a Weemuu's face moves its way. See [Roles](/reference/roles/).
 
 **weemuu.** The product: a team of AI agents you chat with, give work and say yes to. See [Your first hour](/start/first-hour/).
 

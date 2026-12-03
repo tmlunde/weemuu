@@ -635,7 +635,7 @@ function show(m: Member, page: AgentPage, nums: AgentNumbers | null = null): voi
   nav.setTitle(m.name, { text: "Team", href: "/team.html" });
   const s = statusLine(m);
   const big = matchMedia("(min-width: 900px)").matches ? 176 : 144;
-  const heroFace = face({ name: m.name, role: m.role, id: m.id, size: big, decorative: true, state: m.paused ? "asleep" : m.status === "working" ? "think" : m.status === "waiting" ? "needs" : "idle", ...(ownFace ? { colour: ownFace.colour, look: { ears: ownFace.ears } } : {}) });
+  const heroFace = face({ name: m.name, role: m.role, id: m.id, way: m.way ?? null, size: big, decorative: true, state: m.paused ? "asleep" : m.status === "working" ? "think" : m.status === "waiting" ? "needs" : "idle", ...(ownFace ? { colour: ownFace.colour, look: { ears: ownFace.ears } } : {}) });
   const editor = facePart(m, ownFace, heroFace, () => void load());
   const word = h("span", `wm-status wm-status--${s.tone}`, [s.word]);
   const doing = h("span", "", [s.doing]);

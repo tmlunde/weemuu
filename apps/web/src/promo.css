@@ -1,0 +1,148 @@
+/* The weemuu commercial (promo.ts): one frame, every part placed from the time by promo.ts. */
+.promo-page {
+  margin: 0;
+  overflow: hidden;
+}
+.promo {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  font-family: var(--font-display);
+}
+.promo > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform, opacity;
+}
+.promo__actor {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--small) * 0.3);
+}
+.promo__name {
+  font-size: var(--small);
+  font-weight: 700;
+}
+.promo__caption {
+  font-size: var(--caption);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.promo__chips {
+  display: flex;
+  gap: calc(var(--small) * 0.4);
+  white-space: nowrap;
+}
+.promo__chip {
+  font-size: var(--small);
+  font-weight: 700;
+  padding: calc(var(--small) * 0.35) calc(var(--small) * 0.7);
+  border-radius: 999px;
+  border: 3px solid var(--color-action);
+  color: var(--color-action);
+}
+.promo__chip--on {
+  background: var(--color-action);
+  color: var(--color-on-action);
+}
+.promo__chip--ship.promo__chip--on {
+  background: var(--color-your-turn);
+  color: var(--color-on-your-turn);
+}
+.promo__ask {
+  background: var(--color-needs-card);
+  color: var(--color-action);
+  border-radius: calc(var(--small) * 0.8);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.14);
+  padding: calc(var(--small) * 0.9) calc(var(--small) * 1.1);
+  display: grid;
+  gap: calc(var(--small) * 0.5);
+  min-width: calc(var(--caption) * 7);
+  font-size: var(--small);
+}
+.promo__ask-head {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--small) * 0.4);
+  font-weight: 700;
+}
+.promo__dot {
+  width: calc(var(--small) * 0.55);
+  height: calc(var(--small) * 0.55);
+  border-radius: 50%;
+  background: var(--color-your-turn);
+  box-shadow: 0 0 0 2px var(--color-on-your-turn);
+}
+.promo__ask-body {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--small) * 0.5);
+}
+.promo__yes {
+  justify-self: end;
+  font-weight: 800;
+  background: var(--color-your-turn);
+  color: var(--color-on-your-turn);
+  border-radius: 999px;
+  padding: calc(var(--small) * 0.4) calc(var(--small) * 1.1);
+  transition: none;
+}
+.promo__yes--pressed {
+  transform: scale(0.92);
+}
+/* Said yes: the button goes Spruce (never yellow words). */
+.promo__yes--done {
+  background: var(--color-action);
+  color: var(--color-on-action);
+}
+.promo__tap {
+  width: calc(var(--small) * 2);
+  height: calc(var(--small) * 2);
+  border-radius: 50%;
+  border: 4px solid var(--color-action);
+  background: rgb(255 255 255 / 0.35);
+}
+.promo__end {
+  display: grid;
+  justify-items: center;
+  gap: calc(var(--small) * 0.4);
+  color: var(--color-action);
+}
+/* The drawn wordmark (an SVG in the text colour). */
+.promo__word {
+  display: block;
+  height: calc(var(--caption) * 1.25);
+  width: auto;
+  aspect-ratio: 832.9 / 104.7;
+  margin-bottom: calc(var(--small) * 0.3);
+}
+.promo__line {
+  font-size: calc(var(--caption) * 0.6);
+  font-weight: 700;
+}
+.promo__url {
+  font-size: var(--small);
+  font-family: var(--font-mono);
+}
+/* Opened by hand only (never in the video): turns the sound on. */
+.promo__sound {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 1;
+  font: 700 16px/1 var(--font-display);
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 2px solid var(--color-action);
+  background: var(--color-surface);
+  color: var(--color-action);
+  cursor: pointer;
+}
+.promo__sound:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}

@@ -5,7 +5,8 @@
 // component (a map pin, a clip player) is never drawn here: it shows Weemuu's render of it as a
 // picture, else its states as a strip.
 import "./library-preview.css";
-import { actionPill, avatar, button, card as uiCard, face, FACE_STATES, isLineIcon, kbd, lineIcon, LINE_ICONS, pill, wordmarkSvg, type FaceState } from "@workforce/ui";
+import { actionPill, avatar, button, card as uiCard, face, FACE_STATES, isGesture, isLineIcon, isWay, kbd, lineIcon, LINE_ICONS, pill, wordmarkSvg, type FaceState, type FaceWay } from "@workforce/ui";
+import { soundBars } from "./library-sound.ts";
 import { fact, hexOf, onSwatch, param, sectionOf, statesOf, themeOf, voiceOf, weightOf, type Library, type LibItem } from "./library-view.ts";
 import { standInNote, wearFont } from "./library-fonts.ts";
 import { h } from "./work-parts.ts";
@@ -36,10 +37,11 @@ const STATE_WORDS: Record<FaceState, string> = { idle: "Idle", think: "Thinking"
 export const stateWord = (s: FaceState): string => STATE_WORDS[s] ?? s;
 export const creatureName = (who: string): string => NAMES[who] ?? who;
 
-/** A Weemuu: always the live creature (face()), its still where WebGL isn't there. */
-export function creature(who: string, size: number, state: FaceState = "idle", decorative = true) {
-  return face({ name: creatureName(who), size, state: FACE_STATES.includes(state) ? state : "idle", decorative });
+/** A Weemuu: always the live creature (face()), its still where WebGL isn't there; `way` its way of thinking (how it moves). */
+export function creature(who: string, size: number, state: FaceState = "idle", decorative = true, way: FaceWay | null = null) {
+  return face({ name: creatureName(who), size, state: FACE_STATES.includes(state) ? state : "idle", decorative, ...(way ? { way } : {}) });
 }
+const WAY_WORDS: Record<FaceWay, string> = { explorer: "Explorer", maker: "Maker", finisher: "Finisher", skeptic: "Skeptic" };
 
 function creaturePreview(i: LibItem, big: boolean): HTMLElement {
   const who = whoList(i);
@@ -71,12 +73,56 @@ function creaturePreview(i: LibItem, big: boolean): HTMLElement {
     return box;
   }
   if (who.length > 1) {
+    // Several: each in its state, or each in its way of thinking (ways: the same idle, moving four ways).
+    const ways = (param(i, "ways") ?? "").split(",").map((s) => s.trim()).filter(isWay);
     box.classList.add("lp-creature--team");
-    who.forEach((w, n) => box.append(stateCol(creature(w, big ? 72 : 48, states[n] ?? "idle"), `${creatureName(w)} · ${stateWord(states[n] ?? "idle")}`)));
+    who.forEach((w, n) => {
+      const way = ways[n] ?? null;
+      box.append(stateCol(creature(w, big ? 72 : 48, states[n] ?? "idle", true, way), `${creatureName(w)} · ${way ? WAY_WORDS[way] : stateWord(states[n] ?? "idle")}`));
+    });
     return box;
   }
   const size = big ? 120 : Math.max(80, Math.min(Number(param(i, "size") ?? 80), 96));
-  box.append(creature(who[0]!, size, states[0]));
+  const one = creature(who[0]!, size, states[0]);
+  box.append(one);
+  // Gestures: it plays them one after another while it is on the page (nothing with reduced motion).
+  const gestures = (param(i, "gestures") ?? "").split(",").map((s) => s.trim()).filter(isGesture);
+  if (gestures.length) {
+    const label = cap(gestures[0]!);
+    box.append(label);
+    let n = 0;
+    const tick = () => {
+      if (!one.isConnected) return void clearInterval(timer);
+      const g = gestures[n++ % gestures.length]!;
+      one.gesture(g);
+      label.textContent = g;
+    };
+    const timer = setInterval(tick, 2600);
+    setTimeout(tick, 600);
+  }
+  return box;
+}
+
+/** A character drawn somewhere else (Suomu): its picture, same-site only. */
+function characterPicture(i: LibItem, big: boolean): HTMLElement {
+  const src = ownSrc(param(i, "src"));
+  const box = h("div", `lp lp-character${big ? " lp-character--big" : ""}`);
+  if (src) box.append(img(src, "lp-character__img", ""));
+  return box;
+}
+
+/** A sound: who makes it (their face), and the sound's own shape, drawn from its samples. Play is in the panel. */
+function soundPreview(i: LibItem, big: boolean): HTMLElement {
+  const who = param(i, "who");
+  const box = h("div", `lp lp-sound${big ? " lp-sound--big" : ""}`);
+  if (who) box.append(creature(who, big ? 72 : 48, "idle"));
+  const bars = h("span", "lp-sound__bars");
+  for (const v of soundBars(i.preview ?? { kind: "sound" }, big ? 36 : 28)) {
+    const b = h("span", "lp-sound__bar");
+    b.style.height = `${Math.round(8 + v * 92)}%`;
+    bars.append(b);
+  }
+  box.append(bars);
   return box;
 }
 
@@ -331,6 +377,8 @@ export function preview(lib: Library, i: LibItem, opts: { big?: boolean; picture
   let out: HTMLElement | null = null;
   const hex = s === "colour" ? hexOf(i) : null;
   if (kind === "creature" && s !== "logo") out = creaturePreview(i, big);
+  else if (kind === "picture" && s === "creatures") out = characterPicture(i, big);
+  else if (s === "sound") out = kind === "sound" ? soundPreview(i, big) : spacePreview(i);
   else if (s === "logo" || kind === "logo" || kind === "logo-reversed" || kind === "mark" || kind === "favicon") out = logoPreview(lib, i, kind === "creature" ? "logo" : (kind ?? "logo"), big, opts.picture);
   else if (hex && kind === "ramp") {
     out = h("div", `lp lp-ramp${big ? " lp-ramp--big" : ""}`, [h("span", "lp-ramp__bar"), h("span", "lp-ramp__caps", [cap("now · 100 %"), cap("24 h · 10 %")])]);

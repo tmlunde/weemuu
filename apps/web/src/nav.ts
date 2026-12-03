@@ -14,7 +14,7 @@ import { request } from "./request.ts";
 import { toast } from "./shell-parts.ts";
 import "./nav.css";
 import "./palette.css";
-import { face, type FaceElement, LINE_ICONS, setSavedFaces, type SavedFace } from "@workforce/ui";
+import { face, type FaceElement, LINE_ICONS, setFaceWays, setSavedFaces, type SavedFace } from "@workforce/ui";
 import {
   PAGE_TITLES,
   projectHref,
@@ -167,6 +167,7 @@ export function mountNav(current: NavId, opts: { fetchWaiting?: boolean; viewer?
   const save = () => writeStore(() => sessionStorage, NAV_CACHE_KEY, JSON.stringify(data));
   // The saved faces from the last page, before anything draws one (a hire's colour on every page, H3).
   if (data.faces) setSavedFaces(data.faces as Record<string, SavedFace>);
+  if (data.ways) setFaceWays(data.ways);
   let projectPage: { id: string; name: string } | null = null;
   let titleOverride: { title: string; crumb: { text: string; href: string } | null; id?: string | null; status?: { text: string; tone: string } | null } | null = null;
 
@@ -632,7 +633,8 @@ export function mountNav(current: NavId, opts: { fetchWaiting?: boolean; viewer?
     }
     // The faces the owner gave Weemuus: every face drawn after this uses them.
     setSavedFaces(sh.faces as Record<string, SavedFace>);
-    data = { ...data, faces: sh.faces as Record<string, SavedFace>, projects: sh.projects, states: sh.states, team: sh.team, role: sh.role, ...((opts.fetchWaiting ?? true) ? { waiting: sh.waiting, lessonWaits: sh.lessonWaits } : {}) };
+    setFaceWays(sh.ways);
+    data = { ...data, faces: sh.faces as Record<string, SavedFace>, ways: sh.ways, projects: sh.projects, states: sh.states, team: sh.team, role: sh.role, ...((opts.fetchWaiting ?? true) ? { waiting: sh.waiting, lessonWaits: sh.lessonWaits } : {}) };
     rulesOff = sh.rulesOff;
     mapWaiting = sh.mapWaiting;
     draw();

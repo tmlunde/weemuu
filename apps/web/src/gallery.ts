@@ -3,7 +3,7 @@
 // accessibility check (e2e/a11y.e2e.ts) runs against this page at all three sizes.
 import "@workforce/ui/styles.css";
 import "./gallery.css";
-import { actionPill, avatar, bakeStill, button, card, contrastRatio, face, FACE_STATES, iconButton, kbd, lineIcon, palette, pill, status, weemuu, type Status } from "@workforce/ui";
+import { actionPill, avatar, bakeStill, button, card, contrastRatio, face, FACE_STATES, GESTURES, iconButton, kbd, lineIcon, palette, pill, status, WAYS, weemuu, type FaceElement, type FaceState, type FaceWay, type Status } from "@workforce/ui";
 
 const team = [
   { id: "duuni", name: "Duuni", role: "Tech Lead", state: "working" },
@@ -168,6 +168,45 @@ for (const p of [{ name: "Weemuu", role: "" }, ...team]) {
   li.append(face({ name: p.name, role: p.role, id: p.name.toLowerCase(), size: 48 }), h("span", "", p.name));
   crew.append(li);
 }
+// Personalities: one Weemuu at 96 px (the biggest, so always live), in a way and a state you pick,
+// and a button per gesture. The same creature; only how it moves changes (temperament.ts).
+const persona = h("div", "gallery__persona");
+persona.dataset.testid = "personalities";
+const stage = h("div", "gallery__persona-stage");
+let pWay: FaceWay | null = "explorer";
+let pState: FaceState = "idle";
+let pFace: FaceElement;
+const drawPersona = () => {
+  pFace = face({ name: "Nuvi", role: "", id: "persona-nuvi", size: 96, way: pWay, state: pState });
+  stage.replaceChildren(pFace);
+};
+const choices = (label: string, items: readonly string[], pick: (v: string) => void, on: string): HTMLElement => {
+  const g = h("div", "gallery__persona-row");
+  g.setAttribute("role", "group");
+  g.setAttribute("aria-label", label);
+  g.append(h("span", "crew-meta", label));
+  for (const v of items) {
+    const b = button({ label: v, variant: "quiet", onClick: () => {
+      for (const o of g.querySelectorAll("button")) o.setAttribute("aria-pressed", String(o === b));
+      pick(v);
+    } });
+    b.setAttribute("aria-pressed", String(v === on));
+    g.append(b);
+  }
+  return g;
+};
+drawPersona();
+persona.append(
+  stage,
+  choices("Way", WAYS, (v) => ((pWay = v as FaceWay), drawPersona()), "explorer"),
+  choices("State", ["idle", "think", "read", "write", "happy", "needs"], (v) => {
+    pState = v as FaceState;
+    pFace.setState(pState);
+  }, "idle"),
+  choices("Gesture", GESTURES, (v) => pFace.gesture(v as (typeof GESTURES)[number]), ""),
+  h("p", "crew-meta", "Explorers glance around and peek; makers bounce and fidget; finishers keep steady and nod; skeptics are slow, with a side-eye. Each Weemuu's id adds its own small twist."),
+);
+
 // A face inside a button, as in a Needs you row: a click laughs and the button still acts.
 const faceButton = h("button", "row gallery__face-button");
 faceButton.setAttribute("type", "button");
@@ -222,6 +261,7 @@ root.append(
   section("Rows and keys", rows, keys),
   section("Status", statuses),
   section("The Weemuu face", states, crew, faceButton),
+  section("Personalities", persona),
   section("Faces where a dot was (avatar)", avatars),
   section("Cards", needs, teamCard),
   section("Fields", field, details),

@@ -6,13 +6,13 @@
 import { contrastRatio, palette } from "@workforce/ui";
 import { dayText, safeUrl, type DesignItem, type Person, type ViewDetail } from "./projects-view.ts";
 
-export type Section = "rules" | "logo" | "creatures" | "colour" | "type" | "space" | "icons" | "voice" | "components" | "screens";
+export type Section = "rules" | "logo" | "creatures" | "sound" | "colour" | "type" | "space" | "icons" | "voice" | "components" | "screens";
 export type LibTab = "overview" | Section;
-/** Every section in the library's order. Creatures is Weemuu's own; Screens a project's; Rules first (the owner's Never rules). */
-export const SECTIONS: Section[] = ["rules", "logo", "creatures", "colour", "type", "space", "icons", "voice", "components", "screens"];
-export const SECTION_NAMES: Record<LibTab, string> = { overview: "Overview", rules: "Rules", logo: "Logo", creatures: "Weemuus", colour: "Colour", type: "Type", space: "Space and motion", icons: "Icons", voice: "Voice", components: "Components", screens: "Screens" };
+/** Every section in the library's order. Creatures and Sound are Weemuu's own; Screens a project's; Rules first (the owner's Never rules). */
+export const SECTIONS: Section[] = ["rules", "logo", "creatures", "sound", "colour", "type", "space", "icons", "voice", "components", "screens"];
+export const SECTION_NAMES: Record<LibTab, string> = { overview: "Overview", rules: "Rules", logo: "Logo", creatures: "Weemuus", sound: "Sound", colour: "Colour", type: "Type", space: "Space and motion", icons: "Icons", voice: "Voice", components: "Components", screens: "Screens" };
 /** How many cards a row holds in each section, on a wide screen (the artboard's grid). */
-export const COLUMNS: Record<Section, number> = { rules: 2, space: 2, logo: 2, creatures: 3, colour: 3, type: 1, icons: 6, voice: 2, components: 1, screens: 3 };
+export const COLUMNS: Record<Section, number> = { rules: 2, space: 2, logo: 2, creatures: 3, sound: 2, colour: 3, type: 1, icons: 6, voice: 2, components: 1, screens: 3 };
 
 /** How an item is drawn: a kind and a few safe parameters (migration 085), never markup. */
 export type Preview = { kind: string } & Record<string, unknown>;
@@ -230,8 +230,8 @@ const live = (items: LibItem[]) => items.filter((i) => i.state !== "retired");
 const byMade = (a: LibItem, b: LibItem) => a.createdAt.localeCompare(b.createdAt) || a.title.localeCompare(b.title);
 
 /** Sections a library shows only when it has items in them. */
-const ONLY_WITH_ITEMS = new Set<Section>(["creatures", "rules", "space"]);
-/** The sections a library shows as tabs: Creatures, Rules and Space and motion only when it has some, Screens only on a project. */
+const ONLY_WITH_ITEMS = new Set<Section>(["creatures", "sound", "rules", "space"]);
+/** The sections a library shows as tabs: Creatures, Sound, Rules and Space and motion only when it has some, Screens only on a project. */
 export function sectionsOf(lib: Library): Section[] {
   return SECTIONS.filter((s) => (s === "screens" ? lib.scope === "project" : ONLY_WITH_ITEMS.has(s) ? live(lib.items).some((i) => sectionOf(i) === s) : true));
 }
@@ -509,7 +509,7 @@ export function sectionEmpty(lib: Library, tab: Section, own: boolean): string {
 /** A link inside Weemuu (/n.html?PC-1#design), never another site's. */
 export const isInternal = (href: string): boolean => /^\/[a-z0-9-]+\.html(?:[?#][^\s]*)?$/i.test(href);
 
-export type PanelAction = { label: string; primary?: boolean; copy?: string; download?: { name: string }; href?: string };
+export type PanelAction = { label: string; primary?: boolean; copy?: string; download?: { name: string }; href?: string; play?: Preview };
 /** One item's panel, in the artboard's order. */
 export interface PanelModel {
   name: string;
@@ -542,8 +542,10 @@ export function panelOf(lib: Library, i: LibItem, opts: { pictureHref: string | 
   const src = param(i, "src");
   const picture = opts.pictureHref ?? (src && /^\/[a-z0-9@._/-]+\.png$/i.test(src) ? src : null);
   if (hex) actions.push({ label: `Copy ${hex}`, primary: true, copy: hex });
+  // A sound plays from the panel, never by itself.
+  if (s === "sound" && i.preview?.kind === "sound") actions.push({ label: "Play", primary: true, play: i.preview });
   if ((s === "logo" || s === "icons") && picture) actions.push({ label: ext === "svg" ? "SVG" : "PNG", href: picture, download: { name: `${base}.${ext === "svg" ? "svg" : "png"}` } });
-  if ((s === "components" || s === "creatures" || s === "logo" || s === "icons") && imp) actions.push({ label: "Copy the import", copy: imp });
+  if ((s === "components" || s === "creatures" || s === "sound" || s === "logo" || s === "icons") && imp) actions.push({ label: "Copy the import", copy: imp });
   if (s === "type" || s === "voice" || s === "rules" || s === "space") {
     const [yes, no] = s === "rules" ? ["Do", "Never"] : ["Say", "Not"];
     const v = s === "voice" || s === "rules" ? [voiceOf(i).say && `${yes}: ${voiceOf(i).say}`, voiceOf(i).not && `${no}: ${voiceOf(i).not}`].filter(Boolean).join(" · ") : valueOf(i);
