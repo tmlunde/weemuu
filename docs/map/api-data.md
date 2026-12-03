@@ -139,7 +139,6 @@ A new agent tool adds a TOOLS entry in mcp.ts and a handler route in crew-server
 | `apps/crew-server/migrations/133_lean_board_under_task.sql` | 32 | 0 | 0 | 1 |  |  |
 | `apps/crew-server/migrations/134_lean_chat_files.sql` | 30 | 1 | 0 | 1 |  |  |
 | `apps/crew-server/migrations/135_lean_task_spec.sql` | 11 | 0 | 0 | 1 |  |  |
-| `apps/crew-server/migrations/136_earthgl_provider.sql` | 15 | 0 | 0 | 1 |  |  |
 | `apps/crew-server/migrations/137_project_hidden.sql` | 9 | 0 | 0 | 1 |  |  |
 | `apps/crew-server/migrations/138_design_sound.sql` | 13 | 0 | 0 | 1 | Lets a design item sit in the sound section: Weemuu's own voices, signature and tune in its design library. | no — migration |
 | `packages/agent-tools/src/main.ts` | 31 | 0 | 1 | 1 | Entry point: runs Crew's agent tools as a stdio MCP server for Claude Code, reading CREW_URL, WEEMUU_RUN_TOKEN and CREW_TOOLS. | no — small entry point |
