@@ -6,7 +6,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, watch, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
-import { checkPages, llmsFull, llmsTxt, loadPages, pageMarkdown, PAGES_DIR, PUBLIC_DIR, type Page } from "./lib/docs.ts";
+import { checkPages, llmsFull, llmsTxt, loadPages, pageMarkdown, PAGES_DIR, PUBLIC_DIR, ROBOTS, sitemapXml, type Page } from "./lib/docs.ts";
 import { markdown, renderHome, renderPage, type Site } from "./lib/docs-render.ts";
 import { ROOT } from "./lib/run.ts";
 
@@ -60,6 +60,8 @@ export function build(out = OUT): { pages: number } {
   }
   writeFileSync(join(out, "llms.txt"), llmsTxt(pages));
   writeFileSync(join(out, "llms-full.txt"), llmsFull(pages));
+  writeFileSync(join(out, "sitemap.xml"), sitemapXml(pages));
+  writeFileSync(join(out, "robots.txt"), ROBOTS);
   const index = pages.filter((p) => p.file !== "index.md").map((p) => ({ url: p.url, title: p.front.title, kind: p.front.kind, summary: p.front.summary, text: plain(p) }));
   writeFileSync(join(out, "search.json"), JSON.stringify(index));
   writeFileSync(

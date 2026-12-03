@@ -137,3 +137,6 @@ h1{margin-top:14px;font-size:64px;line-height:1.04}
   .foot{margin-top:128px}
 }
 @media print{.nav .navl,.skip{display:none}.foot{margin-top:48px}}
+@font-face{font-family:"Shantell Sans";src:url(../fonts/shantell-sans.woff2) format("woff2");font-weight:500;font-style:normal;font-display:swap}
+.sig{font-family:"Shantell Sans",var(--sans);font-weight:500;font-size:24px;color:var(--ink);margin-top:20px}
+.thanks{font-size:15px;color:var(--ink3);margin-top:20px}

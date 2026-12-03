@@ -2,7 +2,7 @@
 // Pure: strings in, strings out (scripts/docs.ts writes the files). The look is in
 // apps/docs/theme/docs.css, on top of packages/ui's tokens.css.
 import MarkdownIt from "markdown-it";
-import { KIND_INFO, KINDS, REPO_URL, PAGES_DIR, ofKind, slug, type Kind, type Page } from "./docs.ts";
+import { KIND_INFO, KINDS, REPO_URL, PAGES_DIR, SITE_URL, ofKind, slug, type Kind, type Page } from "./docs.ts";
 
 export const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
@@ -50,7 +50,9 @@ export type Site = { release: string; pages: Page[] };
 
 const KIND_TAG: Record<Kind, string> = { tutorial: "Tutorial", "how-to": "How-to guide", why: "Why", reference: "Reference" };
 
-function head(title: string, description: string, mdUrl: string): string {
+function head(title: string, description: string, mdUrl: string, url: string): string {
+  // The 404 page is no address of its own: search engines leave it out.
+  const where = url === "/404/" ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${esc(SITE_URL + url)}">\n<meta property="og:url" content="${esc(SITE_URL + url)}">\n<meta property="og:title" content="${esc(title)}">\n<meta property="og:description" content="${esc(description)}">\n<meta property="og:type" content="website">`;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -58,6 +60,7 @@ function head(title: string, description: string, mdUrl: string): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
+${where}
 <link rel="alternate" type="text/markdown" href="${esc(mdUrl)}">
 <link rel="stylesheet" href="/theme/tokens.css">
 <link rel="stylesheet" href="/theme/docs.css">
@@ -103,7 +106,7 @@ export function renderPage(site: Site, p: Page, md: Markdown): string {
   const hs = headings(p.body);
   const source = p.front.generated ?? `${PAGES_DIR}/${p.file}`;
   const issue = `${REPO_URL}/issues/new?title=${encodeURIComponent(`Docs: ${p.front.title}`)}&body=${encodeURIComponent(`Page: https://docs.weemuu.com${p.url}\n\nWhat's wrong:\n`)}`;
-  return `${head(`${p.front.title} · weemuu docs`, p.front.summary, p.mdUrl)}
+  return `${head(`${p.front.title} · weemuu docs`, p.front.summary, p.mdUrl, p.url)}
 <body>
 ${header(site)}
 <div class="d-shell">
@@ -147,7 +150,7 @@ export function renderHome(site: Site, home: Page, md: Markdown): string {
     .join("")}${list.length > max ? `<li><a class="d-more" href="#all-pages">All ${list.length} ${esc(KIND_INFO[k].label.toLowerCase())}</a></li>` : ""}</ul>
 </section>`;
   };
-  return `${head("weemuu docs", home.front.summary, home.mdUrl)}
+  return `${head("weemuu docs", home.front.summary, home.mdUrl, home.url)}
 <body class="d-home">
 ${header(site)}
 <main id="main" class="d-homemain">

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { generated } from "../scripts/docs-reference.ts";
-import { checkPages, internalLinks, llmsTxt, loadPages, pagesCovering, parsePage } from "../scripts/lib/docs.ts";
+import { checkPages, internalLinks, llmsTxt, loadPages, pagesCovering, parsePage, sitemapXml } from "../scripts/lib/docs.ts";
 import { ROOT } from "../scripts/lib/run.ts";
 
 describe("the docs", () => {
@@ -17,6 +17,11 @@ describe("the docs", () => {
 
   it("has a current generated reference: after changing its source, run pnpm docs:reference", () => {
     for (const [file, text] of Object.entries(generated())) expect(readFileSync(join(ROOT, file), "utf8"), file).toBe(text);
+  });
+
+  it("lists every page in sitemap.xml", () => {
+    const xml = sitemapXml(pages);
+    for (const p of pages) expect(xml).toContain(`<loc>https://docs.weemuu.com${p.url}</loc>`);
   });
 
   it("lists every page in llms.txt", () => {

@@ -1,0 +1,6 @@
+# weemuu.com: everything is public, for people, search engines and AI assistants alike.
+User-agent: *
+Allow: /
+
+Sitemap: https://weemuu.com/sitemap.xml
+Sitemap: https://docs.weemuu.com/sitemap.xml

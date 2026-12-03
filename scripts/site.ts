@@ -1,10 +1,10 @@
 // pnpm site: weemuu.com from apps/site/public. "footer" writes the footer (scripts/lib/site.ts)
-// into every page; "serve" serves the folder on SITE_PORT (4331) to look at it locally.
+// into every page, and sitemap.xml; "serve" serves the folder on SITE_PORT (4331) to look at it locally.
 import { createReadStream, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join } from "node:path";
 import { ROOT } from "./lib/run.ts";
-import { SITE_DIR, sitePages, withFooter } from "./lib/site.ts";
+import { SITE_DIR, sitemapXml, sitePages, withFooter } from "./lib/site.ts";
 
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".webp": "image/webp",
@@ -22,6 +22,12 @@ export function writeFooters(): string[] {
       changed.push(f);
     }
   }
+  const map = join(ROOT, SITE_DIR, "sitemap.xml");
+  const xml = sitemapXml(sitePages(ROOT));
+  if (!existsSync(map) || readFileSync(map, "utf8") !== xml) {
+    writeFileSync(map, xml);
+    changed.push("sitemap.xml");
+  }
   return changed;
 }
 
@@ -29,7 +35,7 @@ if (import.meta.main) {
   const mode = process.argv[2] ?? "serve";
   if (mode === "footer") {
     const changed = writeFooters();
-    console.log(changed.length ? `site: footer written into ${changed.join(", ")}` : "site: every footer is current");
+    console.log(changed.length ? `site: wrote ${changed.join(", ")}` : "site: every footer is current");
   } else {
     const port = Number(process.env.SITE_PORT ?? 4331);
     createServer((req, res) => {

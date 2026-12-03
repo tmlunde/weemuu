@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadPages } from "../scripts/lib/docs.ts";
 import { ROOT } from "../scripts/lib/run.ts";
-import { brokenSiteLinks, FOOTER, SITE_DIR, sitePages, withFooter } from "../scripts/lib/site.ts";
+import { brokenSiteLinks, FOOTER, SITE_DIR, sitemapXml, sitePages, withFooter } from "../scripts/lib/site.ts";
 
 describe("weemuu.com", () => {
   const pages = sitePages(ROOT);
@@ -18,6 +18,20 @@ describe("weemuu.com", () => {
     for (const f of pages) {
       const html = readFileSync(join(ROOT, SITE_DIR, f), "utf8");
       expect(withFooter(f, html), f).toBe(html);
+    }
+  });
+
+  it("has a current sitemap.xml, and robots.txt points to it", () => {
+    expect(readFileSync(join(ROOT, SITE_DIR, "sitemap.xml"), "utf8")).toBe(sitemapXml(pages));
+    expect(readFileSync(join(ROOT, SITE_DIR, "robots.txt"), "utf8")).toContain("Sitemap: https://weemuu.com/sitemap.xml");
+  });
+
+  it("gives every page a title, a description and its canonical address", () => {
+    for (const f of pages) {
+      const html = readFileSync(join(ROOT, SITE_DIR, f), "utf8");
+      expect(html, f).toMatch(/<title>[^<]+<\/title>/);
+      expect(html, f).toMatch(/<meta name="description" content="[^"]{50,}"/);
+      expect(html, f).toContain(`<link rel="canonical" href="https://weemuu.com/${f.replace(/index\.html$/, "")}"`);
     }
   });
 

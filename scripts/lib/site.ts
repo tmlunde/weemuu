@@ -128,3 +128,12 @@ export function brokenSiteLinks(root: string, file: string): string[] {
   }
   return bad;
 }
+
+export const SITE_URL = "https://weemuu.com";
+
+/** sitemap.xml for weemuu.com: every page, home first. Search engines read it from robots.txt. */
+export function sitemapXml(pages: string[]): string {
+  const urls = [...pages].sort((a, b) => (a === "index.html" ? -1 : b === "index.html" ? 1 : a.localeCompare(b)));
+  const rows = urls.map((f) => `  <url><loc>${SITE_URL}/${pagePath(f)}</loc></url>`).join("\n");
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${rows}\n</urlset>\n`;
+}
