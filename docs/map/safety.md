@@ -8,5 +8,5 @@ Changes here are safety rules: small, separately reviewable diffs with the owner
 <!-- map:start (pnpm map writes between these lines; edit only What and Split) -->
 | File | Lines | In | Out | Coupling | What | Split |
 |---|---|---|---|---|---|---|
-| `apps/crew-server/src/watchdog/stuck-rule.ts` | 39 | 1 | 3 | 2 | When a run last made progress (steps, progress lines, hand-ins) and the 45-minute stuck rule; Paperclip-free, shared with the lean watchdog. | no — small |
+| `apps/crew-server/src/watchdog/stuck-rule.ts` | 39 | 1 | 3 | 2 | When a run last made progress (steps, progress lines, hand-ins) and the 45-minute stuck rule; shared with the lean watchdog. | no — small |
 <!-- map:end -->

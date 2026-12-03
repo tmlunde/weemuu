@@ -46,7 +46,7 @@ describe.skipIf(!testDatabaseUrl)("task log in Postgres", () => {
     expect(await log.verify()).toEqual({ ok: true, checked: 3 });
   });
 
-  it("logs each Paperclip event once, however often it is offered", async () => {
+  it("logs each event once, however often it is offered", async () => {
     await log.append([entry(1), entry(2)]);
     expect(await log.append([entry(1), entry(2), entry(3)])).toEqual({ appended: 1, skipped: 2 });
     expect(await log.count({ source: "paperclip", sourceId: "ev2" })).toBe(1);

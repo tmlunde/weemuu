@@ -1,4 +1,4 @@
-// The server's routes (Weemuu without Paperclip): app.ts tries these in order after the sign-in
+// The server's routes: app.ts tries these in order after the sign-in
 // check (who-may.ts says what a member may reach); a path none answers is a 404. Each part adds
 // its routes in wire/lean.ts (lean spec §3).
 import { HttpError, handled, NEXT, sendJson, type PlainRoute } from "../http-core.ts";

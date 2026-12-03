@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseEnv } from "./env.ts";
 import { databaseUrl, serverEnv } from "./server-env.ts";
 
-const EXAMPLE = "CREW_HOST=127.0.0.1\nCREW_PORT=3200\nCREW_ALLOWED_ORIGINS=http://127.0.0.1:5173\nCREW_COOKIE_SECURE=false\nCREW_DATABASE_URL=postgres://localhost:5432/crew\nPAPERCLIP_PORT=3100\nPAPERCLIP_URL=http://127.0.0.1:3100\nPAPERCLIP_DATABASE_URL=postgres://localhost:5432/paperclip\nPAPERCLIP_HOME=.data/paperclip-home\nBETTER_AUTH_SECRET=\n";
+const EXAMPLE = "CREW_HOST=127.0.0.1\nCREW_PORT=3200\nCREW_ALLOWED_ORIGINS=http://127.0.0.1:5173\nCREW_COOKIE_SECURE=false\nCREW_DATABASE_URL=postgres://localhost:5432/crew\nBETTER_AUTH_SECRET=\n";
 const o = { crewPort: 3290, dataDir: "/home/deploy/.local/share/crew", databases: { host: "/var/run/postgresql", crew: "crew" } };
 let n = 0;
 const random = () => `r${++n}`;
@@ -24,13 +24,6 @@ describe("serverEnv", () => {
     expect(env.BETTER_AUTH_SECRET).toMatch(/^r\d+$/);
   });
 
-  it("writes no Paperclip setting, and leaves an earlier install's PAPERCLIP_* lines alone", () => {
-    const fresh = parseEnv(serverEnv("CREW_PORT=3200\nCREW_DATABASE_URL=postgres://localhost:5432/crew\n", "", random, o));
-    expect(Object.keys(fresh).filter((k) => k.startsWith("PAPERCLIP_"))).toEqual([]);
-    const old = serverEnv(EXAMPLE, "", random, o).replace("PAPERCLIP_DATABASE_URL=postgres://localhost:5432/paperclip\n", "PAPERCLIP_DATABASE_URL=postgres:///crew_paperclip\n");
-    const again = parseEnv(serverEnv(EXAMPLE, old, random, { ...o, databases: null }));
-    expect(again).toMatchObject({ PAPERCLIP_DATABASE_URL: "postgres:///crew_paperclip", PAPERCLIP_PORT: "3100" });
-  });
 
   it("keeps secrets, the owner's own keys, https and the databases on a second run", () => {
     const first = serverEnv(EXAMPLE, "", random, o);

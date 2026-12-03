@@ -98,7 +98,7 @@ test("a step opened while Weemuu restarts says so and loads by itself once it's 
   await expect(page.getByRole("heading", { name: "Who's the boss?" })).toBeVisible({ timeout: 10_000 });
 });
 
-test("behind nginx a restart answers 502: the step waits with Weemuu, never blames Paperclip", async ({ page }) => {
+test("behind nginx a restart answers 502: the step waits with Weemuu", async ({ page }) => {
   const f = at("you");
   f.down502 = true;
   f.downUntil = Date.now() + 3000;
@@ -106,7 +106,6 @@ test("behind nginx a restart answers 502: the step waits with Weemuu, never blam
   await expect(page.getByRole("heading", { name: "One moment" })).toBeVisible();
   await expect(page.getByText("Setup couldn't load this step")).toBeHidden();
   await expect(page.getByRole("heading", { name: "Who's the boss?" })).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByText("can't reach Paperclip")).toBeHidden();
 });
 
 test("Install Claude: the step stays still while it installs, waits out the restart, then offers the sign-in", async ({ page }) => {
@@ -138,7 +137,7 @@ test("You: Duuni writes back as the owner types, and Continue saves the name and
   expect(posted(f, "/api/setup/profile")).toEqual([{ name: "Kari Nordmann", role: "Backend engineer" }]);
 });
 
-test("Duuni still being paused in Paperclip: he keeps joining by himself, no Try again", async ({ page }) => {
+test("Duuni not ready yet: he keeps joining by himself, no Try again", async ({ page }) => {
   const f = at("claude");
   f.claude.signedIn = true;
   f.claude.plan = "max";

@@ -1,7 +1,6 @@
 // Part 7's agent tools (agent-tools names.ts LEAN_TASK_TOOLS; lean spec §3 "Agent tools":
-// POST /api/agent/tools/:name, Bearer: the run's own token). Tried before the old agent tool
-// routes and the owner's session, like the SSH broker's, so a lean run's call never reaches
-// Paperclip's handlers. Who first: a stranger's body is never read. Each acts on the run's own
+// POST /api/agent/tools/:name, Bearer: the run's own token). Tried before the owner's session,
+// like the SSH broker's. Who first: a stranger's body is never read. Each acts on the run's own
 // task (run.task_id) or thread, never on one the agent names:
 //   propose_task   a proposal item in the run's project; the owner's yes makes it a task
 //   submit_plan    a plan revision and its plan item; the Weemuu waits for the OK

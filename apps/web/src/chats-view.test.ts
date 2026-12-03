@@ -149,7 +149,7 @@ describe("sending", () => {
     expect(sendError(409, { error: "agent_setting_up" }, "Feeni")).toBe("Feeni is still being set up. Send it again in a moment.");
     expect(sendAction({ error: "agent_setting_up" })).toBeNull();
     expect(sendAction({ error: "replying" })).toBeNull();
-    expect(sendError(502, { error: "paperclip_unreachable" }, "Sol")).toBe("Weemuu couldn't answer just now. Try again in a moment. Your message is still here.");
+    expect(sendError(502, { error: "unreachable" }, "Sol")).toBe("Weemuu couldn't answer just now. Try again in a moment. Your message is still here.");
   });
 
   it("says why a list or chat couldn't load", () => {
@@ -158,7 +158,7 @@ describe("sending", () => {
     expect(chatsError(404, { error: "not_found" })).toEqual({ text: "This conversation isn't here. The link may be wrong.", signIn: false, action: { label: "Open Chat", href: "/chat.html" } });
     expect(chatsError(0, null).text).toBe("Weemuu can't reach its server right now. Check that Weemuu is running on the server, then try again.");
     expect(chatsError(500, null).text).toBe("Something went wrong. Try again.");
-    expect(chatsError(502, { error: "paperclip_unreachable" }).text).toBe("Weemuu couldn't answer just now. Try again in a moment.");
+    expect(chatsError(502, { error: "unreachable" }).text).toBe("Weemuu couldn't answer just now. Try again in a moment.");
   });
 });
 

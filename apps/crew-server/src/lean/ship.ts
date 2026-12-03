@@ -17,7 +17,6 @@
 //              API at that sha. Then the task is done.
 // A push, pull request or merge that fails is kept on the hand-in with its reason in the owner's
 // words: an expired install is "reconnect" (Reconnect GitHub), never "GitHub down".
-// Nothing here reaches Paperclip (tests/repo.test.ts).
 import type { ConnectionView } from "../connections/store.ts";
 import type { CiState, PullState } from "../connections/github-app.ts";
 import type { Secret } from "../secret.ts";

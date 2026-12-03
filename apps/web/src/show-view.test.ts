@@ -8,7 +8,6 @@ const project = (over: Partial<Project> = {}): Project => ({
   name: "earnest.io",
   about: "Weather on a globe.",
   brandId: null,
-  paperclipProjectId: null,
   team: [
     { id: "a1", name: "Duuni", role: "Tech Lead" },
     { id: "a2", name: "Feeni", role: null },

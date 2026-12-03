@@ -188,7 +188,7 @@ export function sendError(status: number, body: unknown, name: string): string {
   if (code === "agent_setting_up") return `${name} is still being set up. Send it again in a moment.`;
   if (code === "claude_signed_out") return `Claude isn't signed in on this server, so ${name} can't reply. Your message is still here: connect Claude, then send it.`;
   if (code === "replying" || status === 409) return `${name} is still writing. Send yours when the reply is in.`;
-  if (code === "paperclip_unreachable" || status === 502) return `${BOARD_DOWN} Your message is still here.`;
+  if (status === 502) return `${BOARD_DOWN} Your message is still here.`;
   if (code === "budget_stopped") return "Chat is stopped: this month's limit is reached. It opens again when the month resets, or raise the monthly limit in Set up, under Your company and goals.";
   if (code === "chat_limit" || status === 429) return "You've reached today's chat limit. Chats open again tomorrow.";
   if (status === 401) return "You're signed out. Sign in and send it again.";

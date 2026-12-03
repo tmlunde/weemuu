@@ -22,7 +22,6 @@
 //     spoken least, a listener's face is a turn (a reaction, no run), a second voice may chime in or
 //     pass once a chat, and after four exchanges it rests. Unkept, it fades a day after its last
 //     word and is deleted after 7 (sweepCoffee). It never has a task, so no work run reads it.
-// Nothing here reaches Paperclip (tests/repo.test.ts).
 import { bobSays, isBob } from "./bob.ts";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";

@@ -52,7 +52,7 @@ describe("the web bundle", () => {
 
   it("never asks for a run's token in its source", () => {
     for (const f of files(join(root, "src")).filter((p) => !p.endsWith(".test.ts"))) {
-      expect(readFileSync(f, "utf8"), f).not.toMatch(/WEEMUU_RUN_TOKEN|PAPERCLIP|import\.meta\.env/);
+      expect(readFileSync(f, "utf8"), f).not.toMatch(/WEEMUU_RUN_TOKEN|import\.meta\.env/);
     }
   });
 });

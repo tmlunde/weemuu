@@ -1,5 +1,5 @@
 // First run (lean spec §1 setup, §2 owner): everything setup keeps is on the one
-// lean.owner row (migration 088 + 090), never the settings table and never a Paperclip company.
+// lean.owner row (migration 088 + 090), never the settings table.
 //   state     GET /api/setup/state's shape (setup/first-run.ts), steps from owner.onboarding
 //   address   the public address and the address step (setup/address.ts checks it, as before)
 //   profile   You: the owner's name and what they do
@@ -7,7 +7,7 @@
 //   plan      the share of the Claude plan the team may use (owner.plan; budgets move in part 8)
 //   lead      the first Tech Lead joins as a lean.agent row (stage live, no trial), once Claude
 //             is signed in; one there is already stays as it is
-// Nothing here restarts the server: the restart was only for Paperclip's company id.
+// Nothing here restarts the server.
 import { randomUUID } from "node:crypto";
 import type pg from "pg";
 import { roleById } from "../roles.ts";
@@ -189,7 +189,7 @@ export function createLeanSetup(d: LeanSetupDeps) {
       await save({ public_url: publicUrl }, { address: done(publicUrl) });
     },
 
-    /** There is no Paperclip company to adopt: never a restart. */
+    /** Nothing to adopt: never a restart. */
     async companySaved(): Promise<boolean> {
       return false;
     },

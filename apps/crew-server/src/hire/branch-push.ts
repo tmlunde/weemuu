@@ -1,5 +1,5 @@
-// Pushing a weemuu/ branch and the words Weemuu puts on GitHub (from hire/handover-push.ts, kept
-// apart and Paperclip-free so the lean server's ship.ts uses the same rules): a branch only under
+// Pushing a weemuu/ branch and the words Weemuu puts on GitHub (kept apart so
+// ship.ts and every other caller use the same rules): a branch only under
 // weemuu/, never forced, the token in git's one-off config; agent words as plain text.
 import { withGitAuth } from "../connections/github.ts";
 import type { Secret } from "../secret.ts";

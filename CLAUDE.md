@@ -12,7 +12,7 @@ weemuu is a responsive web app that gives each AI agent (a weemuu) a face, a rol
 
 ## Repo layout and checks
 - pnpm monorepo: `apps/crew-server`, `apps/web`, `apps/account` (weemuu.com's central sign-in, part 8b), `packages/*`. Package scope is `@workforce/*`, because "Crew" is only a code name and stays out of package names.
-- Local stack (see README): `pnpm bootstrap` once, then `pnpm dev`, and `pnpm setup-link` for the one-time link that claims it. `pnpm smoke` checks all of it end to end, and CI runs it on a clean Ubuntu machine. An old install's data comes over once with `pnpm import:old` (`--dry-run` first).
+- Local stack (see README): `pnpm bootstrap` once, then `pnpm dev`, and `pnpm setup-link` for the one-time link that claims it. `pnpm smoke` checks all of it end to end, and CI runs it on a clean Ubuntu machine.
 - `pnpm check` runs everything CI runs: `typecheck`, `lint`, `test`, `audit` (fails on moderate or worse), `secrets` (gitleaks over git history; `brew install gitleaks`), `a11y`.
 - Versions are exact everywhere (`savePrefix: ""`); GitHub Actions are pinned to commit SHAs. `tests/repo.test.ts` enforces both.
 - TypeScript is 6.0.x, not 7.x, because typescript-eslint doesn't support 7 yet.

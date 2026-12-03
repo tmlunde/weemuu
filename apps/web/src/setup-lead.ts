@@ -15,7 +15,7 @@ const JOIN_FOR_MS = 90_000;
 const JOIN_EVERY_MS = 3000;
 
 /** Passes by itself: the new hire not ready yet, or Weemuu restarting. */
-const passing = (e: unknown) => codeOf(e) === "not_ready" || codeOf(e) === "paperclip_unreachable" || unreachable(e);
+const passing = (e: unknown) => codeOf(e) === "not_ready" || unreachable(e);
 
 /** Duuni joining, shown in `slot`; resolves when the step may go on. */
 export async function duuniJoins(slot: HTMLElement, since = Date.now()): Promise<void> {

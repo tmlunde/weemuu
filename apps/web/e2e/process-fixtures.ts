@@ -97,7 +97,7 @@ export const shipWhy = (you: boolean) =>
     "Cost: $8.90 of $12.00.",
     you ? "Open it in Weemuu: tick the checks, then say yes or send it back." : "Approve to ship it, or send it back with what to change.",
   ].join("\n\n");
-export const shipItem = (you: boolean) => ({ id: SHIP, kind: "plan", agentId: "lead", taskId: null, paperclipApprovalId: null, title: "Ship PHO-21: Upload health per photo kiosk", why: shipWhy(you), status: "waiting", decidedBy: null, decidedAt: null, note: null, sourceId: `plan_done:${BUILD}${you ? ":you" : ""}`, createdAt: AT, name: "PHO-21", workItemId: W, revision: 1 });
+export const shipItem = (you: boolean) => ({ id: SHIP, kind: "plan", agentId: "lead", taskId: null, title: "Ship PHO-21: Upload health per photo kiosk", why: shipWhy(you), status: "waiting", decidedBy: null, decidedAt: null, note: null, sourceId: `plan_done:${BUILD}${you ? ":you" : ""}`, createdAt: AT, name: "PHO-21", workItemId: W, revision: 1 });
 export const allSteps = [step("s1", "Route: the last clip per post", "lead", "build", "done"), step("s2", "The quiet line, and its test", "lead", "build", "done"), step("s3", "Verify", "kooti", "verify", "done"), step("s4", "Use", "feeni", "use", "done"), step("s5", "Retro", "lead", "retro", null)];
 /** On GitHub since Verify started (step 9): crew-sandbox#52 at 4f2a9c1, the repo's switch as given. */
 /** At Ship, before the yes (S11): nothing on GitHub yet; the repo is where the yes pushes. */
@@ -168,7 +168,7 @@ export const changeRecord = (revised: boolean) => ({
     trail: revised ? [{ at: AT, action: "work.revised", by: "owner", summary: "You said yes to the change: revision 2. PHO-21.2 carries on; PHO-21.3 starts with the new text. 1 older yes for PHO-21 was withdrawn." }] : [],
   },
 });
-export const changeItem = { id: CHANGE_ITEM, kind: "change", agentId: "lead", taskId: null, paperclipApprovalId: null, title: "Change PHO-21: Upload health per photo kiosk", why: "Make the quiet limit 20 minutes, not 30.", status: "waiting", decidedBy: null, decidedAt: null, note: null, sourceId: `change:${CHANGE}`, createdAt: AT, name: "PHO-21", workItemId: W, revision: 1 };
+export const changeItem = { id: CHANGE_ITEM, kind: "change", agentId: "lead", taskId: null, title: "Change PHO-21: Upload health per photo kiosk", why: "Make the quiet limit 20 minutes, not 30.", status: "waiting", decidedBy: null, decidedAt: null, note: null, sourceId: `change:${CHANGE}`, createdAt: AT, name: "PHO-21", workItemId: W, revision: 1 };
 
 // ---- Lessons (from lessons.e2e.ts): the ten in use, and the PHO-21 retro's proposed Design lesson.
 // Lessons in use (part 8: GET /api/lessons, crew-server lean/lessons.ts): [project or null, text, who wrote it or null].
@@ -256,7 +256,6 @@ export const stuckItem = {
   kind: "stuck",
   agentId: "lead",
   taskId: null,
-  paperclipApprovalId: null,
   title: "Stuck: Upload health per photo kiosk",
   why: `${STUCK_WHY}\n\nWeemuu stopped the plan. Approve to let it try one more repair, under the plan's cap. Drop to drop the task.`,
   status: "waiting",
@@ -285,7 +284,6 @@ export const shortShipItem = {
   kind: "plan",
   agentId: "lead",
   taskId: null,
-  paperclipApprovalId: null,
   title: "Ship PHO-22: Typo on the upload page",
   why: ["Verify: 3 of 3 checks, by Kooti, who built nothing here.", "Weemuu pushes crew-sandbox at 9c01e7a and opens the pull request after your yes, and merges it once CI passes.", "Cost: $0.40 of $2.00.", "Approve to ship it, or send it back with what to change."].join("\n\n"),
   status: "waiting",
@@ -340,7 +338,6 @@ export const growItem = {
   kind: "change",
   agentId: "lead",
   taskId: null,
-  paperclipApprovalId: null,
   title: "Change PHO-22: Typo on the upload page",
   why: GROW_WHY,
   status: "waiting",
@@ -388,7 +385,6 @@ export const oldPlanItem = {
   kind: "plan",
   agentId: "lead",
   taskId: null,
-  paperclipApprovalId: null,
   title: "Plan done, for you to check: Winch drum. A 3D model, a drawing sheet, and a README on how to build it.",
   why: ["All 3 steps are done and together on plan/0f0e0d0c.", "1. 3D model\n2. Drawing sheet\n3. README", "Cost: $9.40 of $15.00.", "Approve to accept it, or send it back with what to change."].join("\n\n"),
   status: "waiting",

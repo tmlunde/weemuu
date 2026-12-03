@@ -529,7 +529,7 @@ export function errorText(status: number, body: unknown): string {
   if (b.error === "updating") return "Claude is being updated already. This page checks every few seconds.";
   if (b.error === "installing") return "Claude is being installed already. This page checks every few seconds.";
   if (b.error === "root") return "Weemuu runs as root here, so it won't install Claude. Run it as an ordinary user.";
-  if (b.error === "paperclip_failed" || status === 502) return "Weemuu couldn't reach a service it needs just now. Try again in a minute.";
+  if (status === 502) return "Weemuu couldn't reach a service it needs just now. Try again in a minute.";
   if (b.error === "limits_invalid") return "Weemuu's budget limits are broken. Fix budget.limits in the settings table, then try again.";
   if ((b.error === "bad_input" || typeof b.error === "string") && typeof b.message === "string" && b.message) return b.message;
   if (b.error === "bad_input") return "Something in the form isn't right. Check it and try again.";

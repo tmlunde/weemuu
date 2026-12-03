@@ -1,7 +1,6 @@
-// How a hired Claude Code agent runs: restricted, sandboxed, and with
-// Crew's tools. Paperclip runs claude_local with permission prompts on and `--print`, where
-// a tool that needs permission is simply refused; and it has no field for a custom MCP
-// server. So Crew passes, as the agent's extraArgs and nothing else:
+// How a hired Claude Code agent runs: restricted, sandboxed, and with Weemuu's tools. claude -p
+// runs with permission prompts on, where a tool that needs permission is simply refused, so the
+// runner passes the agent's profile arguments and nothing else:
 //   --restricted        ignore user, project and local settings files (the owner's own
 //                       ~/.claude settings, and anything the repo ships); confine file tools
 //                       to the working folders; no bypassPermissions
@@ -18,8 +17,8 @@
 // network, and reads that denyRead covers, also from the agent's own scripts.
 import { existsSync, realpathSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { createHash, randomUUID } from "node:crypto";
-import { chmod, lstat, mkdir, readdir, readFile, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { chmod, lstat, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { delimiter, dirname, join } from "node:path";
 import { isInside } from "@workforce/shared/sandbox";
 import { readsRoot } from "./sandbox.ts";
@@ -44,7 +43,7 @@ export const RUN_TOOLS = "Bash,Read,Edit,Write,Glob,Grep";
 
 /**
  * Places other people's data or other repos tend to live, by system. Reads there are denied
- * on top of home, Crew's repo, Crew's data and Paperclip's home. A list, not deny-by-default:
+ * on top of home, Crew's repo and Crew's data. A list, not deny-by-default:
  * that broke real toolchains (probe 5, 18 Nov: node from fnm, npm, git's xcode-select).
  */
 export const DENY_READ_SYSTEM: Partial<Record<NodeJS.Platform, string[]>> = {
@@ -63,8 +62,6 @@ export interface RunConfigInput {
   home: string;
   /** Crew's repo: its .env holds the board token. */
   repoRoot: string;
-  /** Paperclip's home (PAPERCLIP_HOME), resolved; usually inside the repo. */
-  paperclipHome: string | null;
   crewUrl: string;
   /** The node that runs Crew's agent tools. */
   node: string;
@@ -103,8 +100,8 @@ export interface RunConfigInput {
    */
   freedom?: Freedom;
   /**
-   * Weemuu's agent tools this run may call; left out: AGENT_TOOLS (a Paperclip task run). A lean
-   * task run (part 7, lean/gate.ts) passes LEAN_TASK_TOOLS. Only names from agent-tools names.ts.
+   * Weemuu's agent tools this run may call; left out: AGENT_TOOLS. A task run (part 7,
+   * lean/gate.ts) passes LEAN_TASK_TOOLS. Only names from agent-tools names.ts.
    */
   tools?: readonly string[];
   /**
@@ -143,7 +140,7 @@ export interface RunConfig {
   settingsPath: string;
   mcpPath: string;
   args: string[];
-  /** Set as the agent's adapterConfig.env: Paperclip starts Claude Code with it. Empty without the sandbox. */
+  /** The run's own environment for Claude Code. Empty without the sandbox. */
   env: { CLAUDE_CODE_TMPDIR?: string };
   settings: {
     env: Record<string, string> & { PATH: string };
@@ -216,7 +213,7 @@ const DENY_BASH = [
   "apt:*",
   "apt-get:*",
   "sudo:*",
-  // The environment holds the run's Paperclip key.
+  // The environment is the run's own: nothing in it is the agent's to print.
   "env",
   "env:*",
   "printenv",
@@ -232,9 +229,6 @@ const LEVELS: Record<Freedom, { autoAllowBash: boolean; sites: readonly string[]
   careful: { autoAllowBash: false, sites: [], denyBash: DENY_BASH },
   free: { autoAllowBash: true, sites: PACKAGE_SITES, denyBash: DENY_BASH_FREE },
 };
-
-/** Paperclip's own MCP tools, seen in a run despite --strict-mcp-config: create_task would go around the gate. */
-const DENY_MCP = ["mcp__Paperclip_projects", "mcp__Paperclip_connections"];
 
 /** Files in the agent's folder that would change how git or Claude Code runs it: never written, by any tool. */
 const PROTECTED = [".git/config", ".git/hooks", ".claude", ".mcp.json"];
@@ -273,7 +267,7 @@ export function runConfig(i: RunConfigInput): RunConfig {
   }
   const settingsPath = join(dir, "settings.json");
   const mcpPath = join(dir, "mcp.json");
-  const secrets = [i.home, i.repoRoot, i.dataDir, ...(i.paperclipHome ? [i.paperclipHome] : [])];
+  const secrets = [i.home, i.repoRoot, i.dataDir];
   const denyRead = [...new Set([...secrets, ...(DENY_READ_SYSTEM[i.platform ?? process.platform] ?? [])])];
   // A toolchain in a denied place (node from nvm or fnm under home, say) must stay readable
   // for the agent's scripts; never one that holds a secret folder.
@@ -349,7 +343,6 @@ export function runConfig(i: RunConfigInput): RunConfig {
         ],
         deny: [
           ...level.denyBash.map((c) => `Bash(${c})`),
-          ...DENY_MCP,
           "Edit(.claude/**)",
           "Write(.claude/**)",
           "Edit(.mcp.json)",
@@ -358,8 +351,6 @@ export function runConfig(i: RunConfigInput): RunConfig {
           "Write(.git/config)",
           "Edit(.git/hooks/**)",
           "Write(.git/hooks/**)",
-          // Paperclip's home holds the cached system prompt it adds to the agent's runs.
-          ...(i.paperclipHome ? [`Edit(${quoted(i.paperclipHome)})`, `Write(${quoted(i.paperclipHome)})`] : []),
           // The read-only copies: read, never changed (Edit rules cover every file-editing tool).
           ...readOnly.map((d) => `Edit(${quoted(d)})`),
         ],
@@ -430,41 +421,6 @@ export async function writeRunConfig(rc: RunConfig): Promise<void> {
   await writeAtomic(rc.mcpPath, text(rc.mcp));
 }
 
-/** What Paperclip's API shows in place of a plain environment value (server/src/redaction.ts). */
-export const PAPERCLIP_REDACTED = "***REDACTED***";
-
-/**
- * True when an agent's environment is exactly Crew's: the same keys, each Crew's plain value.
- * Paperclip stores a value as {type: "plain", value} and its API hides plain values as
- * PAPERCLIP_REDACTED on read, so a read can't show the value: the gate sets it again right
- * before every start (gate.ts). Any other key, kind (a secret reference, say) or shape fails.
- */
-export function envIsCrews(actual: unknown, want: Record<string, string>): boolean {
-  if (!actual || typeof actual !== "object" || Array.isArray(actual)) return false;
-  const keys = Object.keys(actual);
-  if (keys.length !== Object.keys(want).length) return false;
-  return keys.every((k) => {
-    if (!Object.hasOwn(want, k)) return false;
-    const v = (actual as Record<string, unknown>)[k];
-    if (v === want[k]) return true; // as Crew sends it
-    if (!v || typeof v !== "object" || Array.isArray(v)) return false;
-    const b = v as Record<string, unknown>;
-    return Object.keys(b).length === 2 && b.type === "plain" && (b.value === want[k] || b.value === PAPERCLIP_REDACTED);
-  });
-}
-
-/** What differs from the run config Crew would give the agent now; empty when nothing does. */
-export async function runConfigProblems(rc: RunConfig, adapterConfig: { extraArgs?: unknown; env?: unknown }): Promise<string[]> {
-  const p: string[] = [];
-  const args = adapterConfig.extraArgs;
-  if (!Array.isArray(args) || args.length !== rc.args.length || args.some((a, n) => a !== rc.args[n])) p.push("its Claude Code arguments aren't Weemuu's");
-  if (!envIsCrews(adapterConfig.env, rc.env)) p.push("its environment isn't Weemuu's");
-  const same = async (path: string, want: unknown) => (await readFile(path, "utf8").catch(() => null)) === text(want);
-  if (!(await same(rc.settingsPath, rc.settings))) p.push(`its settings file ${rc.settingsPath} isn't what Weemuu wrote`);
-  if (!(await same(rc.mcpPath, rc.mcp))) p.push(`its MCP file ${rc.mcpPath} isn't what Weemuu wrote`);
-  return p;
-}
-
 /** True when `cmd` (a path, or a command on PATH) is there. */
 export function hasOnPath(cmd: string, path = process.env.PATH ?? ""): boolean {
   if (cmd.includes("/")) return existsSync(cmd);
@@ -510,40 +466,3 @@ export function exitCode(cmd: string, args: string[]): number {
   const r = spawnSync(cmd, args, { stdio: "ignore", timeout: 10_000 });
   return r.status ?? -1;
 }
-
-/**
- * Deletes Paperclip's cached copies of agents' instructions in one company. Paperclip writes
- * claude-prompt-cache/<key>/agent-instructions.md only when it's missing (prompt-cache.ts),
- * so a changed copy would stick; deleted, it's rebuilt from the managed AGENTS.md at the
- * run's start. Returns how many it deleted.
- */
-export async function resetPromptCache(root: string, now = Date.now()): Promise<number> {
-  const keys = await readdir(root, { withFileTypes: true }).catch(() => []);
-  let n = 0;
-  for (const k of keys) {
-    if (!k.isDirectory()) continue;
-    const f = join(root, k.name, "agent-instructions.md");
-    // A copy Paperclip wrote in the last minute is for a run that's starting now (another
-    // agent of the company); deleting it under that run would make the run fail to start.
-    const info = await stat(f).catch(() => null);
-    if (!info || now - info.mtimeMs < FRESH_MS) continue;
-    // Another start may be clearing at the same moment. A rename is atomic, so only one
-    // of them takes the file (rm and even unlink reported success to both, on macOS);
-    // gone is fine, anything else is retried once.
-    const taken = `${f}.${process.pid}.${randomUUID()}.old`;
-    const take = () => rename(f, taken).then(() => true);
-    const removed = await take().catch((e: NodeJS.ErrnoException) => (e.code === "ENOENT" ? false : take().catch(() => false)));
-    if (removed) {
-      await unlink(taken).catch(() => undefined);
-      n++;
-    }
-  }
-  return n;
-}
-
-/** How long a cached prompt counts as just written for a starting run. */
-const FRESH_MS = 60_000;
-
-/** Paperclip's prompt cache for a company: <home>/instances/<id>/companies/<company>/claude-prompt-cache. */
-export const promptCacheRoot = (paperclipHome: string, companyId: string, instanceId = "default") =>
-  join(paperclipHome, "instances", instanceId, "companies", companyId, "claude-prompt-cache");

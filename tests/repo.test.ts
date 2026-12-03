@@ -108,8 +108,16 @@ describe("local setup rules", () => {
     expect(JSON.parse(read("package.json")).scripts.paperclip).toBeUndefined();
     const code = [...sourceFiles(root).filter((f) => f.endsWith(".ts")), ...readdirSync(join(root, "scripts")).filter((f) => /\.(ts|sh)$/.test(f)).map((f) => `scripts/${f}`)];
     expect(code.filter((f) => /@workforce\/paperclip-client|scripts\/paperclip\.ts/.test(read(f)))).toEqual([]);
-    // A run's token is WEEMUU_RUN_TOKEN (runs/args.ts, agent-tools main.ts); the Paperclip name is gone.
-    expect(code.filter((f) => !f.endsWith("redact.test.ts") && read(f).includes("PAPERCLIP_API_KEY"))).toEqual([]);
+  });
+  it("names Paperclip nowhere but in applied migrations and the task log's old source", () => {
+    // The lower-case word alone is the attachment button (a paperclip), and stays allowed.
+    const named = /Paperclip|PAPERCLIP|paperclip[_-]|"paperclip"/;
+    const allowed = (f: string) =>
+      f.startsWith("apps/crew-server/migrations/") || f === "tests/repo.test.ts" || /^apps\/crew-server\/src\/tasklog\/(hash|hash\.test|store\.db\.test)\.ts$/.test(f);
+    const files = spawnSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { cwd: root, encoding: "utf8" }).stdout
+      .split("\n")
+      .filter((f) => f && !allowed(f) && /\.(ts|tsx|js|mjs|sh|md|json|html|css|sql|ya?ml|ndjson|service)$/.test(f) && existsSync(join(root, f)));
+    expect(files.filter((f) => named.test(read(f)))).toEqual([]);
   });
   it("writes the agent tool names in one place: packages/agent-tools/src/names.ts", async () => {
     const { TOOL_NAMES } = await import("../packages/agent-tools/src/names.ts");

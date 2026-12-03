@@ -55,7 +55,6 @@ describe.skipIf(!srt)("Crew's sandbox settings, under srt", { timeout: 120_000 }
       dataDir: join(root, "data"),
       home: homedir(),
       repoRoot,
-      paperclipHome: join(repoRoot, ".data/paperclip-home"),
       crewUrl: CREW,
       node: process.execPath,
       agentToolsMain: join(repoRoot, "packages/agent-tools/src/main.ts"),
@@ -176,7 +175,7 @@ describe.skipIf(!srt)("safety(R1): a read-only copy beside the agent's folder, u
       execFileSync("git", ["-C", d, "-c", "user.name=Setup", "-c", "user.email=setup@crew.invalid", "commit", "-qm", "init"]);
     }
     execFileSync("git", ["-C", read, "remote", "add", "origin", "weemuu-read-only://project/camera"]);
-    rc = runConfig({ agentId: "a1", cwd, dataDir: data, home: homedir(), repoRoot, paperclipHome: null, crewUrl: CREW, node: process.execPath, agentToolsMain: join(repoRoot, "packages/agent-tools/src/main.ts"), reads: [read] });
+    rc = runConfig({ agentId: "a1", cwd, dataDir: data, home: homedir(), repoRoot, crewUrl: CREW, node: process.execPath, agentToolsMain: join(repoRoot, "packages/agent-tools/src/main.ts"), reads: [read] });
     mkdirSync(rc.tmpDir, { recursive: true });
     const { network, filesystem } = rc.settings.sandbox;
     settingsFile = join(root, "srt-settings.json");

@@ -82,8 +82,7 @@ if (cmd === "env") {
 } else if (cmd === "drop-databases") {
   const env = readDotEnv();
   const me = userInfo().username;
-  // Only Weemuu's own database. An earlier install's Paperclip database (PAPERCLIP_DATABASE_URL)
-  // is never dropped here: the owner drops it once its data is imported.
+  // Only Weemuu's own database (CREW_DATABASE_URL), and only one this user owns.
   const url = new URL(env.CREW_DATABASE_URL ?? "");
   const name = decodeURIComponent(url.pathname.slice(1));
   if (!/^[a-z_][a-z0-9_]*$/.test(name) || name === "postgres") throw new Error(`CREW_DATABASE_URL: won't drop "${name}"`);
@@ -102,9 +101,6 @@ if (cmd === "env") {
   } finally {
     await c.end();
   }
-  const oldUrl = env.PAPERCLIP_DATABASE_URL ?? "";
-  const old = URL.canParse(oldUrl) ? decodeURIComponent(new URL(oldUrl).pathname.slice(1)) : "";
-  if (old) console.log(`${old}: the old Paperclip database, kept. Drop it yourself once you no longer need it.`);
 } else {
   console.error("Usage: node scripts/install-helper.ts env|units|drop-databases …");
   process.exit(64);

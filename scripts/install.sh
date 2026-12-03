@@ -35,10 +35,6 @@ DROP_DATABASES=0
 NO_START=0
 OWN_NODE=0
 UNITS="crew-server.service"
-# An earlier install also ran Paperclip. Weemuu no longer uses it: an update stops it and
-# removes its service, and keeps its database (the one-time import reads it).
-OLD_UNIT="crew-paperclip.service"
-OLD_LABEL="com.weemuu.crew-paperclip"
 
 usage() {
   cat <<'EOF'
@@ -56,8 +52,7 @@ Usage: install.sh [options]
   --no-start              install and build, but don't write or start the services
   --own-node              use Node in Weemuu's data folder even if this machine's Node matches
   --uninstall             stop and remove the services and the app folder
-  --drop-databases        with --uninstall: also drop Weemuu's database (an earlier
-                          install's Paperclip database is kept)
+  --drop-databases        with --uninstall: also drop Weemuu's database
 EOF
 }
 
@@ -145,14 +140,14 @@ case "${DATA_DIR%/}/" in "${APP_DIR%/}/"*) die "--dir can't be $DATA_DIR or a fo
 if [ "$UNINSTALL" -eq 1 ]; then
   if [ "$PLATFORM" = linux ]; then
     say "Stopping and removing the services"
-    for u in $UNITS $OLD_UNIT; do
+    for u in $UNITS; do
       systemctl --user disable --now "$u" 2>/dev/null || true
       rm -f "$UNIT_DIR/$u"
     done
     systemctl --user daemon-reload 2>/dev/null || true
   else
     say "Stopping and removing the launchd agents"
-    for l in $LAUNCHD_LABELS $OLD_LABEL; do
+    for l in $LAUNCHD_LABELS; do
       launchctl bootout "$GUI/$l" 2>/dev/null || true
       rm -f "$LAUNCH_DIR/$l.plist"
     done
@@ -226,7 +221,7 @@ if [ -n "$FROM_TARBALL" ]; then
     is_weemuu_app "$APP_DIR" || { rm -rf "$stage"; die "$APP_DIR exists and isn't Weemuu's app folder. Move it, or pick another folder with --dir."; }
     say "Updating $APP_DIR to Weemuu $RELEASE"
     # The new code, with what this install made: settings and secrets, and the packages pnpm
-    # reuses. An earlier install's vendor/paperclip goes with the old folder.
+    # reuses.
     for keep in .env node_modules; do
       if [ -e "$APP_DIR/$keep" ]; then mv "$APP_DIR/$keep" "$NEW/$keep"; fi
     done
@@ -268,24 +263,6 @@ else
   echo "At $(git -C "$APP_DIR" log -1 --format='%h %s')"
 fi
 [ "$(cat "$APP_DIR/.nvmrc")" = "$NODE_VERSION" ] || die "$REF needs Node $(cat "$APP_DIR/.nvmrc"); this install.sh brings $NODE_VERSION. Use the install.sh from $REF."
-
-# ---- an earlier install's Paperclip: stopped and removed, its database kept ---------------
-
-# The new code has no Paperclip to run, so its old service would only fail and restart. Its
-# database and data stay: the one-time import reads them, and the owner drops them later.
-if [ -f "$UNIT_DIR/$OLD_UNIT" ] || [ -f "$LAUNCH_DIR/$OLD_LABEL.plist" ]; then
-  say "Stopping Paperclip: Weemuu no longer uses it"
-  if [ "$PLATFORM" = linux ]; then
-    systemctl --user disable --now "$OLD_UNIT" 2>/dev/null || true
-    rm -f "${UNIT_DIR:?}/${OLD_UNIT:?}"
-    systemctl --user daemon-reload 2>/dev/null || true
-  else
-    launchctl bootout "$GUI/$OLD_LABEL" 2>/dev/null || true
-    rm -f "${LAUNCH_DIR:?}/${OLD_LABEL:?}.plist"
-  fi
-  old_db="$(sed -n 's#^PAPERCLIP_DATABASE_URL=[^?]*/\([a-z0-9_]*\).*$#\1#p' "$APP_DIR/.env" 2>/dev/null | head -n 1)"
-  echo "Removed its service. Its database ${old_db:-NAME_paperclip} and its data are kept, for the one-time import; drop it yourself later."
-fi
 
 # ---- 3. Node 24 and pnpm, under the home folder -----------------------------------------
 

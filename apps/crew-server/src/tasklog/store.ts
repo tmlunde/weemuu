@@ -92,7 +92,7 @@ export class TaskLog {
 
   /**
    * Appends entries in order. An entry whose (source, sourceId) is already logged is
-   * skipped, so replaying Paperclip events is safe. With `cursor`, the worker's cursor
+   * skipped, so replaying events is safe. With `cursor`, the worker's cursor
    * moves in the same transaction, so a crash can't log an event without moving the
    * cursor or the other way round.
    */

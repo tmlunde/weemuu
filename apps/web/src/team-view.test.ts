@@ -39,7 +39,6 @@ describe("teamError", () => {
   it("has a message and a next step for each failure", () => {
     expect(teamError(401)).toEqual({ text: "Sign in to see your team.", signIn: true });
     expect(teamError(503).text).toContain("until setup is finished");
-    expect(teamError(502).text).not.toContain("Paperclip");
     expect(teamError(0).text).toContain("crew-server");
     expect(teamError(500).text).toContain("500");
   });

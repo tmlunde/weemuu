@@ -84,7 +84,7 @@ const VARIANTS: Record<BriefVariant, { name: string; title: string; result: stri
 /** The queue item of the brief: a plan item, raised by Duuni. */
 export function briefItem(v: BriefVariant, at = new Date().toISOString()) {
   const b = VARIANTS[v];
-  return { id: BRIEF_ITEM, kind: "plan" as const, agentId: "lead", taskId: null, paperclipApprovalId: null, title: `Brief ${b.name}: ${b.title}`, why: b.result, status: "waiting" as const, decidedBy: null, decidedAt: null, note: null, sourceId: `propose_plan:${BRIEF_PLAN}`, createdAt: at, name: b.name };
+  return { id: BRIEF_ITEM, kind: "plan" as const, agentId: "lead", taskId: null, title: `Brief ${b.name}: ${b.title}`, why: b.result, status: "waiting" as const, decidedBy: null, decidedAt: null, note: null, sourceId: `propose_plan:${BRIEF_PLAN}`, createdAt: at, name: b.name };
 }
 
 /** GET /api/names/<name> for the brief; `without` marks those sources as gone without. */

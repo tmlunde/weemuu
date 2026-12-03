@@ -180,7 +180,7 @@ function answer(route: Route, w: World) {
   }
   if (p === "/api/projects/scan/made-of") return json(w.mapStatus, w.mapStatus === 200 ? madeOf(w.map) : { error: "project_not_found" });
   if (p === "/api/shell") return json(200, shellBody({ projects: { projects: [{ id: "scan", name: "Photon Scan" }] }, team: [{ id: "lead", name: "Duuni", role: "Tech Lead", status: "working" }], waiting: (w.asks ?? []).length }));
-  if (p === "/api/projects") return json(200, { brands: [], projects: [{ id: "scan", name: "Photon Scan", about: null, brandId: null, paperclipProjectId: null, team: [], views: [], now: null }] });
+  if (p === "/api/projects") return json(200, { brands: [], projects: [{ id: "scan", name: "Photon Scan", about: null, brandId: null, team: [], views: [], now: null }] });
   if (p === "/api/queue") return json(200, { items: w.asks ?? [] });
   if (p === "/api/team") return json(200, { members: [{ id: "lead", name: "Duuni", role: "Tech Lead", status: "working" }] });
   if (p === "/api/work") return json(200, { inProgress: w.tasks ?? [], proposed: [], done: [], doneTotal: 0, proposals: { perWeek: 2, agents: [] } });

@@ -30,7 +30,6 @@ export interface Project {
   name: string;
   about: string | null;
   brandId: string | null;
-  paperclipProjectId: string | null;
   /** The owner's local folder for this project, read by the architecture scan. */
   repoDir?: string | null;
   team: Person[];

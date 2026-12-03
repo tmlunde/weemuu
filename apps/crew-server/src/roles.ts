@@ -4,8 +4,6 @@
 // a role is one entry here.
 //
 // Each hireable role has:
-//   paperclipRole  Paperclip's fixed role slug (its list: ceo, cto, cmo, cfo, security, engineer,
-//                  designer, pm, qa, devops, researcher, general); the job title is `label`.
 //   after          the role that must be hired first.
 //   profile        what its runs may reach. Every role works in its own copy of crew-sandbox for
 //                  now, in the same sandbox; `servers: "checks"` means it may read Weemuu's own
@@ -27,7 +25,6 @@ export interface RoleDef {
   /** What setup and the hire page say the role does. */
   blurb: string;
   hireable: boolean;
-  paperclipRole?: string;
   /** The cast member's name it starts with (packages/ui brand.ts). */
   name?: string;
   personality?: string;
@@ -58,7 +55,6 @@ export const ROLE_TABLE = [
     label: "Designer",
     blurb: "Gets to know you and your customers first, and turns what they need into screens before anything is built.",
     hireable: true,
-    paperclipRole: "designer",
     name: "Feeni",
     keeps: "designs",
     profile: { repo: "sandbox", servers: "none", kits: ["see", "imagemagick"] },
@@ -74,7 +70,6 @@ export const ROLE_TABLE = [
     label: "Tech Lead",
     blurb: "Like a COO: turns the plan into tasks for you to approve and makes sure every one is done right.",
     hireable: true,
-    paperclipRole: "engineer",
     name: "Duuni",
     after: "designer",
     keeps: "architecture",
@@ -91,7 +86,6 @@ export const ROLE_TABLE = [
     label: "Writer",
     blurb: "Keeps the docs true: the README, how to set up, how things work. Updates them at the end of every plan.",
     hireable: true,
-    paperclipRole: "general",
     name: "Ordo",
     after: "tech_lead",
     keeps: "docs",
@@ -108,7 +102,6 @@ export const ROLE_TABLE = [
     label: "Ops",
     blurb: "Knows what runs where. Checks the servers after each deploy and tells you when something drifted.",
     hireable: true,
-    paperclipRole: "devops",
     name: "Vakki",
     after: "tech_lead",
     keeps: "servers",
@@ -126,7 +119,6 @@ export const ROLE_TABLE = [
     label: "Industrial designer",
     blurb: "Designs physical things in CAD: parts, housings and mechanisms, with drawings and renders you can check.",
     hireable: true,
-    paperclipRole: "designer",
     name: "Formi",
     after: "tech_lead",
     // Plan "Workshop": CAD (CadQuery, VTK), See your work (look) and Blender, once installed.
@@ -147,7 +139,6 @@ export const ROLE_TABLE = [
     label: "Tester",
     blurb: "Tries to break what the team built, and writes down exactly how, so anyone can repeat it.",
     hireable: true,
-    paperclipRole: "qa",
     name: "Kooti",
     after: "tech_lead",
     profile: { repo: "sandbox", servers: "none", kits: ["see"] },

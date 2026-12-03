@@ -1,7 +1,7 @@
-// Part 1 of Weemuu without Paperclip (lean spec §3 "Shell, home"): what every page's nav and
+// Part 1 (lean spec §3 "Shell, home"): what every page's nav and
 // Home read, in one request each, from the lean tables only (088 agent and run, 089 brand,
 // project and item). Thin SQL; the words stay in the web app (nav-view.ts, all-view.ts).
-// No Paperclip, no old tables: what isn't lean yet (watchdog rules, setup's state, readiness)
+// No old tables: what isn't lean yet (watchdog rules, setup's state, readiness)
 // comes in as functions from main.ts, and is left out when they aren't given.
 import { isBob } from "./bob.ts";
 import type pg from "pg";

@@ -47,7 +47,6 @@ const project = (over: Partial<Project> = {}): Project => ({
   name: "Photon Map",
   about: "Vessels, farms and harbours on one map",
   brandId: "photon",
-  paperclipProjectId: null,
   team: [ingrid],
   views: [summary()],
   now: "Draw the harbour panel",

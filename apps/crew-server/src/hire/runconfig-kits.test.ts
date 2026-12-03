@@ -16,7 +16,6 @@ const base: RunConfigInput = {
   dataDir: data,
   home: "/home/owner",
   repoRoot: "/home/owner/crew",
-  paperclipHome: null,
   crewUrl: "http://127.0.0.1:3200",
   node: "/usr/bin/node",
   agentToolsMain: "/home/owner/crew/tools.ts",

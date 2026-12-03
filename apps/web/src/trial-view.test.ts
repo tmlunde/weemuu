@@ -261,7 +261,6 @@ describe("errors", () => {
       "not_ready",
       "already_live",
       "not_safe",
-      "paperclip_unreachable",
       "agent_left_running",
       "bad_origin",
     ]) {
@@ -496,7 +495,7 @@ describe("the hire page says where the hires are", () => {
   });
 });
 
-describe("without trials (Weemuu without Paperclip until Work is lean)", () => {
+describe("without trials", () => {
   const x = { id: "h1", name: "Sol", stage: "hired", trialResult: null, trialRunning: false };
   it("a hire's step is Go live, and its card says it waits for you", () => {
     expect(trialStep(x, null, null, false)).toMatchObject({ text: "Hired: take them live when you're ready.", label: "Go live", href: "/hire.html#hire-h1" });

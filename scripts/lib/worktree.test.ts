@@ -30,9 +30,7 @@ describe("worktree databases", () => {
   });
   it("only ever matches its own names, never the owner's", () => {
     expect(isWorktreeDatabase("crew_wt_a_test", "a")).toBe(true);
-    // A worktree made before Paperclip went has its Paperclip database too; --remove drops it.
-    expect(isWorktreeDatabase("paperclip_wt_a", "a")).toBe(true);
-    for (const n of ["crew", "crew_test", "paperclip", "crew_wt_b", "crew_wt_a; drop", "crew_a"]) {
+    for (const n of ["crew", "crew_test", "crew_wt_b", "crew_wt_a; drop", "crew_a"]) {
       expect(isWorktreeDatabase(n, "a")).toBe(false);
     }
   });

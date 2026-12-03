@@ -19,7 +19,7 @@ export const itemId = (i: number) => `e0000000-0000-4000-8000-0000000000c${i}`;
 export const planId = (i: number) => `e0000000-0000-4000-8000-0000000000d${i}`;
 
 export function queueItem(b: B, i: number, at: string) {
-  return { id: itemId(i), kind: "plan" as const, agentId: "lead", taskId: null, paperclipApprovalId: null, title: `Brief ${b.name}: ${b.title}`, why: b.result, status: "waiting" as const, decidedBy: null, decidedAt: null, note: null, sourceId: `propose_plan:${planId(i)}`, createdAt: at, name: b.name };
+  return { id: itemId(i), kind: "plan" as const, agentId: "lead", taskId: null, title: `Brief ${b.name}: ${b.title}`, why: b.result, status: "waiting" as const, decidedBy: null, decidedAt: null, note: null, sourceId: `propose_plan:${planId(i)}`, createdAt: at, name: b.name };
 }
 
 export function record(b: B, i: number) {

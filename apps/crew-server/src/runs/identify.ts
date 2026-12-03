@@ -1,5 +1,5 @@
-// Who is calling an agent tool, without Paperclip (replace-paperclip.md: "agent API keys →
-// run.token_hash, minted per run, revoked at exit"). The bearer is the run's own token; only
+// Who is calling an agent tool: a token minted per run, its hash on run.token_hash, revoked
+// at exit. The bearer is the run's own token; only
 // its sha256 is stored, and only while the run is open. A finished, stopped or lost run, a
 // paused agent and one let go are all refused. No caching, so a revoke takes effect at once.
 // tools/identify.ts moves to this at the cut-over.

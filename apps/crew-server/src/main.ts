@@ -1,6 +1,6 @@
 // crew-server's start and stop: config, the pool, migrations, the wiring in wire/*.ts in the
-// order the services are built, createServer(createApp(...)) and the signals. One server, no
-// Paperclip: the routes are src/lean/'s over the lean schema (migrations 088 on).
+// order the services are built, createServer(createApp(...)) and the signals. One server: the
+// routes are src/lean/'s over the lean schema (migrations 088 on).
 import { createServer } from "node:http";
 import { randomBytes } from "node:crypto";
 import { resolve } from "node:path";

@@ -1,5 +1,5 @@
-// The merge rule and what a GitHub refusal means (process/merge.ts's, kept Paperclip-free so the
-// lean server's ship.ts reads the same rule): whether Weemuu may merge, as a table of facts, and
+// The merge rule and what a GitHub refusal means (kept apart so ship.ts reads the
+// same rule): whether Weemuu may merge, as a table of facts, and
 // an expired install as Reconnect GitHub.
 import { GitHubError } from "../connections/github.ts";
 import type { CiState, PullState } from "../connections/github-app.ts";

@@ -26,7 +26,6 @@ const ROUTES: [string, string][] = [
   ["GET", "/api/session"],
   ["POST", "/api/session"],
   ["DELETE", "/api/session"],
-  ["GET", "/api/paperclip/status"],
   ["GET", "/api/queue"],
   ["GET", "/api/work"],
   ["GET", "/api/team"],

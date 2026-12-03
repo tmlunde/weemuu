@@ -17,7 +17,7 @@ const AUTH = join("abcdef", "0123456789");
 
 describe("hiding secrets in what a run shows", () => {
   it("hides Crew's own secret settings by value", () => {
-    const known = secretValues({ PAPERCLIP_BOARD_TOKEN: BOARD, CREW_PORT: "3200", BETTER_AUTH_SECRET: AUTH, SHORT_TOKEN: "x" });
+    const known = secretValues({ OLD_BOARD_TOKEN: BOARD, CREW_PORT: "3200", BETTER_AUTH_SECRET: AUTH, SHORT_TOKEN: "x" });
     expect(known).toEqual([BOARD, AUTH]);
     expect(redact(`token is ${BOARD} here`, known)).toBe(`token is ${HIDDEN} here`);
   });
@@ -28,8 +28,8 @@ describe("hiding secrets in what a run shows", () => {
     expect(out).toContain("PATH=/usr/bin");
     expect(out).toContain("HOME=/home/ann");
     expect(out).toContain(`WEEMUU_RUN_TOKEN=${HIDDEN}`);
-    // The old name, in a log from before the rename, is hidden too.
-    expect(redact("PAPERCLIP_API_KEY=" + JWT)).toBe(`PAPERCLIP_API_KEY=${HIDDEN}`);
+    // Any other *_KEY in a log is hidden too.
+    expect(redact("OLD_API_KEY=" + JWT)).toBe(`OLD_API_KEY=${HIDDEN}`);
     expect(out).toContain(`GITHUB_TOKEN=${HIDDEN}`);
     expect(out).not.toMatch(/eyJ|ghp_/);
     expect(redact(`$ echo $WEEMUU_RUN_TOKEN\n${JWT}`)).toBe(`$ echo $WEEMUU_RUN_TOKEN\n${HIDDEN}`);
