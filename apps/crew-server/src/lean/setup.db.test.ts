@@ -1,5 +1,5 @@
 // Setup (lean/setup.ts and its routes): every step is kept on lean.owner, the
-// team's name and goals too (no Paperclip company, no restart), the plan share is owner.plan, and
+// team's name and goals too (no restart), the plan share is owner.plan, and
 // the first Tech Lead is a live lean.agent once Claude is signed in. Answers keep the shapes the
 // setup page reads (setup-view.ts SetupState, CompanyView).
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -45,7 +45,7 @@ describe.skipIf(!testDatabaseUrl)("setup over lean.owner", () => {
     // Normal until the owner picks: the page reads null as broken limits.
     expect(await get("/api/setup/company")).toEqual({ company: null, goals: [], plan: "normal", plans: [{ id: "light" }, { id: "normal" }, { id: "heavy" }] });
     const named = await send("/api/setup/company", "PUT", { name: "  Photon  " });
-    // Saved at once: no Paperclip company, so no restart.
+    // Saved at once, no restart.
     expect(named.status).toBe(200);
     expect(await named.json()).toMatchObject({ company: { id: "team", name: "Photon", description: "" }, goals: [], plan: "normal" });
     expect((await send("/api/setup/profile", "PUT", { name: "Tor", role: "Founder" })).status).toBe(200);

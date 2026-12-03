@@ -1,5 +1,5 @@
 // What an agent is doing, as plain steps (Roadmap after go live, 1: "watch an agent work").
-// The source is Paperclip's run log: records {ts, stream, chunk, seq}, whose stdout chunks
+// The source is a run's log: records {ts, stream, chunk, seq}, whose stdout chunks
 // carry Claude Code's stream-json, possibly split mid-line. Each tool use becomes a step,
 // with what came back as its detail. Everything here is the agent's output: untrusted text,
 // capped, and shown by the browser as text only. Events it doesn't know become a plain step.
@@ -11,7 +11,7 @@ export interface Step {
   title: string;
   /** The raw output, capped. */
   detail?: string;
-  /** When Paperclip logged it, if known. */
+  /** When it was logged, if known. */
   at?: string;
   /** What the agent said the tool call is for (a command's description), if it said. */
   about?: string;
@@ -26,7 +26,7 @@ export const MAX_STEPS = 200;
 export const MAX_DETAIL = 4000;
 const MAX_TITLE = 160;
 
-/** Claude Code's stdout from Paperclip's run log (NDJSON records, or the /log answer's content). */
+/** Claude Code's stdout from a run's log (NDJSON records, or an answer's {content}). */
 export function streamFrom(log: unknown): string {
   const content = typeof log === "string" ? log : log && typeof log === "object" && typeof (log as { content?: unknown }).content === "string" ? (log as { content: string }).content : "";
   let out = "";
@@ -83,7 +83,7 @@ export class StepParser {
     this.cwd = o.cwd ?? null;
   }
 
-  /** Paperclip log records (NDJSON, whole lines only): their stdout goes to feed(), each step stamped with its record's time. */
+  /** A run's log records (NDJSON, whole lines only): their stdout goes to feed(), each step stamped with its record's time. */
   feedLog(records: string): void {
     for (const line of records.split("\n")) {
       if (!line.trim()) continue;
@@ -263,7 +263,7 @@ export function going(about: string): string {
 /**
  * The activity label: the last tool call of a live run, in words ("Running
  * the full checks") and since when, for "Running the full checks · 2 min 22 s". Null when the
- * run's last step isn't a tool call, or Paperclip gave no time.
+ * run's last step isn't a tool call, or the log gave no time.
  */
 export function activityOf(steps: readonly Step[]): Activity | null {
   const last = steps.at(-1);

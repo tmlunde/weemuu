@@ -47,7 +47,7 @@ describe("the Now view", () => {
   it("says why it couldn't load, or pause", () => {
     expect(nowError(404, { error: "not_found", message: "There's no such agent on your team." })).toBe("There's no such agent on your team.");
     expect(nowError(0, null)).toContain("running on the server");
-    expect(pauseError(502, { error: "paperclip_failed", message: "Paperclip didn't pause the agent. Try again, or pause it in Paperclip." })).toContain("pause it in Paperclip");
+    expect(pauseError(502, { error: "run_failed", message: "Weemuu didn't pause the agent. Try again." })).toContain("didn't pause the agent");
     expect(pauseError(500, null)).toBe("Weemuu couldn't pause the agent. Try again.");
   });
 });
@@ -102,7 +102,7 @@ describe("a stop in one sentence, with the one thing that fixes it", () => {
   });
 
   it("anything else keeps the server's words, and an unknown check is shown as it is", () => {
-    expect(resumeProblem(502, { error: "paperclip_failed", message: "Paperclip didn't resume the agent. Try again." }, "Sol").text).toBe("Paperclip didn't resume the agent. Try again.");
+    expect(resumeProblem(502, { error: "run_failed", message: "Weemuu didn't resume the agent. Try again." }, "Sol").text).toBe("Weemuu didn't resume the agent. Try again.");
     expect(resumeProblem(409, { error: "not_safe", message: "Weemuu won't resume Sol: something new." }, "Sol").text).toBe("Weemuu won't resume Sol: something new.");
     expect(resumeProblem(0, null, "Sol").text).toMatch(/can't reach its server/);
   });

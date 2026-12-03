@@ -35,9 +35,8 @@ describe("units", () => {
     expect(line(server.text, "MemoryMax")).toEqual(["MemoryMax=1G"]);
   });
 
-  it("runs crew-server alone: no Paperclip, and Postgres named only where systemd ignores it", () => {
+  it("runs crew-server alone, and Postgres named only where systemd ignores it", () => {
     const [server] = units(opts);
-    expect(server!.text).not.toMatch(/paperclip/i);
     expect(server!.text).not.toMatch(/^(After|Wants|Requires)=/m);
     expect(line(server!.text, "X-Crew-Needs")).toEqual(["X-Crew-Needs=postgresql.service"]);
   });

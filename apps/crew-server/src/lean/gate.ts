@@ -1,5 +1,5 @@
 // Part 7, the gate (lean spec §4.1: "only the gate starts task runs"): a task's work starts
-// here, never through Paperclip, as turns of runClaude in the task's own thread (lean/chats.ts),
+// here, as turns of runClaude in the task's own thread (lean/chats.ts),
 // so the owner watches it with the same live step trail as any reply, and an answer to the
 // task's plan, question or hand-in resumes it in its own session (--resume).
 //   start(ref)   the checks (startProblems), then the task's copy, state doing, and the first

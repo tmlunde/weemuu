@@ -244,7 +244,7 @@ export const EXAMPLE_VIEW = {
   home: { ...WEEMUU, brand: { ...EXAMPLE_BRAND, shared: WEEMUU.brand.shared } },
 };
 
-const card = (id: string, name: string, brandId: string | null) => ({ id, name, about: null, brandId, paperclipProjectId: null, repoDir: null, team: [feeni], views: [{ kind: "designs", keeper: feeni, counts: { real: 1, progress: 0, retired: 0 }, summary: "", differs: 0, waiting: 0, checkedAt: null, refreshing: false }], now: null });
+const card = (id: string, name: string, brandId: string | null) => ({ id, name, about: null, brandId, repoDir: null, team: [feeni], views: [{ kind: "designs", keeper: feeni, counts: { real: 1, progress: 0, retired: 0 }, summary: "", differs: 0, waiting: 0, checkedAt: null, refreshing: false }], now: null });
 /** The sidebar's projects: each brand group ends in its Design library row. */
 export const PROJECTS = {
   brands: [

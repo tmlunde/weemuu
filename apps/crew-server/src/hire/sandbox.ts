@@ -1,7 +1,5 @@
 // The folder hired agents work in: a clone of crew-sandbox (rules in @workforce/shared).
-// A claude_local agent runs in its adapterConfig.cwd, and Paperclip falls back to its own
-// server folder when none is set, so Crew always sets one, and only to a folder this check
-// has passed: the top of a git clone whose only remote is origin, every fetch and push URL
+// A run always gets one, and only a folder this check has passed: the top of a git clone whose only remote is origin, every fetch and push URL
 // of which is crew-sandbox, and which is neither inside Crew's repo (its .env holds the
 // board token) nor holds it. The SandboxDir type can only come from here. Crew checks
 // again before every hire and every start, since a folder can change after it's checked.

@@ -2,7 +2,7 @@
 # End-to-end check of the local setup: builds the web app, starts crew-server from .env with a
 # throwaway owner password, runs the server's database tests, signs in and reads every page's
 # one route through crew-server, checks an old page's link goes to its new page and an old
-# route is gone, then stops it. No Paperclip anywhere.
+# route is gone, then stops it.
 # Run after `pnpm bootstrap`. Used by CI on a clean Ubuntu machine.
 # A second stack beside a running one: export CREW_PORT, CREW_DATABASE_URL (and XDG_DATA_HOME
 # for its own data folder) first; what is set already wins over .env.

@@ -23,12 +23,12 @@ export const LIST = {
       name: "Photon",
       shared: "the Photon design system, logo and voice",
       projects: [
-        { id: "photon-map", name: "Photon Map", about: "Vessels, farms and harbours on one map", brandId: "photon", paperclipProjectId: null, team: [ingrid, sol], views: [view("designs", { waiting: 1 }), view("architecture")], now: "Draw the harbour panel" },
-        { id: "evil", name: "<img src=x onerror=alert(1)> Scan", about: null, brandId: "photon", paperclipProjectId: null, team: [], views: [], now: null },
+        { id: "photon-map", name: "Photon Map", about: "Vessels, farms and harbours on one map", brandId: "photon", team: [ingrid, sol], views: [view("designs", { waiting: 1 }), view("architecture")], now: "Draw the harbour panel" },
+        { id: "evil", name: "<img src=x onerror=alert(1)> Scan", about: null, brandId: "photon", team: [], views: [], now: null },
       ],
     },
   ],
-  projects: [{ id: "crew", name: "Weemuu", about: "This app", brandId: null, paperclipProjectId: null, team: [sol], views: [view("architecture", { differs: 1 })], now: null }],
+  projects: [{ id: "crew", name: "Weemuu", about: "This app", brandId: null, team: [sol], views: [view("architecture", { differs: 1 })], now: null }],
 };
 
 const item = (id: string, over: Record<string, unknown>) => ({

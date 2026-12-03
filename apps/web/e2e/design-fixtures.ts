@@ -74,4 +74,4 @@ export const designBody = (answered = false) => ({
   },
 });
 /** The design-and-plan queue item of PHO-21. */
-export const DESIGN_ITEM_BODY = { id: DESIGN_ITEM, kind: "design_plan", agentId: "lead", taskId: null, paperclipApprovalId: null, title: "Design and plan PHO-21: Upload health per photo kiosk", why: "Design by Feeni: 2 journeys, 3 states.", status: "waiting", decidedBy: null, decidedAt: null, note: null, sourceId: `design_plan:${DESIGN_W}:1`, createdAt: AT, name: "PHO-21", workItemId: DESIGN_W, revision: 1 };
+export const DESIGN_ITEM_BODY = { id: DESIGN_ITEM, kind: "design_plan", agentId: "lead", taskId: null, title: "Design and plan PHO-21: Upload health per photo kiosk", why: "Design by Feeni: 2 journeys, 3 states.", status: "waiting", decidedBy: null, decidedAt: null, note: null, sourceId: `design_plan:${DESIGN_W}:1`, createdAt: AT, name: "PHO-21", workItemId: DESIGN_W, revision: 1 };

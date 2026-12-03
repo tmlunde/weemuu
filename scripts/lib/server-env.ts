@@ -1,6 +1,5 @@
 // The .env of a server install (scripts/install.sh): .env.example filled in as
-// `pnpm bootstrap` does, then the settings a server needs. Keys the owner added are kept,
-// and so are an earlier install's PAPERCLIP_* lines: unused now, and harmless.
+// `pnpm bootstrap` does, then the settings a server needs. Keys the owner added are kept.
 import { fillEnv, parseEnv, removeEnvValue, setEnvValue } from "./env.ts";
 
 export type ServerEnvOptions = {

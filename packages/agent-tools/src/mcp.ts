@@ -1,6 +1,6 @@
 // Crew's agent tools as an MCP server (stdio, JSON-RPC 2.0, one message per line), so a
 // Claude Code agent sees propose_task, ask_owner, close_task, report_view and progress as tools. Each call goes to
-// crew-server's /api/agent/tools/<name> with the agent's own Paperclip API key; crew-server
+// crew-server's /api/agent/tools/<name> with the run's own token (WEEMUU_RUN_TOKEN); crew-server
 // decides. This file is the protocol only, with no I/O of its own; main.ts wires stdio.
 
 import { PLAN_SAFE_TOOLS, type ToolName } from "./names.ts";

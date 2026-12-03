@@ -1,6 +1,6 @@
 // The stuck rule's pure part (watchdog/stuck.ts): when a run last made
-// progress, from its steps, its progress lines and its hand-ins. Nothing here reaches Paperclip,
-// so the lean watchdog (lean/watchdog.ts) uses it too.
+// progress, from its steps, its progress lines and its hand-ins. The watchdog (lean/watchdog.ts)
+// uses it.
 import { sameCallKey, type Step } from "../now/steps.ts";
 
 /** A Weemuu's own progress line and when it said it. */

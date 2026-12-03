@@ -128,10 +128,7 @@ const ok = (cmd: string, args: string[]) => {
   return r.error || r.status !== 0 ? null : r.stdout.trim();
 };
 
-/**
- * Weemuu's own systemd user service, which an update replaces. An earlier install's
- * crew-paperclip.service is stopped by install.sh before this check, so its memory is free.
- */
+/** Weemuu's own systemd user service, which an update replaces. */
 export const OWN_UNITS = ["crew-server.service"] as const;
 
 /**

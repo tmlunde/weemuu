@@ -31,7 +31,6 @@ Run these in the weemuu folder, for example `pnpm check`. They are for people wo
 | `pnpm sandbox` | `node --env-file-if-exists=.env scripts/sandbox.ts` |  |
 | `pnpm owner-password` | `node scripts/owner-password.ts` | Sets the owner's sign-in password. |
 | `pnpm setup-link` | `node scripts/setup-link.ts` | Prints a one-time link that claims this Weemuu: whoever opens it within an hour sets the owner's name and password. |
-| `pnpm import:old` | `node --env-file-if-exists=.env scripts/import-old.ts` |  |
 | `pnpm release` | `node scripts/release.ts` | Builds a release for `curl -fsSL https://weemuu.com/install \| sh` (plan doc: the one-line install). |
 | `pnpm dev` | `pnpm --filter "./apps/*" --parallel dev` | Runs every app in development mode, rebuilt as you edit. |
 | `pnpm build` | `node scripts/build.ts` | Builds what production runs: the web app (apps/web/dist, which crew-server serves). |

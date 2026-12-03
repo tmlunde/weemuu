@@ -148,15 +148,33 @@ export function titleFrom(text: string): string {
   return `${(sp > 30 ? cut.slice(0, sp) : cut).replace(/[\s,.;:–-]+$/, "")}…`;
 }
 
-/** The member a message is for: named first ("Duuni, can you…", "@duuni …"), else the first member. */
-export function addressee<T extends { name: string }>(text: string, members: readonly T[]): T | null {
+/**
+ * The members a message names ("Duuni, can you…", "@duuni …"), in the order it names them
+ * ("@Duuni @Bob" is Duuni, then Bob), whatever the members' order; at the same place the longer name.
+ */
+export function namedIn<T extends { name: string }>(text: string, members: readonly T[]): T[] {
   const t = text.trim().toLowerCase();
-  const named = members.find((m) => {
+  const found: { m: T; at: number; len: number }[] = [];
+  for (const m of members) {
     const n = m.name.toLowerCase();
-    return t.startsWith(`@${n}`) || new RegExp(`^${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[,:]`).test(t) || new RegExp(`(^|\\s)@${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(t);
-  });
-  return named ?? members[0] ?? null;
+    const e = n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const at = new RegExp(`^${e}[,:]`).test(t) ? 0 : t.search(new RegExp(`(^|\\s)@${e}(?![\\p{L}\\p{N}_])`, "u"));
+    if (at >= 0) found.push({ m, at, len: n.length });
+  }
+  return found.sort((a, b) => a.at - b.at || b.len - a.len).map((f) => f.m);
 }
+
+/** The member a message is for: the one it names first, else the first member. */
+export function addressee<T extends { name: string }>(text: string, members: readonly T[]): T | null {
+  return namedIn(text, members)[0] ?? members[0] ?? null;
+}
+
+/** How often each Weemuu may speak between two of the owner's messages, when they discuss among themselves. */
+export const TURNS_EACH = 2;
+
+/** The line after a discussion among Weemuus, when it's the owner's turn again. */
+export const yourTurn = (names: readonly string[]): string =>
+  `${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]} stopped here: your turn.`;
 
 export interface PromptContext {
   title: string;
@@ -192,12 +210,15 @@ export const COFFEE_RULE = [
   "Never start or promise work on your own. When the owner asks for a task, propose it with the propose_task tool, in the conversation's project (the owner names it with @); it waits for their yes in Needs you. If the conversation has no project yet, ask which one in one line.",
 ].join("\n\n");
 
-export function chatSystem(o: { name: string; role: string; team: string[]; peer: boolean; coffee?: boolean }): string {
+export function chatSystem(o: { name: string; role: string; team: string[]; peer: boolean; coffee?: boolean; inChat?: string[] }): string {
   const mates = o.team.filter((n) => n !== o.name);
   if (o.coffee) return [`You are ${o.name}, the ${o.role} on a small team of Weemuus working for one owner, at the coffee machine.`, COFFEE_RULE, "Write in plain words. Never print secrets."].join("\n\n");
   return [
     `You are ${o.name}, the ${o.role} on a small team of Weemuus working for one owner. ${o.peer ? "A teammate asks you something; answer them plainly and briefly, with what you know or found." : "This is a conversation with the owner in Weemuu's chat; answer plainly and briefly, the way a good colleague would."}`,
     o.peer ? "" : "You can run commands on the team's servers with the ssh tool. Reading and scanning never ask. A change asks the owner once for this task: when ssh says it waits for their yes, say in one line why you need it and end your turn; Weemuu brings you back with their answer.",
+    !o.peer && (o.inChat ?? []).some((n) => n !== o.name)
+      ? `Also in this conversation: ${(o.inChat ?? []).filter((n) => n !== o.name).join(", ")}. To hand the word to one of them, write @ and their name in your answer: they answer next, here, without the owner. Do it only when they have something to add; never just to agree. When you need the owner, ask them and name no one. Each of you speaks at most ${TURNS_EACH} times before it's the owner's turn again.`
+      : "",
     mates.length ? `You can ask a teammate with the ask_agent tool (name and one clear question); their answer comes back to you. Your team: ${mates.join(", ")}. Ask only when they know something you don't.` : "",
     "Write in plain words. Never print secrets.",
   ]

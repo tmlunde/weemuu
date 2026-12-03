@@ -21,7 +21,7 @@ A change usually flows: a tool or route writes lean.task, plan or hand_in throug
 | `apps/crew-server/src/mapping/propose.ts` | 224 | 3 | 8 | 4 | Map my servers proposal: prompt from surveys and repos, strict parse of the Tech Lead's JSON into proposed projects; promptInput, jsonOf. | no — under 500 lines |
 | `apps/crew-server/src/now/redact.ts` | 33 | 2 | 3 | 2 | Hides secret settings and key or token shaped strings in what an agent's run shows; redact, secretValues. | no — small |
 | `apps/crew-server/src/now/steps.ts` | 266 | 3 | 6 | 3 | Parses a run's Claude Code stream-json into plain capped steps and activity; StepParser, stepsFrom, activityOf. | no — under 500 lines |
-| `apps/crew-server/src/process/merge-rule.ts` | 74 | 1 | 6 | 3 | Whether Weemuu may merge, as a table of facts; an expired install is Reconnect GitHub; shared by merge.ts and lean ship.ts. | no — small, Paperclip-free |
+| `apps/crew-server/src/process/merge-rule.ts` | 74 | 1 | 6 | 3 | Whether Weemuu may merge, as a table of facts; an expired install is Reconnect GitHub; shared by merge.ts and lean ship.ts. | no — small, kept apart |
 | `apps/crew-server/src/servermap/checks.ts` | 252 | 6 | 11 | 4 | The fixed allowlist of read-only server check commands with strict inputs; FIXED, PROBE, SURVEY; withServer over ssh, withLocal on this server. | no — small |
 | `apps/crew-server/src/servermap/issues.ts` | 66 | 2 | 9 | 4 |  |  |
 | `apps/crew-server/src/servermap/map.ts` | 147 | 1 | 9 | 3 | What runs where: a project's declared parts from its repos matched with what its servers run, plus issues; buildMap, declaredIn. | no — small |

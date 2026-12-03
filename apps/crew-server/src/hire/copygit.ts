@@ -77,8 +77,7 @@ const MAX_GIT_ENTRIES = 200_000;
  * - Behind its flags it also pins paths as it builds its sandbox settings, at every start, before
  *   any command: an empty objects/info/alternates, the folders remotes and branches, and an empty
  *   .claude-sandbox-noreplace folder in info, objects/info and objects/info/commit-graphs.
- *   Paperclip's hello probe starts Claude Code in the copy on every resume, so a copy can have
- *   them before its first run. (Claude Code 2.1.329, read from the binary.)
+ *   A copy can have them before its first run. (Claude Code 2.1.329, read from the binary.)
  * - macOS's sandbox makes none.
  * An empty file or folder can't point git anywhere, so at any ELSEWHERE path one is taken, and
  * anything with content, anything inside, or a symlink is still refused. In the work tree, only

@@ -207,7 +207,6 @@ const OWN_WORDS = new Set([
   "full",
   "name_taken",
   "no_sandbox",
-  "paperclip_failed",
 ]);
 
 export const UNSURE = "The hire may not have gone through. Reload to check.";

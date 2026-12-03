@@ -111,7 +111,7 @@ describe("connection words", () => {
     expect(rolesWords(["designer"], ROLES)).toBe("Designer");
     expect(rolesWords(["designer", "tech_lead"], ROLES)).toBe("Designer and Tech Lead");
   });
-  it("puts every error in plain words, never Paperclip or a code", () => {
+  it("puts every error in plain words, never a code", () => {
     expect(connectionError(0, null)).toContain("can't reach its server");
     expect(connectionError(400, { error: "bad_input", field: "secret" })).toBe("Paste the key or token.");
     expect(connectionError(409, { error: "github_expired" })).toContain("run out");

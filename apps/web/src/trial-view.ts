@@ -223,7 +223,6 @@ const LIVE_CODES = new Set([
   "not_ready",
   "already_live",
   "not_safe",
-  "paperclip_unreachable",
   "agent_left_running",
   "bad_origin",
   "origin_not_allowed",

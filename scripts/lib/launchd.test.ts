@@ -15,7 +15,6 @@ describe("launchd agents", () => {
     expect(cs!.text).toContain("<key>WorkingDirectory</key><string>/Users/kari/crew/app</string>");
     expect(cs!.text).toContain("<key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>");
     expect(cs!.text).not.toMatch(/SECRET|PASSWORD|TOKEN/);
-    expect(cs!.text).not.toMatch(/paperclip/i);
   });
 
   it("writes logs to the data folder and escapes paths", () => {

@@ -115,16 +115,15 @@ const IDLE = { live: false, task: { id: "i1", title: "Add a hello script" }, run
 test("Pause pauses the agent and says so; a refusal says why", async ({ page }) => {
   const f = await open(page, [LIVE]);
   await openNow(page);
-  f.pause = { status: 502, body: { error: "paperclip_failed", message: "Paperclip didn't pause the agent. Try again, or pause it in Paperclip." } };
+  f.pause = { status: 502, body: { error: "run_failed", message: "Weemuu didn't pause the agent. Try again." } };
   await page.getByRole("button", { name: "Pause Sol" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "Paperclip didn't" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "didn't pause" })).toBeVisible();
   f.pause = { status: 200, body: { paused: true } };
   f.reads = [{ ...IDLE, paused: { by: "owner", reason: "Owner paused Sol from Now", at: null, canResume: true } }];
   await page.getByRole("button", { name: "Pause Sol" }).click();
   await expect(page.getByRole("status").filter({ hasText: "paused" })).toHaveText("You paused Sol.");
   await expect(page.getByRole("button", { name: "Pause Sol" })).toBeHidden();
   await expect(page.getByRole("button", { name: "Resume Sol" })).toBeVisible();
-  await expect(page.getByText("in Paperclip")).toHaveCount(0);
   expect(f.posted).toEqual(["/api/agents/a1/pause", "/api/agents/a1/pause"]);
 });
 
@@ -235,9 +234,9 @@ test("stops reading when signed out or the agent is gone; keeps trying, more slo
   expect(f.gets).toBe(stopped);
 
   await nowTab(page).click();
-  f.nowReply = { status: 502, body: { error: "paperclip_failed", message: "Paperclip didn't answer." } };
+  f.nowReply = { status: 502, body: { error: "run_failed", message: "Weemuu didn't answer." } };
   await openNow(page);
-  await expect(page.getByRole("alert").filter({ hasText: "Paperclip didn't answer." })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Weemuu didn't answer." })).toBeVisible();
   const before = f.gets;
   f.nowReply = null;
   // Retries after 4 s (backoff), then it's back.

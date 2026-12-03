@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 export const GENESIS = "0".repeat(64);
 
 export type ActorType = "owner" | "agent" | "system";
+/** Who logged an entry: Weemuu ("crew"); "paperclip" is an old install's, read and verified, never written. */
 export type Source = "crew" | "paperclip";
 
 /** A task log row as it is hashed. Times are ISO strings in UTC with milliseconds. */

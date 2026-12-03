@@ -74,8 +74,7 @@ async function removeWorktree(): Promise<void> {
   const envFile = join(wt.path, ".env");
   const env = existsSync(envFile) ? parseEnv(readFileSync(envFile, "utf8")) : {};
   run("git", ["worktree", "remove", wt.path]); // refuses on uncommitted changes
-  // PAPERCLIP_DATABASE_URL: a worktree made before Paperclip went has one too.
-  for (const key of ["CREW_DATABASE_URL", "CREW_TEST_DATABASE_URL", "PAPERCLIP_DATABASE_URL"]) {
+  for (const key of ["CREW_DATABASE_URL", "CREW_TEST_DATABASE_URL"]) {
     const url = env[key];
     if (!url) continue;
     const name = decodeURIComponent(new URL(url).pathname.slice(1));

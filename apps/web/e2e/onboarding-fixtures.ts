@@ -101,7 +101,7 @@ export function fresh() {
     down502: false,
     /** Install Claude: how long the install runs, then Weemuu restarts for `downMs`. */
     installMs: 0,
-    /** Join Duuni: Paperclip is still pausing the new hire for this many tries. */
+    /** Join Duuni: the new hire is not ready for this many tries. */
     leadNotReady: 0,
     installDoneAt: 0,
     queue: [] as unknown[],
@@ -271,7 +271,7 @@ export async function fakeServer(page: Page, f: Fake): Promise<void> {
       if (method === "GET") return json(route, 200, { lead: f.lead });
       if (f.leadNotReady > 0) {
         f.leadNotReady--;
-        return json(route, 409, { error: "not_ready", message: "Duuni is still being paused in Paperclip. Try Go live again in a moment." });
+        return json(route, 409, { error: "not_ready", message: "Duuni isn't ready yet. Try Go live again in a moment." });
       }
       if (f.leadFail) return json(route, f.leadFail.status, { error: f.leadFail.error, ...(f.leadFail.message ? { message: f.leadFail.message } : {}) });
       await new Promise((r) => setTimeout(r, 400));

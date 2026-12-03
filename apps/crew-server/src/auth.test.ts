@@ -196,6 +196,6 @@ describe("owner-only routes", () => {
 
   it("are a 404 past the session check when no route answers", async () => {
     const cookie = sessionCookie(await signIn(PASSWORD));
-    expect((await fetch(`${app.base}/api/paperclip/status`, { headers: { cookie } })).status).toBe(404);
+    expect((await fetch(`${app.base}/api/nowhere/status`, { headers: { cookie } })).status).toBe(404);
   });
 });

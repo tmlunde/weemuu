@@ -11,14 +11,14 @@ const res = (id: string, content: unknown, is_error = false) => ev({ type: "user
 const use = (id: string, name: string, input: unknown) => ({ type: "tool_use", id, name, input });
 const steps = (...lines: string[]): Step[] => stepsFrom(lines.join("\n"), { cwd: CWD });
 
-describe("Paperclip's run log", () => {
+describe("a run's log", () => {
   it("puts stdout back together across records, and leaves stderr out", () => {
     const text = streamFrom(fixture);
     expect(text.split("\n").filter(Boolean).every((l) => JSON.parse(l))).toBeTruthy();
-    expect(text).not.toContain("[paperclip] Using");
+    expect(text).not.toContain("[runner] Using");
   });
 
-  it("accepts the log as Paperclip's JSON answer too ({content: …})", () => {
+  it("accepts the log as a JSON answer too ({content: …})", () => {
     expect(streamFrom({ runId: "r1", content: fixture })).toBe(streamFrom(fixture));
     expect(streamFrom(null)).toBe("");
   });

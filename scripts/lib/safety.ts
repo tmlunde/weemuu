@@ -38,8 +38,7 @@ export const SAFETY_RULES: SafetyRule[] = [
     // left open by a restart are lost, and their claude processes stopped only while the recorded
     // pid's command line is still that run's (leftovers.ts). The run's mode is on its row (the
     // broker reads it); an agent's skills come only from the repo's library; its tools are its
-    // built-ins plus only the grantable ones the owner gave it on Tools (part 8). Nothing reaches
-    // Paperclip (tests/repo.test.ts). Keys never reach a Weemuu: sandboxed runs by the box,
+    // built-ins plus only the grantable ones the owner gave it on Tools (part 8). Keys never reach a Weemuu: sandboxed runs by the box,
     // unsandboxed runs by their own OS user:
     // CREW_AGENT_USER through sudo with a clean env built from nothing (no vault, database or GitHub
     // secret, in either mode), refused when the start-up self-check finds that user can read the

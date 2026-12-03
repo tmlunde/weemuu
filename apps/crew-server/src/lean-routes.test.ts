@@ -37,10 +37,10 @@ const shell: LeanDeps["shell"] = {
 };
 
 describe("the routes", () => {
-  it("answer their own paths; any other path is a 404, the old Paperclip-era ones too", async () => {
+  it("answer their own paths; any other path is a 404, the old ones too", async () => {
     await start({ lean: { routes: [leanTeam] } });
     expect(await (await fetch(`${app.base}/api/team`, { headers: { cookie } })).json()).toEqual({ lean: true });
-    for (const p of ["/api/usage", "/api/queue", "/api/paperclip/status", "/api/agent/tools/close_task"]) expect((await fetch(`${app.base}${p}`, { headers: { cookie } })).status, p).toBe(404);
+    for (const p of ["/api/usage", "/api/queue", "/api/nowhere/status", "/api/agent/tools/close_task"]) expect((await fetch(`${app.base}${p}`, { headers: { cookie } })).status, p).toBe(404);
   });
 
   it("are for a signed-in session only", async () => {

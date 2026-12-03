@@ -1,6 +1,6 @@
-// The one Claude runner (lean spec §4.1, replace-paperclip.md "Target design"): every claude -p
+// The one Claude runner (lean spec §4.1): every claude -p
 // a Weemuu runs (tasks, chats, trials, describe, mapping, lead answers, asking a teammate)
-// starts here, and nothing here talks to Paperclip.
+// starts here.
 //   1. A paused Weemuu doesn't run: checked before the spawn, its run is a closed "stopped" row
 //      with exit reason "paused". There is no budget;
 //      each run's cost is still recorded, and Claude's own usage limit is its stop line.

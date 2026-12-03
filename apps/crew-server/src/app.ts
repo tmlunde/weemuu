@@ -431,6 +431,13 @@ export function createApp(deps: AppDeps): RequestListener {
         res.end();
         return;
       }
+      // Before the claim, every page but setup's is the claim: a fresh install never shows a page
+      // whose every read is not_claimed. A database that can't answer serves the page (it says why).
+      if ((decoded === "/" || decoded.endsWith(".html")) && decoded !== "/setup.html" && (await ownerHash().catch(() => "unknown")) === null) {
+        res.writeHead(302, { location: "/setup.html", "cache-control": "no-store" });
+        res.end();
+        return;
+      }
       if ((await serveWeb(deps.webDir, decoded, req, res)) === "not_found") throw new HttpError(404, "not_found");
       return;
     }

@@ -122,10 +122,10 @@ describe("errors", () => {
       }),
     ).toBe("Someone in the company is already called Sol. Pick another name.");
     expect(
-      hireError(502, {
-        error: "paperclip_failed",
+      hireError(409, {
+        error: "full",
         message:
-          "Paperclip didn't make Sol, so no one was hired. Try again in a moment.",
+          "Your team is full, so no one was hired. Let someone go first.",
       }),
     ).toContain("no one was hired");
   });
@@ -160,7 +160,7 @@ describe("errors", () => {
       expect(hireError(status, body)).toBe(UNSURE);
     }
     // Known refusals are sure: crew-server says no one was hired and removed any agent.
-    expect(hireUnsure(502, { error: "paperclip_failed", message: "x" })).toBe(
+    expect(hireUnsure(409, { error: "no_sandbox", message: "x" })).toBe(
       false,
     );
     expect(hireUnsure(409, { error: "name_taken", message: "x" })).toBe(false);

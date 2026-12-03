@@ -1,4 +1,4 @@
-// Weemuu's one server, without Paperclip: builds the routes (src/lean/) over the lean schema
+// Weemuu's one server: builds the routes (src/lean/) over the lean schema
 // (setup over lean.owner and the claim into it, connections, servers, the map, Telegram, Team,
 // chat, Needs you, projects, Work, rules and members), the runner, and the SSH broker for agents.
 import { randomUUID } from "node:crypto";
@@ -665,7 +665,7 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
       const { works, reads: shared, lines: repoLines } = t.trial || !t.project ? { works: [], reads: [], lines: [] } : await taskRepos(t, cwd);
       // Its kits' programs, first on its PATH (lean/kits.ts forRun): the installed kits it has, now.
       const ownKits = await kits.forRun(t.agent.id, boxed).catch((e: unknown) => (console.error(`crew-server: a run's kits: ${(e as Error).message}`), undefined));
-      const rc = runConfig({ agentId: t.agent.id, cwd, dataDir: d.dataDir, home: homedir(), repoRoot, paperclipHome: null, crewUrl: `http://${crewHost.includes(":") ? `[${crewHost}]` : crewHost}:${config.port}`, node: process.execPath, agentToolsMain: AGENT_TOOLS_MAIN, freedom: "free", tools: LEAN_TASK_TOOLS, sandbox: boxed, works, shared, ...(ownKits ? { kits: ownKits } : {}) });
+      const rc = runConfig({ agentId: t.agent.id, cwd, dataDir: d.dataDir, home: homedir(), repoRoot, crewUrl: `http://${crewHost.includes(":") ? `[${crewHost}]` : crewHost}:${config.port}`, node: process.execPath, agentToolsMain: AGENT_TOOLS_MAIN, freedom: "free", tools: LEAN_TASK_TOOLS, sandbox: boxed, works, shared, ...(ownKits ? { kits: ownKits } : {}) });
       await writeRunConfig(rc);
       return { cwd, profile: { args: [...rc.args, "--include-partial-messages"], env: rc.env, mcp: rc.mcp, bin: rc.bin?.dir ?? null }, repo: r?.repo ?? null, repos: repoLines };
     };

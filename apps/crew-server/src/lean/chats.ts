@@ -22,7 +22,6 @@
 //     spoken least, a listener's face is a turn (a reaction, no run), a second voice may chime in or
 //     pass once a chat, and after four exchanges it rests. Unkept, it fades a day after its last
 //     word and is deleted after 7 (sweepCoffee). It never has a task, so no work run reads it.
-// Nothing here reaches Paperclip (tests/repo.test.ts).
 import { bobSays, isBob } from "./bob.ts";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -40,7 +39,7 @@ import { scopeWords, type ItemView, type LeanItems } from "./items.ts";
 import { OWNER, projectWhere, threadWhere, type Who as Viewer } from "./who-may.ts";
 import { cutLine } from "./coffee.ts";
 import { attachmentsNote, ChatFileError, type Attachment, type ChatFiles } from "./chat-files.ts";
-import { chatSystem, doingOf, promptFor, replyOf, STOP_WORDS, stopOf, stopWords, titleFrom, type ClaudeUsers, type StopKind, type ToolFold, addressee } from "./chat-reply.ts";
+import { chatSystem, doingOf, promptFor, replyOf, STOP_WORDS, stopOf, stopWords, titleFrom, type ClaudeUsers, type StopKind, type ToolFold, addressee, namedIn, TURNS_EACH, yourTurn } from "./chat-reply.ts";
 
 export const MAX_MESSAGE = 8000;
 export const MAX_TITLE = 120;
@@ -660,7 +659,11 @@ export function createLeanChats(d: ChatDeps) {
     if (fileIds && !d.files) throw new ChatError("bad_input", "files");
     const text = fileIds && (body.text === undefined || body.text === null || body.text === "") ? "" : str(body.text, "text", MAX_MESSAGE);
     if (!d.runner || !d.runs) throw new ChatError("off");
-    if (replying.has(id)) throw new ChatError("replying");
+    if (replying.has(id)) {
+      // Someone wrote while a Weemuu is answering: a discussion among them ends after this answer.
+      turnGen.set(id, (turnGen.get(id) ?? 0) + 1);
+      throw new ChatError("replying");
+    }
     const ms = await members(id);
     // to "host": the owner took "Duuni answers this one" away in the composer, so the thread's first Weemuu answers.
     // A coffee chat: the one named, else the one who has spoken least (C3).
@@ -669,6 +672,9 @@ export function createLeanChats(d: ChatDeps) {
     const to = body.to === "host" ? (ms[0] ?? null) : coffee ? coffeeAddressee(text, ms, spoken!) : addressee(text, ms);
     if (!to) throw new ChatError("no_member");
     replying.set(id, { id: to.id, name: to.name });
+    // A new message from a person ends any discussion among the Weemuus still going on here.
+    const gen = (turnGen.get(id) ?? 0) + 1;
+    turnGen.set(id, gen);
     try {
       const firstPerson = !(await q(`SELECT 1 FROM ${s}.message WHERE chat_id = $1 AND author IN ('owner', 'member') LIMIT 1`, [id])).length;
       const owner = viewer.role === "owner";
@@ -690,9 +696,9 @@ export function createLeanChats(d: ChatDeps) {
       const others = ms.filter((m) => m.id !== to.id);
       if (coffee && !c.rested_at && others.length) await addMessage({ chatId: id, author: "agent", agentId: others[Math.floor(dice() * others.length)]!.id, kind: "reaction", body: reactionTo(text) });
       // The Weemuu hears the owner as "You", and anyone else by their name.
-      void reply(c, to, text, name ?? "You")
-        .then((r) => (coffee ? afterCoffee(id, to.id, r.text) : undefined))
-        .catch((e: unknown) => d.log?.(`chat reply failed: ${(e as Error).name}`));
+      // A plain conversation: everyone named answers, and they may hand the word on (discuss).
+      const turns = coffee ? reply(c, to, text, name ?? "You").then((r) => afterCoffee(id, to.id, r.text)) : c.task_ref ? reply(c, to, text, name ?? "You") : discuss(c, ms, body.to === "host" ? [to] : [to, ...namedIn(text, ms).filter((m) => m.id !== to.id)], text, name ?? "You", m.created_at, gen);
+      void turns.catch((e: unknown) => d.log?.(`chat reply failed: ${(e as Error).name}`));
       const person: Person = owner ? { id: null, name: await ownerName(), you: true } : { id: viewer.memberId, name: name ?? "", you: true };
       return { message: { id: m.id, author: owner ? ("owner" as const) : ("member" as const), agent: null, person, kind: "text" as const, text, ...(sent.attachments.length ? { attachments: sent.attachments } : {}), stop: null, at: m.created_at.toISOString(), tools: null, ask: null } };
     } catch (e) {
@@ -702,6 +708,52 @@ export function createLeanChats(d: ChatDeps) {
   }
 
   const dice = () => (d.coffee?.random ?? Math.random)();
+
+  /** Per thread, which person's message the turns answer: a newer one ends a discussion (discuss). */
+  const turnGen = new Map<string, number>();
+
+  /**
+   * Weemuus discussing a person's message among themselves: each in `first` answers in turn, and
+   * a Weemuu whose answer names another member (@Kiko) hands the word on. At most TURNS_EACH
+   * answers each; it ends when an answer names no one new, a turn stops, or a person writes again.
+   */
+  async function discuss(c: ChatRow, ms: AgentRow[], first: AgentRow[], text: string, from: string, since: Date, gen: number): Promise<void> {
+    const queue = [...first];
+    const spoke = new Map<string, number>();
+    const order: string[] = [];
+    try {
+      for (let n = 0; queue.length; ) {
+        if (turnGen.get(c.id) !== gen) return;
+        const next = queue.shift()!;
+        if ((spoke.get(next.id) ?? 0) >= TURNS_EACH) continue;
+        replying.set(c.id, { id: next.id, name: next.name });
+        // The first hears the message; anyone after hears what was said since they last spoke.
+        const heard = n === 0 ? { text, from } : { text: await saidSince(c.id, next.id, since), from: "Since you last spoke" };
+        const r = await reply(c, next, heard.text, heard.from, { hold: true });
+        n++;
+        spoke.set(next.id, (spoke.get(next.id) ?? 0) + 1);
+        if (!order.includes(next.name)) order.push(next.name);
+        if (!r.text || r.stop) return;
+        // Bob hands nothing on (lean/bob.ts).
+        if (!isBob(next.name)) for (const m of namedIn(r.text, ms)) if (m.id !== next.id && !queue.some((x) => x.id === m.id)) queue.push(m);
+      }
+      if (order.length > 1 && turnGen.get(c.id) === gen) await addMessage({ chatId: c.id, author: "weemuu", kind: "note", body: yourTurn(order) });
+    } finally {
+      replying.delete(c.id);
+    }
+  }
+
+  /** What was said in a thread since `agentId` last spoke there (and not before `since`), as "Who: words" lines. */
+  async function saidSince(chatId: string, agentId: string, since: Date): Promise<string> {
+    const lines = await q<{ author: string; name: string | null; person: string | null; body: string }>(
+      `SELECT m.author, a.name, p.name AS person, m.body FROM ${s}.message m LEFT JOIN ${s}.agent a ON a.id = m.agent_id LEFT JOIN ${s}.member p ON p.id = m.member_id
+        WHERE m.chat_id = $1 AND m.kind = 'text' AND m.created_at >= $3 AND (m.agent_id IS NULL OR m.agent_id <> $2)
+          AND m.created_at > COALESCE((SELECT max(created_at) FROM ${s}.message WHERE chat_id = $1 AND agent_id = $2 AND author = 'agent'), '-infinity')
+        ORDER BY m.created_at, m.id LIMIT 20`,
+      [chatId, agentId, since],
+    );
+    return "\n" + lines.map((l) => `${l.author === "owner" ? "You" : l.author === "member" ? (l.person ?? "A member") : (l.name ?? "Weemuu")}: ${l.body}`).join("\n\n");
+  }
 
   /**
    * A Weemuu the watchdog stopped, or whose run failed, waits for the owner: a question in Needs you
@@ -897,7 +949,7 @@ export function createLeanChats(d: ChatDeps) {
    * One member's turn: a run in the thread's mode, streamed live, stored as a reply or a stop
    * line. `from` is who said `text` ("You", or the asking Weemuu in a peer thread).
    */
-  async function reply(c: ChatRow, to: AgentRow, text: string, from: string, o: { timeoutMs?: number; second?: boolean } = {}): Promise<{ text: string | null; stop: StopKind | null }> {
+  async function reply(c: ChatRow, to: AgentRow, text: string, from: string, o: { timeoutMs?: number; second?: boolean; hold?: boolean } = {}): Promise<{ text: string | null; stop: StopKind | null }> {
     replying.set(c.id, { id: to.id, name: to.name });
     d.live.begin(key(c.id));
     let dir: string | null = null;
@@ -936,7 +988,7 @@ export function createLeanChats(d: ChatDeps) {
       const started = Date.now();
       let rest = "";
       const trail = new TrailBuilder();
-      const system = chatSystem({ name: me.name, role: roleText(me.role), team, peer: !!fresh.peer_agent_id });
+      const system = chatSystem({ name: me.name, role: roleText(me.role), team, peer: !!fresh.peer_agent_id, ...(fresh.task_ref ? {} : { inChat: ms.map((m) => m.name) }) });
       const mode = work?.mode ?? fresh.mode;
       const { runId, done } = await d.runner.start({
         agent: { id: me.id, mode: me.mode, model: me.model, personality: me.personality, values: me.values, skills: me.skills },
@@ -992,7 +1044,8 @@ export function createLeanChats(d: ChatDeps) {
       await addMessage({ chatId: c.id, author: "weemuu", kind: "stop", body: "failed" }).catch(() => undefined);
       return { text: null, stop: "failed" };
     } finally {
-      replying.delete(c.id);
+      // A discussion keeps the thread busy between its turns (discuss), so the page keeps reading it.
+      if (!o.hold) replying.delete(c.id);
       // The run is over and the thread has its one word on it, the reply or the stop line: the
       // live view goes, so the page shows neither its pencil nor its ink copy, nor the stop twice.
       d.live.end(key(c.id));

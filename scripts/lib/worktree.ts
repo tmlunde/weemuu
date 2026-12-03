@@ -15,12 +15,9 @@ export function databasesFor(slug: string): { crew: string; crewTest: string } {
   return { crew: `crew_wt_${slug}`, crewTest: `crew_wt_${slug}_test` };
 }
 
-/**
- * True when a database name is one `pnpm wt` made for this slug (so it may be dropped), or the
- * Paperclip one it made for a worktree from before Paperclip went (paperclip_wt_<slug>).
- */
+/** True when a database name is one `pnpm wt` made for this slug, so it may be dropped. */
 export function isWorktreeDatabase(name: string, slug: string): boolean {
-  return [...Object.values(databasesFor(slug)), `paperclip_wt_${slug}`].includes(name) && /^[a-z0-9_]+$/.test(name);
+  return Object.values(databasesFor(slug)).includes(name) && /^[a-z0-9_]+$/.test(name);
 }
 
 /** A start port per slug, so two worktrees rarely probe the same ports. */

@@ -1,7 +1,6 @@
-// The Paperclip-free half of http.ts: the error a route throws, the body readers, sendJson and
-// the session cookie's name. http.ts re-exports all of it with the RouteContext, which knows
-// every service (AppDeps); the lean routes (src/lean/) import this file only, so nothing they
-// reach imports Paperclip (tests/repo.test.ts).
+// The small half of http.ts: the error a route throws, the body readers, sendJson and the
+// session cookie's name. http.ts re-exports all of it with the RouteContext, which knows every
+// service (AppDeps); the routes (src/lean/) import this file only.
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 /** A route that needs no RouteContext: true when it answered, false to leave it to the next. */

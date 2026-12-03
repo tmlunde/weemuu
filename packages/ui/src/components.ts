@@ -124,7 +124,7 @@ export interface AvatarOptions {
   name: string;
   /** The agent's role, as the app shows it ("Designer"): picks the cast face when the name doesn't. */
   role?: string | null;
-  /** Stable id for the colour of a Weemuu outside the cast (the Paperclip agent id). Defaults to the name. */
+  /** Stable id for the colour of a Weemuu outside the cast (its agent id). Defaults to the name. */
   id?: string;
   /** Set when the name is written right next to the avatar, so screen readers don't hear it twice. */
   decorative?: boolean;

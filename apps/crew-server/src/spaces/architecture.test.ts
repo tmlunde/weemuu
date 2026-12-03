@@ -170,16 +170,16 @@ describe("scanRepo", () => {
     expect(s.items.map((i) => i.key)).toEqual(["nginx:nginx/site.conf:map.example:80", "nginx:nginx/site.conf:map.example:443"]);
   });
   it("says what a unit needs, in the repo or outside it, and flags only Weemuu's own missing units", async () => {
-    put("deploy/crew-paperclip.service", "[Unit]\nX-Crew-Needs=postgresql.service\n[Service]\nEnvironment=PAPERCLIP_PORT=3190\nExecStart=%h/node scripts/paperclip.ts --prod\n");
+    put("deploy/crew-queue.service", "[Unit]\nX-Crew-Needs=postgresql.service\n[Service]\nEnvironment=QUEUE_PORT=3190\nExecStart=%h/node scripts/queue.ts --prod\n");
     put(
       "deploy/crew-server.service",
-      "[Unit]\nAfter=network-online.target crew-paperclip.service\nWants=crew-paperclip.service crew-worker.service nginx.service\nX-Crew-Needs=postgresql.service\n[Service]\nEnvironment=CREW_HOST=127.0.0.1 CREW_PORT=3290\nExecStart=%h/node src/main.ts\n",
+      "[Unit]\nAfter=network-online.target crew-queue.service\nWants=crew-queue.service crew-worker.service nginx.service\nX-Crew-Needs=postgresql.service\n[Service]\nEnvironment=CREW_HOST=127.0.0.1 CREW_PORT=3290\nExecStart=%h/node src/main.ts\n",
     );
     const s = await scanRepo(root);
     const facts = Object.fromEntries(s.items.map((i) => [i.title, Object.fromEntries(i.facts.map((f) => [f.label, f.value]))]));
-    expect(facts["crew-server"]).toMatchObject({ Ports: "3290", Needs: "crew-paperclip", "Needs, outside the repo": "crew-worker, nginx, postgresql" });
-    expect(facts["crew-paperclip"]).toMatchObject({ Ports: "3190", "Needs, outside the repo": "postgresql" });
-    expect(facts["crew-paperclip"]!.Needs).toBeUndefined();
+    expect(facts["crew-server"]).toMatchObject({ Ports: "3290", Needs: "crew-queue", "Needs, outside the repo": "crew-worker, nginx, postgresql" });
+    expect(facts["crew-queue"]).toMatchObject({ Ports: "3190", "Needs, outside the repo": "postgresql" });
+    expect(facts["crew-queue"]!.Needs).toBeUndefined();
     expect(s.differs).toEqual([{ key: "systemd:deploy/crew-server.service", sentence: "crew-server.service needs crew-worker.service, which the repo doesn't define." }]);
   });
 
@@ -207,21 +207,21 @@ describe("scanRepo", () => {
     });
 
     it("links systemd units to units in the repo, and makes the others outside-the-repo stubs", async () => {
-      put("deploy/crew-paperclip.service", "[Unit]\nX-Crew-Needs=postgresql.service\n[Service]\nExecStart=/usr/bin/node p.ts\n");
+      put("deploy/crew-queue.service", "[Unit]\nX-Crew-Needs=postgresql.service\n[Service]\nExecStart=/usr/bin/node p.ts\n");
       put("deploy/crew-worker.service", "[Unit]\nDescription=Worker\n[Service]\nExecStart=/usr/bin/node w.ts\n");
       put("deploy/crew-cache.service", "[Service]\nExecStart=/usr/bin/redis\n");
       put(
         "deploy/crew-server.service",
-        "[Unit]\nAfter=network-online.target crew-paperclip.service\nWants=crew-paperclip.service\nRequires=crew-worker\n# a comment\nX-Crew-Needs=postgresql.service crew-cache.service\n[Service]\nExecStart=/usr/bin/node main.ts\n",
+        "[Unit]\nAfter=network-online.target crew-queue.service\nWants=crew-queue.service\nRequires=crew-worker\n# a comment\nX-Crew-Needs=postgresql.service crew-cache.service\n[Service]\nExecStart=/usr/bin/node main.ts\n",
       );
       const s = await scanRepo(root);
       expect(linksOf(s, "systemd:deploy/crew-server.service")).toEqual([
         { to: "systemd:deploy/crew-cache.service", how: "needs", why: "deploy/crew-server.service:6" },
-        { to: "systemd:deploy/crew-paperclip.service", how: "needs", why: "deploy/crew-server.service:2" },
+        { to: "systemd:deploy/crew-queue.service", how: "needs", why: "deploy/crew-server.service:2" },
         { to: "systemd:deploy/crew-worker.service", how: "needs", why: "deploy/crew-server.service:4" },
         { to: "outside:postgresql", how: "needs", why: "deploy/crew-server.service:6", outside: "postgresql" },
       ]);
-      expect(linksOf(s, "systemd:deploy/crew-paperclip.service")).toEqual([{ to: "outside:postgresql", how: "needs", why: "deploy/crew-paperclip.service:2", outside: "postgresql" }]);
+      expect(linksOf(s, "systemd:deploy/crew-queue.service")).toEqual([{ to: "outside:postgresql", how: "needs", why: "deploy/crew-queue.service:2", outside: "postgresql" }]);
       // A stub is not a part.
       expect(s.items.map((i) => i.key).filter((k) => k.startsWith("outside:"))).toEqual([]);
     });
@@ -320,8 +320,8 @@ describe("scanRepo", () => {
     it("keeps keys and links the same across scans, and every end is a part or a stub", async () => {
       put("deploy/compose.yml", COMPOSE);
       put("deploy/Caddyfile", "app.example {\n  reverse_proxy api:3000\n}\n");
-      put("deploy/crew-server.service", "[Unit]\nAfter=crew-paperclip.service\nX-Crew-Needs=postgresql.service\n[Service]\nExecStart=/usr/bin/node x --port 3290\n");
-      put("deploy/crew-paperclip.service", "[Service]\nExecStart=/usr/bin/node p\n");
+      put("deploy/crew-server.service", "[Unit]\nAfter=crew-queue.service\nX-Crew-Needs=postgresql.service\n[Service]\nExecStart=/usr/bin/node x --port 3290\n");
+      put("deploy/crew-queue.service", "[Service]\nExecStart=/usr/bin/node p\n");
       const first = await scanRepo(root);
       const again = await scanRepo(root);
       expect(again).toEqual(first);

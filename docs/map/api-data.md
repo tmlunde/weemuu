@@ -8,9 +8,9 @@ A new agent tool adds a TOOLS entry in mcp.ts and a handler route in crew-server
 <!-- map:start (pnpm map writes between these lines; edit only What and Split) -->
 | File | Lines | In | Out | Coupling | What | Split |
 |---|---|---|---|---|---|---|
-| `apps/crew-server/migrations/001_audit_event.sql` | 54 | 6 | 0 | 3 | The task log table: append-only, hash-chained record of every owner, agent and system action, including Paperclip's activity feed. | no — migration |
-| `apps/crew-server/migrations/002_inbox_item.sql` | 26 | 1 | 0 | 1 | The Waiting for you queue table, each item mirrored to a Paperclip board approval so decisions sync both ways. | no — migration |
-| `apps/crew-server/migrations/003_task_contract.sql` | 23 | 1 | 0 | 1 | Crew's task contract per Paperclip issue: goal, done-when lines, stage and counters; the approval gate reads it. | no — migration |
+| `apps/crew-server/migrations/001_audit_event.sql` | 54 | 6 | 0 | 3 | The task log table: append-only, hash-chained record of every owner, agent and system action, including an old install's imported events. | no — migration |
+| `apps/crew-server/migrations/002_inbox_item.sql` | 26 | 1 | 0 | 1 | The Waiting for you queue table, from before the lean schema (088); kept, applied. | no — migration |
+| `apps/crew-server/migrations/003_task_contract.sql` | 23 | 1 | 0 | 1 | Crew's old task contract per issue: goal, done-when lines, stage and counters; the approval gate reads it. | no — migration |
 | `apps/crew-server/migrations/004_settings_budget_limits.sql` | 23 | 31 | 0 | 5 | Settings table read at run time, seeded with the budget limits so they change without code. | no — migration |
 | `apps/crew-server/migrations/005_watchdog.sql` | 21 | 0 | 0 | 1 | Watchdog cursor table: the last task-log seq the watchdog handled while scanning for breaks. | no — migration |
 | `apps/crew-server/migrations/006_watchdog_start.sql` | 5 | 0 | 0 | 1 | Watchdog start time, so breaks from before Crew was watching are left as history. | no — migration |
@@ -19,7 +19,7 @@ A new agent tool adds a TOOLS entry in mcp.ts and a handler route in crew-server
 | `apps/crew-server/migrations/009_weekly_plan_share.sql` | 48 | 0 | 0 | 1 | Budget limits become a weekly share of the owner's Claude plan instead of a calendar month. | no — migration |
 | `apps/crew-server/migrations/010_task_flow.sql` | 15 | 0 | 0 | 1 | Queue decisions move a task's contract stage in the same transaction as the owner's decision. | no — migration |
 | `apps/crew-server/migrations/011_chat_message.sql` | 19 | 1 | 0 | 1 | Chat message table: owner and agent chat; an agent reply may link the one queue item it raised. | no — migration |
-| `apps/crew-server/migrations/011_inbox_item_company.sql` | 7 | 0 | 0 | 1 | Scopes each queue item to one Paperclip company so other companies' items stay out. | no — migration |
+| `apps/crew-server/migrations/011_inbox_item_company.sql` | 7 | 0 | 0 | 1 | Scopes each old queue item to one company. | no — migration |
 | `apps/crew-server/migrations/012_hire.sql` | 21 | 40 | 0 | 5 | Hire table from the hiring studio: role, name, personality, model and stage of each agent Crew hired. | no — migration |
 | `apps/crew-server/migrations/013_hire_trial.sql` | 6 | 0 | 0 | 1 | Trial result and time on a hire; going live needs a passed trial. | no — migration |
 | `apps/crew-server/migrations/014_hire_trial_report.sql` | 4 | 0 | 0 | 1 | JSON trial report on a hire: each test's progress and result, shown live. | no — migration |
@@ -95,7 +95,7 @@ A new agent tool adds a TOOLS entry in mcp.ts and a handler route in crew-server
 | `apps/crew-server/migrations/084_library_home.sql` | 22 | 0 | 0 | 1 | Library items that point at a task's design hand-in, making the library design's home. | no — migration |
 | `apps/crew-server/migrations/085_library_items.sql` | 54 | 0 | 0 | 1 | Library items: a preview, an origin, a slot each; brand rows may have a source key; read and template rows real without Approve; synced. | no — one migration |
 | `apps/crew-server/migrations/086_project_description.sql` | 21 | 3 | 0 | 2 | A project's description for Show: the Tech Lead's words, the facts they came from, when, from which read, by whom. | no — migration |
-| `apps/crew-server/migrations/087_work_yes.sql` | 15 | 0 | 0 | 1 | The old work yes per GitHub repo (Let the team work here) and a plan's work repo; read now only by pnpm import:old. | no — migration |
+| `apps/crew-server/migrations/087_work_yes.sql` | 15 | 0 | 0 | 1 | The old work yes per GitHub repo (Let the team work here) and a plan's work repo; nothing reads it now. | no — migration |
 | `apps/crew-server/migrations/088_lean_core.sql` | 95 | 147 | 0 | 5 | Lean core schema: owner, agent (mode, skills, values), run with its token hash, and run_log. | no — one migration |
 | `apps/crew-server/migrations/089_lean_shell.sql` | 64 | 80 | 0 | 5 | Lean brand, project (access off/read/work/ship) and item (Needs you) tables, for the nav and Home. | no — one migration |
 | `apps/crew-server/migrations/090_lean_connections.sql` | 122 | 77 | 0 | 5 | Lean part 2 tables: connection (all kinds), grant (role or agent), spend, server_check (check or survey), map_proposal, repo, project_server; owner's team and plan. | no — one migration |

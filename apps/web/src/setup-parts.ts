@@ -167,7 +167,7 @@ export function noDatabase(text: string): void {
  * crew-server restarts behind it), or a service it needs wasn't up yet. Each passes by itself.
  */
 export const unreachable = (e: unknown) =>
-  !(e instanceof ApiError) || e.status === 0 || e.status === 502 || e.status === 504 || (e.status === 503 && codeOf(e) === undefined) || codeOf(e) === "paperclip_failed";
+  !(e instanceof ApiError) || e.status === 0 || e.status === 502 || e.status === 504 || (e.status === 503 && codeOf(e) === undefined);
 
 /** How long a step waits for Weemuu before it says what's wrong, and the gap that starts a new wait. */
 export const WAIT_FOR_MS = 120_000;

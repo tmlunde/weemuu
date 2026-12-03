@@ -251,8 +251,8 @@ describe("reading an agent's copy", () => {
     expect(existsSync(join(other, ".git/commondir"))).toBe(true);
   });
 
-  // What Claude Code pins at its start on Linux behind its flags, before any command: Paperclip's
-  // hello probe made them in every trial copy on resume (rc.6 on e3, 20 Nov: every test refused
+  // What Claude Code pins at its start on Linux behind its flags, before any command: a start-up
+  // probe made them in every trial copy on resume (rc.6 on e3, 20 Nov: every test refused
   // for objects/info/alternates before it started).
   it("takes a copy with the empty files and folders Claude Code pins at its start, at the gate and when graded", async () => {
     sandboxPins(copy);
@@ -478,7 +478,7 @@ function sandboxLeftovers(copy: string) {
 
 /**
  * A trial copy's .git as the tester captured it on Linux (e3, 20 Nov 07:49, Claude Code 2.1.329,
- * umask 002), after Paperclip's hello probe and before the run, beside what git clone makes:
+ * umask 002), after a start-up probe and before the run, beside what git clone makes:
  * config.worktree and objects/info/alternates as empty 0664 files; worktrees, glab-cli, branches
  * and remotes as empty folders; one empty .claude-sandbox-noreplace folder each in info,
  * objects/info and objects/info/commit-graphs. Made over whatever is there.

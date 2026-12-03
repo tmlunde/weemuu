@@ -77,6 +77,11 @@ describe("titles, addressees and prompts", () => {
     expect(addressee("Can you look?", m)?.name).toBe("Olli");
     expect(addressee("Duuni, can you look?", m)?.name).toBe("Duuni");
     expect(addressee("what do you think @duuni", m)?.name).toBe("Duuni");
+    // The name said first answers, not the first member named anywhere.
+    const two = [{ name: "Bob" }, { name: "Duuni" }];
+    expect(addressee("@Duuni  @Bob refuses to work", two)?.name).toBe("Duuni");
+    expect(addressee("ask @Bob, or @Duuni", two)?.name).toBe("Bob");
+    expect(addressee("@Duuni2 hi", two)?.name).toBe("Bob");
     expect(addressee("Duuniverse", m)?.name).toBe("Olli");
     expect(addressee("x", [])).toBeNull();
   });

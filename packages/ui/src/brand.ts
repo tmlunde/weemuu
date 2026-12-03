@@ -75,7 +75,7 @@ export interface CastMember {
   name: string;
   /** The role as the app writes it. */
   role: string;
-  /** Other ways the role is written (hire role ids, Paperclip roles). Lower case. */
+  /** Other ways the role is written (hire role ids, older role slugs). Lower case. */
   roleKeys: readonly string[];
   /** One line on how they work. */
   blurb: string;

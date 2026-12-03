@@ -300,7 +300,7 @@ test("All projects says what needs you, what moves and what rests, each linking 
   await expect(first2).toContainText("earnest.io");
   await expect(first2).toContainText("Feeni is on it");
   await expect(projects.getByRole("link", { name: /Photon Map/ })).toContainText("Resting");
-  await expect(page.getByText(/Paperclip|crew-server/)).toHaveCount(0);
+  await expect(page.getByText(/crew-server/)).toHaveCount(0);
 });
 
 test("a one-tap yes decides the item in place, then the list is read again", async ({ page }) => {

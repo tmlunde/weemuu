@@ -82,7 +82,7 @@ describe("change recipes (docs/map/CHANGES.md)", () => {
     // 011 was used twice before this rule; applied migrations are never renamed.
     const once = nums.filter((n, i) => !(n === "011" && nums.indexOf(n) !== i));
     expect(new Set(once).size, "two migrations share a number: take the next free one").toBe(once.length);
-    // 104–109 were left free on purpose while Part 9 (no Paperclip) and project members (110) were
+    // 104–109 were left free on purpose while Part 9 and project members (110) were
     // built side by side; only those may be missing.
     const LEFT_FREE = new Set([104, 105, 106, 107, 108, 109]);
     const max = Math.max(...once.map(Number));

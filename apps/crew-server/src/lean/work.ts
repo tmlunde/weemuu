@@ -13,7 +13,6 @@
 //   - Done or dropped ends it: its threads become read-only and leave Recent, and every write
 //     it was allowed on a server (a grant scoped to the task) ends, in the same transaction as
 //     the state and its task-log line. The next write on that server asks again.
-// Nothing here reaches Paperclip (tests/repo.test.ts).
 import { BOB_NO_TASK, isBob } from "./bob.ts";
 import type pg from "pg";
 import { keyCandidates } from "../names/names.ts";

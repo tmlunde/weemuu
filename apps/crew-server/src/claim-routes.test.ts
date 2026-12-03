@@ -16,6 +16,7 @@ const PASSWORD = "a long enough password";
 const web = realpathSync(mkdtempSync(join(tmpdir(), "crew-claim-web-")));
 mkdirSync(web, { recursive: true });
 writeFileSync(join(web, "setup.html"), "<!doctype html><title>Setup</title>");
+writeFileSync(join(web, "lessons.html"), "<!doctype html><title>Lessons</title>");
 afterAll(() => rmSync(web, { recursive: true, force: true }));
 
 const post = (app: Running, path: string, body: unknown, headers: Record<string, string> = {}) =>
@@ -26,7 +27,6 @@ const ROUTES: [string, string][] = [
   ["GET", "/api/session"],
   ["POST", "/api/session"],
   ["DELETE", "/api/session"],
-  ["GET", "/api/paperclip/status"],
   ["GET", "/api/queue"],
   ["GET", "/api/work"],
   ["GET", "/api/team"],
@@ -60,6 +60,15 @@ describe("before anyone claims (no database)", () => {
     expect((await fetch(app.base + "/api/health")).status).toBe(200);
     expect((await fetch(app.base + "/setup.html")).status).toBe(200);
     expect(await (await fetch(app.base + "/api/setup/state")).json()).toEqual({ claimed: false, signedIn: false, restart: "manual" });
+  });
+
+  it("sends every page but setup's to the claim, and still serves the files pages load", async () => {
+    for (const p of ["/", "/lessons.html", "/index.html"]) {
+      const res = await fetch(app.base + p, { redirect: "manual" });
+      expect(res.status, p).toBe(302);
+      expect(res.headers.get("location"), p).toBe("/setup.html");
+    }
+    expect((await fetch(app.base + "/setup.html", { redirect: "manual" })).status).toBe(200);
   });
 
   it("says the claim is off without a database", async () => {

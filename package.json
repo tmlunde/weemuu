@@ -23,7 +23,6 @@
     "sandbox": "node --env-file-if-exists=.env scripts/sandbox.ts",
     "owner-password": "node scripts/owner-password.ts",
     "setup-link": "node scripts/setup-link.ts",
-    "import:old": "node --env-file-if-exists=.env scripts/import-old.ts",
     "release": "node scripts/release.ts",
     "dev": "pnpm --filter \"./apps/*\" --parallel dev",
     "build": "node scripts/build.ts",
