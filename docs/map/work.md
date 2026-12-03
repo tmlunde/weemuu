@@ -8,7 +8,7 @@ A change usually flows: a tool or route writes lean.task, plan or hand_in throug
 | File | Lines | In | Out | Coupling | What | Split |
 |---|---|---|---|---|---|---|
 | `apps/crew-server/src/connections/actions.ts` | 435 | 2 | 15 | 4 | What the Connections page starts beyond saving: Test, the repo list, and New project from GitHub (read-only clone plus project row); createConnectionActions. | no — under 500 lines |
-| `apps/crew-server/src/connections/earnestio.ts` | 137 | 4 | 4 | 3 |  |  |
+| `apps/crew-server/src/connections/earthgl.ts` | 137 | 4 | 4 | 3 |  |  |
 | `apps/crew-server/src/connections/gemini.ts` | 92 | 2 | 7 | 3 | Gemini connection: tests a pasted API key and lists the image models it can use, key sent only in a header; createGemini. | no — small |
 | `apps/crew-server/src/connections/github-app.ts` | 507 | 5 | 12 | 4 | Connect GitHub through a GitHub App made from a manifest: start, created, finish, reconnect, app JWT and permissions; createGitHubApp. | no — one connect flow, under 500 lines |
 | `apps/crew-server/src/connections/github.ts` | 257 | 12 | 7 | 4 | GitHub with a pasted token: repo parsing and listing, read-only clones, and git auth that never leaks the token; createGitHub, withGitAuth. | no — under 500 lines |

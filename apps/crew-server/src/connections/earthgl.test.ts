@@ -1,9 +1,9 @@
-// earnest.io's light and weather (coffee C5): the two answers checked field by field (shapes from
-// lumen-api src/routes/briefing.ts and solar-api src/services/geojsonBuilder.js), and the calls:
+// earth.gl's light and weather (coffee C5): the two answers checked field by field (shapes from
+// light-api src/routes/briefing.ts and sunmoon-api src/services/geojsonBuilder.js), and the calls:
 // the key only in x-api-key, the place to two decimals, a refused key said plainly. fetch is faked.
 import { describe, expect, it } from "vitest";
 import { Secret } from "../secret.ts";
-import { briefingOf, createEarnestio, EarnestioError, isRare, LIGHT_URL, skyOf, SUNMOON_URL } from "./earnestio.ts";
+import { briefingOf, createEarthgl, EarthglError, isRare, LIGHT_URL, skyOf, SUNMOON_URL } from "./earthgl.ts";
 
 const BRIEFING = {
   now: {
@@ -32,7 +32,7 @@ const GEOJSON = {
   ],
 };
 
-/** A real answer from lumen-api (Bergen, 3 Dec 2026, 06:06 UTC), kept as it came. */
+/** A real answer from light-api (Bergen, 3 Dec 2026, 06:06 UTC), kept as it came. */
 const REAL = {"now": {"label": "Mist Veil", "score": 5, "verdict": "GO", "rarity": "everyday", "regime": "night", "primary": "fog", "phenomena": [], "observations": ["all sky: Dense fog reduces the world to layered silhouettes. Objects at different distances appear in progressively lighter grey, creating natural depth separation."], "transition": null, "weather": {"tempC": 7, "feelsLike": "cold", "wind": "calm", "precip": null, "fog": true}}, "nextRare": {"datetime": "2026-12-03T09:06:19.546Z", "label": "Golden Fog", "rarity": "legendary", "score": 8, "hoursAway": 4, "detection": "golden_fog"}};
 
 describe("briefingOf", () => {
@@ -73,9 +73,9 @@ describe("skyOf", () => {
   });
 });
 
-describe("createEarnestio", () => {
+describe("createEarthgl", () => {
   const fake = (status: number, body: unknown, seen: { url: string; headers: Record<string, string> }[]) =>
-    createEarnestio({
+    createEarthgl({
       fetch: async (url, init) => {
         seen.push({ url, headers: init.headers });
         return { status, json: async () => body };
@@ -95,11 +95,11 @@ describe("createEarnestio", () => {
   });
 
   it("a refused key, a broken service and no answer each say so", async () => {
-    const code = async (p: Promise<unknown>) => p.then(() => "none", (e: unknown) => (e instanceof EarnestioError ? e.code : "other"));
+    const code = async (p: Promise<unknown>) => p.then(() => "none", (e: unknown) => (e instanceof EarthglError ? e.code : "other"));
     expect(await code(fake(401, {}, []).briefing(new Secret("k"), 0, 0))).toBe("invalid_key");
     expect(await code(fake(503, {}, []).briefing(new Secret("k"), 0, 0))).toBe("unreachable");
     expect(await code(fake(400, {}, []).briefing(new Secret("k"), 0, 0))).toBe("rejected");
-    const down = createEarnestio({ fetch: async () => Promise.reject(new Error("ECONNREFUSED")) });
+    const down = createEarthgl({ fetch: async () => Promise.reject(new Error("ECONNREFUSED")) });
     expect(await code(down.briefing(new Secret("k"), 0, 0))).toBe("unreachable");
   });
 });

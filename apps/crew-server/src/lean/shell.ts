@@ -83,7 +83,7 @@ export interface Home {
   readiness: unknown;
   /** The coffee machine (lean/coffee.ts): today's one or two lines; null on a quiet day. */
   coffee: CoffeeToday | null;
-  /** The owner's weather and light from earnest.io (lean/coffee-weather.ts); null without it. */
+  /** The owner's weather and light from earth.gl (lean/coffee-weather.ts); null without it. */
   weather: HomeWeather | null;
 }
 

@@ -13,7 +13,7 @@ import { createSshBroker } from "../broker/ssh.ts";
 import { AGENT_TOOLS_MAIN, parseStream, replyEnv, spawnClaude } from "../runs/claude-cli.ts";
 import type { Config } from "../config.ts";
 import { createConnectionActions } from "../connections/actions.ts";
-import { createEarnestio } from "../connections/earnestio.ts";
+import { createEarthgl } from "../connections/earthgl.ts";
 import { createGemini } from "../connections/gemini.ts";
 import { createGitHub } from "../connections/github.ts";
 import { createGitHubApp } from "../connections/github-app.ts";
@@ -138,7 +138,7 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
     readiness: d.readiness,
     // The coffee machine (docs/plans/coffee.md, C1): today's lines, made by createCoffee below.
     coffee: () => readCoffee({ pool, schema }),
-    // earnest.io's weather for the date line (C5), once the vault is open (coffeeWeather below).
+    // earth.gl's weather for the date line (C5), once the vault is open (coffeeWeather below).
     weather: () => coffeeWeather?.forHome() ?? Promise.resolve(null),
   });
   // Project members (110): who is on which project; the nav, Work and a project's pages go by it.
@@ -225,9 +225,9 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
 
   if (vault) {
     const connections = createLeanConnections({ pool, schema, vault, roles: HIRE_ROLES.map((r) => r.id) });
-    // earnest.io's light and weather (coffee C5): the key's Test and the coffee machine's reading.
-    const earnestio = createEarnestio();
-    coffeeWeather = createCoffeeWeather({ pool, schema, connections, earnestio, log: (l) => console.error(`crew-server: ${l}`) });
+    // earth.gl's light and weather (coffee C5): the key's Test and the coffee machine's reading.
+    const earthgl = createEarthgl();
+    coffeeWeather = createCoffeeWeather({ pool, schema, connections, earthgl, log: (l) => console.error(`crew-server: ${l}`) });
     const weather = coffeeWeather;
     // This server's agent user (CREW_AGENT_USER): ready once the start-up self-check below passed.
     let agentUserReady = false;
@@ -240,7 +240,7 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
       afterServerTest: (id) => servers.afterTest(id),
       github: createGitHub(),
       gemini: createGemini(),
-      earnestio,
+      earthgl,
       run: runCommand,
       reposDir: config.reposDir ?? join(d.dataDir, "repos"),
       // Projects are lean (part 3): the old project tables are never read or written from here.

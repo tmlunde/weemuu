@@ -419,14 +419,14 @@ const ACTION_LABELS: Record<RowAction, string> = {
 const act = (kind: RowAction) => ({ kind, label: ACTION_LABELS[kind] });
 
 const isGemini = (c: Pick<Connection, "kind" | "provider">) => c.kind === "api_key" && c.provider === "gemini";
-/** earnest.io's key (coffee C5): Weemuu itself reads the owner's weather and light with it; no Weemuu uses it. */
-export const isEarnestio = (c: Pick<Connection, "kind" | "provider">) => c.kind === "api_key" && c.provider === "earnestio";
+/** earth.gl's key (coffee C5): Weemuu itself reads the owner's weather and light with it; no Weemuu uses it. */
+export const isEarthgl = (c: Pick<Connection, "kind" | "provider">) => c.kind === "api_key" && c.provider === "earthgl";
 
 /** The name on a connection's row and panel. */
 export function connectionName(c: Pick<Connection, "kind" | "provider" | "label" | "config">): string {
   if (c.kind === "github") return "GitHub";
   if (c.kind === "server") return c.provider === "local" ? c.label : `Server · ${c.label}`;
-  return isGemini(c) ? "Gemini API key" : isEarnestio(c) ? "earnest.io light and weather" : c.label;
+  return isGemini(c) ? "Gemini API key" : isEarthgl(c) ? "earth.gl light and weather" : c.label;
 }
 
 /** user@host, with the port when it isn't 22. */
@@ -628,7 +628,7 @@ export function claudeRow(c: ClaudeState): Row {
 export const ANOTHER_KEY_ROW: Row = { icon: "+", name: "Another API key", detail: "OpenAI, Mapbox, Stripe…", pill: { tone: "none", text: "Not connected" }, action: act("connect") };
 export const GITHUB_ROW: Row = { icon: "GH", name: "GitHub", detail: "Repos your Weemuus may read", pill: { tone: "none", text: "Not connected" }, action: act("connect") };
 export const SERVER_ROW: Row = { icon: "S", name: "A server", detail: "Weemuu makes the key; you add one line", pill: { tone: "none", text: "Not connected" }, action: act("connect") };
-export const EARNESTIO_ROW: Row = { icon: "E", name: "earnest.io light and weather", detail: "Your city's weather and light, for the coffee machine", pill: { tone: "none", text: "Not connected" }, action: act("connect") };
+export const EARTHGL_ROW: Row = { icon: "E", name: "earth.gl light and weather", detail: "Your city's weather and light, for the coffee machine", pill: { tone: "none", text: "Not connected" }, action: act("connect") };
 export const GEMINI_ROW: Row = { icon: "G", name: "Gemini API key", detail: "Images for your Designer", pill: { tone: "none", text: "Not connected" }, action: act("connect") };
 
 /** A server's address without a user: "203.0.113.40", "host.example.org:2222", "[2001:db8::1]:22". */

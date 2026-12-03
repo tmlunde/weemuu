@@ -1,20 +1,20 @@
-// earnest.io's own light and weather for the coffee machine (docs/plans/coffee.md C5). The owner
-// pastes an earnest.io key in Connections (kind api_key, provider earnestio); Weemuu (crew-server)
-// calls two of earnest.io's services with it, for the owner's city only:
-//   lumen-api   GET https://light.earnest.io/api/v1/briefing?lat&lon&hours: `now` (label, verdict,
+// earth.gl's own light and weather for the coffee machine (docs/plans/coffee.md C5). The owner
+// pastes an earth.gl key in Connections (kind api_key, provider earthgl); Weemuu (crew-server)
+// calls two of earth.gl's services with it, for the owner's city only:
+//   light-api   GET https://light.earth.gl/api/v1/briefing?lat&lon&hours: `now` (label, verdict,
 //               rarity everyday…mythical, phenomena, up to three observations "direction (az°):
 //               notice", the next transition, weather: tempC, feelsLike, wind, precip, fog) and
-//               `nextRare` (lumen-api src/routes/briefing.ts).
-//   solar-api GET https://sunmoon.earnest.io/api/geojson?lat&lon&hours=1&resolution=60: the first
+//               `nextRare` (light-api src/routes/briefing.ts).
+//   sunmoon-api GET https://sunmoon.earth.gl/api/geojson?lat&lon&hours=1&resolution=60: the first
 //               slot's sun_dot elevation and sun_line towardSunColor / gradientStart, the sky's
-//               colour toward the sun (solar-api src/services/geojsonBuilder.js).
+//               colour toward the sun (sunmoon-api src/services/geojsonBuilder.js).
 // The key goes in the x-api-key header only: never in a URL, an error, a log line or a run. No
 // Weemuu gets it. Every answer is checked field by field; what doesn't fit is left out.
 import type { Secret } from "../secret.ts";
 import type { Fetch } from "./github.ts";
 
-export const LIGHT_URL = "https://light.earnest.io/api/v1/briefing";
-export const SUNMOON_URL = "https://sunmoon.earnest.io/api/geojson";
+export const LIGHT_URL = "https://light.earth.gl/api/v1/briefing";
+export const SUNMOON_URL = "https://sunmoon.earth.gl/api/geojson";
 
 export const RARITIES = ["everyday", "common", "uncommon", "rare", "legendary", "mythical"] as const;
 export type Rarity = (typeof RARITIES)[number];
@@ -38,21 +38,21 @@ export interface Sky {
   sunElevation: number;
 }
 
-export type EarnestioErrorCode = "invalid_key" | "rejected" | "unreachable";
+export type EarthglErrorCode = "invalid_key" | "rejected" | "unreachable";
 
-export class EarnestioError extends Error {
-  readonly code: EarnestioErrorCode;
-  constructor(code: EarnestioErrorCode) {
+export class EarthglError extends Error {
+  readonly code: EarthglErrorCode;
+  constructor(code: EarthglErrorCode) {
     super(code);
-    this.name = "EarnestioError";
+    this.name = "EarthglError";
     this.code = code;
   }
 }
 
-export const EARNESTIO_REASONS: Record<EarnestioErrorCode, string> = {
-  invalid_key: "earnest.io says this key isn't valid. Check it and paste it again.",
-  rejected: "earnest.io refused the call. Try again later.",
-  unreachable: "earnest.io didn't answer. Try again in a minute.",
+export const EARTHGL_REASONS: Record<EarthglErrorCode, string> = {
+  invalid_key: "earth.gl says this key isn't valid. Check it and paste it again.",
+  rejected: "earth.gl refused the call. Try again later.",
+  unreachable: "earth.gl didn't answer. Try again in a minute.",
 };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -60,7 +60,7 @@ const text = (v: unknown, max: number): string | null => (typeof v === "string" 
 const rarity = (v: unknown): Rarity | null => ((RARITIES as readonly unknown[]).includes(v) ? (v as Rarity) : null);
 const HEX = /^#[0-9a-f]{6}$/i;
 
-/** lumen-api's briefing, checked; null when its `now` isn't there. */
+/** light-api's briefing, checked; null when its `now` isn't there. */
 export function briefingOf(raw: unknown): Briefing | null {
   if (!isObj(raw) || !isObj(raw.now)) return null;
   const n = raw.now;
@@ -86,7 +86,7 @@ export function briefingOf(raw: unknown): Briefing | null {
   };
 }
 
-/** solar-api's first slot: the sun's elevation and the colour toward it; null when they aren't there. */
+/** sunmoon-api's first slot: the sun's elevation and the colour toward it; null when they aren't there. */
 export function skyOf(raw: unknown): Sky | null {
   if (!isObj(raw) || !Array.isArray(raw.features)) return null;
   const props = raw.features.flatMap((f) => (isObj(f) && isObj(f.properties) ? [f.properties] : []));
@@ -102,7 +102,7 @@ export function skyOf(raw: unknown): Sky | null {
 /** The coordinates as sent: two decimals, about a kilometre (the owner's city, never finer). */
 const coord = (n: number) => (Math.round(n * 100) / 100).toFixed(2);
 
-export function createEarnestio(d: { fetch?: Fetch; timeoutMs?: number } = {}) {
+export function createEarthgl(d: { fetch?: Fetch; timeoutMs?: number } = {}) {
   const fetch = d.fetch ?? globalThis.fetch;
   const timeoutMs = d.timeoutMs ?? 10_000;
 
@@ -111,27 +111,27 @@ export function createEarnestio(d: { fetch?: Fetch; timeoutMs?: number } = {}) {
     try {
       res = await fetch(url, { headers: { accept: "application/json", "x-api-key": key.reveal() }, signal: AbortSignal.timeout(timeoutMs) });
     } catch {
-      throw new EarnestioError("unreachable");
+      throw new EarthglError("unreachable");
     }
-    if (res.status === 401 || res.status === 403) throw new EarnestioError("invalid_key");
-    if (res.status < 200 || res.status > 299) throw new EarnestioError(res.status >= 500 ? "unreachable" : "rejected");
+    if (res.status === 401 || res.status === 403) throw new EarthglError("invalid_key");
+    if (res.status < 200 || res.status > 299) throw new EarthglError(res.status >= 500 ? "unreachable" : "rejected");
     try {
       return await res.json();
     } catch {
-      throw new EarnestioError("rejected");
+      throw new EarthglError("rejected");
     }
   }
 
   return {
-    /** lumen-api's briefing for the next `hours`; null when the answer doesn't fit. */
+    /** light-api's briefing for the next `hours`; null when the answer doesn't fit. */
     async briefing(key: Secret, lat: number, lon: number, hours = 12): Promise<Briefing | null> {
       return briefingOf(await get(`${LIGHT_URL}?lat=${coord(lat)}&lon=${coord(lon)}&hours=${hours}`, key));
     },
-    /** The sky toward the sun now; null when solar-api's answer doesn't fit. */
+    /** The sky toward the sun now; null when sunmoon-api's answer doesn't fit. */
     async sky(key: Secret, lat: number, lon: number): Promise<Sky | null> {
       return skyOf(await get(`${SUNMOON_URL}?lat=${coord(lat)}&lon=${coord(lon)}&hours=1&resolution=60`, key));
     },
   };
 }
 
-export type Earnestio = ReturnType<typeof createEarnestio>;
+export type Earthgl = ReturnType<typeof createEarthgl>;

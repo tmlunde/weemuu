@@ -1,11 +1,11 @@
-// The owner's weather and light for the coffee machine (docs/plans/coffee.md C5), from earnest.io's
-// own services (connections/earnestio.ts) with the owner's earnest.io key (Connections: kind api_key,
-// provider earnestio). Only for the owner's city (What they may bring up: placed, two decimals), only
-// while "Your city" is on. One reading is kept for 30 minutes; Home never waits for earnest.io: it
+// The owner's weather and light for the coffee machine (docs/plans/coffee.md C5), from earth.gl's
+// own services (connections/earthgl.ts) with the owner's earth.gl key (Connections: kind api_key,
+// provider earthgl). Only for the owner's city (What they may bring up: placed, two decimals), only
+// while "Your city" is on. One reading is kept for 30 minutes; Home never waits for earth.gl: it
 // shows the last reading (up to 3 hours old) and a stale one is read again in the background.
 // Without a key, a city or the topic, there is no reading and the machine works on without it.
 import type pg from "pg";
-import type { Briefing, Earnestio, Sky } from "../connections/earnestio.ts";
+import type { Briefing, Earthgl, Sky } from "../connections/earthgl.ts";
 import type { LeanConnections } from "./connections.ts";
 import { settingsOf } from "./coffee-settings.ts";
 
@@ -46,7 +46,7 @@ export const homeWeather = (r: Reading): HomeWeather => ({
   at: new Date(r.at).toISOString(),
 });
 
-export function createCoffeeWeather(d: { pool: pg.Pool; schema: string; connections: Pick<LeanConnections, "list" | "forOwner">; earnestio: Earnestio; now?: () => number; log?: (line: string) => void }) {
+export function createCoffeeWeather(d: { pool: pg.Pool; schema: string; connections: Pick<LeanConnections, "list" | "forOwner">; earthgl: Earthgl; now?: () => number; log?: (line: string) => void }) {
   const now = d.now ?? Date.now;
   let last: Reading | null = null;
   let job: Promise<Reading | null> | null = null;
@@ -59,7 +59,7 @@ export function createCoffeeWeather(d: { pool: pg.Pool; schema: string; connecti
   }
 
   async function key() {
-    return (await d.connections.list()).find((c) => c.kind === "api_key" && c.provider === "earnestio" && c.status !== "failed" && c.status !== "expired") ?? null;
+    return (await d.connections.list()).find((c) => c.kind === "api_key" && c.provider === "earthgl" && c.status !== "failed" && c.status !== "expired") ?? null;
   }
 
   const same = (r: Reading | null, p: { city: string; lat: number; lon: number }) => !!r && r.city === p.city && r.lat === p.lat && r.lon === p.lon;
@@ -74,10 +74,10 @@ export function createCoffeeWeather(d: { pool: pg.Pool; schema: string; connecti
     if (same(last, p) && now() - last!.at < FRESH_MS) return last;
     try {
       const { secret } = await d.connections.forOwner(c.id, "weather and light for the coffee machine");
-      const briefing = await d.earnestio.briefing(secret, p.lat, p.lon);
+      const briefing = await d.earthgl.briefing(secret, p.lat, p.lon);
       if (!briefing) return same(last, p) ? last : null;
       // The sky's colour is a nicety: without it, the reading still counts.
-      const sky = await d.earnestio.sky(secret, p.lat, p.lon).catch(() => null);
+      const sky = await d.earthgl.sky(secret, p.lat, p.lon).catch(() => null);
       last = { ...p, briefing, sky, at: now() };
       return last;
     } catch (e) {
@@ -90,7 +90,7 @@ export function createCoffeeWeather(d: { pool: pg.Pool; schema: string; connecti
   const refresh = (): Promise<Reading | null> => (job ??= read().finally(() => (job = null)));
 
   return {
-    /** Whether an earnest.io key is saved and hasn't failed its Test. */
+    /** Whether an earth.gl key is saved and hasn't failed its Test. */
     connected: async () => (await key()) !== null,
     /** A fresh reading, read now if needed (the timer and the rare-light check). */
     refresh,

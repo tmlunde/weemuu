@@ -1,8 +1,8 @@
-// The owner's weather and light (coffee C5) over the lean tables, earnest.io faked: no reading without
+// The owner's weather and light (coffee C5) over the lean tables, earth.gl faked: no reading without
 // a key, a placed city or the topic; one read per 30 minutes; Home never waits (the first open
 // starts a read and shows nothing yet); and rare light becomes one line, once a week, by the explorer.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { Briefing, Earnestio, Sky } from "../connections/earnestio.ts";
+import type { Briefing, Earthgl, Sky } from "../connections/earthgl.ts";
 import { freshSchema, testDatabaseUrl } from "../db/testdb.ts";
 import { leanSchema } from "../runs/schema.ts";
 import { Secret } from "../secret.ts";
@@ -30,15 +30,15 @@ describe.skipIf(!testDatabaseUrl)("coffee weather (lean)", () => {
   let rarity: Briefing["rarity"];
   let hasKey: boolean;
 
-  const earnestio: Earnestio = {
+  const earthgl: Earthgl = {
     briefing: async (_k, lat, lon) => (calls.push({ what: "briefing", lat, lon }), briefing(rarity)),
     sky: async (_k, lat, lon) => (calls.push({ what: "sky", lat, lon }), SKY),
   };
   const connections = {
-    list: async () => (hasKey ? [{ id: "c1", kind: "api_key", provider: "earnestio", status: "ok" }] : []) as never,
+    list: async () => (hasKey ? [{ id: "c1", kind: "api_key", provider: "earthgl", status: "ok" }] : []) as never,
     forOwner: async () => ({ secret: new Secret("k"), connection: {} as never }),
   };
-  const weather = () => createCoffeeWeather({ pool: db.pool, schema: s, connections, earnestio, now: () => now });
+  const weather = () => createCoffeeWeather({ pool: db.pool, schema: s, connections, earthgl, now: () => now });
   const setCoffee = (v: unknown) => db.pool.query(`UPDATE ${s}.owner SET coffee = $1`, [JSON.stringify(v)]);
 
   beforeEach(async () => {
@@ -142,9 +142,9 @@ describe.skipIf(!testDatabaseUrl)("coffee weather (lean)", () => {
     expect((await surprises()).at(-1)).toMatchObject({ kind: "snow", text: "First snow in Bergen this winter." });
     // Snow again a week later is no news; the repo's anniversary is, by the lead.
     now += 7 * 24 * 3_600_000;
-    firsts = [{ name: "earnest.io", date: "2022-12-18T10:00:00+01:00" }];
+    firsts = [{ name: "earth.gl", date: "2022-12-18T10:00:00+01:00" }];
     await coffee().morning();
-    expect((await surprises()).at(-1)).toMatchObject({ day: "2026-12-18", kind: "anniversary", text: "earnest.io's first commit was 4 years ago today." });
+    expect((await surprises()).at(-1)).toMatchObject({ day: "2026-12-18", kind: "anniversary", text: "earth.gl's first commit was 4 years ago today." });
     const by = await db.pool.query(`SELECT a.name FROM ${s}.coffee_day c JOIN ${s}.agent a ON a.id = (c.lines->0->>'agentId')::uuid WHERE c.day = '2026-12-18' AND slot = 'surprise'`);
     expect(by.rows[0].name).toBe("Duuni");
   });

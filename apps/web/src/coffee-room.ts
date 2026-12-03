@@ -34,7 +34,7 @@ function windowBand(r: Room): HTMLElement {
   band.setAttribute("aria-label", words.label);
   band.dataset.light = light;
   band.dataset.weather = windowWeather(r.weather, light);
-  // The real sky's colour toward the sun, from earnest.io; without it the light's own tint (CSS).
+  // The real sky's colour toward the sun, from earth.gl; without it the light's own tint (CSS).
   if (r.weather?.sky) band.style.setProperty("--cr-sky", r.weather.sky.color);
   document.body.dataset.light = light;
   return band;

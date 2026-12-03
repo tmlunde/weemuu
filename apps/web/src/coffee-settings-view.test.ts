@@ -23,7 +23,7 @@ describe("isCoffeePage", () => {
 describe("words", () => {
   it("Your city starts once earnest.io is connected and the city placed", () => {
     const city = TOPIC_WORDS.find((t) => t.id === "city")!;
-    expect(laterWords(page(), city)).toMatch(/^Starts once earnest\.io is connected/);
+    expect(laterWords(page(), city)).toMatch(/^Starts once earth\.gl is connected/);
     expect(laterWords({ ...page({ city: { name: "Bergen", lat: null, lon: null } }), weather: { connected: true } }, city)).toMatch(/^Starts once/);
     expect(laterWords({ ...page({ city: { name: "Bergen", lat: 60.39, lon: 5.32 } }), weather: { connected: true } }, city)).toBeNull();
   });

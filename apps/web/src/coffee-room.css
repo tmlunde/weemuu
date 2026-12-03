@@ -1,6 +1,6 @@
 /* The coffee room (coffee-room.ts; the canvas's Room board): the same app, warmer. The ground is a
    little warmer than the app's and follows the light (body[data-light]); the window band shows the
-   real sky's colour (--cr-sky, from earnest.io) or the light's own tint, and the weather in it: fine
+   real sky's colour (--cr-sky, from earth.gl) or the light's own tint, and the weather in it: fine
    slow streaks, a few flakes, a haze or a warm wash. The Weemuus stand at a counter with their mugs.
    Tokens only (colours mixed from them); reduced motion: nothing drifts, falls or walks in. */
 /* The room's ground: a little warmer than the app's, following the light. On this page only it

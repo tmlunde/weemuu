@@ -11,14 +11,14 @@ import { draw } from "./connections-list.ts";
 
 export const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "other";
 
-export function keyNewPanel(kind: "gemini" | "earnestio" | "other"): HTMLDialogElement {
+export function keyNewPanel(kind: "gemini" | "earthgl" | "other"): HTMLDialogElement {
   const gemini = kind === "gemini";
-  const earnestio = kind === "earnestio";
+  const earthgl = kind === "earthgl";
   const out = statusLine();
   const service = input("Service", { name: "label", autocomplete: "off", placeholder: "OpenAI" }, "The service the key is for.");
   const key = secretInput();
-  const fields: Node[] = gemini || earnestio ? [] : [service.box];
-  if (earnestio) fields.push(note("Paste an earnest.io key. Weemuu tests it with earnest.io before saving, then reads your city's weather and light for the coffee machine. Only your city's place goes to earnest.io, to about a kilometre; no Weemuu sees the key."));
+  const fields: Node[] = gemini || earthgl ? [] : [service.box];
+  if (earthgl) fields.push(note("Paste an earth.gl key. Weemuu tests it with earth.gl before saving, then reads your city's weather and light for the coffee machine. Only your city's place goes to earth.gl, to about a kilometre; no Weemuu sees the key."));
   if (gemini) {
     fields.push(note("Make a key in Google AI Studio, then paste it here. Weemuu tests it with Google before saving."), h("div", "conn-buttons", [outLink("Get a key at aistudio.google.com", GEMINI_KEYS)]));
   }
@@ -27,10 +27,10 @@ export function keyNewPanel(kind: "gemini" | "earnestio" | "other"): HTMLDialogE
   const f = form(fields, "Test and save", async () => {
     key.error.textContent = service.error.textContent = "";
     const secret = key.control.value.trim();
-    const label = gemini ? "Gemini" : earnestio ? "earnest.io" : service.control.value.trim();
+    const label = gemini ? "Gemini" : earthgl ? "earth.gl" : service.control.value.trim();
     if (kind === "other" && !label) return void (service.error.textContent = "Give the service's name.");
     if (!secret) return void (key.error.textContent = "Paste the key.");
-    const r = await api.addApiKey({ provider: gemini ? "gemini" : earnestio ? "earnestio" : slug(label), label, secret, ...(gemini && designer ? { roles: [designer.id] } : {}) });
+    const r = await api.addApiKey({ provider: gemini ? "gemini" : earthgl ? "earthgl" : slug(label), label, secret, ...(gemini && designer ? { roles: [designer.id] } : {}) });
     key.control.value = "";
     if (!r.ok) return say(out, r.message, "needs");
     if (r.value.models) models.set(r.value.connection.id, r.value.models);
@@ -39,7 +39,7 @@ export function keyNewPanel(kind: "gemini" | "earnestio" | "other"): HTMLDialogE
     page.flash = { text: savedWords(r.value), tone: r.value.connection.status === "failed" ? "needs" : "ok" };
     location.hash = `#c/${r.value.connection.id}`;
   });
-  return panel(gemini ? "Gemini API key" : earnestio ? "earnest.io light and weather" : "Another API key", BACK, [f, out, note(NEVER_AGAIN)]);
+  return panel(gemini ? "Gemini API key" : earthgl ? "earth.gl light and weather" : "Another API key", BACK, [f, out, note(NEVER_AGAIN)]);
 }
 
 export function keyPanel(c: Connection): HTMLDialogElement {
@@ -48,8 +48,8 @@ export function keyPanel(c: Connection): HTMLDialogElement {
   const children: Node[] = [note(keyWords(c), "setup__lead"), out];
   const gemini = c.provider === "gemini";
   if (gemini) children.push(modelPicker(c), capForm(c));
-  // earnest.io's key is Weemuu's own (the coffee machine's weather): no Weemuu may use it.
-  if (c.provider === "earnestio") children.push(note("Weemuu reads your city's weather and light with it, for the coffee machine. No Weemuu uses it."));
+  // earth.gl's key is Weemuu's own (the coffee machine's weather): no Weemuu may use it.
+  if (c.provider === "earthgl") children.push(note("Weemuu reads your city's weather and light with it, for the coffee machine. No Weemuu uses it."));
   else children.push(keyRoles(c));
   const replace = secretInput("Paste a new key");
   const rf = form([replace.box, note(NEVER_AGAIN)], "Test and save", async () => {

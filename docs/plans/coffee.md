@@ -33,7 +33,7 @@ hours (Your week); the culture sets the tone (Calm and clear keeps it short).
 - A coffee chat is its own run kind (`coffee`), its own session: never a work session resumed, and
   a work run never sees a coffee transcript. It fades after a day unless kept.
 - At its end one cheap step keeps at most two one-line notes, or none ("The owner thinks clouds are
-  earnest.io's most important layer · coffee, 4 Dec"). "Keep as a note" keeps one on purpose.
+  earth.gl's most important layer · coffee, 4 Dec"). "Keep as a note" keeps one on purpose.
 - Notes per Weemuu: at most ~20, ~1,500 characters; the newest on a subject replaces the older;
   unused ones fade. Tagged with a project when the chat had one: a work run gets its project's and
   the general ones, as one short "What you know about the owner" part of the system prompt (stable,
@@ -72,20 +72,20 @@ Weemuus are their real creatures, standing at a counter:
   it, a first commit's anniversary, the first snow in the city, a small thing made for fun (Nuvi's
   palette from today's sky).
 
-## 5. The weather and the light are earnest.io's own
+## 5. The weather and the light are earth.gl's own
 
 We do, and they fit better
 than a weather service:
 
-- lumen-api `GET https://light.earnest.io/api/v1/briefing?lat&lon&hours` (x-api-key), built as "a
+- light-api `GET https://light.earth.gl/api/v1/briefing?lat&lon&hours` (x-api-key), built as "a
   compact LLM-ready payload": `now` (label, verdict, rarity everyday…mythical, phenomena, up to three
   observations "direction: notice", the next transition "sunset in 40 min", weather: tempC,
   feelsLike, wind, precip, fog) and `nextRare` (the rarest light coming, hours away).
-- solar-api `GET https://sunmoon.earnest.io/api/geojson?lat&lon&hours&resolution` (key): the sun's
+- sunmoon-api `GET https://sunmoon.earth.gl/api/geojson?lat&lon&hours&resolution` (key): the sun's
   elevation and the sky's colour toward it (`towardSunColor`, the light strip's `gradientStart`).
 
 So: the window band is the real sky colour where the owner is, the room's light follows the sun's
-real elevation (dawn, day, dusk, dark), and the weather line is earnest.io's. And the true rare
+real elevation (dawn, day, dusk, dark), and the weather line is earth.gl's. And the true rare
 surprise is built in: when `now.rarity` is rare or rarer ("a halo to the west, now"), a Weemuu says
 so, once, with where to look. Only the owner's city's coordinates leave Weemuu, to the owner's own
 service; the key is a connection in the vault like any other, never in a run. Without the key
@@ -114,7 +114,7 @@ C3 · The coffee chat, as a kind of chat (re-planned with ). A coffee chat is an
 set by the kind, in a few places:
   - The run: kind `coffee` (done, safety d385239f), the coffee model (Haiku), its own session per
     thread as every thread; no built-in tools; of Weemuu's agent tools only `propose_task` (safety:
-    who gets a tool), so "make this a task in @earnest.io Weather" works as in any thread: the @ joins
+    who gets a tool), so "make this a task in @earth.gl Weather" works as in any thread: the @ joins
     the project (rc.23), the Weemuu proposes, the owner's yes in Needs you makes it a task.
   - The words: chatSystem gains the coffee rule (one or two sentences, a question only sometimes, no
     lists; small talk never starts work by itself; a task only when the owner asks, as a proposal).
@@ -146,13 +146,13 @@ task" gives a proposal item; a work run's prompt never holds a coffee transcript
 caps; fading; the safety suite's Chats rows.
 
 C4 · The coffee room. `coffee-room.ts` + `coffee-room.css`: the warmer ground, the window band (sky
-colour and sun elevation from C5's earnest.io reading, else the clock), the counter; faces in
+colour and sun elevation from C5's earth.gl reading, else the clock), the counter; faces in
 packages/ui gain the `mug` cue (by way), a `sip` idle beat, and `lookAt(x, y)` (the brain's look
 target; the pointer path already does this). Arrivals by way from the day's activity. Reduced motion:
 no sip, no rain, gaze holds.
 
-C5 · earnest.io's light and weather. A connection kind `earnestio` (vault key, like Gemini);
-`coffee/earnestio.ts` reads the briefing and the sky colour once a morning and on opening the room
+C5 · earth.gl's light and weather. A connection kind `earthgl` (vault key, like Gemini);
+`coffee/earthgl.ts` reads the briefing and the sky colour once a morning and on opening the room
 (cached 30 min), for the owner's coordinates only. Rare light (rarity ≥ rare) becomes the week's
 one surprise. Tests stub fetch (no network in tests).
 

@@ -7,7 +7,7 @@
 //                weather service (C5).
 //   industries   at most 6; suggested from the projects until the owner says (suggestIndustries).
 //   sources      at most 10 web addresses the owner trusts; read once a morning by C6, nothing else.
-//   weather      (GET only) whether earnest.io's key is connected (lean/coffee-weather.ts), C5.
+//   weather      (GET only) whether earth.gl's key is connected (lean/coffee-weather.ts), C5.
 //   chattiness   morning (the default): the morning lines; few: one more line after lunch when
 //                something landed; off: Home shows only work.
 // Whatever the setting, the machine speaks only on the owner's work days and within their hours
@@ -139,7 +139,7 @@ export function applySettings(cur: CoffeeSettings, body: Record<string, unknown>
 /** Industries a project's words point to, in this order; the owner keeps or changes them. */
 const INDUSTRY_WORDS: [string, RegExp][] = [
   ["Aquaculture", /\b(aquacultur\w*|coral|fish\w*|lens|lus\w*|fiske\w*|oppdrett\w*|merd\w*)\b/i],
-  ["Weather and maps", /\b(weather|forecast|maps?|tiles?|tides?|atlas|wave\w*|sky|climate|earnest\.io)\b/i],
+  ["Weather and maps", /\b(weather|forecast|maps?|tiles?|tides?|atlas|wave\w*|sky|climate|earth\.gl)\b/i],
   ["Maritime", /\b(vessels?|ships?|ais|harbou?rs?|maritime|marine)\b/i],
   ["Sound and audio", /\b(sound|audio|acoustic\w*|hydrophone\w*|listening)\b/i],
   ["Food and restaurants", /\b(restaurants?|menu|food|grill|caf[eé]|bakery)\b/i],

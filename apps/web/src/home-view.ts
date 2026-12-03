@@ -22,7 +22,7 @@ export interface HomeData {
   team: HomeMember[];
   /** The coffee machine (coffee-view.ts): today's one or two lines; null on a quiet day. */
   coffee: Coffee | null;
-  /** The owner's weather from earnest.io (coffee-view.ts weatherOf); null without it. */
+  /** The owner's weather from earth.gl (coffee-view.ts weatherOf); null without it. */
   weather: HomeWeather | null;
 }
 

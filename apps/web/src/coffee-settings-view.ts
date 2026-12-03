@@ -16,7 +16,7 @@ export interface CoffeeSettings {
 export interface CoffeePage {
   settings: CoffeeSettings;
   suggested: string[];
-  /** Whether earnest.io's key is connected (coffee C5); the weather and light come from it. */
+  /** Whether earth.gl's key is connected (coffee C5); the weather and light come from it. */
   weather?: { connected: boolean };
 }
 
@@ -43,7 +43,7 @@ export function isCoffeePage(v: unknown): v is CoffeePage {
 export const TOPIC_WORDS: { id: Topic; name: string; about: string; later: string | null }[] = [
   { id: "done", name: "What the team finished", about: "A line each when a Weemuu ships, drafts or fixes something.", later: null },
   { id: "outside", name: "News from outside", about: "One item a morning from your sources, with why it matters here.", later: "Starts once Weemuu reads your sources." },
-  { id: "city", name: "Your city", about: "Weather, and the odd local thing worth a smile.", later: "Starts once earnest.io is connected in Connections, and your city is placed." },
+  { id: "city", name: "Your city", about: "Weather, and the odd local thing worth a smile.", later: "Starts once earth.gl is connected in Connections, and your city is placed." },
   { id: "starter", name: "A conversation starter", about: "One short question from a Weemuu you've talked to least.", later: "Starts with coffee chats." },
 ];
 
@@ -53,7 +53,7 @@ export const LEVEL_WORDS: { id: Chattiness; name: string; about: string }[] = [
   { id: "off", name: "Off", about: "Home shows only work." },
 ];
 
-/** A topic's "starts later" words for this page: Your city's go once earnest.io is connected and the city placed. */
+/** A topic's "starts later" words for this page: Your city's go once earth.gl is connected and the city placed. */
 export function laterWords(p: CoffeePage, t: (typeof TOPIC_WORDS)[number]): string | null {
   if (t.id === "city" && p.weather?.connected && p.settings.city?.lat != null) return null;
   return t.later;

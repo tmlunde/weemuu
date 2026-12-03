@@ -630,18 +630,18 @@ test.describe("Connections", () => {
     await expect(page.locator("dialog[open]").getByRole("link", { name: "Let Weemuu open pull requests" })).toHaveCount(0);
   });
 
-  // earnest.io's key (coffee C5) is Weemuu's own, so it isn't behind KEYS_ON: no roles, no Weemuu.
-  test("earnest.io light and weather: pasted, tested and saved, with no one who may use it", async ({ page }) => {
+  // earth.gl's key (coffee C5) is Weemuu's own, so it isn't behind KEYS_ON: no roles, no Weemuu.
+  test("earth.gl light and weather: pasted, tested and saved, with no one who may use it", async ({ page }) => {
     const w = world({ connections: [] });
     await open(page, w);
-    await page.getByRole("link", { name: /earnest\.io light and weather/ }).first().click();
+    await page.getByRole("link", { name: /earth\.gl light and weather/ }).first().click();
     const d = page.locator("dialog[open]");
-    await expect(d.getByText(/Only your city's place goes to earnest\.io/)).toBeVisible();
-    await d.getByLabel("Paste the key").fill("fake-earnestio-key-for-tests-Zz90");
+    await expect(d.getByText(/Only your city's place goes to earth\.gl/)).toBeVisible();
+    await d.getByLabel("Paste the key").fill("fake-earthgl-key-for-tests-Zz90");
     await d.getByRole("button", { name: "Test and save" }).click();
     await expect(page.locator("dialog[open]").getByText("Works. Saved as …Zz90.")).toBeVisible();
-    await expect(page.locator("body")).not.toContainText("fake-earnestio-key-for-tests");
-    expect(w.sent[0]!.body).toMatchObject({ kind: "api_key", provider: "earnestio", label: "earnest.io" });
+    await expect(page.locator("body")).not.toContainText("fake-earthgl-key-for-tests");
+    expect(w.sent[0]!.body).toMatchObject({ kind: "api_key", provider: "earthgl", label: "earth.gl" });
     expect((w.sent[0]!.body as { roles?: unknown }).roles).toBeUndefined();
     await expect(page.locator("dialog[open]").getByText("Weemuu reads your city's weather and light with it, for the coffee machine. No Weemuu uses it.")).toBeVisible();
     await expect(page.locator("dialog[open]").getByRole("heading", { name: "Who may use it" })).toHaveCount(0);

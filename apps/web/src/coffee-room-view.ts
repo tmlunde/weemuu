@@ -1,6 +1,6 @@
 // The coffee room (coffee-room.html; docs/plans/coffee.md C4; the canvas's Room and Ways boards),
 // kept apart from the DOM: GET /api/coffee/room's shape, the light (the sun's real elevation from
-// earnest.io, else the clock), the weather in the window, who comes in and when (by the day's
+// earth.gl, else the clock), the weather in the window, who comes in and when (by the day's
 // activity, then by way: the finisher first, the explorer drifting in), and the timing of what's
 // said (typing in proportion to the line, a short pause, a second voice sooner).
 import { coffeeOf, paletteOf, weatherOf, weatherWords, type Coffee, type HomeWeather } from "./coffee-view.ts";
@@ -49,7 +49,7 @@ export function roomOf(v: unknown): Room | null {
 
 export type Light = "dark" | "dawn" | "golden" | "day" | "dusk";
 
-/** The room's light: the sun's real elevation when earnest.io gave it, else the clock's hour. */
+/** The room's light: the sun's real elevation when earth.gl gave it, else the clock's hour. */
 export function lightOf(sunElevation: number | null, hour: number): Light {
   const morning = hour < 13;
   if (sunElevation !== null) {

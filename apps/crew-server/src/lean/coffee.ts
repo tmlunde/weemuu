@@ -14,7 +14,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type pg from "pg";
-import { isRare, type Briefing } from "../connections/earnestio.ts";
+import { isRare, type Briefing } from "../connections/earthgl.ts";
 import { jsonOf } from "../describe/template.ts";
 import { roleById } from "../roles.ts";
 import type { RunResult, RunSpec } from "../runs/runner.ts";
@@ -389,7 +389,7 @@ export interface CoffeeDeps {
   /** runs/runner.ts runClaude, and the store to read the run's answer back; null: plain lines only. */
   runClaude: ((spec: RunSpec) => Promise<RunResult>) | null;
   runs: Pick<RunStore, "log"> | null;
-  /** earnest.io's light where the owner is (lean/coffee-weather.ts refresh); null without a key or a city. */
+  /** earth.gl's light where the owner is (lean/coffee-weather.ts refresh); null without a key or a city. */
   light?: (() => Promise<{ briefing: Briefing; city?: string; sky?: { color: string } | null } | null>) | null;
   /** Each project repo's first commit (its clone's root commit, when cloned), for anniversaries (C6). */
   firstCommits?: (() => Promise<{ name: string; date: string }[]>) | null;
