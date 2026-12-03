@@ -361,6 +361,13 @@ h2{font-size:var(--h2);line-height:1.04;margin-top:14px}
 .foot .brand img{width:30px;height:30px}
 .foot .brand__word{width:133.8px;height:16.82px;margin-top:13px}
 .foot-tag{margin-top:6px;font-size:16px;color:var(--ink2)}
+.more{list-style:none;margin:56px auto 0;padding:0;max-width:1120px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 48px}
+.more li{padding:24px 0;border-top:1px solid var(--line)}
+.more b{font-size:19px;display:block}
+.more p{margin-top:6px;font-size:17px;line-height:1.6;color:var(--ink2)}
+.more a{display:inline-block;padding:12px 0;margin:-12px 0}
+@media (max-width:900px){.more{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:620px){.more{grid-template-columns:1fr}}
 .foot .foot-nav{flex:1 1 640px;max-width:880px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:32px}
 .foot .foot-h{font:700 16px/1.3 var(--sans);letter-spacing:0;color:var(--ink);margin:0 0 8px}
 .foot .foot-col ul{list-style:none;margin:0;padding:0}
@@ -631,7 +638,7 @@ h2{font-size:var(--h2);line-height:1.04;margin-top:14px}
             <svg class="ok-i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
           </button>
         </div>
-        <p class="note">Linux or macOS. Runs through Claude Code on your own plan today; more models later. Source on <a href="https://github.com/tmlunde/weemuu">GitHub</a>, free to self-host.</p>
+        <p class="note">Linux or macOS. Runs through Claude Code, on your own Claude plan. Source on <a href="https://github.com/tmlunde/weemuu">GitHub</a>, free to self-host.</p>
       </div>
     </div>
     <div class="wl hero-face" data-live data-weemuu="weemuu"><img src="assets/weemuu-hero.webp" alt="The yellow weemuu, a round, furry creature with big eyes and two tufts" width="1040" height="1040" fetchpriority="high"></div>
@@ -642,7 +649,7 @@ h2{font-size:var(--h2);line-height:1.04;margin-top:14px}
     <div class="center sec-head" style="max-width:900px">
       <h2 class="sr" id="h-kind">Why weemuu</h2>
       <p class="big rv"><span class="q">Not bigger. Not faster.</span> <span>Just kinder.</span></p>
-      <p class="lead rv" style="--i:1"><span style="display:block">Kinder to your time: they ask only when they must.</span><span style="display:block;margin-top:.7em">Kinder to your work: someone checks it before you see it.</span><span style="display:block;margin-top:.7em">Kinder to the people who use it: nothing ships without your yes.</span></p>
+      <p class="lead rv" style="--i:1"><span style="display:block">Kinder to your time: they ask only when they must.</span><span style="display:block;margin-top:.7em">Kinder to your work: with a Tester on the team, someone tries to break it before you see it.</span><span style="display:block;margin-top:.7em">Kinder to the people who use it: nothing ships without your yes.</span></p>
     </div>
   </section>
 
@@ -813,7 +820,7 @@ h2{font-size:var(--h2);line-height:1.04;margin-top:14px}
       <div class="duo-w">
         <ul class="facts" style="margin-top:40px">
           <li class="rv" style="--i:2"><b>One house rule</b><p>Change a pattern, and the library and docs change in the same go. Docs stay short.</p></li>
-          <li class="rv" style="--i:3"><b>Keepers</b><p>One weemuu keeps your design system, one keeps each codebase. They look at the others’ changes first, so what reaches you already fits.</p></li>
+          <li class="rv" style="--i:3"><b>Keepers</b><p>Give one weemuu your design system to keep, and one each codebase. They look at the others’ changes first, so what reaches you already fits.</p></li>
           <li class="rv" style="--i:4"><b>No library yet?</b><p>Start from weemuu’s own and make it yours.</p></li>
         </ul>
       </div>
@@ -845,9 +852,9 @@ h2{font-size:var(--h2);line-height:1.04;margin-top:14px}
       </figure>
       <div class="duo-w">
         <ul class="facts" style="margin-top:40px">
-          <li class="rv" style="--i:2"><b>Keys never reach a weemuu</b><p>weemuu holds them, runs server commands for the team and logs each one.</p></li>
-          <li class="rv" style="--i:3"><b>Servers: read freely, changed with your yes</b><p>A change is asked once per task, as the exact commands.</p></li>
-          <li class="rv" style="--i:4"><b>Your server, your data</b><p>Your code, chats and keys stay where you install it. Every safety rule has its own tests, run on every change.</p></li>
+          <li class="rv" style="--i:2"><b>Keys never reach a weemuu</b><p>weemuu holds them, pushes code and runs server commands for the team, and logs each one. Set up the agent user, or turn on the sandbox, and a weemuu can’t read them on disk either.</p></li>
+          <li class="rv" style="--i:3"><b>Servers: read freely, changed with your yes</b><p>A change asks you once per task and server, with the exact command. Only a weemuu in Auto that you gave Read and change skips the ask.</p></li>
+          <li class="rv" style="--i:4"><b>Your server, your data</b><p>Your code, chats and keys stay on your server. Claude Code sends what the team works on to Anthropic, on your plan. Every safety rule has its own tests.</p></li>
         </ul>
       </div>
     </div>
@@ -875,6 +882,26 @@ h2{font-size:var(--h2);line-height:1.04;margin-top:14px}
     <p class="cap center" style="text-align:center">An example. Your numbers start after three shipped tasks.</p>
   </section>
 
+  <!-- What else? Everything it does today, each with its docs page -->
+  <section class="wrap sec" aria-labelledby="h-more" data-sec>
+    <div class="sec-head center">
+      <p class="eyebrow rv">And today</p>
+      <h2 class="rv" style="--i:1" id="h-more">Everything else it does.</h2>
+      <p class="lead rv" style="--i:2">All of it in weemuu now. Each one has its page in the <a href="https://docs.weemuu.com/">docs</a>.</p>
+    </div>
+    <ul class="more">
+          <li class="rv" style="--i:1"><b>Six steps, brief to ship</b><p>Every task goes brief, design, plan, build, verify, ship. You see where each one is on Work, and big tasks split into parts. <a href="https://docs.weemuu.com/why/brief-to-ship/">How it works</a></p></li>
+          <li class="rv" style="--i:2"><b>One card, one answer</b><p>What needs you waits in Needs you, one card at a time, with the exact plan, command or result. No “approve all”. Changed your mind? Undo. <a href="https://docs.weemuu.com/how-to/answer-needs-you/">How it works</a></p></li>
+          <li class="rv" style="--i:3"><b>Answer from your phone</b><p>Plans, proposals and results reach you on Telegram, with buttons to answer there. <a href="https://docs.weemuu.com/reference/needs-you-cards/#on-telegram">How it works</a></p></li>
+          <li class="rv" style="--i:1"><b>Five modes</b><p>Plan, Manual, Accept edits, Design or Auto, per weemuu or per chat. A new hire starts in Manual and asks first. <a href="https://docs.weemuu.com/reference/modes/">How it works</a></p></li>
+          <li class="rv" style="--i:2"><b>Off, Read, Work, Ship</b><p>Each project has one access level. It starts at Read: the team reads the code and answers. Code changes only at Work or Ship. <a href="https://docs.weemuu.com/how-to/access-levels/">How it works</a></p></li>
+          <li class="rv" style="--i:3"><b>Your servers, watched</b><p>See how each server is doing, check it on a schedule, and have the Tech Lead plan a fix for your yes. <a href="https://docs.weemuu.com/how-to/servers/">How it works</a></p></li>
+          <li class="rv" style="--i:1"><b>Lessons that stick</b><p>A weemuu proposes a lesson; after your yes, every weemuu follows it. <a href="https://docs.weemuu.com/how-to/lessons/">How it works</a></p></li>
+          <li class="rv" style="--i:2"><b>Programs and tools</b><p>Install Blender, Pandoc or ImageMagick for the weemuus that need them, and add MCP servers. <a href="https://docs.weemuu.com/how-to/tools/">How it works</a></p></li>
+          <li class="rv" style="--i:3"><b>Bring your people</b><p>Invite colleagues as Members or Admins. Only you answer what needs a yes. <a href="https://docs.weemuu.com/how-to/members/">How it works</a></p></li>
+    </ul>
+  </section>
+
   <!-- How do I start? -->
   <section class="wrap start" id="start" aria-labelledby="h-start" data-sec>
     <div class="start-in">
@@ -886,9 +913,9 @@ h2{font-size:var(--h2);line-height:1.04;margin-top:14px}
         <button class="js-only" type="button" data-copy="curl -fsSL https://weemuu.com/install | sh" aria-label="Copy the install command">Copy</button>
       </div>
       <div class="start-notes rv" style="--i:3">
-        <p>Linux or macOS. Your server, or your Mac. No sudo.</p>
-        <p>Runs through Claude Code on your own Claude plan today. More models later.</p>
-        <p>Run it yourself for free, or <a href="mailto:torleif@unheardheard.org?subject=Hosted%20weemuu">let us host it</a>.</p>
+        <p>Linux or macOS. Your server, or your Mac. No sudo to install; on a Linux server, an admin runs one more line as root so your weemuus get a user of their own.</p>
+        <p>Runs through Claude Code, on your own Claude plan.</p>
+        <p>Run it yourself for free. Want us to host it? <a href="mailto:torleif@unheardheard.org?subject=Hosted%20weemuu">Write to us</a>.</p>
       </div>
     </div>
   </section>

@@ -38,7 +38,7 @@ Every Weemuu may read every server it has access to, in every mode. Reads never 
 | Auto, with **Read and change** | Runs without asking. |
 | Auto, with **Read only** | Asks once per task and server, as Manual does. |
 
-With **No access**, the Weemuu can't use the server at all, in any mode. A mode never widens a Weemuu's access, and **Read and change** never skips the ask outside Auto. Every command is logged, before it runs and after.
+**No access** and **Read only** work the same in rc.46: every Weemuu may still run weemuu's read-only checks on every server you connect. Only a change depends on the level. A mode never widens a Weemuu's access, and **Read and change** never skips the ask outside Auto. Every command is logged, before it runs and after.
 
 ## Pushes and merges
 
