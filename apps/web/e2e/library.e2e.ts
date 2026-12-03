@@ -379,7 +379,7 @@ test("Weemuu's library: the owner's rules first, Never in Do and Never words; sp
 test("Weemuu's example project: its Design library is Weemuu's own, with the Weemuus, read only", async ({ page }) => {
   await open(page, "/project.html?id=wee-example&view=designs");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Weemuu design library");
-  await expect(page.getByRole("tab")).toHaveText([/^Overview/, /^Rules/, /^Logo/, /^Weemuus/, /^Colour/, /^Type/, /^Space and motion/, /^Icons/, /^Voice/, /^Components/]);
+  await expect(page.getByRole("tab")).toHaveText([/^Overview/, /^Rules/, /^Logo/, /^Weemuus/, /^Sound/, /^Colour/, /^Type/, /^Space and motion/, /^Icons/, /^Voice/, /^Components/]);
   await expect(page.getByText("has no design library")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Start from Weemuu's library" })).toHaveCount(0);
   await page.getByRole("tab", { name: /^Weemuus/ }).click();
