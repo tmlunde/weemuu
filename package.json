@@ -27,6 +27,11 @@
     "release": "node scripts/release.ts",
     "dev": "pnpm --filter \"./apps/*\" --parallel dev",
     "build": "node scripts/build.ts",
+    "docs": "node scripts/docs.ts serve",
+    "docs:build": "node scripts/docs.ts build",
+    "docs:reference": "node scripts/docs-reference.ts",
+    "docs:stale": "node scripts/docs-stale.ts",
+    "docs:shots": "pnpm --filter @workforce/web exec playwright test -c playwright.docs.config.ts",
     "start": "node scripts/serve.ts",
     "smoke": "bash scripts/smoke.sh",
     "safety": "node scripts/safety.ts",
@@ -36,13 +41,16 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@types/markdown-it": "14.2.0",
     "@types/node": "24.19.2",
     "@types/pg": "8.23.1",
     "eslint": "10.14.0",
     "globals": "17.13.0",
+    "markdown-it": "15.0.3",
     "pg": "8.23.1",
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.1",
-    "vitest": "5.0.5"
+    "vitest": "5.0.5",
+    "yaml": "2.9.1"
   }
 }
