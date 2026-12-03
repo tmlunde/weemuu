@@ -2,7 +2,7 @@
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -59,5 +59,12 @@ describe("unpack", () => {
     git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "one");
     const text = await withRepoFiles(dir, async (root) => readFileSync(join(root, "README.md"), "utf8"));
     expect(text).toBe("hello\n");
+  });
+
+  it("reads a repo with no commit yet as an empty tree, not a failure", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "weemuu-repo-empty-"));
+    execFileSync("git", ["-C", dir, "init", "-q"], { stdio: "ignore" });
+    const names = await withRepoFiles(dir, async (root) => readdirSync(root));
+    expect(names).toEqual([]);
   });
 });

@@ -45,6 +45,9 @@ export function unpack(dir: string, to: string, run: Spawn = spawn): Promise<voi
     let tarCode: number | null | undefined;
     const settle = () => {
       if (failed || gitCode === undefined || tarCode === undefined) return;
+      // A repo with no commit yet (made on GitHub, nothing pushed) has no HEAD: an empty tree,
+      // nothing to read, not a failure (tar then fails on the empty stream; that's expected).
+      if (gitCode !== 0 && /not a valid object name:? '?HEAD'?|does not have any commits|bad revision 'HEAD'/i.test(err)) return resolve();
       if (gitCode !== 0) return fail(`git archive failed: ${err.trim() || `exit ${gitCode}`}`);
       if (tarCode !== 0) return fail(`Couldn't unpack the repo: ${err.trim() || `exit ${tarCode}`}`);
       resolve();
