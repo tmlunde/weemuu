@@ -151,11 +151,17 @@ export function titleFrom(text: string): string {
 /** The member a message is for: named first ("Duuni, can you…", "@duuni …"), else the first member. */
 export function addressee<T extends { name: string }>(text: string, members: readonly T[]): T | null {
   const t = text.trim().toLowerCase();
-  const named = members.find((m) => {
+  // The name said first wins ("@Duuni @Bob refuses" is for Duuni), whatever the members' order;
+  // at the same place the longer name ("Duuni B" over "Duuni").
+  let best: { m: T; at: number; len: number } | null = null;
+  for (const m of members) {
     const n = m.name.toLowerCase();
-    return t.startsWith(`@${n}`) || new RegExp(`^${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[,:]`).test(t) || new RegExp(`(^|\\s)@${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(t);
-  });
-  return named ?? members[0] ?? null;
+    const e = n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const at = new RegExp(`^${e}[,:]`).test(t) ? 0 : t.search(new RegExp(`(^|\\s)@${e}(?![\\p{L}\\p{N}_])`, "u"));
+    if (at < 0) continue;
+    if (!best || at < best.at || (at === best.at && n.length > best.len)) best = { m, at, len: n.length };
+  }
+  return best?.m ?? members[0] ?? null;
 }
 
 export interface PromptContext {
