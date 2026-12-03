@@ -146,8 +146,6 @@ h2{font-size:var(--h2);line-height:1.04;margin-top:14px}
 .film-b{min-height:48px;padding:0 20px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font:700 16px var(--sans);cursor:pointer;transition:transform var(--t-s) var(--e-s)}
 .film-b:hover{background:var(--sunken)}
 .film-b:active{transform:scale(.97)}
-.film-b[data-on=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
-.film figcaption{margin:16px auto 0;max-width:720px;text-align:center;color:var(--ink3);font-size:16px;text-wrap:balance}
 @media (max-width:700px){.film figure{max-width:420px}.film-box{aspect-ratio:9/16;border-radius:22px}}
 .kind p.big{font-size:var(--h2);font-family:var(--display);font-weight:500;letter-spacing:-.025em;line-height:1.08;text-wrap:balance}
 .kind p.big span{display:block}
@@ -671,7 +669,7 @@ h2{font-size:var(--h2);line-height:1.04;margin-top:14px}
           <button class="film-b" type="button" data-film="sound">Sound on</button>
         </div>
       </div>
-      <figcaption id="film-said">Weemuu wakes, the team pops in and each says its name. They brief, design, plan, build and test, then ask you: <q>The new map page is ready. Ship it?</q> You say yes, they cheer, and Weemuu sings hello. Fifteen seconds, no words but theirs.</figcaption>
+      <figcaption class="sr" id="film-said">Weemuu wakes, the team pops in and each says its name. They brief, design, plan, build and test, then ask you: <q>The new map page is ready. Ship it?</q> You say yes, they cheer, and Weemuu sings hello. Fifteen seconds, no words but theirs.</figcaption>
     </figure>
   </section>
 
