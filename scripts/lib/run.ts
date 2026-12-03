@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { parseEnv, type EnvMap } from "./env.ts";
 
@@ -30,3 +31,14 @@ export function readDotEnv(): EnvMap {
 
 /** Resolves a path from .env against the repo root, so relative paths work on any machine. */
 export const fromRoot = (p: string): string => (isAbsolute(p) ? p : join(ROOT, p));
+
+/**
+ * The web app's vite, as node and its own script: runs on any machine, where `node_modules/.bin/vite`
+ * and `pnpm` are shell shims Windows can't spawn without a shell.
+ */
+export function webVite(): { node: string; vite: string; cwd: string } {
+  const cwd = join(ROOT, "apps/web");
+  const pkg = createRequire(join(cwd, "package.json")).resolve("vite/package.json");
+  const bin = (JSON.parse(readFileSync(pkg, "utf8")) as { bin: { vite: string } }).bin.vite;
+  return { node: process.execPath, vite: join(dirname(pkg), bin), cwd };
+}

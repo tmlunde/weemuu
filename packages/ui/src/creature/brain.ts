@@ -227,10 +227,16 @@ export class Creature {
   private liftV = 0;
   private hop: { phase: "antic" | "air" | "land" | "wave" | "attend" | "lean"; t: number } | null = null;
   /** How it moves (temperament.ts): live faces only. */
-  readonly temper: Temperament;
+  temper: Temperament;
   /** A gesture under way (a "moment"), and when the next may come. */
   private moment: { kind: GestureKind; t: number; dur: number; kicked: boolean } | null = null;
-  private nextMoment: number;
+  private nextMoment = Infinity;
+  /**
+   * How long after its next update the next gesture may come. Counted from that update, because the
+   * renderer's clock is the page's (seconds since it loaded), never this face's: a face made late
+   * must not gesture on its first frame.
+   */
+  private momentIn: number | null = null;
   /** Set by staticPose: the plain key pose, no variants or moments (stills and sprites). */
   private still = false;
   private cheered = false;
@@ -255,7 +261,7 @@ export class Creature {
     this.lidT = new Spring(def.lid[0]);
     this.lidT2 = new Spring(def.lid[1]);
     this.blinkT = this.between(1, 3);
-    this.nextMoment = this.between(3, 8) / this.temper.fidget;
+    this.momentIn = this.between(3, 8) / this.temper.fidget;
   }
 
   private between(a: number, b: number): number {
@@ -271,8 +277,13 @@ export class Creature {
     this.hop = s === "needs-you" ? { phase: this.temper.needs === "lean" && !this.still ? "lean" : "antic", t: 0 } : null;
     this.moment = null;
     this.cheered = false;
-    this.nextMoment = this.time + this.between(2, 6) / this.temper.fidget;
+    this.momentIn = this.between(2, 6) / this.temper.fidget;
     this.sy.v -= 1.6;
+  }
+
+  /** A new way of thinking (the owner changed it): how it moves from now on, its pose kept. */
+  setTemper(t: Temperament): void {
+    this.temper = t;
   }
 
   /** A sip (the coffee room, C4): a small squash, a glance down at the mug, a slow blink. */
@@ -308,6 +319,10 @@ export class Creature {
 
   update(dt: number, t: number): void {
     this.time = t;
+    if (this.momentIn !== null) {
+      this.nextMoment = t + this.momentIn;
+      this.momentIn = null;
+    }
     this.stateTime += dt;
     const d = this.def;
     const tp = this.temper;

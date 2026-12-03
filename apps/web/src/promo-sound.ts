@@ -251,8 +251,8 @@ export function renderSound(sr: number, o: { tune?: boolean; events?: boolean } 
       r[at + j]! += s[j]! * gr;
     }
   });
-  // A gentle limiter, then the level: a calm average (about −14 LUFS, as social video plays it), never
-  // peaking past 0.9, and out at the end.
+  // A gentle limiter, then the level: a calm average (about −15 LUFS, peaks near −4 dB:
+  // the library's "Level and manners"), never past 0.9, and out at the end.
   let peak = 0, sum = 0;
   for (let i = 0; i < n; i++) {
     l[i] = Math.tanh(l[i]! * 1.3);

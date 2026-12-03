@@ -1,7 +1,8 @@
 // The design library's Sound section: an item's sound (preview {kind: "sound", clip, who?, mood?}),
 // as the shape its card draws and as the panel's Play. Synthesised on the page from the UI kit
 // (packages/ui/src/sound.ts) and, for the music, from the commercial's score (promo-sound.ts):
-// no audio files. It plays only when Play is pressed, and a new Play stops the last one.
+// no audio files. It plays only when Play is pressed, and a new Play stops the last one. The
+// samples are made in a worker (library-sound-worker.ts), so even the tune never stalls the page.
 import { isSoundWho, soundClip, type SoundClipSpec, type SoundMood, type Stereo } from "@workforce/ui";
 import { renderSound } from "./promo-sound.ts";
 
@@ -19,7 +20,8 @@ export function clipOf(p: SoundPreview): SoundClipSpec | "music" | null {
   return null;
 }
 
-function samples(p: SoundPreview, sr: number): Stereo | null {
+/** The item's samples at a rate, or null when it names no sound. */
+export function samples(p: SoundPreview, sr: number): Stereo | null {
   const c = clipOf(p);
   if (!c) return null;
   return c === "music" ? renderSound(sr) : soundClip(c, sr);
@@ -47,19 +49,59 @@ export function soundBars(p: SoundPreview, n: number): number[] {
 
 let ctx: AudioContext | null = null;
 let playing: AudioBufferSourceNode | null = null;
-/** Plays the item's sound (after a press: browsers play nothing before one); a new one stops the last. */
+/** Presses so far: a sound plays only if no press came after its own. */
+let pressed = 0;
+let asked = 0;
+let worker: Worker | null | undefined;
+const waiting = new Map<number, (s: Stereo | null) => void>();
+/** The samples, from the worker (or here, where a page has no workers). */
+function made(p: SoundPreview, rate: number): Promise<Stereo | null> {
+  if (worker === undefined) {
+    try {
+      worker = new Worker(new URL("./library-sound-worker.ts", import.meta.url), { type: "module" });
+      worker.onmessage = (ev: MessageEvent<{ id: number; l: Float32Array<ArrayBuffer> | null; r: Float32Array<ArrayBuffer> | null }>) => {
+        const { id, l, r } = ev.data;
+        waiting.get(id)?.(l && r ? { l, r } : null);
+        waiting.delete(id);
+      };
+    } catch {
+      worker = null;
+    }
+  }
+  if (!worker) return Promise.resolve(samples(p, rate));
+  const id = ++asked;
+  const w = worker;
+  return new Promise((res) => {
+    waiting.set(id, res);
+    w.postMessage({ id, preview: p, rate });
+  });
+}
+
+/**
+ * Plays the item's sound (after a press: browsers play nothing before one, so the audio starts here,
+ * in the press); a new one stops the last, and a press that comes before the last sound was ready wins.
+ */
 export function playSound(p: SoundPreview): boolean {
+  if (!clipOf(p)) return false;
   ctx ??= new AudioContext();
-  const s = samples(p, ctx.sampleRate);
-  if (!s) return false;
+  const audio = ctx;
   playing?.stop();
-  const buf = ctx.createBuffer(2, s.l.length, ctx.sampleRate);
+  playing = null;
+  const mine = ++pressed;
+  void made(p, audio.sampleRate).then((s) => {
+    if (!s || mine !== pressed) return;
+    start(audio, s);
+  });
+  return true;
+}
+
+function start(audio: AudioContext, s: Stereo): void {
+  const buf = audio.createBuffer(2, s.l.length, audio.sampleRate);
   buf.copyToChannel(s.l, 0);
   buf.copyToChannel(s.r, 1);
-  const src = ctx.createBufferSource();
+  const src = audio.createBufferSource();
   src.buffer = buf;
-  src.connect(ctx.destination);
+  src.connect(audio.destination);
   src.start();
   playing = src;
-  return true;
 }

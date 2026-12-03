@@ -65,8 +65,10 @@ export interface FaceElement extends HTMLSpanElement {
   lookAt(target: Element | null): void;
   /** A sip from its mug (the coffee room's idle beat); nothing with reduced motion or as a still. */
   sip(): void;
-  /** A small gesture now (a stretch, a yawn, a peek...); nothing with reduced motion or as a still. */
-  gesture(kind: GestureKind): void;
+  /** A small gesture now (a stretch, a yawn, a peek...): false when it can't (reduced motion, a still, not live). */
+  gesture(kind: GestureKind): boolean;
+  /** A new way of thinking (the owner changed it): how it moves from now on. */
+  setWay(way: Way | null): void;
 }
 
 /** How long a laugh shows: the 560 ms boing, then the open smile a moment, then back. */
@@ -123,6 +125,11 @@ const faceWays = new Map<string, Way>();
 export function setFaceWays(ways: Record<string, unknown>): void {
   faceWays.clear();
   for (const [id, w] of Object.entries(ways)) if (isWay(w)) faceWays.set(id, w);
+}
+/** One Weemuu's way changed (its page): faces drawn after move the new way. */
+export function setFaceWay(id: string, way: Way | null): void {
+  if (way) faceWays.set(id, way);
+  else faceWays.delete(id);
 }
 /** The way the shell gave this Weemuu, if any. */
 export const faceWay = (id: string | undefined): Way | null => (id ? (faceWays.get(id) ?? null) : null);
@@ -235,9 +242,8 @@ export function face(opts: FaceOptions): FaceElement {
   node.sip = () => {
     if (!reducedMotion()) creature?.sip();
   };
-  node.gesture = (kind: GestureKind) => {
-    if (!reducedMotion() && isGesture(kind)) creature?.gesture(kind);
-  };
+  node.gesture = (kind: GestureKind) => !reducedMotion() && isGesture(kind) && (creature?.gesture(kind) ?? false);
+  node.setWay = (way: Way | null) => creature?.setWay(way);
   // A click or tap on the face. The click goes on: in a button or a link, its own action still
   // happens. No tabindex, so the face is no extra keyboard stop.
   node.addEventListener("click", () => node.laugh());

@@ -87,15 +87,18 @@ function creaturePreview(i: LibItem, big: boolean): HTMLElement {
   box.append(one);
   // Gestures: it plays them one after another while it is on the page (nothing with reduced motion).
   const gestures = (param(i, "gestures") ?? "").split(",").map((s) => s.trim()).filter(isGesture);
-  if (gestures.length) {
-    const label = cap(gestures[0]!);
+  if (gestures.length && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const label = cap("");
     box.append(label);
     let n = 0;
     const tick = () => {
       if (!one.isConnected) return void clearInterval(timer);
-      const g = gestures[n++ % gestures.length]!;
-      one.gesture(g);
-      label.textContent = g;
+      const g = gestures[n % gestures.length]!;
+      // The caption names a gesture only when the face does it (a still, or a face not live now, can't).
+      if (one.gesture(g)) {
+        label.textContent = g;
+        n++;
+      }
     };
     const timer = setInterval(tick, 2600);
     setTimeout(tick, 600);

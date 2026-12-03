@@ -103,6 +103,18 @@ describe("gestures on the creature", () => {
     expect(seq("s1")).toEqual(seq("s1"));
   });
 
+  it("a face made late in the page's life waits before its first gesture (the clock is the page's)", () => {
+    const c = new Creature(DEFS.feeni!, seeded("late"), { ...plain({ key: "feeni", seed: "f", way: "maker" }), fidget: 1 });
+    let first: number | null = null;
+    run(c, 6, (t) => (first ??= c.gestureNow ? t : null), 120);
+    expect(first === null || first - 120 > 1.5).toBe(true);
+    c.setState("thinking");
+    c.setState("idle");
+    let again: number | null = null;
+    run(c, 1.5, (t) => (again ??= c.gestureNow ? t : null), 300);
+    expect(again).toBeNull();
+  });
+
   it("a still (sprites, PNG stills) is the plain key pose whatever its temperament", () => {
     const pose = (temper?: Temperament) => {
       const c = new Creature(DEFS.duuni!, () => 0.5, temper);

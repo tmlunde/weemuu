@@ -21,7 +21,7 @@ import { pathToFileURL } from "node:url";
 import { STILL_CAST } from "../packages/ui/src/face.ts";
 import { STILL_SIZES, stillSpecs } from "../packages/ui/src/creature/stills.ts";
 import { palette } from "../packages/ui/src/tokens.ts";
-import { ROOT, run } from "./lib/run.ts";
+import { ROOT, run, webVite } from "./lib/run.ts";
 
 const WEB = join(ROOT, "apps/web");
 const port = Number(process.env.LOGO_PORT ?? 4394);
@@ -46,8 +46,9 @@ const pwPath = createRequire(join(WEB, "package.json")).resolve("@playwright/tes
 const pw = (await import(pathToFileURL(pwPath).href)) as { chromium?: { launch(): Promise<Browser> }; default?: { chromium: { launch(): Promise<Browser> } } };
 const chromium = pw.chromium ?? pw.default!.chromium;
 
-run("pnpm", ["--filter", "@workforce/web", "build"]);
-const preview = spawn(join(WEB, "node_modules/.bin/vite"), ["preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort"], { cwd: WEB, stdio: "ignore" });
+const vite = webVite();
+run(vite.node, [vite.vite, "build"], vite.cwd);
+const preview = spawn(vite.node, [vite.vite, "preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort"], { cwd: WEB, stdio: "ignore" });
 try {
   for (let i = 0; ; i++) {
     if (await fetch(`${base}/gallery.html`).then((r) => r.ok, () => false)) break;

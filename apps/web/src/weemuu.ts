@@ -11,7 +11,7 @@ import "@workforce/ui/styles.css";
 import "./knows.css";
 import "./weemuu.css";
 import "./company.css";
-import { applyHand, button, castFace, castHand, face, LINE_ICONS, lineIcon, weemuu as FACE_COLOURS, type Hand, type SavedFace } from "@workforce/ui";
+import { applyHand, button, castFace, castHand, face, isWay, LINE_ICONS, lineIcon, setFaceWay, weemuu as FACE_COLOURS, type Hand, type SavedFace } from "@workforce/ui";
 import { mountNav } from "./nav.ts";
 import { nowPanel } from "./now-panel.ts";
 import { toast } from "./shell-parts.ts";
@@ -669,7 +669,12 @@ function show(m: Member, page: AgentPage, nums: AgentNumbers | null = null): voi
     (how ??= howPart(m, page, {
       way: (name) => {
         thinks?.set(name ?? "None");
-        role.textContent = heroLine({ ...m, way: ways.find((x) => x.name === name)?.id ?? null }, ways);
+        const id = ways.find((x) => x.name === name)?.id ?? null;
+        role.textContent = heroLine({ ...m, way: id }, ways);
+        // The face moves the new way at once, and so does every face of it drawn after.
+        const way = isWay(id) ? id : null;
+        heroFace.setWay(way);
+        setFaceWay(m.id, way);
       },
       mode: (label) => mode.set(label),
       skills: (list) => skills.set(skillsValue(list)),

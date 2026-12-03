@@ -194,6 +194,8 @@ function frame(now: number): void {
       playSound();
     }
   }
+  // From the top (the first frame, a loop, or Sound on): everyone back to idle, then the cues at 0.
+  if (last < 0) for (const a of ACTORS) faceOf(a.id).setState("idle");
   for (const c of cuesBetween(last, t)) {
     const who = c.who === "all" ? ACTORS.map((a) => a.id) : [c.who];
     for (const id of who) {

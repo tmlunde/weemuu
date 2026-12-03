@@ -20,7 +20,7 @@ import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { ROOT, run } from "./lib/run.ts";
+import { ROOT, run, webVite } from "./lib/run.ts";
 
 const { values: args } = parseArgs({ options: { format: { type: "string", default: "both" }, fps: { type: "string", default: "30" }, audio: { type: "string" }, silent: { type: "boolean", default: false }, out: { type: "string", default: "out/promo" } } });
 const FORMATS = { upright: [1080, 1920], wide: [1920, 1080] } as const;
@@ -57,8 +57,9 @@ const pwPath = createRequire(join(WEB, "package.json")).resolve("@playwright/tes
 const pw = (await import(pathToFileURL(pwPath).href)) as { chromium?: { launch(o?: object): Promise<Browser> }; default?: { chromium: { launch(o?: object): Promise<Browser> } } };
 const chromium = pw.chromium ?? pw.default!.chromium;
 
-run("pnpm", ["--filter", "@workforce/web", "build"]);
-const preview = spawn(join(WEB, "node_modules/.bin/vite"), ["preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort"], { cwd: WEB, stdio: "ignore" });
+const vite = webVite();
+run(vite.node, [vite.vite, "build"], vite.cwd);
+const preview = spawn(vite.node, [vite.vite, "preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort"], { cwd: WEB, stdio: "ignore" });
 try {
   for (let i = 0; ; i++) {
     if (await fetch(`${base}/promo.html`).then((r) => r.ok, () => false)) break;

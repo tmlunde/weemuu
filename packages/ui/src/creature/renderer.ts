@@ -255,6 +255,8 @@ function tick(now: number): void {
     if (!shown.includes(e) && e.live) {
       e.live = false;
       delete e.node.dataset.live;
+      // A face that is no longer live does no gesture, whatever it was doing.
+      delete e.node.dataset.gesture;
       e.shows = null;
     }
   }
@@ -271,7 +273,10 @@ function tick(now: number): void {
     }
     e.live = live.has(e.id);
     if (e.live) e.node.dataset.live = "true";
-    else delete e.node.dataset.live;
+    else {
+      delete e.node.dataset.live;
+      delete e.node.dataset.gesture;
+    }
     if (e.live) {
       // A look target (the coffee room: whoever speaks) wins over the pointer while it is set.
       const tr = e.target?.isConnected ? e.target.getBoundingClientRect() : null;
@@ -338,6 +343,8 @@ export interface CreatureControls {
   sip(): void;
   /** A gesture now (live faces only); false when it can't do one now. */
   gesture(kind: GestureKind): boolean;
+  /** A new way of thinking: how it moves from now on. */
+  setWay(way: Way | null): void;
 }
 
 export function attachCreature(node: HTMLElement, o: CreatureFace): CreatureControls | null {
@@ -398,6 +405,10 @@ export function attachCreature(node: HTMLElement, o: CreatureFace): CreatureCont
       const ok = e.creature.gesture(kind);
       schedule();
       return ok;
+    },
+    setWay: (way) => {
+      e.creature.setTemper(temperamentFor({ key: o.key, seed: o.seed, way, energy: def.energy, calm: def.calm }));
+      schedule();
     },
   };
 }
