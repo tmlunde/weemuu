@@ -5,6 +5,7 @@ import { defineConfig, devices } from "@playwright/test";
 // tablet or touch laptop: pointer: coarse, so 48 px hit areas) and desktop (1440 × 900, mouse).
 // Port: A11Y_PORT from the environment, or 4173.
 const port = Number(process.env.A11Y_PORT ?? 4173);
+export const DOCS_PORT = Number(process.env.DOCS_PORT ?? 4175);
 
 export default defineConfig({
   testDir: "e2e",
@@ -18,10 +19,20 @@ export default defineConfig({
     { name: "touch", use: { ...devices["Desktop Chrome"], viewport: { width: 1024, height: 768 }, hasTouch: true } },
     { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
   ],
-  webServer: {
-    command: `pnpm build && pnpm exec vite preview --host 127.0.0.1 --port ${port} --strictPort`,
-    url: `http://127.0.0.1:${port}/gallery.html`,
-    reuseExistingServer: false,
-    timeout: 120_000,
-  },
+  webServer: [
+    {
+      command: `pnpm build && pnpm exec vite preview --host 127.0.0.1 --port ${port} --strictPort`,
+      url: `http://127.0.0.1:${port}/gallery.html`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+    // docs.weemuu.com, built and served for e2e/docs.e2e.ts (DOCS_PORT, or 4175).
+    {
+      command: "node ../../scripts/docs.ts serve",
+      env: { DOCS_PORT: String(DOCS_PORT) },
+      url: `http://127.0.0.1:${DOCS_PORT}/`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+  ],
 });

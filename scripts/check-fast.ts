@@ -4,6 +4,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { loadPages, pagesCovering, PAGES_DIR } from "./lib/docs.ts";
 import { ROOT, output, readDotEnv } from "./lib/run.ts";
 import { lintable, testEnv } from "./lib/worktree.ts";
 
@@ -34,4 +35,6 @@ if (sources.length) {
   step("tests related to the changes", "pnpm", ["exec", "vitest", "related", "--run", "--passWithNoTests", ...sources], testEnv(dotEnv, process.env));
 }
 if (changed.some((f) => /^apps\/web\/(src|e2e)\//.test(f))) console.log("\nWeb changed: also run the page's e2e (see the code map) before review.");
+const stale = pagesCovering(loadPages(ROOT), changed).filter((p) => !changed.includes(`${PAGES_DIR}/${p.file}`));
+if (stale.length) console.log(`\nDocs: these pages describe what changed; bring them up to date (pnpm docs:stale):\n${stale.map((p) => `  ${PAGES_DIR}/${p.file}`).join("\n")}`);
 console.log("\ncheck:fast ok. Run the full `pnpm check` once before review.");
