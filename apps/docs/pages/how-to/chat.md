@@ -1,0 +1,46 @@
+---
+title: Talk to a Weemuu, or to the team
+summary: Start a conversation, bring in another Weemuu or a project, attach files, and set how a Weemuu works in it.
+kind: how-to
+order: 2
+verified: 0.2.0-rc.46
+covers:
+  - apps/web/src/chat.ts
+  - apps/web/src/chat-view.ts
+  - apps/web/src/attach.ts
+  - apps/crew-server/src/lean/chats.ts
+---
+
+
+![Chat: the conversations on the left, a thread with Olli on the right](/shots/chat.png)
+
+## Start a conversation
+
+1. Open **Chat** in the menu.
+2. Press **New conversation** (**+**).
+3. Write to a Weemuu and press **Send**. *The title is made from your first message. Rename it any time.*
+
+To talk to one Weemuu, you can also open its page from **Team** and press **Talk to** followed by its name.
+
+## Bring someone in, or a project
+
+At the top of a conversation, next to **With**:
+
+- **Add a Weemuu** brings another Weemuu into the conversation. **Without** followed by a name takes one out.
+- **Add a project** ties the conversation to a project, so the Weemuus read it. **Not about this** unties it.
+
+When one Weemuu asks another, a card *X asked Y* appears. Open it to read their conversation; you can't write in it.
+
+## Attach files
+
+Press **Add files** (the paperclip) to attach pictures, PDFs, videos or documents. You can also paste a picture into the message.
+
+## Set how a Weemuu works here
+
+The owner can set the mode for a conversation with the mode pill at the top: **Plan**, **Design**, **Manual**, **Accept edits** or **Auto**, or the Weemuu's own. See [Modes](/reference/modes/).
+
+## Find a conversation
+
+Use **Search chats** (⌘K), or the chips **All**, **Weemuus**, **Projects**, **Tasks** and **Between Weemuus**. Conversations are grouped under **Needs you**, **Pinned**, **Recent** and **Done tasks**. Press **Pin** to keep one at the top.
+
+A conversation about a task that is done becomes read-only.
