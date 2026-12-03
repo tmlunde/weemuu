@@ -77,3 +77,7 @@ export function hireBody(p: Profile, face: { colour: string; ears: string } | nu
 
 /** "Inspired by Otto Neurath, but Isa is their own person." */
 export const inspiredText = (p: Profile) => (p.inspiredBy ? `Inspired by ${p.inspiredBy}, but ${p.name} is their own person.` : null);
+
+/** Bob, the easter egg (crew-server lean/bob.ts): any Weemuu named Bob falls asleep and does nothing. */
+export const isBob = (name: string | null | undefined): boolean => (name ?? "").trim().toLowerCase() === "bob";
+export const BOB_NOTE = "Bob is special: he falls asleep and does nothing. He costs nothing, takes no tasks, and has an excuse for everything.";

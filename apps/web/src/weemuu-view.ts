@@ -196,3 +196,16 @@ export function aboutValue(personality: string): string {
 
 /** "Planning, Review", or "None". */
 export const skillsValue = (skills: readonly string[]) => (skills.length ? skills.map((k) => k[0]!.toUpperCase() + k.slice(1)).join(", ") : "None");
+
+/**
+ * Its programs, from GET /api/kits (crew-server lean/kits.ts): the
+ * kits this Weemuu has, by name; one not installed yet says so. "None" when it has none.
+ */
+export function programsValue(kits: unknown, agentId: string): string | null {
+  if (!kits || typeof kits !== "object" || !Array.isArray((kits as { kits?: unknown }).kits)) return null;
+  const mine = ((kits as { kits: unknown[] }).kits as { label?: unknown; state?: unknown; agents?: unknown }[]).filter(
+    (k) => typeof k.label === "string" && Array.isArray(k.agents) && (k.agents as { id?: unknown }[]).some((a) => a?.id === agentId),
+  );
+  if (!mine.length) return "None";
+  return mine.map((k) => (k.state === "installed" ? String(k.label) : `${String(k.label)}, not installed yet`)).join(" · ");
+}

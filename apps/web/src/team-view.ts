@@ -127,25 +127,80 @@ export function monthText(m: Pick<Member, "id" | "month">): string | null {
 export const cardRole = (m: Pick<Member, "role" | "model">) => (m.model ? `${m.role} · ${m.model.name}` : m.role);
 
 // Team by way of thinking (H1, the design's Team boards): four columns, the owner as the yellow
-// mark, a dashed circle where a way is empty; one line on the mix; each row's "now".
+// mark, a dashed circle where a way is empty; one line on the mix; each row's "now". The people
+// stand in the columns with the Weemuus and count in the mix like them.
 export type Way = "explorer" | "maker" | "finisher" | "skeptic";
 const WAYS: readonly Way[] = ["explorer", "maker", "finisher", "skeptic"];
 const WAY_NAME: Record<Way, string> = { explorer: "Explorer", maker: "Maker", finisher: "Finisher", skeptic: "Skeptic" };
+
+/** A person on Team (GET /api/team/people): the owner or someone they invited. */
+export interface Person {
+  id: string;
+  name: string;
+  role: "owner" | "admin" | "member";
+  way: Way | null;
+  /** The projects they are on that the viewer may open; the owner is on every one. */
+  projects: string[];
+  everyProject: boolean;
+  /** This is whoever is looking. */
+  you: boolean;
+}
+export interface TeamPeople {
+  me: { role: "owner" | "admin" | "member"; way: Way | null };
+  people: Person[];
+}
+
+const isWayOrNull = (v: unknown): v is Way | null => v === null || (WAYS as readonly unknown[]).includes(v);
+export function isPerson(v: unknown): v is Person {
+  if (!v || typeof v !== "object") return false;
+  const o = v as Record<string, unknown>;
+  return typeof o.id === "string" && typeof o.name === "string" && ["owner", "admin", "member"].includes(o.role as string) && isWayOrNull(o.way) && Array.isArray(o.projects) && o.projects.every((x) => typeof x === "string") && typeof o.everyProject === "boolean" && typeof o.you === "boolean";
+}
+export function isTeamPeople(v: unknown): v is TeamPeople {
+  if (!v || typeof v !== "object") return false;
+  const o = v as { me?: { role?: unknown; way?: unknown }; people?: unknown };
+  return !!o.me && ["owner", "admin", "member"].includes(o.me.role as string) && isWayOrNull(o.me.way) && Array.isArray(o.people) && o.people.every(isPerson);
+}
+
+/** Without GET /api/team/people (an older server): the owner alone, from Who's next's answer. */
+export const ownerOnly = (you: Way | null, name: string | null | undefined): Person[] => [{ id: "owner", name: name?.trim() || "You", role: "owner", way: you, projects: [], everyProject: true, you: true }];
+
+export const ROLE_WORD: Record<Person["role"], string> = { owner: "Owner", admin: "Admin", member: "Member" };
+
+/** A person's row under their name: where they are, then how they think. */
+export function personLine(p: Person): string {
+  const where = p.everyProject ? "Every project" : p.projects.length ? (p.projects.length > 2 ? `${p.projects[0]}, ${p.projects[1]} and ${p.projects.length - 2} more` : and(p.projects)) : "No project yet";
+  return `${where} · ${p.way ? WAY_NAME[p.way] : "Not set yet"}`;
+}
+
+/** "Not set yet: Meri and Kai": the people who haven't said how they think, the viewer aside; "" when none. */
+export function notSetLine(people: readonly Person[]): string {
+  const n = people.filter((p) => !p.way && !p.you).map((p) => p.name);
+  return n.length ? `Not set yet: ${n.length > 3 ? `${n.slice(0, 3).join(", ")} and ${n.length - 3} more` : and(n)}` : "";
+}
 
 export interface WayColumn {
   way: Way;
   name: string;
   members: Member[];
-  /** The owner thinks this way. */
+  /** The people who think this way: whoever looks first, then the owner, then the rest. */
+  people: Person[];
+  /** Whoever looks thinks this way. */
   you: boolean;
   empty: boolean;
 }
 
-/** The four columns, in the ways' order; a Weemuu without a way stands in none. */
-export function wayColumns(members: readonly Member[], you: Way | null): WayColumn[] {
+/** The people, as wayColumns and mixLine take them: a list, or (older callers) the owner's way alone. */
+const peopleOf = (you: Way | null | readonly Person[]): readonly Person[] => (Array.isArray(you) ? you : ownerOnly(you as Way | null, null));
+const byLook = (a: Person, b: Person) => Number(b.you) - Number(a.you) || Number(b.role === "owner") - Number(a.role === "owner");
+
+/** The four columns, in the ways' order; a Weemuu or person without a way stands in none. */
+export function wayColumns(members: readonly Member[], you: Way | null | readonly Person[]): WayColumn[] {
+  const people = [...peopleOf(you)].sort(byLook);
   return WAYS.map((w) => {
     const in_ = members.filter((m) => m.way === w);
-    return { way: w, name: WAY_NAME[w], members: in_, you: you === w, empty: !in_.length && you !== w };
+    const ps = people.filter((p) => p.way === w);
+    return { way: w, name: WAY_NAME[w], members: in_, people: ps, you: ps.some((p) => p.you), empty: !in_.length && !ps.length };
   });
 }
 
@@ -154,10 +209,10 @@ const EVERYONE: Record<Way, string> = { explorer: "Everyone brings options.", ma
 const and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : (xs[0] ?? ""));
 
 /** One line on the team's mix: who covers what, then what nobody does yet. Calm, never a warning. */
-export function mixLine(members: readonly Member[], you: Way | null): string {
+export function mixLine(members: readonly Member[], you: Way | null | readonly Person[]): string {
   // Only who works now: a hire not live yet stands in its column but isn't in the line.
   const cols = wayColumns(members.filter((m) => m.stage !== "hired"), you);
-  const names = (c: WayColumn) => [...(c.you ? ["You"] : []), ...c.members.map((m) => m.name)];
+  const names = (c: WayColumn) => [...c.people.map((p) => (p.you ? "You" : p.name)), ...c.members.map((m) => m.name)];
   const covered = cols.filter((c) => names(c).length);
   if (!covered.length) return "";
   const few = (n: string[]) => (n.length > 2 ? `${n[0]}, ${n[1]} and the others` : and(n));
@@ -183,7 +238,8 @@ export function mixLine(members: readonly Member[], you: Way | null): string {
     said.push(`${and(take)} ${DOES[c.way][take.length > 1 || take[0] === "You" ? 1 : 0]}`);
   }
   const missing = cols.filter((c) => !names(c).length).map((c) => DOES[c.way][0]);
-  const first = `${and(said)}${rest ? ", and the others help" : ""}`;
+  // "You" leads; anywhere else in the line it is "you".
+  const first = `${and(said)}${rest ? ", and the others help" : ""}`.replace(/(?!^)\bYou\b/g, "you");
   return `${first[0]!.toUpperCase()}${first.slice(1)}. Nobody ${missing.length > 1 ? `${missing.slice(0, -1).join(", ")} or ${missing.at(-1)}` : missing[0]} yet.`;
 }
 

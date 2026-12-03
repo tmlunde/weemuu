@@ -1,6 +1,6 @@
 # Weemuus keep things: design systems and codebases
 
-A weemuu can own a design system, so that when a project is created or the weemuu is assigned to one, it keeps that design system; the same goes for codebases.
+a Weemuu should "own" a design system "so that when we create a project or assign her to the project she owns it", and "same for codebases".
 One concept, **keeps**: one keeper per design system and per codebase, a live Weemuu or none.
 
 ## 1. Data (migration 118)

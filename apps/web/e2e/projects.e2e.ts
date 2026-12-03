@@ -3,7 +3,7 @@
 // is shown as text. crew-server is faked in the browser.
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoAxeViolations, expectNoSidewaysScroll, expectTextSizes, expectTouchTargets } from "./checks.ts";
-import { ARCHITECTURE, DATA, DESIGNS, RUNS, sol } from "./projects-fixtures.ts";
+import { ARCHITECTURE, DATA, DESIGNS, EMBER, EMBER_EXPLAINED, RUNS, sol } from "./projects-fixtures.ts";
 
 type Reply = { status: number; body: unknown };
 
@@ -31,6 +31,8 @@ const DESIGNS_PAGE = "/project.html?id=photon-map&view=designs";
 const ARCH_PATH = "/api/projects/photon-scan/made-of";
 const ARCH_PAGE = "/project.html?id=photon-scan&view=architecture";
 const DATA_PATH = "/api/projects/print-shop/made-of";
+const EMBER_PATH = "/api/projects/ember-grill/made-of";
+const EMBER_PAGE = "/project.html?id=ember-grill&view=architecture";
 const DATA_PAGE = "/project.html?id=print-shop&view=data";
 const STATUS = {
   doing: [{ taskId: "t2", title: "Refresh the architecture view of Photon map", agent: "Duuni", since: new Date(Date.now() - 12 * 60_000).toISOString() }],
@@ -49,6 +51,9 @@ const STATES: [string, string, Record<string, Reply>][] = [
   ["architecture at Ship, asked before lowering", ARCH_PAGE, { [ARCH_PATH]: ok({ ...ARCHITECTURE, access: "ship" }) }],
   ["empty architecture", ARCH_PAGE, { [ARCH_PATH]: ok({ ...ARCHITECTURE, items: [], differs: [], sources: undefined }) }],
   ["architecture with nothing on how parts connect", ARCH_PAGE, { [ARCH_PATH]: ok({ ...ARCHITECTURE, items: ARCHITECTURE.items.map((i) => ({ ...i, links: [] })) }) }],
+  ["a static site from git", EMBER_PAGE, { [EMBER_PATH]: ok(EMBER) }],
+  ["a static site with the keeper's explanation", EMBER_PAGE, { [EMBER_PATH]: ok({ ...EMBER, note: { text: "GitHub Pages", at: EMBER_EXPLAINED.at, explained: EMBER_EXPLAINED, explaining: false, who: sol } }) }],
+  ["a repo Weemuu can't read, with the field open", EMBER_PAGE, { [EMBER_PATH]: ok({ ...EMBER, items: [], site: { hosting: null, services: [] }, sources: { files: [], partial: false } }) }],
   ["data", DATA_PAGE, { [DATA_PATH]: ok(DATA) }],
   ["empty data", DATA_PAGE, { [DATA_PATH]: ok({ ...DATA, items: [], differs: [] }) }],
   ["a view still to come", "/project.html?id=photon-map&view=docs", { "/api/projects/photon-map/made-of": ok({ ...DESIGNS, kind: "docs", keeper: sol, otherViews: ["designs"], items: [], differs: [] }) }],
@@ -57,9 +62,13 @@ const STATES: [string, string, Record<string, Reply>][] = [
 for (const [name, path, replies] of STATES) {
   test(`${name} passes the Foundations rules`, async ({ page }) => {
     await open(page, path, replies);
-    if (name.includes("asked before lowering")) await page.getByRole("group", { name: "Access to Photon Scan" }).getByRole("button", { name: "Read" }).click();
+    if (name.includes("asked before lowering")) {
+      await page.getByRole("button", { name: /^Access Ship/ }).click();
+      await page.getByRole("dialog").getByRole("radio", { name: /^Read/ }).check();
+    }
     await expectNoAxeViolations(page);
     await expectNoAxeViolations(page, ["best-practice"]);
+    if (process.env.MADEOF_SHOTS) await page.screenshot({ path: `${process.env.MADEOF_SHOTS}/${name.replace(/[^a-z]+/gi, "-")}-${test.info().project.name}.png`, fullPage: true });
     await expectTouchTargets(page);
     await expectTextSizes(page);
     await expectNoSidewaysScroll(page);
@@ -129,12 +138,24 @@ test.describe("the Architecture view", () => {
     await expect(panel.getByRole("link", { name: "Ask Sol" })).toHaveAttribute("href", "/chat.html?agent=lead1");
   });
 
-  test("Made of opens on Architecture, tabs as the design: Architecture · Design library", async ({ page }) => {
+  test("Made of opens on Architecture, tabs as the design: Architecture · Design library · Boards", async ({ page }) => {
     await open(page, "/project.html?id=photon-scan", { [ARCH_PATH]: ok({ ...ARCHITECTURE, otherViews: ["designs"] }) });
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("What Photon Scan is made of");
     const tabs = page.getByRole("navigation", { name: "Views of this project" }).getByRole("link");
-    await expect(tabs).toHaveText(["Architecture", "Design library"]);
+    await expect(tabs).toHaveText(["Architecture", "Design library", "Boards"]);
     await expect(tabs.first()).toHaveAttribute("aria-current", "page");
+  });
+
+  test("Boards: the project's boards as their cards; none yet says what lands here", async ({ page }) => {
+    await open(page, "/project.html?id=photon-scan&view=boards", { [ARCH_PATH]: ok(ARCHITECTURE), "/api/projects/photon-scan/boards": ok({ boards: [] }) });
+    await expect(page.getByRole("navigation", { name: "Views of this project" }).getByRole("link", { name: "Boards" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByText(/^No boards yet\./)).toBeVisible();
+    const board = { ref: "PHS-7", kind: "library", title: "Scan design library", about: null, project: { id: "photon-scan", name: "Photon Scan" }, chat: null, by: { id: "n1", name: "Nuvi" }, version: 1, versions: [{ v: 1, note: null, at: new Date().toISOString() }], frames: { sections: [{ id: "s1", title: "Colours", kind: "colours", items: [{ name: "Ink", value: "#151A16", where: null }] }] }, flow: null, files: [], asks: [], answers: {}, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+    await page.route("**/api/projects/photon-scan/boards", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ boards: [board] }) }));
+    await page.reload();
+    await expect(page.getByRole("region", { name: "PHS-7 Scan design library" }).getByRole("link", { name: "Open", exact: true })).toHaveAttribute("href", "/board.html?ref=PHS-7");
+    await expectNoAxeViolations(page);
+    await expectTouchTargets(page);
   });
 
   test("a project with no architecture view opens on its design library", async ({ page }) => {
@@ -252,10 +273,9 @@ test.describe("the Architecture view", () => {
 });
 
 test.describe("the access level in Made of's header", () => {
-  test("Off · Read · Work · Ship with the one line; raising saves at once", async ({ page }) => {
+  test("Access Ship in the header opens the four levels with their words; raising saves on Set it to", async ({ page }) => {
     const puts: unknown[] = [];
     await open(page, ARCH_PAGE, { [ARCH_PATH]: ok(ARCHITECTURE) });
-    // After a change the view is read again, and the server says the new level.
     let level = "read";
     await page.route("**/api/projects/photon-scan/made-of*", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...ARCHITECTURE, access: level }) }));
     await page.route("**/api/projects/photon-scan/access", (route) => {
@@ -263,18 +283,20 @@ test.describe("the access level in Made of's header", () => {
       puts.push({ method: route.request().method(), body: route.request().postDataJSON() });
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ level: "work", at: new Date().toISOString(), by: "owner", words: "Plans and builds. Weemuu pushes weemuu/ branches and opens pull requests you review and merge." }) });
     });
-    const group = page.getByRole("group", { name: "Access to Photon Scan" });
-    await expect(group.getByRole("button")).toHaveText(["Off", "Read", "Work", "Ship"]);
-    await expect(group.getByRole("button", { name: "Read" })).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator(".spaces-access")).toContainText("The team reads the code and answers. Nothing changes.");
-    await group.getByRole("button", { name: "Work" }).click();
-    await expect(group.getByRole("button", { name: "Work" })).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator(".spaces-access")).toContainText("Plans and builds. Weemuu pushes weemuu/ branches and opens pull requests you review and merge.");
+    await page.getByRole("button", { name: /^Access Read/ }).click();
+    const sheet = page.getByRole("dialog", { name: "What may the team do on Photon Scan?" });
+    await expect(sheet.getByRole("radio")).toHaveCount(4);
+    await expect(sheet.getByRole("radio", { name: /^Read/ })).toBeChecked();
+    await expect(sheet).toContainText("The team reads the code and answers. Nothing changes.");
+    await sheet.getByRole("radio", { name: /^Work/ }).check();
+    await expect(sheet.getByText("Plans under way stop at their next step.")).toHaveCount(0);
+    await sheet.getByRole("button", { name: "Set it to Work" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Photon Scan is at Work now." })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Access Work/ })).toBeVisible();
     expect(puts).toEqual([{ method: "PUT", body: { level: "work" } }]);
   });
 
-  test("lowering asks first: Plans under way stop at their next step; Keep sends nothing, Set it to sends once", async ({ page }) => {
+  test("lowering says what stops first; Keep sends nothing, Set it to sends once", async ({ page }) => {
     const puts: unknown[] = [];
     await open(page, ARCH_PAGE, { [ARCH_PATH]: ok({ ...ARCHITECTURE, access: "ship" }) });
     let level = "ship";
@@ -284,27 +306,30 @@ test.describe("the access level in Made of's header", () => {
       puts.push(route.request().postDataJSON());
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ level: "off", at: new Date().toISOString(), by: "owner", words: "Nobody reads it." }) });
     });
-    const group = page.getByRole("group", { name: "Access to Photon Scan" });
-    await group.getByRole("button", { name: "Off" }).click();
-    const ask = page.getByRole("group", { name: "Set Photon Scan to Off?" });
-    await expect(ask).toContainText("Plans under way stop at their next step.");
-    await expect(group.getByRole("button", { name: "Ship" })).toHaveAttribute("aria-pressed", "true");
-    await ask.getByRole("button", { name: "Keep Ship" }).click();
-    await expect(page.getByRole("group", { name: "Set Photon Scan to Off?" })).toHaveCount(0);
+    await page.getByRole("button", { name: /^Access Ship/ }).click();
+    let sheet = page.getByRole("dialog");
+    await sheet.getByRole("radio", { name: /^Off/ }).check();
+    await expect(sheet).toContainText("Plans under way stop at their next step.");
+    await sheet.getByRole("button", { name: "Keep Ship" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Access Ship/ })).toBeFocused();
     expect(puts).toEqual([]);
-    await group.getByRole("button", { name: "Off" }).click();
-    await page.getByRole("button", { name: "Set it to Off" }).click();
-    await expect(group.getByRole("button", { name: "Off" })).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: /^Access Ship/ }).click();
+    sheet = page.getByRole("dialog");
+    await sheet.getByRole("radio", { name: /^Off/ }).check();
+    await sheet.getByRole("button", { name: "Set it to Off" }).click();
+    await expect(page.getByRole("button", { name: /^Access Off/ })).toBeVisible();
     expect(puts).toEqual([{ level: "off" }]);
   });
 
   test("a refused change says why and keeps the level", async ({ page }) => {
     await open(page, ARCH_PAGE, { [ARCH_PATH]: ok(ARCHITECTURE) });
     await page.route("**/api/projects/photon-scan/access", (route) => route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "bad_input", field: "level" }) }));
-    const group = page.getByRole("group", { name: "Access to Photon Scan" });
-    await group.getByRole("button", { name: "Work" }).click();
+    await page.getByRole("button", { name: /^Access Read/ }).click();
+    await page.getByRole("dialog").getByRole("radio", { name: /^Work/ }).check();
+    await page.getByRole("dialog").getByRole("button", { name: "Set it to Work" }).click();
     await expect(page.getByRole("alert")).toHaveText("Weemuu couldn't change the level. Try again.");
-    await expect(group.getByRole("button", { name: "Read" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: /^Access Read/ })).toBeVisible();
   });
 });
 
@@ -344,9 +369,77 @@ test.describe("Where it runs (was map.html)", () => {
     expect(puts).toEqual([{ agentId: "des1" }]);
   });
 
-  test("the foot's What runs where goes to the section", async ({ page }) => {
+  test("the foot: Read the repo again, and where to ask", async ({ page }) => {
     await open(page, ARCH_PAGE, { [ARCH_PATH]: ok(ARCHITECTURE) });
-    await expect(page.getByRole("navigation", { name: "Elsewhere" }).getByRole("link", { name: "What runs where" })).toHaveAttribute("href", "/project.html?id=photon-scan&view=architecture#runs");
+    const foot = page.getByRole("navigation", { name: "Elsewhere" });
+    await expect(foot.getByRole("button", { name: "Read the repo again" })).toBeVisible();
+    await expect(foot.getByRole("link", { name: "Discuss with the Tech Lead" })).toHaveAttribute("href", "/chat.html?project=photon-scan");
+  });
+});
+
+test.describe("How it runs: a site from git, and the owner's note (lean/architecture-note.ts)", () => {
+  test("the read alone says GitHub Pages at the domain, with no server to link", async ({ page }) => {
+    await open(page, EMBER_PAGE, { [EMBER_PATH]: ok(EMBER) });
+    const runs = page.locator("#runs");
+    await expect(runs.locator(".spaces-runs__where")).toHaveText("GitHub Pages → grill.example.com (from main)");
+    await expect(runs).toContainText("No server needed: it runs from git. Weemuu guessed GitHub Pages from CNAME and no build step.");
+    await expect(runs).toContainText("Outside services: fonts (Google Fonts), table booking (tables.example.com), online ordering (order.example.com).");
+    await expect(runs.getByRole("link", { name: "Link servers" })).toHaveCount(0);
+    await expect(page.locator(".spaces-place__name").first()).toHaveText("GitHub Pages");
+    // A guess only: the next step asks the owner how it runs, with the field in the card.
+    const next = page.getByRole("region", { name: "Where does Ember Grill run?" });
+    await expect(next).toContainText("Weemuu guesses GitHub Pages at grill.example.com, from the repo's CNAME.");
+    await expect(next.getByLabel("How it runs")).toBeVisible();
+    await expect(next.getByRole("button", { name: "Tell Sol" })).toBeVisible();
+  });
+
+  test("the owner's note goes to the keeper, who explains it with their face; the note stays the owner's", async ({ page }) => {
+    let state: Record<string, unknown> = EMBER.note;
+    const puts: unknown[] = [];
+    await open(page, EMBER_PAGE, { [EMBER_PATH]: ok(EMBER) });
+    let reads = 0;
+    await page.route(`**${EMBER_PATH}?view=architecture`, (route) => {
+      // The keeper reads for one more look, then the explanation is there.
+      if (state.explaining && ++reads > 1) state = { text: "GitHub Pages", at: EMBER_EXPLAINED.at, explained: EMBER_EXPLAINED, explaining: false, who: sol };
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...EMBER, note: state }) });
+    });
+    await page.route("**/api/projects/ember-grill/architecture-note", (route) => {
+      puts.push(route.request().postDataJSON());
+      state = { text: "GitHub Pages", at: EMBER_EXPLAINED.at, explained: null, explaining: true, who: sol };
+      return route.fulfill({ status: 202, contentType: "application/json", body: JSON.stringify({ text: "GitHub Pages", at: EMBER_EXPLAINED.at, explaining: true }) });
+    });
+    await page.getByLabel("How it runs").fill("GitHub Pages");
+    await page.getByRole("button", { name: "Tell Sol" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Sol is reading your note…" })).toBeVisible();
+    const how = page.getByRole("region", { name: "What it is" });
+    await expect(how.locator(".spaces-how__hero")).toContainText(`Sol: ${EMBER_EXPLAINED.text}`);
+    await expect(how.locator(".spaces-how__hero .crew-avatar")).toHaveCount(1);
+    await expect(how).toContainText("Who else may push to main?");
+    await expect(how).toContainText("You said: “GitHub Pages”");
+    await expect(how.getByRole("button", { name: "Change what you told Sol" })).toBeVisible();
+    expect(puts).toEqual([{ note: "GitHub Pages" }]);
+  });
+
+  test("when the keeper can't explain, the note stands and says why", async ({ page }) => {
+    const note = { text: "A Raspberry Pi in the office", at: EMBER_EXPLAINED.at, explained: { ...EMBER_EXPLAINED, text: null, parts: [], links: [], runs: null, questions: [], note: "A Raspberry Pi in the office", fallback: "failed" }, explaining: false, who: sol };
+    await open(page, EMBER_PAGE, { [EMBER_PATH]: ok({ ...EMBER, items: [], site: { hosting: null, services: [] }, note }) });
+    const how = page.getByRole("region", { name: "What it is" });
+    await expect(how).toContainText("You said: “A Raspberry Pi in the office”");
+    await expect(how).toContainText("Sol couldn't explain it this time. Your note stands as you wrote it; save again to retry.");
+    await expect(how.locator(".spaces-how__hero")).toHaveCount(0);
+  });
+
+  test("a repo Weemuu can't read: Read it again is the next step, or tell Sol; a refused save says why", async ({ page }) => {
+    await open(page, EMBER_PAGE, { [EMBER_PATH]: ok({ ...EMBER, items: [], site: { hosting: null, services: [] }, sources: { files: [], partial: false } }) });
+    await page.route("**/api/projects/ember-grill/architecture-note", (route) => route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "bad_input" }) }));
+    const next = page.getByRole("region", { name: "Read Ember Grill again" });
+    await expect(next.getByRole("button", { name: "Read the repo" })).toBeVisible();
+    await next.getByRole("button", { name: "Or tell Sol how it runs" }).click();
+    const field = page.getByLabel("Tell Sol how it runs");
+    await field.fill("x");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Say it in at most 500 characters." })).toBeVisible();
+    await expect(page.getByLabel("Tell Sol how it runs")).toBeFocused();
   });
 });
 

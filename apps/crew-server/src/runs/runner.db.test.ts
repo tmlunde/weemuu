@@ -1,7 +1,7 @@
 // The one Claude runner against the test database and a fake claude (a node script): a run
 // with a result, a sign-in refusal, a run that leaves no result, a paused Weemuu's run held
-// back before it starts (no budget), stop()'s SIGINT → SIGTERM, and runs left open by a restart marked lost.
-import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+// back before it starts (no budget: ), stop()'s SIGINT → SIGTERM, and runs left open by a restart marked lost.
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
@@ -34,7 +34,11 @@ process.stdin.on("end", () => {
   }
   const pd = argv.indexOf("--plugin-dir");
   const skills = pd >= 0 ? fs.readdirSync(argv[pd + 1] + "/skills").sort().map((n) => [n, fs.readFileSync(argv[pd + 1] + "/skills/" + n + "/SKILL.md", "utf8").split("\n")[1]]) : null;
-  out({ type: "system", subtype: "init", session_id: sid, model: "claude-fake-1", argv, mcp, skills, envKeys: Object.keys(process.env).sort(), cwd: process.cwd() });
+  const st = argv.indexOf("--settings");
+  const settings = st >= 0 && fs.existsSync(argv[st + 1]) ? JSON.parse(fs.readFileSync(argv[st + 1], "utf8")) : null;
+  const pathDirs = (process.env.PATH || "").split(":");
+  const programs = pathDirs[0] && /weemuu-run-|\/agent-/.test(pathDirs[0]) && fs.existsSync(pathDirs[0]) ? fs.readdirSync(pathDirs[0]).sort().map((n) => [n, fs.readFileSync(pathDirs[0] + "/" + n, "utf8"), fs.statSync(pathDirs[0] + "/" + n).mode & 0o777]) : null;
+  out({ type: "system", subtype: "init", session_id: sid, model: "claude-fake-1", argv, mcp, skills, envKeys: Object.keys(process.env).sort(), cwd: process.cwd(), path: process.env.PATH, settings, programs });
   if (mode === "success") {
     out({ type: "assistant", message: { content: [{ type: "text", text: "Working on it. Invalid API key is just words here." }] } });
     out({ type: "result", subtype: "success", is_error: false, result: "All done", total_cost_usd: 0.0123, usage, session_id: sid });
@@ -62,7 +66,7 @@ beforeAll(async () => {
 });
 afterAll(() => rm(dir, { recursive: true, force: true }));
 
-type Init = { cwd: string;  skills: [string, string][] | null; argv: string[]; mcp: { mcpServers: Record<string, { command: string; args: string[]; env?: Record<string, string> }> & { crew: { command: string; args: string[]; env: Record<string, string> } } }; envKeys: string[] };
+type Init = { cwd: string;  skills: [string, string][] | null; argv: string[]; mcp: { mcpServers: Record<string, { command: string; args: string[]; env?: Record<string, string> }> & { crew: { command: string; args: string[]; env: Record<string, string> } } }; envKeys: string[]; path: string; settings: { env: { PATH: string } }; programs: [string, string, number][] | null };
 
 async function until<T>(f: () => Promise<T | null | undefined | false>, ms = 5000): Promise<T> {
   const end = Date.now() + ms;
@@ -203,6 +207,15 @@ describe.skipIf(!testDatabaseUrl)("runClaude", () => {
     const plain = await init((await runner(deps({ granted: async () => ({ tools: [], servers: [] }) })).runClaude(spec("success"))).runId);
     expect(plain.argv).not.toContain("--allowedTools");
     expect(plain.mcp.mcpServers.crew.env.CREW_TOOLS).toBe("ask_owner,close_task");
+  });
+
+  it("a coffee run (coffee C3) gets its built-ins only: never the agent's granted tools or MCP servers", async () => {
+    const granted = vi.fn(async () => ({ tools: ["propose_lesson"], servers: [{ name: "notes", command: "notes-mcp", args: [] }] }));
+    const r = await runner(deps({ granted })).runClaude(spec("success", { kind: "coffee", tools: ["propose_task"] }));
+    const first = await init(r.runId);
+    expect(first.mcp.mcpServers.crew.env.CREW_TOOLS).toBe("propose_task");
+    expect(Object.keys(first.mcp.mcpServers)).toEqual(["crew"]);
+    expect(first.argv).not.toContain("--allowedTools");
   });
 
   it("a grant lookup that fails gives the built-ins only, never more", async () => {
@@ -402,7 +415,7 @@ describe.skipIf(!testDatabaseUrl)("runClaude", () => {
     expect((await runner(deps()).runClaude(spec("success"))).notInstalled).toBeNull();
   });
 
-  describe("the sandbox switch (off by default: a Weemuu works like Claude Code)", () => {
+  describe("the sandbox switch", () => {
     /** Weemuu's server env, with every secret it may hold. */
     const SERVER = { PATH: process.env.PATH, HOME: "/home/weemuu", LANG: "C.UTF-8", DATABASE_URL: "postgres://x", CREW_VAULT_KEY: "v", GITHUB_TOKEN: "ghp", GH_TOKEN: "ghp", ANTHROPIC_API_KEY: "sk", CREW_BOARD_TOKEN: "b", SSH_AUTH_SOCK: "/s" };
     const SECRET_KEYS = ["DATABASE_URL", "CREW_VAULT_KEY", "GITHUB_TOKEN", "GH_TOKEN", "ANTHROPIC_API_KEY", "CREW_BOARD_TOKEN", "SSH_AUTH_SOCK", "WEEMUU_RUN_TOKEN"];
@@ -446,6 +459,32 @@ describe.skipIf(!testDatabaseUrl)("runClaude", () => {
       const at = first.argv.indexOf("--settings");
       expect(first.argv[at + 1]).not.toBe(settings);
       expect(first.argv[at + 1]).toMatch(/weemuu-run-.*settings\.json$/);
+    });
+
+    it("kits: its programs come first on PATH; as the agent user, from a copy in its run's folder it can read, the copied settings saying the same", async () => {
+      const agentDir = await mkdtemp(join(dir, "agent-"));
+      const kitBin = join(agentDir, "bin");
+      await mkdir(kitBin, { mode: 0o700 });
+      await writeFile(join(kitBin, "magick"), "#!/bin/sh\nexec '/data/kits/imagemagick@1-1/env/bin/magick' \"$@\"\n", { mode: 0o755 });
+      const settings = join(agentDir, "settings.json");
+      await writeFile(settings, JSON.stringify({ env: { PATH: `${kitBin}:/usr/bin:/bin` } }), { mode: 0o600 });
+      const profile = { args: ["--restricted", "--settings", settings, "--strict-mcp-config"], bin: kitBin };
+      // Dev (no agent user): the agent's own bin folder, first.
+      const dev = await init((await runner(deps({ env: SERVER, sandboxed: async () => false })).runClaude(spec("success", { profile }))).runId);
+      expect(dev.path.split(":")[0]).toBe(kitBin);
+      // Sandboxed: the same, and its settings name it (runconfig).
+      const boxed = await init((await runner(deps({ sandboxed: async () => true })).runClaude(spec("success", { profile }))).runId);
+      expect(boxed.path.split(":")[0]).toBe(kitBin);
+      // The agent user: the agent's folder is Weemuu's only (0700), so the programs are copied.
+      const fakeSpawn = ((command: string, args: string[], o: object) => (command === "sudo" ? spawn(args[args.indexOf("--") + 1]!, args.slice(args.indexOf("--") + 2), o as never) : spawn(command, args, o as never))) as unknown as typeof spawn;
+      const team = await init((await runner(deps({ env: SERVER, sandboxed: async () => false, agentUser: { name: "weemuu-agent", home: "/home/weemuu-agent" }, agentRunRoot: dir, spawn: fakeSpawn })).runClaude(spec("success", { profile }))).runId);
+      const first = team.path.split(":")[0]!;
+      expect(first).toMatch(/weemuu-run-[^/]+\/bin$/);
+      expect(team.programs).toEqual([["magick", "#!/bin/sh\nexec '/data/kits/imagemagick@1-1/env/bin/magick' \"$@\"\n", 0o755]]);
+      expect(team.settings.env.PATH).toBe(`${first}:/usr/bin:/bin`);
+      // Without kits nothing is added.
+      const none = await init((await runner(deps({ env: SERVER, sandboxed: async () => false })).runClaude(spec("success", { profile: open }))).runId);
+      expect(none.path).not.toContain("weemuu-run-");
     });
 
     it("off, with a failed start-up self-check: refused, nothing starts", async () => {

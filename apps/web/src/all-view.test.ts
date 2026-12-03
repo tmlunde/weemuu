@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allProjects, EXAMPLE_LINE, greeting, ownProjects } from "./all-view.ts";
+import { allProjects, EXAMPLE_LINE, greeting, ownProjects, pickLine } from "./all-view.ts";
 import type { QueueItem } from "./queue-view.ts";
 import type { ProjectStatus } from "./status-line.ts";
 
@@ -22,9 +22,9 @@ describe("greeting", () => {
 
 describe("All projects", () => {
   const projects = [
-    { id: "ledger", name: "earnest.io" },
+    { id: "earth", name: "earnest.io" },
     { id: "map", name: "Photon Map" },
-    { id: "print", name: "Print shop" },
+    { id: "fish", name: "Print shop" },
     { id: "bok", name: "Bok" },
   ];
   const names = new Map([["a1", "Duuni"]]);
@@ -33,16 +33,16 @@ describe("All projects", () => {
     const a = allProjects(
       projects,
       {
-        ledger: status({ doing: [{ taskId: "t", title: "Tax legend", agent: "Feeni", since: ago(12) }, { taskId: "u", title: "Tiles", agent: "Tellu", since: ago(3) }] }),
+        earth: status({ doing: [{ taskId: "t", title: "Tide legend", agent: "Feeni", since: ago(12) }, { taskId: "u", title: "Tiles", agent: "Tellu", since: ago(3) }] }),
         map: status({ waiting: { count: 1, first: { itemId: "i1", title: "x" } } }),
-        print: status({ lastDone: { taskId: "d", title: "Lens model v2", at: ago(60 * 26) } }),
+        fish: status({ lastDone: { taskId: "d", title: "Lens model v2", at: ago(60 * 26) } }),
         bok: null,
       },
       [],
       names,
       NOW,
     );
-    expect(a.moving.map((c) => [c.name, c.line, c.sub, c.href])).toEqual([["earnest.io", "Feeni is on: Tax legend", "For 12 min · 1 more task", "/conversations.html?id=ledger"]]);
+    expect(a.moving.map((c) => [c.name, c.line, c.sub, c.href])).toEqual([["earnest.io", "Feeni is on: Tide legend", "For 12 min · 1 more task", "/conversations.html?id=earth"]]);
     expect(a.resting.map((c) => [c.name, c.line, c.sub])).toEqual([
       ["Photon Map", "Waits for you before it moves on.", ""],
       ["Print shop", "Last done: Lens model v2", "1 d ago"],
@@ -53,7 +53,7 @@ describe("All projects", () => {
   it("puts every waiting item under Needs you, with its project, who asks, and a one-tap yes only where it needs no note", () => {
     const a = allProjects(
       projects,
-      { ledger: status({ waitingItems: [{ itemId: "r1", kind: "result_to_review", title: "t", at: ago(1) }] }), map: status({}), print: status({}), bok: status({}) },
+      { earth: status({ waitingItems: [{ itemId: "r1", kind: "result_to_review", title: "t", at: ago(1) }] }), map: status({}), fish: status({}), bok: status({}) },
       [item("r1", "result_to_review"), item("p1", "proposal", { sourceId: "propose_task:t1" }), item("w1", "proposal", { sourceId: "watchdog:e" }), item("q1", "always_ask", { agentId: null })],
       names,
       NOW,
@@ -70,9 +70,9 @@ describe("All projects", () => {
   });
 
   it("says it all in one line", () => {
-    const one = allProjects(projects.slice(0, 1), { ledger: status({ doing: [{ taskId: "t", title: "x", agent: null, since: ago(1) }] }) }, [item("r1", "stuck")], names, NOW);
+    const one = allProjects(projects.slice(0, 1), { earth: status({ doing: [{ taskId: "t", title: "x", agent: null, since: ago(1) }] }) }, [item("r1", "stuck")], names, NOW);
     expect(one.summary).toBe("1 thing needs you. 1 project is moving.");
-    const calm = allProjects(projects.slice(2), { print: status({}), bok: status({}) }, [], names, NOW);
+    const calm = allProjects(projects.slice(2), { fish: status({}), bok: status({}) }, [], names, NOW);
     expect(calm.summary).toBe("Nothing needs you. 2 projects are resting.");
     expect(allProjects([], {}, [], names, NOW).summary).toBe("Nothing needs you. There are no projects yet.");
   });
@@ -81,10 +81,28 @@ describe("All projects", () => {
     const ex = { id: "wee", name: "Weemuu", example: true };
     const only = allProjects([ex], { wee: status({}) }, [], names, NOW);
     expect(only.summary).toBe("Nothing needs you. There are no projects yet.");
-    expect(only.resting).toEqual([{ id: "wee", name: "Weemuu", href: expect.stringContaining("wee"), line: EXAMPLE_LINE, sub: "An example", agent: null }]);
+    expect(only.resting).toEqual([{ id: "wee", name: "Weemuu", href: expect.stringContaining("wee"), line: EXAMPLE_LINE, sub: "An example", agent: null, state: "An example" }]);
     const both = allProjects([ex, { id: "map", name: "Photon Map" }], { wee: status({}), map: status({}) }, [], names, NOW);
     expect(both.summary).toBe("Nothing needs you. 1 project is resting.");
     expect(both.resting.map((c) => c.id)).toEqual(["map", "wee"]);
     expect(ownProjects<{ id: string; name: string; example?: boolean }>([ex, { id: "map", name: "Photon Map" }]).map((p) => p.id)).toEqual(["map"]);
+  });
+  it("Your projects lists the moving first, then the resting, then the example, each in a few words", () => {
+    const ex = { id: "wee", name: "Weemuu", example: true };
+    const a = allProjects([{ id: "r", name: "Rest" }, { id: "m", name: "Move" }, ex], { r: status({}), m: status({ doing: [{ taskId: "t", title: "Tiles", agent: "Feeni", since: new Date(NOW).toISOString() }] }), wee: status({}) }, [], names, NOW);
+    expect(a.rows.map((r) => [r.name, r.state])).toEqual([
+      ["Move", "Feeni is on it"],
+      ["Rest", "Resting"],
+      ["Weemuu", "An example"],
+    ]);
+  });
+});
+
+describe("a question to pick from, on home", () => {
+  it("says how many to pick from and which one the Weemuu suggests, not \"Is this OK?\"", () => {
+    expect(pickLine({ kind: "question", options: ["A · Sky Strata", "B · Light Bloom", "B, plus A's cloud strata"], recommended: 2 }, "Nuvi")).toBe("Pick one of 3. Nuvi suggests: B, plus A's cloud strata.");
+    expect(pickLine({ kind: "question", options: ["a", "b"], recommended: null }, "Nuvi")).toBe("Pick one of 2.");
+    expect(pickLine({ kind: "question", options: [], recommended: null }, "Nuvi")).toBeNull();
+    expect(pickLine({ kind: "access", options: ["a", "b"] }, "Nuvi")).toBeNull();
   });
 });

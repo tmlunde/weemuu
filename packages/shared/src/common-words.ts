@@ -9,8 +9,8 @@ a about above after again against all almost also always am an and any app apps 
 back bad base be because been before being below best better between big bit black blue board body book both box
 break bring build bug but buy by call camera can card case cell change chat check city class clean clear close
 code cold come common copy core cost could country cover create cut dark data day deal design desk did do does
-doing done door down draft draw drive drop each early ledger east easy edge edit end even event ever every eye
-face fact fail fair fall far fast feed field file fill final find fine fire first fix flow fly folder follow
+doing done door down draft draw drive drop each early earth east easy edge edit end even event ever every eye
+face fact fail fair fall far fast feed field file fill final find fine fire first fish fix flow fly folder follow
 font food for form free from front full fun game gate get give glass go goal good green grid group grow guide
 had half hand hard has have he head health hear heart help her here high hold home hook host hot how human i
 idea if image in into is issue it item its job join just keep key kind know lab land large last late lead learn
@@ -32,10 +32,10 @@ would write yard year yes you your zone
 const NO = `
 alle aldri alt andre arbeid av bak bare bedre begge bildet bilde bil bok bort bra bruk bruke bryter by både da dag
 dagen data de deg del dem den denne der dere det dette disse du dør eller en ende enda eneste er et ett etter feil
-fem fil filen fint fire fjell for foran form formel fra fram frem fremdeles fri ganske gammel gang gi
-gjør gjøre god godt grense gruppe gå går ha hadde hage boken hele helt hen her hit hjem hjelp hode hos hus hva
+fem fil filen fint fire fisk fjell fjord for foran form formel fra fram frem fremdeles fri ganske gammel gang gi
+gjør gjøre god godt grense gruppe gå går ha hadde hage bok havet hele helt hen her hit hjem hjelp hode hos hus hva
 hvem hver hvis hvor hvordan hvorfor høy i igjen ikke inn inne ja jeg jo jobb kamera kan kanskje kart kartet klar
-klokke kode kom komme kort kunne kveld kyst land lang lett liste litt liv lys lite lyd lage laget lagt legge
+klokke kode kom komme kort kunne kveld kyst land lang lett liste litt liv lys lite lyd lage laks laget lagt legge
 lengre lese linje lite mange mat med meg mellom men mer mest mindre mitt mye må måte natt ned nede nei nest neste
 noe noen nok nord now nu nye ny nå når og også om opp oppe oss over plan plass prosjekt prosjektet rask rett rom
 rundt sak samme se seg selv sett side sist skal skip skjerm skog skole slik slutt små snart som spør sted stein

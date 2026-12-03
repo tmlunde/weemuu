@@ -3,12 +3,12 @@ import { atQuery, buildIndex, findNames, fold, holdsName, isCommonWord, rankName
 
 const entries: NameEntry[] = [
   { id: "project:photon-scan", kind: "project", name: "Photon Scan", key: "PHO", terms: ["example-org/photon-scan", "Scan"] },
-  { id: "project:fargehjelp", kind: "project", name: "Fargehjelp Årlig", key: "FA", terms: ["example-org/colour-desk"] },
+  { id: "project:fargehjelp", kind: "project", name: "Fargehjelp Årlig", key: "FA", terms: ["example-org/print-shop"] },
   { id: "project:kjaere", kind: "project", name: "Kjæreste", key: "KJ", terms: [] },
   { id: "repo:example-org/photon-camera", kind: "repo", name: "photon-camera", terms: ["example-org/photon-camera"] },
   { id: "weemuu:f", kind: "weemuu", name: "Formi", terms: [] },
   { id: "weemuu:d", kind: "weemuu", name: "Duuni", terms: [] },
-  { id: "server:x", kind: "server", name: "fra-hel-lab03", terms: [] },
+  { id: "server:x", kind: "server", name: "eu-a-earnest03", terms: [] },
   { id: "design:i", kind: "design", name: "Photon icons", terms: [] },
 ];
 const ix = buildIndex(entries, ["PHO", "WEE"]);
@@ -17,7 +17,7 @@ const types = (t: string) => findNames(t, ix).map((f) => `${f.type}:${f.said}`);
 
 describe("fold", () => {
   it("folds æ ø å and case, both ways", () => {
-    expect(fold("Æble Øst Årlig")).toBe("aeble ost arlig");
+    expect(fold("Æble Øst Ålesund")).toBe("aeble ost alesund");
     expect(names("hva med fargehjelp arlig?")).toEqual([["fargehjelp arlig", "project:fargehjelp"]]);
     expect(names("hva med Fargehjelp Årlig?")).toEqual([["Fargehjelp Årlig", "project:fargehjelp"]]);
     expect(names("Er kjaereste klar?")).toEqual([["kjaereste", "project:kjaere"]]);
@@ -72,7 +72,7 @@ describe("findNames", () => {
     expect(types("ask formy")).toEqual([]);
     expect(types("ask Formy")).toEqual(["guess:Formy"]);
     expect(types("ask @Fxrmyq")).toEqual(["unknown:@Fxrmyq"]);
-    expect(types("deploy to fra-hel-lab3")).toEqual(["guess:fra-hel-lab3"]);
+    expect(types("deploy to eu-a-earnestio3")).toEqual(["guess:eu-a-earnestio3"]);
     expect(suggest(ix, "Duni")).toEqual([]);
     expect(suggest(ix, "Duunii")).toEqual(["weemuu:d"]);
   });
@@ -103,10 +103,10 @@ describe("rankNames", () => {
   it("puts word starts and keys before letters in order, three per group", () => {
     const g = rankNames(entries, "pho");
     expect(g.map((x) => x.kind)).toEqual(["project", "repo", "design"]);
-    expect(g[0]!.entries.map((e) => e.name)).toEqual(["Photon Scan"]);
+    expect(g[0]!.entries.map((e) => e.name)).toEqual(["Photon Scan", "Fargehjelp Årlig"]);
     expect(rankNames(entries, "cam")[0]!.entries[0]!.name).toBe("photon-camera");
     expect(rankNames(entries, "fa")[0]!.entries[0]!.name).toBe("Fargehjelp Årlig");
-    expect(rankNames(entries, "fhl").flatMap((x) => x.entries.map((e) => e.name))).toEqual(["Fargehjelp Årlig", "fra-hel-lab03"]);
+    expect(rankNames(entries, "fhl").flatMap((x) => x.entries.map((e) => e.name))).toEqual(["Fargehjelp Årlig"]);
     expect(rankNames(entries, "zzz")).toEqual([]);
   });
 });
@@ -167,11 +167,11 @@ describe("one word, several things (28 Nov, live)", () => {
     const find = camera([
       { id: "project:a", kind: "project", name: "Kamera-app", terms: [], groupTerms: ["Photon Kamera"] },
       { id: "project:b", kind: "project", name: "Kamera-web", terms: [], groupTerms: ["Photon Kamera"] },
-      { id: "repo:x/aperture", kind: "repo", name: "aperture", terms: ["x/aperture"] },
-      { id: "project:aperture", kind: "project", name: "Aperture", terms: ["y/aperture-app"] },
+      { id: "repo:x/sonar", kind: "repo", name: "sonar", terms: ["x/sonar"] },
+      { id: "project:sonar", kind: "project", name: "Sonar", terms: ["y/sonar-app"] },
     ]);
     expect(find("Photon Kamera")).toEqual([["name", "Photon Kamera", "project:a", "project:b"]]);
-    expect(find("about Aperture")).toEqual([["name", "Aperture", "repo:x/aperture", "project:aperture"]]);
+    expect(find("about Sonar")).toEqual([["name", "Sonar", "repo:x/sonar", "project:sonar"]]);
     expect(holdsName("Photon Kamera", { id: "project:a", kind: "project", name: "Kamera-app", terms: [], groupTerms: ["Photon Kamera"] })).toBe(true);
   });
 });

@@ -12,7 +12,7 @@ weemuu is a responsive web app that gives each AI agent (a weemuu) a face, a rol
 
 ## Repo layout and checks
 - pnpm monorepo: `apps/crew-server`, `apps/web`, `apps/account` (weemuu.com's central sign-in, part 8b), `packages/*`. Package scope is `@workforce/*`, because "Crew" is only a code name and stays out of package names.
-- Local stack (see README): `pnpm bootstrap` once, then `pnpm dev`, and `pnpm setup-link` for the one-time link that claims it. `pnpm smoke` checks all of it end to end, and CI runs it on a clean Ubuntu machine.
+- Local stack (see README): `pnpm bootstrap` once, then `pnpm dev`, and `pnpm setup-link` for the one-time link that claims it. `pnpm smoke` checks all of it end to end, and CI runs it on a clean Ubuntu machine. An old install's data comes over once with `pnpm import:old` (`--dry-run` first).
 - `pnpm check` runs everything CI runs: `typecheck`, `lint`, `test`, `audit` (fails on moderate or worse), `secrets` (gitleaks over git history; `brew install gitleaks`), `a11y`.
 - Versions are exact everywhere (`savePrefix: ""`); GitHub Actions are pinned to commit SHAs. `tests/repo.test.ts` enforces both.
 - TypeScript is 6.0.x, not 7.x, because typescript-eslint doesn't support 7 yet.
@@ -33,9 +33,9 @@ Feature → server folder (`apps/crew-server/src/`) → web entry (`apps/web/src
 runs, run tokens `runs/` · approval gate `lean/gate.ts` · Needs you `lean/items.ts`, `lean/item-routes.ts` → `queue.ts`, one card `item-card.ts` ·
 hiring, trials, sandbox `lean/team.ts`, Who's next `lean/next-hire.ts`, `hire/` → `hire.ts` · chats `lean/chats.ts` (one thread service), `chat/live.ts` → `chat.ts` (one page), `conversations.ts` ·
 connections, GitHub `lean/connections.ts`, `connections/` → `connections.ts` · new project, organise `lean/projects.ts` → `new-project.ts`, `organise.ts` · first run `lean/setup.ts`, `setup/` → `setup.ts` ·
-projects, Made of, library, Show `lean/made-of.ts`, `lean/library.ts`, `lean/show.ts`, `spaces/`, `describe/` → `project.ts`, `library.ts`, `show.ts` · access levels `lean/access.ts` ·
+projects, Made of, library, Show `lean/made-of.ts`, `lean/library.ts`, `lean/show.ts`, `spaces/`, `describe/` → `project.ts`, `library.ts`, `show.ts`; a site from git and Tell Duuni how it runs `spaces/static-site.ts`, `lean/architecture-note.ts` → `arch-note-view.ts` · access levels `lean/access.ts` ·
 Work, a record, hand-in and ship `lean/work.ts`, `lean/ship.ts`, the keeper's look `lean/keeper-review.ts` → `work.ts`, `record.ts` · keepers of design systems and codebases `lean/keeps.ts` → `keeps-picker.ts`, `keeps-view.ts` (docs/plans/keepers.md) · servers `lean/servers.ts`, `lean/map.ts`, `servermap/`, `mapping/`, SSH `broker/` → `servers.ts`, `map-servers.ts` ·
-tools `lean/tools.ts`, `kits/` → `tools.ts` · team, faces `lean/team.ts`, `look/`, `hand/` → `team.ts`, `weemuu.ts` · watchdog `lean/watchdog.ts` · lessons `lean/lessons.ts` → `lessons.ts` · culture, ways of thinking, Company's numbers `lean/culture.ts`, `lean/company.ts`, `lean/company-numbers.ts` → `company.ts`, `company-culture.ts` (and `weemuu.ts`) · members, invite sign-in, project people `lean/members.ts`, `lean/who-may.ts`, `lean/people.ts` → `members.ts`; weemuu.com `apps/account`
+tools `lean/tools.ts`; programs (kits: install in `<data>/kits`, who has which, request_tool's ask) `lean/kits.ts`, `lean/kit-routes.ts`, `kits/` → `tools.ts` · team, faces `lean/team.ts`, `look/`, `hand/` → `team.ts`, `weemuu.ts`; people on Team `lean/people.ts` team(), `lean/team-people-routes.ts` → `team.ts` · watchdog `lean/watchdog.ts` · lessons `lean/lessons.ts` → `lessons.ts` · culture, ways of thinking, Company's numbers `lean/culture.ts`, `lean/company.ts`, `lean/company-numbers.ts` → `company.ts`, `company-culture.ts` (and `weemuu.ts`) · members, invite sign-in, project people `lean/members.ts`, `lean/who-may.ts`, `lean/people.ts` → `members.ts`; weemuu.com `apps/account`
 
 Fast loop (use these; don't rebuild them by hand):
 - `pnpm wt <branch>`: a worktree beside this checkout from origin/main, installed, with its own `.env`, ports and databases. `pnpm wt --remove <branch>` when merged.

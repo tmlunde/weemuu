@@ -6,19 +6,19 @@ export const FACTS: Facts = {
   project: { id: "cashbook", name: "Cashbook", about: null, brand: "earnest.io" },
   readme: null,
   repos: [{ id: "r1", repo: "example-org/cashbook", url: "https://github.com/example-org/cashbook", branch: "main" }],
-  servers: [{ id: "s1", label: "203.0.113.174", runs: ["grid-balance-api", "grid-fetcher"] }],
+  servers: [{ id: "s1", label: "203.0.113.174", runs: ["gfs-cloud-api", "gfs-fetcher"] }],
   sites: [{ id: "w1", url: "https://cashbook.earnest.io" }],
-  parts: [{ kind: "service", title: "grid-balance-api", about: "GRID Balance API" }],
-  apis: [{ id: "a1", title: "GRID Balance API", repo: "example-org/cashbook", file: "api/service.py", docs: { url: "https://cashbook.earnest.io/docs", from: "code" }, docsPath: "/docs" }],
+  parts: [{ kind: "service", title: "gfs-cloud-api", about: "GFS Cloud Profile API" }],
+  apis: [{ id: "a1", title: "GFS Cloud Profile API", repo: "example-org/cashbook", file: "api/service.py", docs: { url: "https://cashbook.earnest.io/docs", from: "code" }, docsPath: "/docs" }],
   databases: [],
   read: { at: "2026-11-30T09:55:00.000Z", files: 4 },
 };
 
 const GOOD = {
-  what: "Cashbook tells you how much money a shop has. It looks at money in and out.",
+  what: "Cashbook tells you how cloudy the sky will be. It looks at clouds high and low.",
   who: "It helps photographers plan when to go out and take pictures.",
-  how: ["It fetches bank data from a big bank feed.", "It sorts the payments into kinds.", "It answers questions about any account."],
-  parts: { r1: "The code for all of it.", a1: "Answers questions about money.", w1: "Where the answers live on the web." },
+  how: ["It fetches weather data from a big weather model.", "It sorts the clouds into kinds.", "It answers questions about any place on Earth."],
+  parts: { r1: "The code for all of it.", a1: "Answers questions about clouds.", w1: "Where the answers live on the web." },
   words: [{ word: "API", means: "A door other programs knock on to ask for things." }],
 };
 
@@ -40,7 +40,7 @@ describe("readDescription", () => {
     ["an empty who", { ...GOOD, who: "  " }, /who is empty/],
     ["a long what", { ...GOOD, what: "Cashbook is big. ".repeat(20) }, /too long/],
     ["three sentences in what", { ...GOOD, what: "One. Two. Three." }, /more than two sentences/],
-    ["a long sentence", { ...GOOD, who: "It helps all the people who like to keep track of the rent and the bills and the wages and the tax at night." }, /over 22 words/],
+    ["a long sentence", { ...GOOD, who: "It helps all the people who like to take pictures of the sky and the sun and the moon and the stars at night." }, /over 22 words/],
     ["no steps", { ...GOOD, how: [] }, /1 to 3 steps/],
     ["four steps", { ...GOOD, how: ["a", "b", "c", "d"] }, /1 to 3 steps/],
     ["a link", { ...GOOD, what: "See https://cashbook.earnest.io for more." }, /has a link/],
@@ -64,7 +64,7 @@ describe("readDescription", () => {
 describe("the prompt", () => {
   it("gives the model ids and words, and says what it may name", () => {
     const input = JSON.parse(promptInput(FACTS)) as Record<string, unknown>;
-    expect(input.apis).toEqual([{ id: "a1", title: "GRID Balance API", repo: "example-org/cashbook", docs: "found" }]);
+    expect(input.apis).toEqual([{ id: "a1", title: "GFS Cloud Profile API", repo: "example-org/cashbook", docs: "found" }]);
     expect(input.repos).toEqual([{ id: "r1", repo: "example-org/cashbook" }]);
     expect([...factIds(FACTS)].sort()).toEqual(["a1", "r1", "s1", "w1"]);
     expect(SYSTEM).toContain("Not found yet.");

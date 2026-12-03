@@ -1,5 +1,4 @@
--- Weemuu, the example project (weemuu itself, with its design library and
--- its weemuus, as a project that shows best practice, as the old version had). Same
+-- Weemuu, the example project. Same
 -- schema rule as 088 (runs/schema.ts). The rows are made in code, once per install, once it is
 -- claimed (lean/example.ts), not here: they need the template's words.
 --   brand.builtin     'weemuu': this brand's design library is Weemuu's own, served from code

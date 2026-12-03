@@ -40,7 +40,7 @@ export const SAFETY_RULES: SafetyRule[] = [
     // broker reads it); an agent's skills come only from the repo's library; its tools are its
     // built-ins plus only the grantable ones the owner gave it on Tools (part 8). Nothing reaches
     // Paperclip (tests/repo.test.ts). Keys never reach a Weemuu: sandboxed runs by the box,
-    // unsandboxed runs by their own OS user (agent.sandbox, default off):
+    // unsandboxed runs by their own OS user:
     // CREW_AGENT_USER through sudo with a clean env built from nothing (no vault, database or GitHub
     // secret, in either mode), refused when the start-up self-check finds that user can read the
     // vault's key or .env or holds an ssh key; a sandboxed run's added MCP servers are boxed or left
@@ -68,10 +68,12 @@ export const SAFETY_RULES: SafetyRule[] = [
     // logged; only Weemuu's grantable agent tools (names.ts LEAN_GRANTABLE_TOOLS) and the owner's
     // MCP servers; a gone Weemuu gets none. propose_lesson answers only an agent granted it, and a
     // lesson counts only after the owner's yes. read_design_system reads only the
-    // run's own project's design system, read only.
+    // run's own project's design system, read only. Kits: only the owner installs,
+    // removes or gives one; a download is the pinned file (sha256) or nothing; request_tool only
+    // raises a tool item, whose Install gives the kit to that Weemuu alone.
     rule: "Tools and lessons",
     dirs: [],
-    files: ["apps/crew-server/src/lean/tools.db.test.ts", "apps/crew-server/src/lean/tool-routes.db.test.ts", "apps/crew-server/src/lean/design-system.db.test.ts", "apps/crew-server/src/lean/lessons.db.test.ts", "packages/agent-tools/src/names.test.ts", "packages/agent-tools/src/mcp.test.ts"],
+    files: ["apps/crew-server/src/lean/kits.db.test.ts", "apps/crew-server/src/lean/kit-routes.db.test.ts", "apps/crew-server/src/kits/install.test.ts", "apps/crew-server/src/lean/tools.db.test.ts", "apps/crew-server/src/lean/tool-routes.db.test.ts", "apps/crew-server/src/lean/design-system.db.test.ts", "apps/crew-server/src/lean/lessons.db.test.ts", "packages/agent-tools/src/names.test.ts", "packages/agent-tools/src/mcp.test.ts", "apps/crew-server/src/lean/tech-lead-tools.db.test.ts", "apps/crew-server/src/lean/repo-requests.db.test.ts", "apps/crew-server/src/lean/ship-repos.db.test.ts"],
   },
   {
     // The owner's password from lean.owner, .env's still first; app.ts's check, sessions and
@@ -88,7 +90,7 @@ export const SAFETY_RULES: SafetyRule[] = [
     // demotes the owner; a removed member's sessions end.
     rule: "Members and invite sign-in",
     dirs: [],
-    files: ["apps/crew-server/src/lean/who-may.test.ts", "apps/crew-server/src/lean/people.db.test.ts", "apps/crew-server/src/lean/members.db.test.ts", "apps/crew-server/src/lean/member-routes.db.test.ts", "packages/shared/src/signed-token.test.ts", "apps/crew-server/src/sessions.db.test.ts", "apps/account/src/app.db.test.ts", "apps/account/src/passkey.chrome.test.ts"],
+    files: ["apps/crew-server/src/lean/who-may.test.ts", "apps/crew-server/src/lean/people.db.test.ts", "apps/crew-server/src/lean/team-people-routes.db.test.ts", "apps/crew-server/src/lean/members.db.test.ts", "apps/crew-server/src/lean/member-routes.db.test.ts", "packages/shared/src/signed-token.test.ts", "apps/crew-server/src/sessions.db.test.ts", "apps/account/src/app.db.test.ts", "apps/account/src/passkey.chrome.test.ts"],
   },
   {
     // The claim writes the owner's name and password hash to lean.owner (the row sign-in reads),
@@ -115,7 +117,7 @@ export const SAFETY_RULES: SafetyRule[] = [
     // an output cap. The run's own token says who. Every Weemuu may read every known server (only
     // the read-only checks list), in every mode. A write: plan mode (or no mode on the row) reads
     // only; auto runs it on a standing write grant and never asks; manual, accept edits and design
-    // ask once per task and server (part 6, owner 1 Dec): an access item, then the owner's Allow
+    // ask once per task and server (part 6): an access item, then the owner's Allow
     // for this task is a task-scoped grant until the task is done or the Allow is undone. The
     // mode never widens a grant. Every command, hold and refusal is logged. This server (provider
     // local, the machine Weemuu runs on) is refused unless the owner turned on "Let Weemuus use this
@@ -146,9 +148,11 @@ export const SAFETY_RULES: SafetyRule[] = [
     // never force; the merge only after Ship, at the verified commit, CI green or none.
     // The keeper's look (docs/plans/keepers.md §4) comes before the owner's ask and never replaces
     // it: pass, send back, a slow or failed look, the author's own keep, a look a restart left.
+    // The process (docs/plans/process.md): a task the owner gives starts in its step
+    // owner's line; steps hand over in the thread; parts never hand in; only hand_in reaches the owner.
     rule: "Approval gate and ship",
     dirs: [],
-    files: ["apps/crew-server/src/lean/work.db.test.ts", "apps/crew-server/src/lean/work-flow.db.test.ts", "apps/crew-server/src/hire/handover.test.ts", "apps/crew-server/src/lean/keeper-review.db.test.ts"],
+    files: ["apps/crew-server/src/lean/work.db.test.ts", "apps/crew-server/src/lean/work-flow.db.test.ts", "apps/crew-server/src/hire/handover.test.ts", "apps/crew-server/src/lean/keeper-review.db.test.ts", "apps/crew-server/src/lean/work-steps.db.test.ts", "apps/crew-server/src/lean/gate-steps.db.test.ts"],
   },
   {
     // Part 5, ask_agent: a thread's reply gets ask_agent (and ssh, through
@@ -156,7 +160,8 @@ export const SAFETY_RULES: SafetyRule[] = [
     // chain, within a time limit, by a running Weemuu's own token only.
     rule: "Chats",
     dirs: ["apps/crew-server/src/chat"],
-    files: ["apps/crew-server/src/chat/live.test.ts", "apps/crew-server/src/lean/chats.db.test.ts", "apps/crew-server/src/lean/chat-routes.db.test.ts"],
+    // Coffee chats (C3): owner only, fade, never a task, the coffee run and its tools.
+    files: ["apps/crew-server/src/chat/live.test.ts", "apps/crew-server/src/lean/chats.db.test.ts", "apps/crew-server/src/lean/chat-routes.db.test.ts", "apps/crew-server/src/lean/chats-coffee.db.test.ts", "apps/crew-server/src/lean/coffee-chat-routes.db.test.ts"],
   },
   {
     // The owner's servers (photon01 and 02 are production): Weemuu sends only the lines of the
@@ -167,6 +172,8 @@ export const SAFETY_RULES: SafetyRule[] = [
     dirs: ["apps/crew-server/src/servermap"],
     files: [
       "apps/crew-server/src/servermap/checks.test.ts",
+      "apps/crew-server/src/servermap/fine.test.ts",
+      "apps/crew-server/src/servermap/issues.test.ts",
       "apps/crew-server/src/servermap/map.test.ts",
       "apps/crew-server/src/servermap/parse.test.ts",
       "apps/crew-server/src/servermap/server-script.test.ts",

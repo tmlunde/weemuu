@@ -59,6 +59,8 @@ case $cmd in
   "cat /proc/meminfo") run cat /proc/meminfo ;;
   "df -P -B1") run df -P -B1 ;;
   "cat /proc/loadavg") run cat /proc/loadavg ;;
+  "systemctl list-timers --all --no-pager --plain --no-legend")
+    run systemctl list-timers --all --no-pager --plain --no-legend ;;
   "id -un") run id -un ;;
   "id -Gn") run id -Gn ;;
   "sudo -n true") run sudo -n true ;;

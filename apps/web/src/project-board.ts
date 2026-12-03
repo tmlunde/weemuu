@@ -263,7 +263,7 @@ export function boardView(b: Board, hooks: BoardHooks): HTMLElement[] {
   const { live, hint, chipFor, brandBlock, dropOn } = kit(b, hooks);
 
   // What runs on a server Duuni read comes first and is ticked; projects from a repo alone wait,
-  // folded, unticked (many repos don't run on this server).
+  // folded, unticked.
   const parts = split(b);
   const runningEl = b.brands.filter((br) => parts.running.some((x) => x.brand === br)).map((br) => brandBlock(br, parts.running.filter((x) => x.brand === br), false));
   const runningSection = h("section", "land-section", [

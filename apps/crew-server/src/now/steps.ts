@@ -15,7 +15,12 @@ export interface Step {
   at?: string;
   /** What the agent said the tool call is for (a command's description), if it said. */
   about?: string;
+  /** What the call did, to tell two calls apart (the watchdog): a tool's name and its input. Never shown. */
+  key?: string;
 }
+
+/** The same call: the same kind, the same thing done (its key, else its title), never only the same description. */
+export const sameCallKey = (s: Pick<Step, "kind" | "title" | "key">) => `${s.kind}\u0000${s.key ?? s.title}`;
 
 export const MAX_STEPS = 200;
 export const MAX_DETAIL = 4000;
@@ -210,7 +215,8 @@ function toolStep(name: string, input: Record<string, unknown>, rel: (p: unknown
     case "mcp__crew__propose_task":
       return { kind: "propose", title: `Proposed: ${String(input.title ?? "")}` };
     default:
-      return { kind: "tool", title: `Used a tool: ${name.replace(/^mcp__[^_]+__/, "")}` };
+      // Six different ssh commands are six steps, not one.
+      return { kind: "tool", title: `Used a tool: ${name.replace(/^mcp__[^_]+__/, "")}`, key: `${name}\u0000${JSON.stringify(input).slice(0, 2000)}` };
   }
 }
 
@@ -255,7 +261,7 @@ export function going(about: string): string {
 }
 
 /**
- * The activity label (owner's yes 26 Nov): the last tool call of a live run, in words ("Running
+ * The activity label: the last tool call of a live run, in words ("Running
  * the full checks") and since when, for "Running the full checks · 2 min 22 s". Null when the
  * run's last step isn't a tool call, or Paperclip gave no time.
  */

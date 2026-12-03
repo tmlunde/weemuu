@@ -27,19 +27,16 @@ import { talkWhere, tellBody, toldThread, type TalkTo } from "./talk-view.ts";
 import { getJson, h, loaded } from "./spaces-parts.ts";
 import { request } from "./request.ts";
 import { localAgentsPart } from "./local-agents.ts";
-import { mapHero, statusWords, type MapHeroState,
+import {
+  mapHero,
+  type MapHeroState,
   SCHEDULE_CHOICES,
-  accessWords,
   checkedWords,
   deployWords,
-  flagWords,
   isServer,
   bytesWords,
-  serverPill,
   serviceWords,
-  allFlags,
   dockerWords,
-  unknownWords,
   loadWords,
   type EveryHours,
   type Gauge,
@@ -51,6 +48,12 @@ import { mapHero, statusWords, type MapHeroState,
   worthFixing,
   type Problem,
   type ServerProject,
+  fineOnes,
+  settledKeys,
+  settledProblems,
+  listStatus,
+  lookOf,
+  mayDoWords,
 } from "./servers-view.ts";
 
 const nav = mountNav("servers");
@@ -94,7 +97,7 @@ async function load(): Promise<boolean> {
 function intro(): HTMLElement {
   const h1 = h("h1", "t28", ["Servers"]);
   h1.tabIndex = -1;
-  const top = h("div", "setup__intro", [h1, h("p", "setup__lead", ["What runs on each server, checked read-only. Checks cost nothing and change nothing."])]);
+  const top = h("div", "setup__intro", [h1, h("p", "setup__lead", ["What runs where, and what needs a look. Weemuus read your servers freely; a change asks you once per task."])]);
   const hero = servers.length ? mapHero(mapState) : null;
   if (!hero) {
     if (mapState?.proposal?.created) {
@@ -145,26 +148,17 @@ function thisServerOffer(): HTMLElement | null {
 // ---- the list ------------------------------------------------------------------------------
 
 function card(s: Server, current: boolean): HTMLElement {
-  const pill = serverPill(s);
-  const status = statusWords(s);
   const name = s.connection.label;
-  // This server has no key: none of the key's weaknesses or unknowns apply.
   const local = isLocalServer(s.connection);
-  const flags = local ? {} : allFlags(s.flags, s.connection.config.flags);
-  const unknown = local ? null : unknownWords(flags);
-  const mem = s.memory ? `Memory ${Math.round(s.memory.usedPct)}%` : "Memory —";
-  const deploy = s.deploys[0] ? `deploy ${deployWords(s.deploys[0]).split(" · ")[0]}` : "no deploy found";
-  // Before a check there's nothing to say about memory or deploys; after a failed one, its reason.
-  const line = s.error ? s.error : !s.checkedAt ? "Not checked yet" : `${mem} · ${deploy} · ${checkedWords(s.checkedAt)}`;
+  // One dot and a few words: the rest is the server's own page (docs/plans/servers.md §4).
+  const st = listStatus(s);
+  const dot = h("span", `srv-dot srv-dot--${st.tone}`);
+  dot.setAttribute("aria-hidden", "true");
+  const when = s.checkedAt ? checkedWords(s.checkedAt).replace(/^Checked /, "") : "";
   const a = h("a", `srv-card${current ? " is-current" : ""}`, [
-    // A healthy server says nothing; one with work says what, in calm words with weight.
-    h("span", "srv-card__head", [h("span", "srv-card__name", [name]), ...(status ? [h("span", `srv-card__status${pill.tone === "failed" ? " is-failed" : ""}`, [status])] : [])]),
-    h("span", `srv-card__line${local ? "" : " conn-mono"}`, [local ? `This server, checked here${s.agents?.mayUse ? " · Weemuus may use it" : ""}` : serverWhere(s.connection)]),
-    h("span", "srv-card__line", [line]),
-    ...flagWords(flags)
-      .filter((f) => f.tone === "warn")
-      .map((f) => h("span", "conn-row__warn", [f.text])),
-    ...(unknown ? [h("span", "srv-card__line", [unknown])] : []),
+    // This server's label already says so ("This server · quillo").
+    h("span", "srv-card__head", [h("span", "srv-card__name", [local && !/^This server/.test(name) ? `This server · ${name}` : name]), ...(when ? [h("span", "srv-card__when", [when])] : [])]),
+    h("span", "srv-card__status-line", [dot, st.text]),
   ]);
   a.href = `#${encodeURIComponent(s.connection.id)}`;
   if (current) a.setAttribute("aria-current", "true");
@@ -254,6 +248,7 @@ function checkRow(s: Server): HTMLElement {
   const out = h("p", "conn-status");
   out.setAttribute("role", "status");
   const now = button({
+    variant: "quiet",
     label: s.checking ? "Checking…" : "Check now",
     onClick: async (e) => {
       const b = e.currentTarget as HTMLButtonElement;
@@ -270,6 +265,17 @@ function checkRow(s: Server): HTMLElement {
     },
   });
   if (s.checking) (now as HTMLButtonElement).disabled = true;
+  // A failed check says its reason (below), not "Not checked yet" beside "Check failed".
+  // "Last good check" is the last check that worked (the history, newest first), never a failed one.
+  const good = s.history ? (s.history.find((x) => x.ok)?.at ?? null) : s.checkedAt;
+  const when = h("p", "srv-checked", [s.checking ? "Checking now…" : s.error ? (good ? `Last good check: ${checkedWords(good).replace(/^Checked /, "")}` : "No check has worked yet") : checkedWords(s.checkedAt)]);
+  return h("div", "srv-check", [when, now, out, ...(s.error ? [h("p", "setup__alert", [s.error])] : [])]);
+}
+
+/** When Weemuu checks it, at the foot of the server (docs/plans/servers.md §4). */
+function scheduleRow(s: Server): HTMLElement {
+  const out = h("p", "conn-status");
+  out.setAttribute("role", "status");
   const sel = document.createElement("select");
   sel.id = "srv-schedule";
   for (const c of SCHEDULE_CHOICES) {
@@ -292,11 +298,7 @@ function checkRow(s: Server): HTMLElement {
   });
   const label = h("label", "", ["Check it"]);
   label.htmlFor = sel.id;
-  // A failed check says its reason (below), not "Not checked yet" beside "Check failed".
-  // "Last good check" is the last check that worked (the history, newest first), never a failed one.
-  const good = s.history ? (s.history.find((x) => x.ok)?.at ?? null) : s.checkedAt;
-  const when = h("p", "srv-checked", [s.checking ? "Checking now…" : s.error ? (good ? `Last good check: ${checkedWords(good).replace(/^Checked /, "")}` : "No check has worked yet") : checkedWords(s.checkedAt)]);
-  return h("div", "srv-check", [when, now, h("div", "field srv-schedule", [label, sel]), out, ...(s.error ? [h("p", "setup__alert", [s.error])] : [])]);
+  return h("div", "field srv-schedule", [label, sel, out]);
 }
 
 // ---- projects here, worth fixing, fixes (step 14, change 3) --------------------------------
@@ -350,8 +352,9 @@ function markAsked(key: string, where: string): void {
 function fixTo(s: Server, picked: ServerProject | null): TalkTo | null {
   const p = picked ?? fixProject(s.projects ?? [], origin()?.url ?? null);
   if (p) return { project: { id: p.id, name: p.name } };
+  // Several projects and none picked: the Tech Lead works out which one it is for.
   const lead = nav.lead();
-  return lead && !(s.projects ?? []).length ? { agent: { id: lead.id, name: lead.name } } : null;
+  return lead ? { agent: { id: lead.id, name: lead.name } } : null;
 }
 
 async function fix(s: Server, problem: Problem, to: TalkTo, btn: HTMLButtonElement): Promise<void> {
@@ -373,52 +376,123 @@ async function fix(s: Server, problem: Problem, to: TalkTo, btn: HTMLButtonEleme
   draw();
 }
 
-function worthView(s: Server): HTMLElement {
+/** Who Ask writes to, and a button that asks about one problem, or all of them as one message. */
+function askButton(s: Server, p: Problem, label: string, cls: string): HTMLElement | null {
+  const to = fixTo(s, null);
+  if (!to) return null;
+  const b = h("button", cls, [label]) as HTMLButtonElement;
+  b.type = "button";
+  b.setAttribute("aria-label", `${label}: ${p.text}`);
+  b.addEventListener("click", () => void fix(s, p, to, b));
+  return b;
+}
+
+/** The one next step (docs/plans/servers.md §4): what needs a look, and one yellow Ask for all of it. */
+function nextCard(s: Server): HTMLElement | null {
   const problems = worthFixing(s);
-  const title = h("h2", "srv-h2", ["Worth fixing"]);
+  if (!problems.length) return null;
+  const done = asked();
+  const look = lookOf(s, problems);
+  const open = problems.filter((p) => !done[`${s.connection.id}:${p.key}`] && !look?.held.has(p.key));
+  const lead = nav.lead()?.name ?? "the Tech Lead";
+  const title = h("h2", "srv-next__title", [problems.length === 1 ? problems[0]!.text.replace(/\.$/, "") : `${problems.length} things need a look`]);
+  title.id = "srv-next-title";
+  const kids: Node[] = [h("p", "srv-next__label", ["Next step"]), title];
+  if (problems.length > 1) kids.push(h("p", "srv-next__body", [problems.map((p) => p.short).join(" · ")]));
+  if (look) {
+    // Duuni already has them: the one step is to read what he found (his asks wait in Needs you).
+    const see = Object.assign(h("a", "pill pill--your-turn pill--big srv-next__act", [`See what ${lead} found`]), { href: `/chat.html?thread=${encodeURIComponent(look.chat)}` });
+    kids.push(h("div", "srv-next__actions", [see, h("span", "setup__muted", [`${lead} read what the check found and says what's fine and what needs you. A change waits for your Allow in Needs you.`])]));
+  }
+  if (open.length) {
+    const all: Problem = open.length === 1 ? open[0]! : { key: "all", text: open.map((p) => p.text).join(" "), short: `${open.length} things`, tone: "warn" };
+    const b = askButton(s, all, open.length === 1 ? `Ask ${lead} to look` : `Ask ${lead} to look at all ${open.length}`, "pill pill--your-turn pill--big srv-next__act");
+    if (b && look) kids.push(h("div", "srv-next__actions", [h("span", "setup__muted", [`New since ${lead} looked: ${open.map((p) => p.short).join(", ")}.`]), Object.assign(b, { className: "pill pill--secondary" })]));
+    else if (b) {
+      if (open.length > 1) b.addEventListener("click", () => open.forEach((p) => markAsked(`${s.connection.id}:${p.key}`, "{}")));
+      kids.push(h("div", "srv-next__actions", [b, h("span", "setup__muted", [`${lead} reads what's wrong and plans the fix; nothing changes on the server before your yes.`])]));
+    }
+  } else if (!look) kids.push(h("p", "srv-next__body", [`Asked. ${lead}'s plan comes to you for a yes; it shows under Fixes.`]));
+  const card = h("section", "srv-next", kids);
+  card.setAttribute("aria-labelledby", title.id);
+  return card;
+}
+
+function worthView(s: Server): HTMLElement | null {
+  const problems = worthFixing(s);
+  if (!s.checkedAt) return null;
+  const title = h("h2", "srv-h2", [problems.length ? "Needs a look" : "Nothing needs a look"]);
   title.id = "srv-worth";
   const done = asked();
-  const projects = s.projects ?? [];
   const rows = problems.map((p) => {
     const was = done[`${s.connection.id}:${p.key}`];
     const parts: HTMLElement[] = [h("span", "srv-worth__text", [p.text])];
-    if (was) {
-      const to = ((): TalkTo | null => {
-        try {
-          return JSON.parse(was) as TalkTo;
-        } catch {
-          return null;
-        }
-      })();
-      parts.push(h("span", "setup__muted srv-worth__asked", [to ? `Asked ${talkWhere(to)}` : "Asked"]));
-    } else {
-      const to = fixTo(s, null);
-      if (to) {
-        const b = h("button", "pill pill--secondary srv-worth__fix", ["Fix"]);
-        b.type = "button";
-        b.setAttribute("aria-label", `Fix: ${p.text}`);
-        b.addEventListener("click", () => void fix(s, p, to, b));
-        parts.push(b);
-      } else if (projects.length > 1) {
-        // Several projects run here and none is where you came from: say which one it is for.
-        const pick = h("span", "srv-worth__pick", [
-          h("span", "setup__muted", ["Fix for"]),
-          ...projects.map((pr) => {
-            const b = h("button", "pill pill--secondary", [pr.name]);
-            b.type = "button";
-            b.setAttribute("aria-label", `Fix for ${pr.name}: ${p.text}`);
-            b.addEventListener("click", () => void fix(s, p, { project: { id: pr.id, name: pr.name } }, b));
-            return b;
-          }),
-        ]);
-        parts.push(pick);
-      }
+    const lookNow = lookOf(s, problems);
+    if (lookNow?.held.has(p.key)) parts.push(Object.assign(h("a", "srv-worth__asked", [`${nav.lead()?.name ?? "The Tech Lead"} is on it`]), { href: `/chat.html?thread=${encodeURIComponent(lookNow.chat)}` }));
+    else if (was) parts.push(h("span", "setup__muted srv-worth__asked", ["Asked"]));
+    else {
+      const b = askButton(s, p, "Ask", "pill pill--secondary srv-worth__fix");
+      if (b) parts.push(b);
     }
-    return h("li", "srv-worth__row", parts);
+    // The row's actions stay together, beside the words or under them on a phone.
+    const [words, ...acts] = parts;
+    return h("li", "srv-worth__row", [words!, h("span", "srv-worth__acts", [...acts, settleButton(s, p, true)])]);
   });
-  const body = rows.length ? h("ul", "srv-worth", rows) : h("p", "setup__muted", [s.checkedAt ? "Nothing to fix here." : "Press Check now to see what's worth fixing."]);
-  const note = rows.length ? [h("p", "setup__muted t13", ["Fix asks the Tech Lead for a plan; nothing runs before your yes. Weemuu only reads this server."])] : [];
-  const section = h("section", "srv-section", [title, body, ...note]);
+  const body = rows.length ? [h("ul", "srv-worth", rows)] : [h("p", "setup__muted", ["Everything that should run is running."])];
+  const section = h("section", "srv-section", [title, ...body]);
+  section.setAttribute("aria-labelledby", title.id);
+  return section;
+}
+
+let fineOpen = false;
+
+/** It's fine (or Undo): the owner's say on one problem, kept on the server; never counted or handed over again. */
+function settleButton(s: Server, p: Problem, fine: boolean): HTMLElement {
+  const b = h("button", "pill pill--secondary srv-worth__fine", [fine ? "It's fine" : "Undo"]) as HTMLButtonElement;
+  b.type = "button";
+  b.setAttribute("aria-label", fine ? `It's fine: ${p.text}` : `Count it again: ${p.text}`);
+  b.addEventListener("click", async () => {
+    b.disabled = true;
+    const r = await send(`/api/servers/${encodeURIComponent(s.connection.id)}`, "PATCH", { settle: p.key, fine });
+    if (r.status !== 200) {
+      b.disabled = false;
+      toast(errorWords(r.status, r.body));
+      return;
+    }
+    const settled = settledKeys(s).filter((k) => k !== p.key);
+    s.connection.config = { ...s.connection.config, settled: fine ? [...settled, p.key] : settled };
+    toast(fine ? `Noted: ${p.short} is fine. It won't count again.` : `${p.short} counts again.`);
+    draw();
+  });
+  return b;
+}
+
+/** Stopped by design, each with why, folded. */
+function fineView(s: Server): HTMLElement | null {
+  const fine = fineOnes(s);
+  const said = settledProblems(s);
+  if (!fine.length && !said.length) return null;
+  const summary = h("summary", "srv-fine__summary", [`Checked and fine · ${fine.length + said.length}`]);
+  const list = h("ul", "srv-fine", [
+    ...said.map((p) => h("li", "srv-fine__said", [h("span", "", [p.text]), h("span", "setup__muted", ["You said it's fine."]), settleButton(s, p, false)])),
+    ...fine.map((x) => h("li", "", [h("span", "conn-mono", [x.name]), h("span", "setup__muted", [x.fine ?? ""])])),
+  ]);
+  const box = h("details", "srv-section srv-fine__box", [summary, h("p", "setup__muted t13", ["Stopped on purpose, or you said they're fine. Not counted."]), list]) as HTMLDetailsElement;
+  // A redraw (a resize, an Undo) keeps it open.
+  // The one on screen now (being replaced) says whether it was open; read before it goes.
+  fineOpen = main.querySelector<HTMLDetailsElement>("details.srv-fine__box")?.open ?? fineOpen;
+  box.open = fineOpen;
+  return box;
+}
+
+/** What Weemuus may do here, said once and honestly (docs/plans/servers.md §1). */
+function mayDoView(s: Server): HTMLElement {
+  const local = isLocalServer(s.connection);
+  const title = h("h2", "srv-h2", ["What Weemuus may do here"]);
+  title.id = "srv-maydo";
+  const manage = h("a", "", ["Who may change things, in Connections"]);
+  manage.href = `/connections.html#c/${encodeURIComponent(s.connection.id)}`;
+  const section = h("section", "srv-section", [title, h("p", "srv-maydo", [mayDoWords(s, local)]), ...(local && s.agents ? [localAgents(s, s.agents)] : local ? [] : [h("p", "t15", [manage])])]);
   section.setAttribute("aria-labelledby", title.id);
   return section;
 }
@@ -460,36 +534,28 @@ function localAgents(s: Server, agents: NonNullable<Server["agents"]>): HTMLElem
 }
 
 function detail(s: Server, phone: boolean): HTMLElement {
-  const pill = serverPill(s);
   const h1 = h(phone ? "h1" : "h2", "srv-name", [s.connection.label]);
   h1.tabIndex = -1;
-  // This server has no key: no access line and no flags; it says where it's checked instead.
   const local = isLocalServer(s.connection);
-  const access = local ? null : accessWords(s.connection);
-  // A weakness Weemuu saw is a row under Worth fixing, with Fix; up here only what it couldn't see.
-  const flags = local ? [] : flagWords(allFlags(s.flags, s.connection.config.flags)).filter((f) => f.tone !== "warn");
   const back = h("a", "conn-panel__back srv-back", ["‹ Servers"]);
   back.href = location.pathname;
   back.addEventListener("click", (e) => {
     e.preventDefault();
     unpick();
   });
-  const head = h("div", "srv-detail__head", [h1, h("span", `conn-pill conn-pill--${pill.tone}`, [pill.text])]);
+  const health = h("section", "srv-section", [h("h2", "srv-h2", ["How it's doing"]), h("div", "srv-gauges", [gauge("Memory", s.memory), gauge("Disk", s.disk), loadGauge(s.load)])]);
   const box = h("section", "srv-detail", [
     ...(phone ? [back] : []),
-    head,
-    h("p", `setup__muted${local ? "" : " conn-mono"}`, [serverWhere(s.connection)]),
-    ...(access ? [h("p", `conn-access conn-access--${access.tone}`, [access.text])] : []),
-    ...(flags.length ? [h("ul", "conn-flags", flags.map((f) => h("li", `conn-flag conn-flag--${f.tone}`, [f.text])))] : []),
-    ...(local && s.agents ? [localAgents(s, s.agents)] : []),
+    h("div", "srv-detail__head", [h1]),
+    h("p", `setup__muted${local ? "" : " conn-mono"}`, [local ? "Checked here, with no key" : serverWhere(s.connection)]),
     checkRow(s),
-    h("div", "srv-gauges", [gauge("Memory", s.memory), gauge("Disk", s.disk), loadGauge(s.load)]),
-    worthView(s),
-    ...[fixesView(s)].filter((x): x is HTMLElement => !!x),
-    ...[projectsView(s)].filter((x): x is HTMLElement => !!x),
+    ...[nextCard(s), worthView(s), fineView(s), fixesView(s)].filter((x): x is HTMLElement => !!x),
+    health,
     servicesView(s),
     deploysView(s),
-    h("div", "conn-buttons", [button({ label: "Manage the connection", variant: "quiet", href: `/connections.html#c/${encodeURIComponent(s.connection.id)}` })]),
+    ...[projectsView(s)].filter((x): x is HTMLElement => !!x),
+    mayDoView(s),
+    h("div", "srv-foot", [scheduleRow(s), button({ label: "Manage the connection", variant: "quiet", href: `/connections.html#c/${encodeURIComponent(s.connection.id)}` })]),
   ]);
   box.setAttribute("aria-label", s.connection.label);
   return box;
@@ -532,7 +598,7 @@ function draw(): void {
       intro(),
       h("section", "srv-empty", [
         h("p", "", ["No server is connected yet."]),
-        h("p", "setup__muted", ["Add one in Connections: Weemuu gets its own read-only user there, with one block you run as root."]),
+        h("p", "setup__muted", ["Add one in Connections: Weemuu makes its key there, and you add one line on the server."]),
         button({ label: "Add a server", href: "/connections.html#new-server" }),
         ...[thisServerOffer()].filter((x): x is HTMLElement => !!x),
       ]),

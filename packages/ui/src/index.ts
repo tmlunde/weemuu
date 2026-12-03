@@ -4,6 +4,7 @@ export { colourFor } from "./avatar.ts";
 export * from "./brand.ts";
 export * from "./components.ts";
 export * from "./face.ts";
+export { mug, type MugOptions, type MugWay } from "./mug.ts";
 export * from "./hand.ts";
 export * from "./icons.ts";
 export { bakeStill } from "./creature/renderer.ts";

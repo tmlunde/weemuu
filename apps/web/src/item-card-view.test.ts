@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowFoot, answerButtons, answeredLine, handInCard, isItem, isWaiting, mayUndo, pickPictures, pushAgainOf, questionOptions, scopeName, type Item } from "./item-card-view.ts";
+import { allowFoot, answerButtons, answeredLine, boardOfItem, linkOf, partsOf, kindWord, looksLine, looksOf, handInCard, isItem, isWaiting, mayUndo, pickPictures, pushAgainOf, questionOptions, scopeName, type Item } from "./item-card-view.ts";
 
 const base: Item = {
   id: "i1",
@@ -33,6 +33,15 @@ describe("the item card's words", () => {
     expect(answeredLine({ ...base, kind: "plan", state: "yes" })).toBe("You OK'd the plan.");
     expect(answeredLine({ ...base, kind: "question", state: "yes", answer: { choice: "B" } })).toBe("You answered: B");
     expect(answeredLine({ ...base, kind: "design_pick", state: "yes", answer: { choice: "b" }, payload: { options: [{ id: "b", title: "Spruce" }] } })).toBe("You picked Spruce.");
+  });
+
+  it("a Weemuu's ask for a program (request_tool): Install and give to it, or Not now; what the answer did", () => {
+    const t: Item = { ...base, kind: "tool", title: "Olli asks for ImageMagick", payload: { kit: "imagemagick", label: "ImageMagick", installed: false } };
+    expect(answerButtons(t)).toEqual([{ label: "Install and give to Olli", choice: "yes", yes: true }, { label: "Not now", choice: "no", yes: false }]);
+    expect(answerButtons({ ...t, payload: { ...t.payload, installed: true } })[0]!.label).toBe("Give it to Olli");
+    expect(answeredLine({ ...t, state: "yes" })).toBe("Olli has ImageMagick once it's installed, from the next run. Remove it on Tools.");
+    expect(answeredLine({ ...t, state: "no" })).toBe("Not now: Olli goes on without ImageMagick.");
+    expect(kindWord("tool")).toBe("Program");
   });
 
   it("a question's options with the suggested one; a plan OK; the old kinds yes or no", () => {
@@ -93,5 +102,46 @@ describe("the richer cards (part 7)", () => {
     expect(mayUndo({ ...base, state: "yes" })).toBe(true);
     expect(mayUndo({ ...base, state: "yes", closed: true })).toBe(false);
     expect(mayUndo(base)).toBe(false);
+  });
+});
+
+describe("a question about a board", () => {
+  const ask = (board: unknown, options = ["A · Sky Strata", "B · Light Bloom", "B, plus A's cloud strata in Conditions"]): Item =>
+    ({ ...base, kind: "question", agent: { id: "n", name: "Nuvi", role: "Designer", face: null }, payload: { options, recommended: 2 }, board }) as Item;
+  const proto = { ref: "EAR-1-B1", label: "EAR-1 · design", kind: "prototype", version: 1, screens: ["A · NOW", "A · Week", "A · Why 9?", "B · NOW", "B · Week", "B · Why 8?"] };
+
+  it("each look's first screen over its answer; a mix has no screen of its own", () => {
+    expect(looksOf(ask(proto))).toEqual([
+      { option: "A · Sky Strata", suggested: false, screen: 1, screenTitle: "A · NOW" },
+      { option: "B · Light Bloom", suggested: false, screen: 4, screenTitle: "B · NOW" },
+    ]);
+    expect(looksLine(ask(proto), 2)).toBe("Nuvi made 2 designs. Pick one.");
+  });
+
+  it("no looks when the screens don't say which is which, or there is one look, or no board", () => {
+    expect(looksOf(ask({ ...proto, screens: ["Home", "Menu"] }))).toBeNull();
+    expect(looksOf(ask({ ...proto, screens: ["A · NOW", "A · Week"] }))).toBeNull();
+    expect(looksOf(ask({ ...proto, kind: "library" }))).toBeNull();
+    expect(looksOf(ask(null))).toBeNull();
+    expect(boardOfItem(ask({ ref: 7 }))).toBeNull();
+    expect(boardOfItem(ask(proto))).toEqual(proto);
+  });
+});
+
+describe("a plan that splits the work from the picked design", () => {
+  it("its parts, each with its story and test criteria; one without them is left out", () => {
+    const plan = { ...base, kind: "plan", payload: { steps: ["Split"], parts: [{ title: "Today", story: "As a hiker …", design: "EAR-1-B1 screens 1–2", api: null, tests: ["Golden hour shows"], who: "Feeni" }, { title: "Broken" }] } } as Item;
+    expect(partsOf(plan)).toEqual([{ title: "Today", story: "As a hiker …", design: "EAR-1-B1 screens 1–2", api: null, tests: ["Golden hour shows"], who: "Feeni" }]);
+    expect(partsOf({ ...base, kind: "plan", payload: { steps: ["a"] } } as Item)).toEqual([]);
+  });
+});
+
+describe("an ask that points to where it's set (request_repo)", () => {
+  it("a page in Weemuu only", () => {
+    const ask = (link: unknown) => ({ ...base, kind: "question", payload: { options: ["Yes"], link } }) as Item;
+    expect(linkOf(ask({ label: "Open earnest.io API", href: "/project.html?id=p1" }))).toEqual({ label: "Open earnest.io API", href: "/project.html?id=p1" });
+    expect(linkOf(ask({ label: "x", href: "https://evil.example/" }))).toBeNull();
+    expect(linkOf(ask({ label: "x", href: "javascript:alert(1)" }))).toBeNull();
+    expect(linkOf(ask(null))).toBeNull();
   });
 });

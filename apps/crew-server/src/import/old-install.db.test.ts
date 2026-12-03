@@ -41,7 +41,7 @@ describe.skipIf(!testDatabaseUrl)("importing an old install", () => {
     await q(`CREATE TABLE ${pcs}.heartbeat_runs (id uuid PRIMARY KEY, company_id uuid, agent_id uuid, status text, started_at timestamptz, finished_at timestamptz, created_at timestamptz, usage_json jsonb, result_json jsonb, session_id_after text, exit_code int, error text)`);
     await q(`CREATE TABLE ${pcs}.issues (id uuid PRIMARY KEY, company_id uuid, project_id uuid, title text, description text, status text, assignee_agent_id uuid, created_by_agent_id uuid, created_at timestamptz, updated_at timestamptz, completed_at timestamptz, cancelled_at timestamptz)`);
     await q(`CREATE TABLE ${pcs}.approvals (id uuid PRIMARY KEY, company_id uuid)`);
-    await q(`INSERT INTO ${pcs}.companies VALUES ($1, 'Photon team', 'Albums from old prints')`, [CO]);
+    await q(`INSERT INTO ${pcs}.companies VALUES ($1, 'Photon team', 'Sound for fish farms')`, [CO]);
     const t0 = "2026-11-01T10:00:00Z";
     await q(`INSERT INTO ${pcs}.agents VALUES ($1, $4, 'Duuni', 'engineer', 'idle', '{"model":"claude-opus-5-5"}', null, null, $5, $5), ($2, $4, 'Sol', 'designer', 'paused', '{}', 'owner paused', $5, $5, $5), ($3, $4, 'Ole', 'engineer', 'terminated', '{}', null, null, $5, $5)`, [DUUNI, SOL, GONE, CO, t0]);
     await q(`INSERT INTO ${pcs}.agents VALUES ($1, '00000000-0000-4000-8000-000000000000', 'Elsewhere', 'engineer', 'idle', '{}', null, null, $2, $2)`, [STRANGER, t0]);

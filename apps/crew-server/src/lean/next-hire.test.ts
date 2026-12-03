@@ -39,6 +39,19 @@ describe("nextHire", () => {
     expect(s.why).toBe("You and Feeni dream it up, and the others help. Nobody tries to break it before you see it.");
   });
 
+  it("the people the owner invited count like Weemuus, named after You", () => {
+    // You and Ada explore, Duuni plans: Maker has no hireable role, so the Skeptic is emptiest.
+    const s = nextHire({ team: [duuni], you: "explorer", people: [{ name: "Ada", way: "explorer" }, { name: "Ben", way: null }], open: ROLES })!;
+    expect(s.role).toBe("tester");
+    expect(s.why).toBe("You and Ada dream it up, and the others help. Nobody tries to break it before you see it.");
+    // A member who checks fills the Skeptic way: the next is a second Finisher's role (Ops).
+    const k = nextHire({ team: [duuni, feeni], you: null, people: [{ name: "Ada", way: "skeptic" }], open: ROLES })!;
+    expect(k.role).toBe("ops");
+    expect(k.why).toBe("Duuni plans alone; a second Finisher would share it.");
+    // Without a way, a person isn't counted.
+    expect(nextHire({ team: [feeni, duuni], you: null, people: [{ name: "Ben", way: null }], open: ROLES })).toEqual(nextHire({ team: [feeni, duuni], you: null, open: ROLES }));
+  });
+
   it("a covered way is said plainly: alone, or shared; never missing", () => {
     // Explorer 1 (you), Finisher 1, Skeptic 1; Maker has no hireable role, so the Finisher tie goes first.
     const s = nextHire({ team: [duuni, kooti], you: "explorer", open: ROLES })!;

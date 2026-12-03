@@ -1,5 +1,4 @@
-// A project's description (short, structured, simple enough for a child to
-// understand): the fixed template, the prompt and the strict read of the model's answer. Pure.
+// A project's description: the fixed template, the prompt and the strict read of the model's answer. Pure.
 //
 // The model writes only the words: what it is, who it helps, how it works (three steps at most),
 // a plain line for each part it was shown, and up to three hard words explained. Where it lives
@@ -10,8 +9,12 @@
 /** What Weemuu knows about a project without any agent run; every id is one the model may name. */
 export interface Facts {
   project: { id: string; name: string; about: string | null; brand: string | null };
-  /** The repo's README opening, only with the project's read yes; never shown on the page. */
+  /** The repo's README opening (or, with none, its home page's title, headings and first words),
+   *  only with the project's read yes; never shown on the page. */
   readme: string | null;
+  /** How it runs, from Made of (lean/architecture-note.ts architectureSummary): where it is
+   *  published, the outside services, the owner's own note and the keeper's explanation. */
+  howItRuns?: string | null;
   repos: { id: string; repo: string; url: string; branch: string | null }[];
   servers: { id: string; label: string; runs: string[] }[];
   sites: { id: string; url: string }[];
@@ -37,7 +40,8 @@ export const NOT_FOUND = "Not found yet.";
 
 export const SYSTEM = `You are the Tech Lead of the owner's software company. Describe one project so a
 7-year-old understands it. You get JSON facts Weemuu read from the project's repos and servers.
-Use only those facts. Never guess: if the facts can't tell you something, write "${NOT_FOUND}".
+Use only those facts. "howItRuns" says where it is published and, in the owner's own words, how it
+runs: the owner's words are true. Never guess: if the facts can't tell you something, write "${NOT_FOUND}".
 Plain short words. Short sentences (at most ${LIMITS.sentenceWords} words). No links, no markdown,
 no code, no file names unless a fact names it. A hard word (API, database, server) is fine only if
 you explain it in "words".
@@ -56,6 +60,7 @@ export function promptInput(f: Facts): string {
   return JSON.stringify({
     project: { name: f.project.name, about: f.project.about, mainProject: f.project.brand },
     readme: f.readme,
+    howItRuns: f.howItRuns ?? null,
     repos: f.repos.map((r) => ({ id: r.id, repo: r.repo })),
     servers: f.servers.map((s) => ({ id: s.id, label: s.label, runs: s.runs })),
     webAddresses: f.sites.map((s) => ({ id: s.id, url: s.url })),

@@ -4,7 +4,7 @@ import { isAgentMode, type AgentMode } from "./mode.ts";
 import type pg from "pg";
 import { leanSchema } from "./schema.ts";
 
-export const RUN_KINDS = ["task", "chat", "trial", "describe", "map", "lead_answer", "ask_agent", "draft", "review"] as const;
+export const RUN_KINDS = ["task", "chat", "trial", "describe", "map", "lead_answer", "ask_agent", "draft", "review", "coffee"] as const;
 export type RunKind = (typeof RUN_KINDS)[number];
 export type RunStatus = "running" | "done" | "failed" | "stopped" | "lost";
 

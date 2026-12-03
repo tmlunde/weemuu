@@ -1,4 +1,4 @@
--- Weemuu without Paperclip, part 8: no budgets (caps got in the way more than they helped). The
+-- Weemuu without Paperclip, part 8: no budgets. The
 -- per-Weemuu monthly cap goes, and so does the budget warning ask. What a Weemuu spent this
 -- month is SUM(run.cost_usd), which every run still records. Claude's own usage limit is not a
 -- budget: it stays a stop line in the thread. Same schema rule as 088 (runs/schema.ts).

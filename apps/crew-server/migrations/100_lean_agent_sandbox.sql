@@ -1,5 +1,4 @@
--- The sandbox switch per Weemuu (weemuus work the way Claude Code does:
--- not in a sandbox by default; the sandbox is an option). Off by default: a run starts as Weemuu's agent OS user
+-- The sandbox switch per Weemuu. Off by default: a run starts as Weemuu's agent OS user
 -- (CREW_AGENT_USER, runs/agent-user.ts), which can't read Weemuu's keys. On: Claude Code's OS
 -- sandbox (bwrap, seatbelt) with only its work folder, as before. Same schema rule as 088 (runs/schema.ts).
 SELECT set_config('crew.home_path', current_setting('search_path'), true),

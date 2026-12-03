@@ -18,13 +18,13 @@ const input: MapInput = {
   repos: [
     { fullName: "example-org/photon-receiver", description: "Photo kiosk receiver", private: true },
     { fullName: "example-org/photon-scan", description: null, private: true },
-    { fullName: "example-org/ledger", description: "The ledger", private: false },
+    { fullName: "example-org/earth", description: "The globe", private: false },
     { fullName: "example-org/oldbox", description: null, private: true },
   ],
   existing: [
     { id: "scan", name: "Photon Scan", brand: "Photon", repos: ["example-org/photon-scan"] },
     { id: "map", name: "Photon map", brand: null, repos: ["example-org/photon-map"] },
-    { id: "lens", name: "Photon lensmodel", brand: null, repos: [] },
+    { id: "lens", name: "Photon licemodel", brand: null, repos: [] },
   ],
   servers: [{ id: "s1", label: "eu-b-photon01", survey }, { id: "s2", label: "eu-a-earnest02", survey: null }],
 };
@@ -40,7 +40,7 @@ describe("Map my servers: the proposal", () => {
 
   it("gives the model the repos no project has, and the surveys, and nothing else", () => {
     const p = JSON.parse(promptInput(input));
-    expect(p.repos.map((r: { repo: string }) => r.repo)).toEqual(["example-org/photon-receiver", "example-org/ledger", "example-org/oldbox"]);
+    expect(p.repos.map((r: { repo: string }) => r.repo)).toEqual(["example-org/photon-receiver", "example-org/earth", "example-org/oldbox"]);
     expect(p.servers).toEqual([
       {
         label: "eu-b-photon01",
@@ -58,7 +58,7 @@ describe("Map my servers: the proposal", () => {
       summary: "Two projects.",
       projects: [
         { brand: "photon", name: "Receiver", repos: ["example-org/photon-receiver", "example-org/made-up"], folders: [{ server: "eu-b-photon01", dir: "/home/photon/analyzer" }, { server: "eu-b-photon01", dir: "/etc" }], sites: ["app.photon.example", "evil.example"], why: "It runs on photon01 behind app.photon.example.", sure: true },
-        { brand: "earnest.io", name: "Ledger", repos: ["example-org/ledger"], why: "Its name.", sure: true },
+        { brand: "earnest.io", name: "Globe", repos: ["example-org/earth"], why: "Its name.", sure: true },
         { brand: "Nope", name: "X", repos: ["example-org/oldbox"] },
         { brand: "Photon", name: "Again", repos: ["example-org/photon-receiver"] },
         { brand: "Photon", name: "Scan twice", repos: ["example-org/photon-scan"] },
@@ -69,7 +69,7 @@ describe("Map my servers: the proposal", () => {
     expect(p.projects.map((x) => [x.key, x.brand, x.name, x.repos, x.sure])).toEqual([
       ["p1", "Photon", "Receiver", ["example-org/photon-receiver"], true],
       // Sure only with something running or served to show for it.
-      ["p2", "earnest.io", "Ledger", ["example-org/ledger"], false],
+      ["p2", "earnest.io", "Globe", ["example-org/earth"], false],
     ]);
     expect(p.projects[0]!.servers).toEqual([{ id: "s1", label: "eu-b-photon01", dirs: ["/home/photon/photon-receiver", "/home/photon/analyzer"] }]);
     expect(p.projects[0]!.sites).toEqual(["app.photon.example"]);
@@ -89,7 +89,7 @@ describe("Map my servers: the proposal", () => {
         projects: [],
         place: [
           { project: "map", brand: "photon", why: "Photon's map." },
-          { project: "Photon lensmodel", brand: "Photon" },
+          { project: "Photon licemodel", brand: "Photon" },
           { project: "map", brand: "earnest.io" },
           { project: "scan", brand: "earnest.io" },
           { project: "nope", brand: "Photon" },
@@ -100,7 +100,7 @@ describe("Map my servers: the proposal", () => {
     )!;
     expect(p.projects.map((x) => [x.key, x.brand, x.name, x.move, x.why])).toEqual([
       ["m1", "Photon", "Photon map", { projectId: "map" }, "Photon's map."],
-      ["m2", "Photon", "Photon lensmodel", { projectId: "lens" }, ""],
+      ["m2", "Photon", "Photon licemodel", { projectId: "lens" }, ""],
     ]);
     expect(p.projects[0]!.evidence[0]).toEqual({ k: "Now", v: "A project already, with no main project" });
     expect(JSON.parse(promptInput(input)).existingProjects).toContainEqual({ id: "map", name: "Photon map", brand: null, repos: ["example-org/photon-map"] });

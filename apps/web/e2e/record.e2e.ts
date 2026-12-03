@@ -160,6 +160,61 @@ test("a task waiting for its plan's OK: the plan card on the record, its steps, 
   await expect(page.getByRole("region", { name: "Asked and answered" })).toContainText("You OK'd the plan.");
 });
 
+test("a task in the process: the step strip, who has it and for how long, its parts and where it came from", async ({ page }) => {
+  const fake = freshItems([]);
+  fake.thread = { ...fake.thread, members: [DUUNI] };
+  const t = freshTask({
+    process: {
+      step: "build",
+      path: "full",
+      stepAt: new Date(Date.now() - 3 * 3600_000).toISOString(),
+      inLine: false,
+      parent: null,
+      parts: [
+        { name: "PHS-41.1", title: "Pool size in the env file", step: "verify", done: true, agent: "Kooti" },
+        { name: "PHS-41.2", title: "A load test", step: "build", done: false, agent: "Feeni" },
+      ],
+      waitsFor: null,
+      cameFrom: "coffee",
+    },
+  });
+  await fakeItems(page, fake);
+  await fakeTask(page, fake, t);
+  await page.goto("/n.html?PHS-41");
+  await page.getByRole("heading", { level: 1 }).waitFor();
+  const strip = page.getByRole("list", { name: "Stages" });
+  await expect(strip.getByRole("button")).toHaveCount(6);
+  await expect(strip.getByRole("button", { pressed: true })).toHaveAccessibleName("Build, now");
+  await expect(strip.getByRole("button", { name: "Design, done" })).toBeVisible();
+  await expect(page.locator(".record-holder")).toHaveText("Duuni has it at Build, 3 h in it. The full path: all six steps.");
+  await expect(page.locator(".record-links")).toHaveText("Came from a coffee chat");
+  const parts = page.getByRole("region", { name: "Parts · 1 of 2 in" });
+  await expect(parts.getByRole("link")).toHaveText(["PHS-41.1", "PHS-41.2"]);
+  await expect(parts.locator(".record-steps__state")).toHaveText(["In", "Feeni · Build"]);
+  await foundations(page);
+  await page.screenshot({ path: test.info().outputPath(`app-${page.viewportSize()!.width}-record-process.png`), fullPage: true });
+});
+
+test("what it made: the task's board on its record, before the question about it, with Click through it", async ({ page }) => {
+  const fake = planFake();
+  const t = freshTask({ boards: [{ ref: "PHS-41-B1", label: "PHS-41 · design", kind: "prototype", title: "Two looks", version: 1, colours: [], files: [{ name: "screen-1.html", show: "screen", size: 400 }, { name: "screen-2.html", show: "screen", size: 400 }], screens: 2, asks: 0, answered: 0 }], plan: { revision: 1, summary: "Pick one.", steps: ["Build the pick"], itemId: "plan-1" } });
+  await fakeItems(page, fake);
+  await fakeTask(page, fake, t);
+  await page.route("**/api/boards/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><p>screen</p>" }));
+  await page.goto("/n.html?PHS-41");
+  await page.getByRole("heading", { level: 1 }).waitFor();
+  const made = page.getByRole("region", { name: "What it made" });
+  await expect(made.locator("iframe.bcard__screen")).toHaveCount(2);
+  // Named under its task, one number: "PHS-41 · design v1", not a number of its own.
+  await expect(made.locator(".bcard__id")).toHaveText("PHS-41 · design v1");
+  await expect(made.getByRole("link", { name: "Click through it" })).toHaveAttribute("href", "/board.html?ref=PHS-41-B1");
+  // Before the question it is about.
+  const waits = page.getByRole("region", { name: "Waits for you" });
+  expect(await made.evaluate((a, b) => !!(a.compareDocumentPosition(b!) & Node.DOCUMENT_POSITION_FOLLOWING), await waits.elementHandle())).toBe(true);
+  await foundations(page);
+  await page.screenshot({ path: test.info().outputPath(`app-${page.viewportSize()!.width}-record-made.png`), fullPage: true });
+});
+
 test("handed in at Ship: the diff, the pull request and Ship it; an expired install says Reconnect GitHub, and Push again pushes", async ({ page }) => {
   const fake = freshItems([{ id: "ship-1", kind: "ship", title: "Duuni handed in PHS-41: Pool size on catalog-api", why: "PG_POOL_SIZE is read from the env file.", agent: DUUNI, chatId: THREAD_ID, taskRef: "PHS-41", payload: { branch: "work", files: [{ path: "deploy/catalog-api.env", added: 1, removed: 1 }, { path: "src/config.py", added: 6, removed: 2 }], moreFiles: false, pr: null, pushedBranch: null, failed: { code: "reconnect", reason: "GitHub says the install of GitHub app (weemuu) isn't valid any more. Reconnect GitHub in Connections." }, report: { howToCheck: "Load the site page 50 times." } } }]);
   fake.thread = { ...fake.thread, members: [DUUNI] };
@@ -346,4 +401,19 @@ test("a short task's record has no strip: its state in words, the reason, and th
   await expect(facts.locator(".record-fact__k")).toHaveText(["Now", "Path", "Your yeses", "Cost", "Branch"]);
   await expect(facts).toContainText("Ship, next");
   await foundations(page);
+});
+
+test("a part made from the picked design shows what it builds: its story, the design (linked), its APIs and test criteria", async ({ page }) => {
+  const fake = planFake();
+  const t = freshTask({ ref: "PHS-41", spec: { story: "As a hiker, I want today's light at a glance, so that I pick when to go.", design: "PHS-41-B1 screens 1–2", api: "GET /light/today exists; sunrise colour is missing", tests: ["Shows today's golden hour for my spot", "Reads in 2 seconds on a phone"] } });
+  await fakeItems(page, fake);
+  await fakeTask(page, fake, t);
+  await page.goto("/n.html?PHS-41");
+  const spec = page.getByRole("region", { name: "What it builds" });
+  await expect(spec).toContainText("As a hiker, I want today's light at a glance");
+  await expect(spec.getByRole("link", { name: /PHS-41-B1 screens 1–2/ })).toHaveAttribute("href", "/board.html?ref=PHS-41-B1#screen-1");
+  await expect(spec).toContainText("APIs and data: GET /light/today exists; sunrise colour is missing");
+  await expect(spec.getByRole("list", { name: "Test criteria" }).getByRole("listitem")).toHaveText(["Shows today's golden hour for my spot", "Reads in 2 seconds on a phone"]);
+  await foundations(page);
+  await page.screenshot({ path: test.info().outputPath(`app-${page.viewportSize()!.width}-record-spec.png`), fullPage: true });
 });

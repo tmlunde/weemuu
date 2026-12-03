@@ -47,7 +47,10 @@ async function open(page: Page, hash = "", reply: { status: number; body: unknow
   await page.route("**/api/**", (route) => {
     return route.fulfill({ status: reply.status, contentType: "application/json", body: JSON.stringify(reply.body) });
   });
-  await page.goto(`/work.html${hash}`);
+  // The list is one tab past the Pipeline (pipeline.e2e.ts has the Pipeline). From a blank page, so a
+  // second open of the same address loads it again, not only its hash.
+  await page.goto("about:blank");
+  await page.goto(`/work.html${hash || "#active"}`);
   await page.locator("main h1").waitFor();
   await page.evaluate(() => document.fonts.ready);
 }
@@ -133,13 +136,14 @@ test("agent text is shown as text, never as HTML", async ({ page }) => {
   await expect(page.locator("main img:not(.wf-still)")).toHaveCount(0);
 });
 
-test("two tabs, Active and Finished, work from the keyboard and show their counts", async ({ page }) => {
+test("three tabs, Pipeline, List and Finished, work from the keyboard and show their counts", async ({ page }) => {
   await open(page);
   const tab = (name: RegExp) => page.getByRole("tab", { name });
-  await expect(page.getByRole("tab")).toHaveCount(2);
-  await expect(tab(/^Active/)).toHaveAttribute("aria-selected", "true");
-  await expect(tab(/^Active/)).toContainText("5");
-  await tab(/^Active/).focus();
+  await expect(page.getByRole("tab")).toHaveCount(3);
+  await expect(tab(/^List/)).toHaveAttribute("aria-selected", "true");
+  await expect(tab(/^List/)).toContainText("5");
+  await expect(tab(/^Pipeline/)).toContainText("5");
+  await tab(/^List/).focus();
   await page.keyboard.press("ArrowRight");
   await expect(tab(/^Finished/)).toBeFocused();
   await expect(tab(/^Finished/)).toHaveAttribute("aria-selected", "true");
@@ -155,6 +159,9 @@ test("opens on the tab named in the address", async ({ page }) => {
 test("one project with nothing on the go: one line at 17, one at 13, and Ask for a plan", async ({ page }) => {
   await open(page, "?project=map");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Photon Map · Work");
+  // The bar is the same on every project tab: the project's name, then its tabs.
+  if (page.viewportSize()!.width >= 760) await expect(page.locator(".app-head__title")).toBeVisible();
+  await expect(page.locator(".app-head__title")).toHaveText("Photon Map");
   const title = page.getByText("Nothing on the go in Photon Map.");
   expect(await title.evaluate((el) => getComputedStyle(el).fontSize)).toBe("17px");
   expect(await page.getByText("Ask Duuni for a plan; nothing starts without your yes.").evaluate((el) => getComputedStyle(el).fontSize)).toBe("13px");
@@ -192,7 +199,8 @@ async function openLanes(page: Page, lanes: unknown = { ...NEXT_UP, lanes: [] },
     if (p === "/api/work") return json(200, { ...VIEW, lanes, ...(month ? { month } : {}) });
     return json(404, { error: "not_found" });
   });
-  await page.goto("/work.html");
+  await page.goto("about:blank");
+  await page.goto("/work.html#active");
   await page.locator("main h1").waitFor();
   await page.getByRole("heading", { name: /^Now/ }).waitFor();
   await page.evaluate(() => document.fonts.ready);

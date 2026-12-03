@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activityLine, cardRole, countsLine, doingText, driLine, monthText, isTeamView, needsYou, summaryLine, teamError, waitingFirst, type Member, type TeamView } from "./team-view.ts";
+import { activityLine, cardRole, countsLine, doingText, driLine, monthText, isTeamView, needsYou, summaryLine, teamError, waitingFirst, type Member, type Person, type TeamView } from "./team-view.ts";
 
 const m = (over: Partial<Member> = {}): Member => ({ id: "a1", name: "Ada", role: "Engineer", status: "asleep", doing: null, paused: false, ...over });
 const view = (members: Member[], waiting = 0): TeamView => ({ members, working: members.filter((x) => x.status === "working").length, waiting });
@@ -126,6 +126,33 @@ describe("Team by way of thinking (H1)", async () => {
     const live = [m("Duuni", "finisher"), m("Olli", "finisher"), m("Kooti", "skeptic"), m("Feeni", "explorer"), m("Oda", "finisher", { stage: "hired", paused: true })];
     expect(mixLine(live, null)).toBe("Feeni explores and Duuni plans, and the others help. Nobody builds yet.");
     expect(mixLine([m("A", "explorer"), m("B", "explorer"), m("C", "explorer"), m("D", "maker"), m("E", "finisher"), m("F", "skeptic")], null)).toBe("Every way is covered. A, B and the others explore.");
+  });
+
+  it("people stand in the columns with the Weemuus, you first, and count in the mix by name", async () => {
+    const { notSetLine, personLine, isTeamPeople } = await import("./team-view.ts");
+    const p = (name: string, way: Way | null, more: Partial<Person> = {}): Person => ({ id: name, name, role: "member", way, projects: [], everyProject: false, you: false, ...more });
+    const folks = [p("Ada", "explorer", { role: "owner", everyProject: true, you: true }), p("Ada", "explorer", { projects: ["Scan"] }), p("Ben", null)];
+    const cols = wayColumns([m("Duuni", "finisher")], folks);
+    expect(cols.map((c) => [c.name, c.people.map((x) => x.name), c.members.map((x) => x.name), c.you, c.empty])).toEqual([
+      ["Explorer", ["Ada", "Ada"], [], true, false],
+      ["Maker", [], [], false, true],
+      ["Finisher", [], ["Duuni"], false, false],
+      ["Skeptic", [], [], false, true],
+    ]);
+    expect(mixLine([m("Duuni", "finisher")], folks)).toBe("You and Ada explore, and the others help. Nobody builds or checks yet.");
+    // A member's view: she is You, the owner by name.
+    const hers = [p("Ada", "finisher", { role: "owner", everyProject: true }), p("Meri", "skeptic", { you: true })];
+    expect(mixLine([m("Feeni", "explorer")], hers)).toBe("Feeni explores and Ada plans, and the others help. Nobody builds yet.");
+    expect(mixLine([], hers)).toBe("Ada plans and you check. Nobody explores or builds yet.");
+    expect(notSetLine(folks)).toBe("Not set yet: Ben");
+    expect(notSetLine([p("A", null, { you: true })])).toBe("");
+    expect(personLine(folks[0]!)).toBe("Every project · Explorer");
+    expect(personLine(folks[1]!)).toBe("Scan · Explorer");
+    expect(personLine(p("C", null, { projects: ["A", "B", "C", "D"] }))).toBe("A, B and 2 more · Not set yet");
+    expect(personLine(folks[2]!)).toBe("No project yet · Not set yet");
+    expect(isTeamPeople({ me: { role: "member", way: null }, people: folks })).toBe(true);
+    expect(isTeamPeople({ me: { role: "boss", way: null }, people: [] })).toBe(false);
+    expect(isTeamPeople({ me: { role: "owner", way: null }, people: [{ ...folks[0], way: "boss" }] })).toBe(false);
   });
 
   it("says what each is on now, and the owner's initial", () => {

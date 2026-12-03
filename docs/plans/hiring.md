@@ -1,5 +1,7 @@
 # Hiring and the crew: from the design canvas
 
+Design: https://claude.ai/artifact/K76o6cj9FYxj6a8aUTHHR7 (pages Hiring and The crew; phone first, desktop for Hire, Team, a Weemuu's page).
+Tracking and culture (next plan): https://claude.ai/artifact/D52NeWFU67VXeGSrj4eU7s (page "Simple").
 Background: culture and ways of thinking are already in every run (migration 114, `lean/culture.ts`, `runs/skills.ts`).
 
 ## 1. The owner's flow

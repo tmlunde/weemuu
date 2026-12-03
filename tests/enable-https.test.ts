@@ -67,6 +67,9 @@ describe("enable-https with nginx", () => {
     const text = site();
     expect(text.split("\n")[0]).toBe(MARK);
     expect(text).toContain("proxy_pass http://127.0.0.1:3290;");
+    // Small JSON bodies everywhere, and a chat's attachments only on their own path (docs/plans/attachments.md).
+    expect(text).toContain("client_max_body_size 64k;");
+    expect(text).toMatch(/location ~ \^\/api\/chats\/\[0-9a-f-\]\+\/files\$ \{\n {8}client_max_body_size 26m;/);
     expect(text).toContain("server_name team.example.com team.example.lol;");
     expect(text).toContain("return 301 https://team.example.com$request_uri;");
     expect(text).toContain("ssl_certificate     /etc/letsencrypt/live/team.example.com/fullchain.pem;");

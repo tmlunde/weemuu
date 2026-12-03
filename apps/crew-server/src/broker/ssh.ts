@@ -1,4 +1,4 @@
-// The SSH broker (servers: full freedom, keys never in the sandbox). An agent
+// The SSH broker. An agent
 // runs a command on a server through Weemuu, never with the key itself:
 //   1. Who: the bearer is the run's own token (runs/identify.ts); a finished run, a paused agent
 //      or one let go is refused. The agent never names itself.
@@ -6,8 +6,7 @@
 //      on "Let Weemuus use this server" (config.agentsMayUse, lean/connections.ts) AND the agent OS
 //      user is set up (agentUser: CREW_AGENT_USER, past the start-up self-check); otherwise refused,
 //      read or write, whatever the config says. Then the same rules as any server, below.
-//      Every Weemuu may read every known server, in every mode (reading
-//      and scanning never ask): a line on servermap/checks.ts's read-only list (isAllowed),
+//      Every Weemuu may read every known server, in every mode: a line on servermap/checks.ts's read-only list (isAllowed),
 //      exactly. A write depends on the run's own mode (run.mode):
 //        plan (or no known mode)    reads only, whatever the grant
 //        auto                       with a standing write grant (lean.grant) never asks;
@@ -113,12 +112,33 @@ export function createSshBroker(d: BrokerDeps) {
     }
   }
 
-  /** A server by id, or by its label (any case). */
+  const servers = async () => (await d.connections.list()).filter((c) => c.kind === "server");
+
+  /**
+   * A server by id, or by its label (any case); then, as a Weemuu says it: the label without "This server · ",
+   * "this server" for the machine Weemuu runs on, or its host.
+   */
   async function serverId(raw: string): Promise<string | null> {
     if (UUID.test(raw)) return raw;
-    const all = (await d.connections.list()).filter((c) => c.kind === "server");
-    return all.find((c) => c.label.toLowerCase() === raw.toLowerCase())?.id ?? null;
+    const all = await servers();
+    const want = raw.toLowerCase();
+    const bare = (l: string) => l.toLowerCase().replace(/^this server · /, "");
+    return (
+      all.find((c) => c.label.toLowerCase() === want) ??
+      all.find((c) => bare(c.label) === want) ??
+      (want === "this server" ? all.find((c) => c.provider === "local") : undefined) ??
+      all.find((c) => typeof c.config.host === "string" && c.config.host.toLowerCase() === want)
+    )?.id ?? null;
   }
+
+  /** Why the machine Weemuu runs on refuses, and what the owner does about it. */
+  const localWords = (label: string, on: boolean) =>
+    on
+      ? `${label} is the machine Weemuu runs on, and its agent user isn't set up, so nothing runs there. Tell the owner in one line; they set it up with scripts/agent-user.sh.`
+      : `${label} is the machine Weemuu runs on, and the owner hasn't let Weemuus use it. Tell the owner in one line: they turn on "Let Weemuus use this server" on its page in Servers. Don't try other names for it.`;
+
+  /** The names a Weemuu may use, said when it names one Weemuu doesn't know. */
+  const known = async () => (await servers()).map((c) => c.label).join(", ") || "none yet";
 
   /** After a command ran: logged with its exit code, and the answer (never the key or the address). */
   async function done(actor: { actorId: string; agentId: string; runId: string }, c: { id: string; label: string }, command: string, level: "read" | "write", r: Awaited<ReturnType<Exec>>): Promise<BrokerResult> {
@@ -151,12 +171,14 @@ export function createSshBroker(d: BrokerDeps) {
       const local = isLocal ? (found.connection.config.agentsMayUse === true ? (d.agentUser?.() ?? null) : null) : null;
       if (isLocal && !local) {
         await log({ ...actor, action: "server.command_refused", targetId: found.connection.id, summary: `${found.connection.label}: no agent user set up, so not run`, details: { command, why: "no_agent_user" } });
-        throw new BrokerError("no_grant", `Weemuu knows no server ${rawServer.slice(0, 80)} you may use. The owner adds servers in Connections.`);
+        throw new BrokerError("no_grant", localWords(found.connection.label, found.connection.config.agentsMayUse === true));
       }
       const key = found && (isLocal || found.secret) ? found : null;
       if (!key) {
         await log({ ...actor, action: "server.command_refused", targetId: id ?? rawServer.slice(0, 100), summary: `No server ${rawServer.slice(0, 80)}`, details: { command, why: "no_grant" } });
-        throw new BrokerError("no_grant", `Weemuu knows no server ${rawServer.slice(0, 80)}. The owner adds servers in Connections.`);
+        const named = id ? (await servers()).find((c) => c.id === id) : undefined;
+        if (named?.provider === "local") throw new BrokerError("no_grant", localWords(named.label, named.config.agentsMayUse === true));
+        throw new BrokerError("no_grant", named ? `You may not use ${named.label}. The owner gives access in Connections.` : `Weemuu knows no server ${rawServer.slice(0, 80)}. Its servers: ${await known()}. Use one of those names.`);
       }
       const c = key.connection;
       const read = isAllowed(command);

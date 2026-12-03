@@ -46,8 +46,8 @@ describe("a pick", () => {
 describe("the send", () => {
   it("carries the trimmed text with ranges in it, and the names taken out", () => {
     const raw = "  ask @Kooti ";
-    const p = payload(raw, [{ start: 6, end: 12, id: "weemuu:k", said: "@Kooti" }], ["project:hav", "project:hav"]);
-    expect(p).toEqual({ text: "ask @Kooti", names: [{ start: 4, end: 10, id: "weemuu:k" }], removed: ["project:hav"] });
+    const p = payload(raw, [{ start: 6, end: 12, id: "weemuu:k", said: "@Kooti" }], ["project:bok", "project:bok"]);
+    expect(p).toEqual({ text: "ask @Kooti", names: [{ start: 4, end: 10, id: "weemuu:k" }], removed: ["project:bok"] });
     expect(payload("x", [], [], true).to).toBe("host");
     // A typed ✓ is only text.
     expect(payload("✓ Photon Scan", [], []).names).toEqual([]);
@@ -63,7 +63,7 @@ describe("the mirror", () => {
 describe("who answers", () => {
   it("is a picked Weemuu at the start that isn't the chat's own", () => {
     const k: Range = { start: 0, end: 6, id: "weemuu:kooti", said: "@Kooti" };
-    expect(whoAnswers("@Kooti did VIS-5 pass?", [k], "duuni")).toBe("weemuu:kooti");
+    expect(whoAnswers("@Kooti did VAN-5 pass?", [k], "duuni")).toBe("weemuu:kooti");
     expect(whoAnswers("  @Kooti hi", [{ ...k, start: 2, end: 8 }], "duuni")).toBe("weemuu:kooti");
     expect(whoAnswers("@Kooti hi", [k], "kooti")).toBeNull();
     expect(whoAnswers("hi @Kooti", [{ ...k, start: 3, end: 9 }], "duuni")).toBeNull();

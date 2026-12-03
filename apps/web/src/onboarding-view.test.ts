@@ -1,19 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { asOnboarded, createBody, defaultKeeper, isLinkedServers, isOnboarding, keeperChoices, nameFromRepo, onboardingError, overall, runsPage, stepLine, type Onboarding, type OnboardingStep } from "./onboarding-view.ts";
+import { asOnboarded, createBody, defaultKeeper, mergeRepos, isLinkedServers, isOnboarding, keeperChoices, nameFromRepo, onboardingError, overall, runsPage, stepLine, type Onboarding, type OnboardingStep } from "./onboarding-view.ts";
 
 const step = (id: OnboardingStep["id"], state: OnboardingStep["state"], reason: string | null = null): OnboardingStep => ({ id, state, reason, at: null });
-const ob = (...steps: OnboardingStep[]): Onboarding => ({ projectId: "reports", steps, projectHref: "/projects/reports" });
+const ob = (...steps: OnboardingStep[]): Onboarding => ({ projectId: "forecast", steps, projectHref: "/projects/forecast" });
 const OFF = "The project is Off: nobody reads it. Set it to Read or more and this goes on by itself.";
 
 describe("onboarding shapes", () => {
   it("accepts crew-server's onboarding only: clone, scan, servers, server map", () => {
     const o = ob(step("clone", "done"), step("scan", "running"), step("servers", "todo", "Link the servers it runs on, or skip it."), step("server_map", "todo"));
     expect(isOnboarding(o)).toBe(true);
-    expect(asOnboarded({ projectId: "reports", onboarding: o })).toEqual({ projectId: "reports", onboarding: o });
+    expect(asOnboarded({ projectId: "forecast", onboarding: o })).toEqual({ projectId: "forecast", onboarding: o });
     expect(isOnboarding({ ...o, steps: [{ ...step("clone", "done"), state: "maybe" }] })).toBe(false);
     // The read-yes step is gone: the level picked on Create is the yes.
     expect(isOnboarding({ ...o, steps: [{ ...step("clone", "done"), id: "read" }] })).toBe(false);
-    expect(asOnboarded({ projectId: "reports" })).toBeNull();
+    expect(asOnboarded({ projectId: "forecast" })).toBeNull();
     expect(isOnboarding({ ...o, repos: ["octo/hello"], keepers: { architecture: { agentId: "a1", name: "Duuni" }, designs: null } })).toBe(true);
     expect(isOnboarding({ ...o, keepers: { designs: { name: "Feeni" } } })).toBe(false);
     expect(isOnboarding({ ...o, designFiles: 3 })).toBe(true);
@@ -43,6 +43,9 @@ describe("the New project wizard", () => {
   it("sends the level, and keepers and the main project only when picked", () => {
     expect(createBody({ connectionId: "gh", repos: ["a/b"], name: " Scan ", brandId: "", architecture: "", designs: "", access: "read" })).toEqual({ connectionId: "gh", repos: ["a/b"], name: "Scan", access: "read" });
     expect(createBody({ connectionId: "gh", repos: ["a/b"], name: "Scan", brandId: "b1", architecture: "a1", designs: "", access: "off" })).toEqual({ connectionId: "gh", repos: ["a/b"], name: "Scan", brandId: "b1", keepers: { architecture: "a1" }, access: "off" });
+    // A repo through a token (repos on other accounts) names its connection; one through connectionId doesn't.
+    expect(createBody({ connectionId: "app", via: { "me/a": "app", "josue/topp3": "tok" }, repos: ["me/a", "josue/topp3"], name: "Topp3", brandId: "", architecture: "", designs: "", access: "read" }).repoConnections).toEqual({ "josue/topp3": "tok" });
+    expect(createBody({ connectionId: "app", via: { "me/a": "app" }, repos: ["me/a"], name: "A", brandId: "", architecture: "", designs: "", access: "read" }).repoConnections).toBeUndefined();
   });
 
   it("names the project from its first repo", () => {
@@ -52,6 +55,7 @@ describe("the New project wizard", () => {
 
   it("says each step with words, the reason when it failed or waits, and a skipped server step as skipped", () => {
     expect(stepLine(step("clone", "running"))).toEqual({ label: "Copy the repos from GitHub", state: "Working…", tone: "testing", reason: null });
+    expect(stepLine(step("server_map", "done", "It runs from git: no server to link or map."))).toEqual({ label: "Map what runs where on the servers", state: "Not needed", tone: "none", reason: "It runs from git: no server to link or map." });
     expect(stepLine(step("clone", "failed", "photon/broken: GitHub said no"))).toMatchObject({ state: "Didn't work", tone: "failed", reason: "photon/broken: GitHub said no" });
     expect(stepLine(step("clone", "todo", OFF))).toMatchObject({ state: "Not yet", reason: OFF });
     expect(stepLine(step("servers", "todo"))).toMatchObject({ state: "Skipped", reason: "Link servers any time from the project." });
@@ -79,5 +83,15 @@ describe("the New project wizard", () => {
     expect(onboardingError(400, { error: "bad_input", field: "deployDirs" })).toMatch(/full paths/);
     expect(onboardingError(404, { error: "not_found" })).toMatch(/can't find that/);
     expect(onboardingError(0, null)).toMatch(/can't reach/);
+  });
+});
+
+describe("New project: the repos of every GitHub connection", () => {
+  it("lists the app's first, then a token's, a repo both see once: through the one that shares it", () => {
+    const got = mergeRepos([
+      { connectionId: "app", repos: [{ fullName: "me/a", allowed: true }, { fullName: "me/b", allowed: false }] },
+      { connectionId: "tok", repos: [{ fullName: "Me/A", allowed: true }, { fullName: "me/b", allowed: true }, { fullName: "josue/topp3", allowed: true }] },
+    ]);
+    expect(got.map((r) => `${r.fullName}@${r.connectionId}`)).toEqual(["me/a@app", "me/b@tok", "josue/topp3@tok"]);
   });
 });

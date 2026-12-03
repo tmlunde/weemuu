@@ -245,3 +245,80 @@
     padding-bottom: var(--space-12);
   }
 }
+
+/* People: the owner and the people they invited stand with the Weemuus. A person
+   is a round initial, never a creature face: the owner's yellow, anyone else's neutral. */
+.team-you--person {
+  background: var(--color-sunken);
+  box-shadow: 0 0 0 1px var(--color-border);
+  color: var(--color-ink);
+}
+.team-mix__unset {
+  margin: 0;
+  font-size: var(--size-meta);
+  color: var(--color-ink3);
+}
+/* Your way, not set yet: one quiet question with the four ways under it. */
+.team-ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.team-ask__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.team-ask__head .team-you,
+.team-person .team-you {
+  width: 48px;
+  height: 48px;
+  margin: 0;
+  font-size: var(--size-body);
+}
+.setup .team-ask__title,
+.setup .team-people__title {
+  margin: 0;
+  font-size: var(--size-body);
+  font-weight: 600;
+}
+.team-ask .team-me__ways,
+.team-person .team-me__ways {
+  margin: 0;
+}
+.team-person .team-me__ways {
+  padding: 0 var(--space-1) var(--space-3);
+}
+.team-people {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.team-row__plain:hover {
+  background: none;
+}
+.team-person__you {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.team-me__open {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.team-me__open[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+.team-invite {
+  align-self: flex-start;
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--size-ui);
+  color: var(--color-ink2);
+  text-underline-offset: 3px;
+}

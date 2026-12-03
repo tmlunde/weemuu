@@ -71,8 +71,17 @@ export function homeFor(who: Who, h: Home, mine: Set<string> | null = null): Hom
     projects: h.projects.filter((p) => !!mine?.has(p.id)).map((p) => ({ ...p, status: { ...p.status, waiting: { count: 0, first: null }, waitingItems: [] } })),
     setup: null,
     readiness: null,
+    // The coffee machine: only lines whose facts are all from a project they are on.
+    coffee: coffeeFor(h.coffee, mine),
+    // The owner's city and weather are the owner's.
+    weather: null,
   };
 }
+
+const coffeeFor = (c: Home["coffee"], mine: Set<string> | null): Home["coffee"] => {
+  const lines = c?.lines.filter((l) => l.projectId !== null && !!mine?.has(l.projectId)) ?? [];
+  return c && lines.length ? { ...c, lines } : null;
+};
 
 /** Find and the @ list: the projects whoever asks is on (null: every one), and the team. */
 export function namesFor(n: Names, mine: Set<string> | null): Names {

@@ -35,7 +35,7 @@ export function keyBox(line: string, out: HTMLElement): HTMLElement {
 
 export function serverNewPanel(): HTMLDialogElement {
   const out = statusLine();
-  const name = input("Name", { name: "label", autocomplete: "off", placeholder: "reports-01" }, "A short name you'll know it by.");
+  const name = input("Name", { name: "label", autocomplete: "off", placeholder: "forecast-01" }, "A short name you'll know it by.");
   const addr = input("Server address", { name: "host", autocomplete: "off", spellcheck: false, placeholder: "203.0.113.40" }, "Its name or IP. Add :port if it isn't 22.");
   addr.control.setAttribute("autocapitalize", "off");
   const from = input("Only from this address (optional)", { name: "from", autocomplete: "off", spellcheck: false, placeholder: "198.51.100.7" }, "The IP Weemuu connects from, or a range like 198.51.100.0/24. The key then works from there only.");

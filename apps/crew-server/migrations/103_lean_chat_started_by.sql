@@ -1,4 +1,4 @@
--- Who sees which thread (part 8b, owner 1 Dec). Same schema rule as 088 (runs/schema.ts).
+-- Who sees which thread (part 8b). Same schema rule as 088 (runs/schema.ts).
 --   chat.started_by: the member who started the thread (lean.member). Null: the owner's, from
 --   before members, or Weemuu's own (a task's thread). An ask_agent thread takes its parent's,
 --   so it is seen by whoever sees the thread it was asked from (lean/who-may.ts threadWhere).

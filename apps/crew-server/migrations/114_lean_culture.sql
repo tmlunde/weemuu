@@ -1,4 +1,4 @@
--- Culture and ways of thinking (words in lean/culture.ts). Same schema rule as 088
+-- Culture and ways of thinking. Same schema rule as 088
 -- (runs/schema.ts).
 --   agent.way      how this Weemuu thinks: explorer, maker, finisher or skeptic; null for none.
 --                  Backfilled from the role, as lean/culture.ts wayFor gives new hires.

@@ -9,7 +9,7 @@
 // "looping"), so the owner sees it where the Weemuu was working and can say how to go on.
 // It watches only the runs this process holds (runner.live()): one a restart left is lost already.
 import type pg from "pg";
-import { StepParser, type Step } from "../now/steps.ts";
+import { sameCallKey, StepParser, type Step } from "../now/steps.ts";
 import type { RunStore } from "../runs/store.ts";
 import { appendInTransaction } from "../tasklog/store.ts";
 import { lastProgressAt, STUCK_AFTER_MS } from "../watchdog/stuck-rule.ts";
@@ -23,7 +23,7 @@ export const WATCHDOG_STUCK = "watchdog: stuck";
 export const WATCHDOG_LOOPING = "watchdog: looping";
 
 const NOT_A_CALL = new Set<Step["kind"]>(["start", "say", "end", "other"]);
-const callKey = (s: Step) => `${s.kind}\u0000${s.about ?? s.title}`;
+const callKey = (s: Step) => sameCallKey(s);
 
 export type Verdict = { rule: "stuck" | "looping"; why: string } | null;
 

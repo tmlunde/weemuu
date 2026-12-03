@@ -1,5 +1,6 @@
 # Onboarding: the first install, from the design canvas
 
+Design: https://claude.ai/artifact/Fk2W61r5EKQPLEfEumyGur (Main at 1440, Phone at 390; Tweaks → start jumps to any screen).
 Owner's flow: `~/Downloads/weemuu onboarding.pdf` (Linear's onboarding, in Weemuu's look).
 
 ## 1. What changes for the owner
@@ -52,7 +53,7 @@ So phase 1 is mostly routes and front end, as expected, plus three backend piece
    - The landing card's drag and drop goes in `map-servers-view.ts`. Tap, then Move here, works the same without a mouse.
    - Live writing in pen uses the existing live-reply.
 10. **We test it ourselves.**
-    - A fresh install on the isolated stack and a reinstalled test server.
+    - A fresh install on the isolated stack and a reinstalled earnest03 test instance.
     - Screenshots of every screen at 390 and 1280, including Skip paths, reduced motion, and a failed Claude sign-in.
     - Then `pnpm check`, `a11y`, `smoke`, `safety`, and one draft PR.
 
@@ -82,7 +83,7 @@ Each needs the owner's yes, an account or spend, and a server change, so they ar
 4. Drop the company description and goals from onboarding (Duuni asks later)?
 5. A picture for the owner: later, or in phase 1 (a small file next to the settings)?
 
-**Decisions: yes to all.** 1 phase 1 without hosted sign-up; 2 Duuni hired without a trial at the Claude step; 3 Telegram through BotFather now; 4 company description and goals leave onboarding; 5 the owner's picture later. The `safety:` commits in section 4 have the owner's yes.
+**** 1 phase 1 without hosted sign-up; 2 Duuni hired without a trial at the Claude step; 3 Telegram through BotFather now; 4 company description and goals leave onboarding; 5 the owner's picture later. The `safety:` commits in section 4 have the owner's yes.
 
 ## 7. Built (phase 1, branch feat/onboarding-v2)
 

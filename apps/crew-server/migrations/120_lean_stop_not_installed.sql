@@ -1,4 +1,4 @@
--- Stop lines gain not_installed and team_not_installed: a run whose
+-- Stop lines gain not_installed and team_not_installed (docs/plans/models.md P0): a run whose
 -- claude isn't there, as Weemuu's own user or as the agent user (CREW_AGENT_USER). The thread says
 -- "Claude Code isn't installed for <user>. Set it up in Setup → Claude." Same schema rule as 088.
 SELECT set_config('crew.home_path', current_setting('search_path'), true),

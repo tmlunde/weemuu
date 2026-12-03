@@ -1,5 +1,4 @@
-// Weemuu, the example project (weemuu itself, with its design library and
-// its weemuus, as a project that shows best practice; the old version's spaces/defaults.ts, PR #111/#119).
+// Weemuu, the example project.
 // Once per install, as soon as it is claimed (the claim, and every start for an install claimed
 // before this existed), Weemuu adds:
 //   - a brand "Weemuu" (brand.builtin 'weemuu'): its design library is Weemuu's own, from code

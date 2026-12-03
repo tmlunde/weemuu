@@ -5,12 +5,13 @@
 //     transaction with its task-log line, before and after.
 //   - A hire is the agent row, live at once (H3). An older hire left at stage hired (paused by
 //     "hire") keeps Go live until it is live. Any number
-//     of Weemuus may share a role (H1, owner 2 Dec: an all-Explorer team needs it), up to MAX_TEAM;
+//     of Weemuus may share a role (H1 an all-Explorer team needs it), up to MAX_TEAM;
 //     names stay unique. Let go sets stage gone. Who's next? is lean/next-hire.ts.
 //   - Trials run again once Work is on the lean runner (part 7): until then the hire page says
 //     so and Go live needs no trial (`trials: false`).
 //   - Faces and hands are checked against the UI kit's lists (look/look.ts, hand/hand.ts),
 //     skills against the library (runs/skills.ts), modes against runs/mode.ts.
+import { isBob } from "./bob.ts";
 import { briefFor } from "./try-briefs.ts";
 import type pg from "pg";
 import { clearKept, keptBy } from "./keeps.ts";
@@ -131,7 +132,8 @@ export function createLeanTeam(d: { pool: pg.Pool; schema: string; defaultModel:
     name: r.name,
     role: roleById(r.role)?.label ?? r.role,
     roleId: r.role,
-    status: r.paused_at ? "asleep" : r.working ? "working" : r.waiting ? "waiting" : "asleep",
+    // Bob (lean/bob.ts) is always asleep.
+    status: r.paused_at || isBob(r.name) ? "asleep" : r.working ? "working" : r.waiting ? "waiting" : "asleep",
     // What it is on now: its task in Doing (else in Review), "PHS-4 Sign-up page".
     doing: r.task,
     paused: r.paused_at !== null,
@@ -338,7 +340,9 @@ export function createLeanTeam(d: { pool: pg.Pool; schema: string; defaultModel:
       const all = (await pool.query<Row>(`SELECT * FROM ${s}.agent WHERE stage <> 'gone' ORDER BY created_at, id`)).rows;
       const me = await ownerOf();
       const you = me.way;
-      const suggestion = nextHire({ team: all.map((r) => ({ name: r.name, role: r.role, way: isWay(r.way) ? r.way : null, live: r.stage === "live" })), you, open: list });
+      // The people the owner invited count too, by their own way.
+      const people = (await pool.query<{ name: string; way: string | null }>(`SELECT name, way FROM ${s}.member WHERE removed_at IS NULL AND role <> 'owner' AND way IS NOT NULL ORDER BY created_at, id`)).rows.map((p) => ({ name: p.name, way: isWay(p.way) ? p.way : null }));
+      const suggestion = nextHire({ team: all.map((r) => ({ name: r.name, role: r.role, way: isWay(r.way) ? r.way : null, live: r.stage === "live" })), you, people, open: list });
       const next = list.find((c) => c.id === suggestion?.role) ?? list[0] ?? null;
       return { next, choices: list, suggestion, you, youName: me.name, sandbox: { ok: true as const, repo: "crew-sandbox" }, model: d.defaultModel, hires: all.map(hireOf), trials: false };
     },

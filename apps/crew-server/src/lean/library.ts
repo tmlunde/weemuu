@@ -4,7 +4,7 @@
 // from code (packages/shared template-library.ts), read only: no seeded rows. The example's brand
 // (brand.builtin 'weemuu', lean/example.ts) serves that same library under its own id and name.
 // Send back and Make it a task come with the task model (parts 6 and 7): until then they say so.
-// Who sees what (who-may.ts projectWhere): the owner every library and picture; a
+// Who sees what: the owner every library and picture; a
 // member or admin a brand's library only when they are on at least one of its projects, and in it
 // the brand's own items and the items, projects and checks of the projects they are on, read only,
 // with no asks (Needs you is the owner's). A picture likewise: a brand item's when they are on one
@@ -118,7 +118,7 @@ const SUMMARY_ORDER = ["rules", "colour", "type", "space", "components", "icons"
 const fact = (i: DesignSystemItem, label: string) => i.facts.find((f) => f.label === label)?.value ?? null;
 
 /**
- * A short summary of a design system for a run's system prompt (Part B, owner 2 Dec): the
+ * A short summary of a design system for a run's system prompt (Part B): the
  * brand, its rules in full, each other section's items with their value, and where the files
  * are; cut at `max` from the end, so the rules (first) are the last to go.
  */

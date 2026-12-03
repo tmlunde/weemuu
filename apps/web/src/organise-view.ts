@@ -1,4 +1,4 @@
-// Organise projects (a place to organise projects at any time): the
+// Organise projects: the
 // company's projects as they are, on Map my servers' board (map-servers-view.ts, project-board.ts),
 // grouped under their main projects with their repos as chips. The owner moves repos, renames, and
 // puts projects under another main project; Undo takes the last change back; Save sends them all
@@ -67,6 +67,20 @@ export function savedText(s: Pick<OrganiseState, "rereads">): string {
 export const NO_BRAND = "-";
 export const NO_BRAND_NAME = "No main project";
 
+/** A main project added on the board, not saved yet: "new-1", "new-2" (a brand id is a uuid). */
+export const isNewBrand = (id: string) => /^new-\d{1,3}$/.test(id);
+
+/** "+ New main project": an empty group at the top, named "New main project" (then 2, 3…) until renamed. */
+export function addBrand(b: Board): Board {
+  let n = 1;
+  while (b.brands.includes(`new-${n}`)) n++;
+  const key = `new-${n}`;
+  const taken = (t: string) => b.brands.some((x) => brandName(b, x).toLowerCase() === t.toLowerCase());
+  let label = "New main project";
+  for (let i = 2; taken(label); i++) label = `New main project ${i}`;
+  return { ...b, brands: [key, ...b.brands], labels: { ...(b.labels ?? {}), [key]: label } };
+}
+
 /** The board of the projects as they are: one chip per repo, Weemuu's own project fixed. */
 export function boardOf(s: OrganiseState): Board {
   const at: Record<string, string> = {};
@@ -127,6 +141,8 @@ export interface SaveBody {
   names?: Record<string, string>;
   brandNames?: Record<string, string>;
   brands?: Record<string, string | null>;
+  /** Main projects to make, by their board key; `brands` may put a project under one. */
+  newBrands?: Record<string, string>;
 }
 
 /** What Save sends: only what differs from the projects as they are. */
@@ -135,7 +151,8 @@ export function changes(s: OrganiseState, b: Board): SaveBody {
     .filter((r) => !(b.first[b.at[r]!] ?? []).includes(r))
     .map((r) => ({ repo: r, to: b.at[r]! }));
   const names = Object.fromEntries(Object.entries(b.names).filter(([k, v]) => s.projects.find((p) => p.id === k)?.name !== v));
-  const brandNames = Object.fromEntries(Object.entries(b.brandNames).filter(([k, v]) => k !== NO_BRAND && s.brands.find((x) => x.id === k)?.name !== v));
+  const brandNames = Object.fromEntries(Object.entries(b.brandNames).filter(([k, v]) => k !== NO_BRAND && !isNewBrand(k) && s.brands.find((x) => x.id === k)?.name !== v));
+  const newBrands = Object.fromEntries(b.brands.filter(isNewBrand).map((k) => [k, brandName(b, k)]));
   const brands: Record<string, string | null> = {};
   for (const p of b.projects) {
     const was = s.projects.find((x) => x.id === p.key);
@@ -149,10 +166,12 @@ export function changes(s: OrganiseState, b: Board): SaveBody {
     ...(Object.keys(names).length ? { names } : {}),
     ...(Object.keys(brandNames).length ? { brandNames } : {}),
     ...(Object.keys(brands).length ? { brands } : {}),
+    ...(Object.keys(newBrands).length ? { newBrands } : {}),
   };
 }
 
-export const changeCount = (body: SaveBody) => (body.moves?.length ?? 0) + Object.keys(body.names ?? {}).length + Object.keys(body.brandNames ?? {}).length + Object.keys(body.brands ?? {}).length;
+export const changeCount = (body: SaveBody) =>
+  (body.moves?.length ?? 0) + Object.keys(body.names ?? {}).length + Object.keys(body.brandNames ?? {}).length + Object.keys(body.brands ?? {}).length + Object.keys(body.newBrands ?? {}).length;
 
 /** The button: "Save 3 changes", or "Nothing to save". */
 export const saveLabel = (n: number, busy = false) => (busy ? "Saving…" : n ? `Save ${n} change${n === 1 ? "" : "s"}` : "Nothing to save");
@@ -178,6 +197,8 @@ export function undoLast(d: Draft): Draft {
 
 /** The last change, in words: "Moved photon-map to Photon lens." */
 export function describe(a: Board, b: Board): string | null {
+  const added = b.brands.find((x) => !a.brands.includes(x));
+  if (added) return `Added the main project ${brandName(b, added)}.`;
   const repo = Object.keys(b.at).find((r) => a.at[r] !== b.at[r]);
   if (repo) return `Moved ${shortRepo(repo)} to ${nameOf(b, b.at[repo]!)}.`;
   const placed = b.projects.find((p) => a.projects.find((x) => x.key === p.key)?.brand !== p.brand);

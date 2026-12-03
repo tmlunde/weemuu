@@ -1,8 +1,7 @@
 // The answer to one item of Waiting for you, as one question with numbered answers (like
 // Claude Code's options): the recommended one marked, a note where the answer takes one, keys
 // 1–9 to pick, and Send. Shared by the item's own page and the chats, so the owner can decide
-// right where an agent asks (approve design choices in the chat,
-// just like in Claude Code). It sends POST /api/queue/<id>/decision, as before.
+// right where an agent asks. It sends POST /api/queue/<id>/decision, as before.
 import { attachNames } from "./names-composer.ts";
 import { namedFields } from "./composer-names.ts";
 import { button } from "@workforce/ui";
@@ -292,7 +291,7 @@ export async function askWithPlan(item: QueueItem, who: string | null, detail: T
 export type Quick = { ok: true; text: string; item: QueueItem | null } | { ok: false; text: string; open?: string };
 
 /**
- * One press of the yellow pill (the owner's yes of 26 Nov, inline Approve): for what quickWay
+ * One press of the yellow pill: for what quickWay
  * allows, the approval the item's page would send with nothing changed, through the same gate,
  * POST /api/queue/<id>/decision. A plan takes its recommended pick on every open decision. When
  * the plan can't be read, the owner goes to the page instead, so nothing is approved unseen.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { canMove, moveProject, moveRepo, rename, renameBrand, reposIn } from "./map-servers-view.ts";
-import { apply, boardOf, refusedText, savedText, changeCount, changes, closedText, describe as say, draftOf, isMapWaiting, isOrganiseState, mapLine, mapLinkText, NO_BRAND, saveLabel, undoLast, whereText, type OrganiseState } from "./organise-view.ts";
+import { addBrand, apply, boardOf, refusedText, savedText, changeCount, changes, closedText, describe as say, draftOf, isMapWaiting, isOrganiseState, mapLine, mapLinkText, NO_BRAND, saveLabel, undoLast, whereText, type OrganiseState } from "./organise-view.ts";
 
 const S: OrganiseState = {
   brands: [
@@ -9,9 +9,9 @@ const S: OrganiseState = {
     { id: "weemuu", name: "Weemuu", fixed: true },
   ],
   projects: [
-    { id: "atlas", name: "Atlas reports", brandId: "atlas", repos: ["example-org/atlas", "example-org/atlas-api"], readYes: false, access: "off", busy: null, fixed: false },
+    { id: "atlas", name: "Atlas forecast", brandId: "atlas", repos: ["example-org/atlas", "example-org/atlas-api"], readYes: false, access: "off", busy: null, fixed: false },
     { id: "insight", name: "Photon Insight", brandId: "photon", repos: ["example-org/photon-insight", "example-org/photon-map"], readYes: false, access: "off", busy: null, fixed: false },
-    { id: "lens", name: "Photon lens", brandId: "photon", repos: ["example-org/photon-lensmodel"], readYes: false, access: "off", busy: `Work is open there ("Add the lens layer"). Move its repos once it's done or dropped.`, fixed: false },
+    { id: "lens", name: "Photon lens", brandId: "photon", repos: ["example-org/photon-licemodel"], readYes: false, access: "off", busy: `Work is open there ("Add the lens layer"). Move its repos once it's done or dropped.`, fixed: false },
     { id: "streaming", name: "Photon streaming", brandId: "photon", repos: ["example-org/photon-streamer"], readYes: true, access: "read", busy: null, fixed: false },
     { id: "sandbox", name: "Crew sandbox", brandId: null, repos: [], readYes: false, access: "off", busy: null, fixed: false },
     { id: "weemuu", name: "Weemuu", brandId: "weemuu", repos: [], readYes: false, access: "off", busy: null, fixed: true },
@@ -52,7 +52,7 @@ describe("organise projects: the board", () => {
     const b = boardOf(S);
     expect(canMove(b, "example-org/photon-map", "atlas")).toBe(true);
     expect(canMove(b, "example-org/photon-map", "sandbox")).toBe(true);
-    expect(canMove(b, "example-org/photon-lensmodel", "insight")).toBe(false);
+    expect(canMove(b, "example-org/photon-licemodel", "insight")).toBe(false);
     expect(canMove(b, "example-org/photon-map", "lens")).toBe(false);
     expect(canMove(b, "example-org/photon-map", "streaming")).toBe(true);
     expect(canMove(b, "example-org/photon-map", "weemuu")).toBe(false);
@@ -102,13 +102,28 @@ describe("organise projects: changes, undo and save", () => {
     expect(saveLabel(2, true)).toBe("Saving…");
   });
 
+  it("+ New main project: an empty group first, named until renamed; Save makes it and puts projects under it", () => {
+    const d0 = draftOf(boardOf(S));
+    const d1 = apply(d0, addBrand(d0.board));
+    expect(d1.board.brands[0]).toBe("new-1");
+    expect(d1.past.at(-1)!.text).toBe("Added the main project New main project.");
+    // A second one gets the next free name.
+    expect(addBrand(d1.board).labels!["new-2"]).toBe("New main project 2");
+    let b = renameBrand(d1.board, "new-1", "Oldbox");
+    b = moveProject(b, "sandbox", "new-1");
+    const body = changes(S, b);
+    expect(body).toEqual({ newBrands: { "new-1": "Oldbox" }, brands: { sandbox: "new-1" } });
+    expect(changeCount(body)).toBe(2);
+    expect(undoLast(d1).board.brands).not.toContain("new-1");
+  });
+
   it("undoes the last change, whatever it was, with its words", () => {
     let d = draftOf(boardOf(S));
     d = apply(d, moveRepo(d.board, "example-org/photon-map", "atlas"));
     d = apply(d, rename(d.board, "atlas", "Atlas app"));
     d = apply(d, moveProject(d.board, "lens", "atlas"));
     d = apply(d, renameBrand(d.board, "photon", "Photon AS"));
-    expect(d.past.map((p) => p.text)).toEqual(["Moved photon-map to Atlas reports.", "Renamed Atlas reports to Atlas app.", "Put Photon lens under Atlas.", "Renamed the main project Photon to Photon AS."]);
+    expect(d.past.map((p) => p.text)).toEqual(["Moved photon-map to Atlas forecast.", "Renamed Atlas forecast to Atlas app.", "Put Photon lens under Atlas.", "Renamed the main project Photon to Photon AS."]);
     // A change that changes nothing isn't one.
     expect(apply(d, d.board)).toBe(d);
     d = undoLast(d);
@@ -138,12 +153,12 @@ describe("organise projects: after Save", () => {
     expect(
       savedText({
         rereads: [
-          { projectId: "a", name: "Atlas reports", started: false, why: "It has no cloned repo to read now." },
+          { projectId: "a", name: "Atlas forecast", started: false, why: "It has no cloned repo to read now." },
           { projectId: "i", name: "Photon Insight", started: true, why: null },
-          { projectId: "o", name: "Photon frames", started: true, why: null },
+          { projectId: "o", name: "Photon ocean", started: true, why: null },
         ],
       }),
-    ).toBe("Saved. Weemuu is reading the architecture of Photon Insight and Photon frames again, from their repos as they are now (free, no agent). Not Atlas reports: It has no cloned repo to read now.");
+    ).toBe("Saved. Weemuu is reading the architecture of Photon Insight and Photon ocean again, from their repos as they are now (free, no agent). Not Atlas forecast: It has no cloned repo to read now.");
   });
 });
 

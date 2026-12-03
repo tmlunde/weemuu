@@ -1,0 +1,263 @@
+/* Work's Pipeline (pipeline.ts; board Main, board Phone). Calm by default: only the owner's turn is in
+   weight, with the yellow dot. Tokens from @workforce/ui. */
+.pipe {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 12px);
+}
+.pipe-summary {
+  margin: 0;
+  font-size: 15px;
+  color: var(--color-ink2);
+}
+.pipe-summary b {
+  color: var(--color-ink);
+}
+.page-col.work--wide {
+  max-width: 1440px;
+}
+.pipe-board {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(150px, 1fr));
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+.pipe-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--color-sunken);
+}
+.pipe-col__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.pipe-col__count {
+  font-weight: 400;
+  color: var(--color-ink3);
+  font-size: 13px;
+}
+.pipe-col__who,
+.pipe-col__none {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-ink3);
+}
+.pipe-col__cards,
+.pipe-phone {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pipe-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 48px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-line);
+  color: var(--color-ink);
+  text-decoration: none;
+}
+.pipe-card:hover {
+  box-shadow: 0 0 0 1px var(--color-border);
+}
+.pipe-card:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.pipe-card--you {
+  box-shadow: 0 0 0 1.5px var(--color-ink), 0 4px 14px rgba(21, 26, 22, 0.06);
+}
+.pipe-card__top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--color-ink3);
+  min-width: 0;
+}
+.pipe-card__ref {
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+.pipe-card__title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.pipe-card__who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--color-ink2);
+}
+.pipe-card__who .crew-avatar {
+  flex: none;
+}
+.pipe-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--color-ink3);
+}
+.pipe-card__note {
+  font-size: 13px;
+  color: var(--color-ink2);
+}
+.pipe-card__note--you {
+  font-weight: 700;
+  color: var(--color-ink);
+}
+.pipe-you {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--color-your-turn);
+  box-shadow: 0 0 0 1.5px var(--color-ink);
+}
+.pipe-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+.pipe-dot {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--color-line);
+}
+.pipe-dot--past {
+  background: var(--color-ink);
+}
+.pipe-dot--now,
+.pipe-dot--you {
+  width: 14px;
+  background: var(--color-ink);
+  box-shadow: 0 0 0 1.5px var(--color-ink);
+}
+.pipe-dot--you {
+  background: var(--color-your-turn);
+  box-shadow: 0 0 0 1.5px var(--color-ink);
+}
+.pipe-dot--skip {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+@media (max-width: 1279px) {
+  .pipe .page-tabs__list {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    /* Room for the chips' edges and focus ring inside the scrolling row. */
+    padding: 3px;
+    margin: -3px;
+  }
+}
+
+/* A task with parts: one card, the whole task on top,
+   a row per part under it, each its own link. */
+.pipe-group {
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-line);
+  overflow: hidden;
+}
+.pipe-group--you {
+  box-shadow: 0 0 0 1.5px var(--color-ink), 0 4px 14px rgba(21, 26, 22, 0.06);
+}
+.pipe-group > .pipe-card {
+  border-radius: 0;
+  box-shadow: none;
+}
+.pipe-parts {
+  margin: 0;
+  padding: 0 0 6px;
+  list-style: none;
+  border-top: 1px solid var(--color-line);
+}
+.pipe-part {
+  display: grid;
+  gap: 2px;
+  min-height: 48px;
+  padding: 8px 14px 8px 22px;
+  color: var(--color-ink);
+  text-decoration: none;
+}
+.pipe-part:hover {
+  background: var(--color-sunken);
+}
+.pipe-part:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -3px;
+}
+.pipe-part__top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--size-small);
+  color: var(--color-ink2);
+}
+.pipe-part__title {
+  font-weight: 600;
+}
+.pipe-part__who {
+  font-size: var(--size-small);
+  color: var(--color-ink2);
+}
+.pipe-part--you .pipe-part__who {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+/* Dragging a card to another step (pipeline-drag.ts). */
+[data-drag-ref] {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.pipe-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 50;
+  pointer-events: none;
+  opacity: 0.92;
+  list-style: none;
+  box-shadow: 0 12px 32px rgba(21, 26, 22, 0.22);
+  border-radius: 14px;
+}
+.pipe-dragging {
+  opacity: 0.35;
+}
+.pipe-is-dragging,
+.pipe-is-dragging * {
+  cursor: grabbing !important;
+}
+.pipe-drop--over {
+  outline: 3px dashed var(--color-ink);
+  outline-offset: 2px;
+  border-radius: 14px;
+}
+.pipe-drop--no {
+  outline: 3px dashed var(--color-line);
+  outline-offset: 2px;
+  border-radius: 14px;
+}

@@ -292,7 +292,7 @@ export function overriddenIn(lib: Library, id: string): string[] {
 }
 
 export type ChipTone = "brand" | "own" | "over";
-/** An item's chip: "from Photon", "Map only", "Map overrides Darkroom", or on a brand "Overridden in Map". */
+/** An item's chip: "from Photon", "Map only", "Map overrides Deep sea", or on a brand "Overridden in Map". */
 export function chipOf(lib: Library, i: LibItem): { text: string; tone: ChipTone } | null {
   if (lib.scope === "brand") {
     const by = overriddenIn(lib, i.id);
@@ -320,7 +320,11 @@ export function valueOf(i: LibItem): string {
   if (hex) return hex;
   const v = fact(i, "Value");
   if (v) return v;
-  if (s === "type") return [fact(i, "Font", "Typeface", "Family"), fact(i, "Weight"), fact(i, "Sizes")].filter(Boolean).join(" · ");
+  if (s === "type") {
+    // A font read from a repo is titled by its name: say its role instead of the name twice.
+    const font = fact(i, "Font", "Typeface", "Family");
+    return [font && font.toLowerCase() !== i.title.toLowerCase() ? font : (fact(i, "Role") ?? font), fact(i, "Weight"), fact(i, "Sizes")].filter(Boolean).join(" · ");
+  }
   if (s === "components") return statesOf(i).join(" · ");
   return "";
 }
@@ -747,4 +751,13 @@ export function commentActions(t: Pick<ItemThread, "sendBack" | "lead">, c: Pick
   if (t.sendBack && !c.done.sentBack) out.push({ action: "send_back", label: `Send back on ${t.sendBack.taskName}` });
   if (t.lead && !c.done.proposed) out.push({ action: "task", label: `Make it a task for ${t.lead.name}` });
   return out;
+}
+
+/**
+ * The project a library's asks are about, so the thread (and any Weemuu it asks) reads that
+ * project's files: its own project, or a main project's only one; none when it has several.
+ */
+export function libraryProject(lib: Pick<Library, "project" | "projects">): { id: string; name: string } | null {
+  if (lib.project) return lib.project;
+  return lib.projects.length === 1 ? { id: lib.projects[0]!.id, name: lib.projects[0]!.name } : null;
 }

@@ -35,8 +35,7 @@ export async function duuniJoins(slot: HTMLElement, since = Date.now()): Promise
     const r = await api<unknown>("/api/setup/lead", { method: "POST" });
     if (isLead(r) && r.lead) return done(r.lead.name);
   } catch (e) {
-    // Still getting ready: keep showing him joining and try again by itself (a loading state,
-    // not a Try again for something that passes).
+    // Still getting ready: keep showing him joining and try again by itself.
     if (passing(e) && Date.now() - since < JOIN_FOR_MS) {
       await new Promise((r) => setTimeout(r, JOIN_EVERY_MS));
       if (slot.isConnected) return duuniJoins(slot, since);

@@ -110,7 +110,7 @@ describe("the forced-command script", () => {
 
 describe("the root block the owner pastes", () => {
   it("makes a dedicated user whose root-owned key line forces the script, and is valid sh", () => {
-    const s = setupScript({ publicLine: PUB, from: "198.51.100.4", label: "ledger web" });
+    const s = setupScript({ publicLine: PUB, from: "198.51.100.4", label: "earth web" });
     expect(s).toContain(`printf '%s\\n' 'restrict,command="${CHECK_SCRIPT_PATH}",from="198.51.100.4" ${PUB}' > /var/lib/weemuu/.ssh/authorized_keys`);
     expect(s).toContain("useradd --system --create-home --home-dir /var/lib/weemuu --shell /bin/sh weemuu");
     expect(s).toContain("chown root:root /var/lib/weemuu/.ssh/authorized_keys");
@@ -123,10 +123,10 @@ describe("the root block the owner pastes", () => {
   });
 
   it("takes Weemuu off again: the user, its key and the script, or only the key line", () => {
-    const setup = cleanupScript({ mode: "setup", publicLine: PUB, user: "weemuu", label: "ledger web" });
+    const setup = cleanupScript({ mode: "setup", publicLine: PUB, user: "weemuu", label: "earth web" });
     expect(setup).toMatch(/^userdel -r weemuu 2>\/dev\/null \|\| rm -f \/var\/lib\/weemuu\/\.ssh\/authorized_keys$/m);
     expect(setup).toMatch(/^rm -f \/usr\/local\/lib\/weemuu\/check$/m);
-    const existing = cleanupScript({ mode: "existing", publicLine: PUB, user: "deploy", label: "ledger web" });
+    const existing = cleanupScript({ mode: "existing", publicLine: PUB, user: "deploy", label: "earth web" });
     expect(existing).toContain(`grep -vF '${PUB.split(" ")[1]}' "$f"`);
     for (const s of [setup, existing]) expect(spawnSync("sh", ["-n"], { input: s }).status).toBe(0);
     expect(() => cleanupScript({ mode: "existing", publicLine: "ssh-ed25519 a'b", user: "deploy", label: "x" })).toThrow();

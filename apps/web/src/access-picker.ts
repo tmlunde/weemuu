@@ -11,9 +11,20 @@ export interface AccessPicker {
   set: (level: Level) => void;
 }
 
-/** `onPick` decides: return false to keep the level as it was (the owner is asked first, say). */
-export function accessPicker(o: { label: string; level: Level; onPick?: (to: Level, from: Level) => boolean | void }): AccessPicker {
+/**
+ * `onPick` decides: return false to keep the level as it was (the owner is asked first, say).
+ * `pending` is a level picked but not yet in force (waiting for the owner's yes, or being saved):
+ * its chip shows as chosen-but-not-yet, and `pendingNote` replaces the line under the picker.
+ */
+export function accessPicker(o: {
+  label: string;
+  level: Level;
+  pending?: Level | null;
+  pendingNote?: string;
+  onPick?: (to: Level, from: Level) => boolean | void;
+}): AccessPicker {
   let current = o.level;
+  const pending = o.pending && o.pending !== o.level ? o.pending : null;
   const chips = h("div", "wm-models");
   chips.setAttribute("role", "group");
   chips.setAttribute("aria-label", o.label);
@@ -25,6 +36,10 @@ export function accessPicker(o: { label: string; level: Level; onPick?: (to: Lev
         b.type = "button";
         b.dataset.level = l;
         b.setAttribute("aria-pressed", String(current === l));
+        if (l === pending) {
+          b.classList.add("wm-seg--pending");
+          b.setAttribute("aria-description", "Chosen, not yet in force");
+        }
         b.addEventListener("click", () => {
           if (l === current) return;
           const from = current;
@@ -36,7 +51,7 @@ export function accessPicker(o: { label: string; level: Level; onPick?: (to: Lev
         return b;
       }),
     );
-    note.textContent = LEVEL_WORDS[current];
+    note.textContent = pending && current === o.level ? `${LEVEL_NAMES[pending]}: ${LEVEL_WORDS[pending]} ${o.pendingNote ?? ""}`.trim() : LEVEL_WORDS[current];
   };
   draw();
   return {

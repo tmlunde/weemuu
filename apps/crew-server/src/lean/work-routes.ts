@@ -21,8 +21,8 @@ import { originCheck } from "./setup-routes.ts";
 import { atLeastRole, whoOf, type Who } from "./who-may.ts";
 import { WorkError, type LeanWork, type TaskView } from "./work.ts";
 
-const TASK = /^\/api\/tasks\/([A-Za-z][A-Za-z0-9]{1,5}-[0-9]{1,6})\/(start|state|push|merge)$/;
-const RECORD = /^\/api\/names\/([A-Za-z][A-Za-z0-9]{1,5}-[0-9]{1,6})$/;
+const TASK = /^\/api\/tasks\/([A-Za-z][A-Za-z0-9]{1,5}-[0-9]{1,6}(?:\.[0-9]{1,2})?)\/(start|state|push|merge|step)$/;
+const RECORD = /^\/api\/names\/([A-Za-z][A-Za-z0-9]{1,5}-[0-9]{1,6}(?:\.[0-9]{1,2})?)$/;
 const STATUS: Record<WorkError["code"], number> = { not_found: 404, bad_input: 400, bad_state: 409, no_agent: 409, no_project: 409, busy: 409, not_yours: 403 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -48,6 +48,16 @@ export function workTask(t: TaskView) {
     sentBack: t.state === "doing" && !!t.note,
     proof: null,
     updatedAt: t.updatedAt,
+    // The process (docs/plans/process.md W3): where it is, since when, and what it's linked to.
+    step: t.step,
+    path: t.path,
+    stepAt: t.stepAt,
+    running: t.running,
+    inLine: t.state === "todo" && t.turnDue,
+    turnDue: t.turnDue,
+    parent: t.parent?.ref ?? null,
+    parts: t.parts.map((p) => ({ name: p.ref, title: p.title, step: p.step, done: p.state === "done" || p.state === "dropped", agent: p.agent })),
+    waitsFor: t.waitsFor ? { name: t.waitsFor.ref, handedIn: t.waitsFor.state === "review" || t.waitsFor.state === "done" } : null,
   };
 }
 
@@ -73,11 +83,13 @@ export function handInOf(t: TaskView) {
 
 export interface WorkRouteDeps {
   work: Pick<LeanWork, "list" | "get" | "byId" | "create" | "setState" | "trail" | "find">;
-  gate: Pick<Gate, "start" | "startProblems">;
+  gate: Pick<Gate, "start" | "startProblems" | "move">;
   ship: Pick<Ship, "pushAgain" | "merge">;
   items: Pick<LeanItems, "get">;
   /** The task's asks, open and answered, for the record's cards. */
   itemsOf: (ref: string) => Promise<ItemView[]>;
+  /** How many asks wait for the owner, by task ref: the Pipeline's "your turn". */
+  openAsks?: () => Promise<Map<string, number>>;
   /** The projects someone is on; null: every one (the owner). Work and a record show only their tasks (lean/people.ts). */
   projectsOf?: (who: Who) => Promise<Set<string> | null>;
   /** New task's choices, and Now: live Weemuus with their face. */
@@ -86,6 +98,8 @@ export interface WorkRouteDeps {
   /** This month's runs and their cost. */
   month: () => Promise<{ runs: number; usd: number }>;
   allowedOrigins: readonly string[];
+  /** What a task made: the boards in its thread and its parts' (lean/boards.ts cardsIn). */
+  boardsIn?: (chatIds: readonly string[]) => Promise<unknown[]>;
 }
 
 function failure(res: ServerResponse, e: unknown): void {
@@ -118,8 +132,9 @@ export function workRoutes(d: WorkRouteDeps): PlainRoute[] {
     // This month's cost is the owner's and admins': a member's answer has no month at all.
     const month = atLeastRole(who.role, "admin") ? await d.month() : null;
     const doing = (id: string) => open.find((t) => t.agent?.id === id && t.state === "doing") ?? null;
+    const asks = d.openAsks ? await d.openAsks().catch(() => new Map<string, number>()) : new Map<string, number>();
     return {
-      inProgress: open.map(workTask),
+      inProgress: open.map((t) => ({ ...workTask(t), asks: asks.get(t.ref) ?? 0 })),
       proposed: [],
       done: finished.map(workTask),
       doneTotal: finishedTotal,
@@ -136,6 +151,11 @@ export function workRoutes(d: WorkRouteDeps): PlainRoute[] {
       ...(month ? { month: { team: { estimatedUsd: { used: month.usd, limit: 0 }, runs: { used: month.runs, limit: 0 } } } } : {}),
       choices: { projects: (await d.projects()).filter((p) => on(p.id)), agents: team.map((a) => ({ id: a.id, name: a.name, role: a.roleWord })) },
     };
+  }
+
+  /** Its parts' threads: what they made belongs to the whole task too. */
+  async function partChats(t: TaskView): Promise<(string | null)[]> {
+    return Promise.all(t.parts.map(async (p) => (await d.work.get(p.ref).catch(() => null))?.chatId ?? null));
   }
 
   async function record(ref: string, who: Who) {
@@ -168,9 +188,14 @@ export function workRoutes(d: WorkRouteDeps): PlainRoute[] {
         level: t.project?.access ?? null,
         agent: t.agent ? { id: t.agent.id, name: t.agent.name, role: t.agent.role } : null,
         plan: t.plan,
+        // The process (docs/plans/process.md W3): the record's step strip, its parts and links.
+        process: { step: t.step, path: t.path, stepAt: t.stepAt, inLine: t.state === "todo" && t.turnDue, parent: t.parent, parts: t.parts.map((p) => ({ name: p.ref, title: p.title, step: p.step, done: p.state === "done" || p.state === "dropped", agent: p.agent })), waitsFor: t.waitsFor ? { name: t.waitsFor.ref, title: t.waitsFor.title, handedIn: t.waitsFor.state === "review" || t.waitsFor.state === "done" } : null, cameFrom: t.cameFrom?.kind ?? null },
         failed: h?.failed ?? null,
         merged: !!h?.mergedAt,
         items,
+        // A part from the plan (135): its story, design, APIs and test criteria.
+        spec: t.spec,
+        boards: d.boardsIn ? await d.boardsIn([t.chatId, ...(await partChats(t))].filter((x): x is string => !!x)) : [],
         startProblems: t.state === "todo" || (t.state === "doing" && !t.running) ? await d.gate.startProblems(t.ref) : [],
       },
     };
@@ -209,8 +234,9 @@ export function workRoutes(d: WorkRouteDeps): PlainRoute[] {
         if (path === "/api/tasks") {
           only("POST");
           const body = await objectBody(req, 16 * 1024);
-          let t = await d.work.create(body, { actorType: "owner" });
-          if (body.start === true && t.agent) t = await d.gate.start(t.ref).catch(() => t);
+          // Start: at once when its step's owner is free, else it waits in their line (lean/gate.ts tick).
+          let t = await d.work.create({ ...body, queued: body.start === true, cameFrom: { kind: "owner" } }, { actorType: "owner" });
+          if (body.start === true) t = await d.gate.start(t.ref).catch(() => t);
           return sendJson(res, 201, { task: workTask(t), ref: t.ref, chatId: t.chatId });
         }
         const r = RECORD.exec(path);
@@ -223,6 +249,8 @@ export function workRoutes(d: WorkRouteDeps): PlainRoute[] {
         only("POST");
         const ref = m[1]!.toUpperCase();
         if (m[2] === "start") return sendJson(res, 200, { task: workTask(await d.gate.start(ref)) });
+        // The Pipeline's drag: {step}; a task with parts moves its open parts.
+        if (m[2] === "step") return sendJson(res, 200, await d.gate.move(ref, (await objectBody(req, 1024)).step));
         if (m[2] === "push") return sendJson(res, 200, { task: workTask(await d.ship.pushAgain(ref)) });
         if (m[2] === "merge") return sendJson(res, 200, { task: workTask(await d.ship.merge(await d.work.get(ref))) });
         const body = await objectBody(req, 16 * 1024);

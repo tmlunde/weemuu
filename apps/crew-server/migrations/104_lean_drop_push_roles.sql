@@ -1,5 +1,4 @@
--- Who may push is the project's access level alone (Work or Ship and a live Weemuu,
--- whatever its role; lean/access.ts mayPush). project.push_roles was written but never decided
+-- Who may push is the project's access level alone. project.push_roles was written but never decided
 -- anything, so it goes. Same schema rule as 088 (runs/schema.ts).
 SELECT set_config('crew.home_path', current_setting('search_path'), true),
        set_config('crew.lean', CASE WHEN current_schema() = 'public' THEN 'lean' ELSE current_schema() || '_lean' END, true);

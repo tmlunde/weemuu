@@ -275,7 +275,7 @@ export async function servers(): Promise<void> {
     lead: "Duuni maps what runs where into projects, while you finish here.",
     body: [
       rows([
-        ["Read only, always", "Weemuu reads services, folders and web addresses. No Weemuu gets a shell."],
+        ["Read freely, change with your yes", "Weemuus read services, folders and web addresses. A change asks you once per task, with the exact commands, and runs only where the key allows it."],
         ["One key, easy to take back", "Add Weemuu's key once per server. Delete that one line and it's gone."],
       ]),
       field.box,

@@ -4,7 +4,7 @@
 //   GET  /api/agents/faces               every saved face, by agent id
 //   GET  /api/agents/:id                 one Weemuu's page: settings, notes, the skill library
 //   PATCH /api/agents/:id                any setting: name, face, hand, personality (+ before),
-//                                        values, skills, mode, sandbox, model (no cap)
+//                                        values, skills, mode, sandbox, model (no cap: )
 //   GET  /api/agents/:id/now             its live or last run, in steps, and its pause
 //   POST /api/agents/:id/(pause|resume|let-go)
 //   GET/POST /api/hires, GET/POST /api/hires/:id/trial, POST /api/hires/:id/live

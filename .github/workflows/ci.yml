@@ -1,6 +1,9 @@
 name: CI
 
-# Pull requests (drafts run nothing), a weekly run of main, and by hand.
+# CI minutes are a budget (3,000 a month on GitHub Pro). See "How we work" in CLAUDE.md.
+# - Draft PRs run nothing. Mark a PR ready once, after `pnpm check` passes locally.
+# - A newer push cancels the run still going on the same PR.
+# - main is not re-tested on every merge; a weekly run checks it whole.
 on:
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review]

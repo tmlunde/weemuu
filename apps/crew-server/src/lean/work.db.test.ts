@@ -62,6 +62,9 @@ describe.skipIf(!testDatabaseUrl)("lean work (tasks)", () => {
     expect(await code(w.create({ projectId: project, title: "x", agentId: hire }))).toBe("no_agent");
     expect(await code(w.create({ trial: true, title: "x", agentId: duuni }))).toBe("no_agent");
     expect(await code(w.create({ title: "x" }))).toBe("bad_input");
+    // Bob, the easter egg, takes no task.
+    const bob = (await db.pool.query<{ id: string }>(`INSERT INTO ${s}.agent (role, name, stage) VALUES ('tester', 'Bob', 'live') RETURNING id`)).rows[0]!.id;
+    expect(await code(w.create({ projectId: project, title: "Test the sign-up page", agentId: bob }))).toBe("no_agent");
     const t = await w.create({ trial: true, title: "Fix the typo in README", agentId: hire, projectId: project });
     expect(t).toMatchObject({ ref: "TRY-1", trial: true, project: null });
     expect((await w.list()).open.map((x) => x.ref)).toEqual([]);
@@ -134,6 +137,15 @@ describe.skipIf(!testDatabaseUrl)("lean work (tasks)", () => {
     expect(got.task.plan).toMatchObject({ revision: 1, steps: ["Add last_seen to the posts query", "Show it on the site page"], itemId: got.item.id, state: "open" });
     const again = await w.submitPlan({ runId: run, agentId: duuni }, { summary: "Three", steps: ["a", "b", "c"] });
     expect(again.task.plan?.revision).toBe(2);
+    // A refusal says what to send.
+    const long = await w.submitPlan({ runId: run, agentId: duuni }, { summary: "x", steps: ["a", "b".repeat(301)] }).catch((e: Error) => e.message);
+    expect(long).toBe("Step 2 is over 300 characters: a step is one line. A part with its story and tests goes in parts, each {title, story, design, api, tests}.");
+    const noTests = await w.submitPlan({ runId: run, agentId: duuni }, { summary: "x", steps: ["a"], parts: [{ title: "Today", goal: "Story: … Tests: …" }, { title: "World", story: "…", tests: ["x"] }] }).catch((e: Error) => e.message);
+    expect(noTests).toMatch(/^Today: give its test criteria in its own field, tests: an array of strings/);
+    // A plan that splits the work from the picked design: its parts go on the plan item, checked.
+    expect(await code(w.submitPlan({ runId: run, agentId: duuni }, { summary: "Split", steps: ["Split"], parts: [{ title: "Today", story: "As a hiker …" }, { title: "World", story: "As a photographer …", tests: ["Swipe turns"] }] }))).toBe("bad_input");
+    const split = await w.submitPlan({ runId: run, agentId: duuni }, { summary: "Split", steps: ["Split"], parts: [{ title: "Today", story: "As a hiker …", tests: ["Golden hour shows"] }, { title: "World", story: "As a photographer …", design: "PHS-1-B1 screen 3", tests: ["Swipe turns"] }] });
+    expect(split.item.payload).toMatchObject({ parts: [{ title: "Today", story: "As a hiker …", design: null, api: null, tests: ["Golden hour shows"], who: null }, { title: "World", design: "PHS-1-B1 screen 3" }] });
     // A run that ended can't act any more.
     await db.pool.query(`UPDATE ${s}.run SET status = 'done', ended_at = now() WHERE id = $1`, [run]);
     expect(await code(w.submitPlan({ runId: run, agentId: duuni }, { summary: "x", steps: ["a"] }))).toBe("not_yours");

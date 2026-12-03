@@ -8,6 +8,7 @@
 //      {noticed, how, line}, checked; a bad answer is asked for once more, then COULDNT_JUDGE.
 // Never fails the page: a try that can't run says why (`fallback`), as Meet's drafts do. Both runs
 // go through the one runner, so both costs are recorded.
+import { BOB_VERDICT, bobSays, isBob } from "./bob.ts";
 import { systemPrompt } from "../runs/skills.ts";
 import { jsonOf } from "../describe/template.ts";
 import { isStyle, type Style } from "./culture.ts";
@@ -104,6 +105,8 @@ export function createHireTry(d: { drafts: Pick<HireDraft, "run" | "culture"> })
   return {
     async try(p: Profile): Promise<Tried> {
       const b = briefFor(p.role);
+      // Bob, the easter egg (lean/bob.ts): he dozes off, on purpose; no run.
+      if (isBob(p.name)) return { brief: b.brief, answer: `${bobSays(b.brief)} Zzz…`, verdict: { noticed: false, how: "missed", line: BOB_VERDICT, label: "Fell asleep" }, fallback: null };
       const culture = (await d.drafts.culture()).filter(isStyle);
       const got = await d.drafts.run(tryPrompt(b.brief), trySystem(p, culture));
       if ("fallback" in got) return { brief: b.brief, answer: null, verdict: null, fallback: got.fallback };

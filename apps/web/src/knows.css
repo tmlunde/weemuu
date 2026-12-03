@@ -85,3 +85,66 @@
     transition: none;
   }
 }
+
+/* What a Weemuu knows about you (knows.ts notesCard, coffee C3): quiet rows, each with Forget. */
+.knows--notes {
+  margin-top: var(--space-6);
+}
+.knows__count,
+.knows__lead,
+.knows__status {
+  margin: 0;
+  font-size: var(--size-small);
+  color: var(--color-ink2);
+}
+.knows__lead {
+  line-height: 1.5;
+}
+.knows__notes {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.knows__note {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-line);
+}
+.knows__note-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.knows__note-text {
+  font-size: 16px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.knows__note-where {
+  font-size: var(--size-meta);
+  color: var(--color-ink2);
+}
+.knows__forget {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--color-line);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+.knows__empty {
+  padding: var(--space-3) 0;
+  font-size: var(--size-small);
+  color: var(--color-ink2);
+}

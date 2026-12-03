@@ -32,7 +32,7 @@ const leanTeam: PlainRoute = (req, res, path) =>
 
 const shell: LeanDeps["shell"] = {
   shell: async () => ({ brands: [], projects: [], waiting: 0, lessonWaits: false, team: [], leadId: null, mapWaiting: null, rulesOff: 0 }),
-  home: async () => ({ needs: [], team: [], projects: [], setup: null, readiness: null }),
+  home: async () => ({ needs: [], team: [], projects: [], setup: null, readiness: null, coffee: null, weather: null }),
   names: async () => ({ entries: [], keys: [] }),
 };
 

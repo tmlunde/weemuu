@@ -1,5 +1,4 @@
-// Every stream-json reader reads a line's `.type`, never the order of its keys (seen live:
-// Claude Code 2.1.333 put `type` in the middle of the result, and a done run read as "failed").
+// Every stream-json reader reads a line's `.type`, never the order of its keys.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";

@@ -17,7 +17,7 @@ const proj = (key: string, brand: string, name: string, repos: string[], sure: b
 });
 const PROPOSAL = {
   id: "m1", at: "2026-11-25T10:00:00Z", brands: ["Photon", "earnest.io", "Greenleaf"], summary: "",
-  projects: [proj("p1", "Photon", "Receiver", ["example-org/photon-receiver"], true, "eu-b-photon01"), proj("p2", "earnest.io", "Ledger", ["example-org/ledger"], false, null), proj("p3", "Photon", "Lens model", ["example-org/load-model"], false, null),
+  projects: [proj("p1", "Photon", "Receiver", ["example-org/photon-receiver"], true, "eu-b-photon01"), proj("p2", "earnest.io", "Globe", ["example-org/earth"], false, null), proj("p3", "Photon", "Lens model", ["example-org/load-model"], false, null),
     { ...proj("m1", "Photon", "Photon map", ["example-org/photon-map"], false, null), why: "Photon's map.", evidence: [{ k: "Now", v: "A project already, with no main project" }], move: { projectId: "map" } }],
   unplaced: { repos: ["example-org/oldbox"], running: [{ server: "eu-b-photon01", what: "photon-analyzer" }] },
   created: null as unknown,
@@ -76,7 +76,7 @@ test("Map my servers: ask, watch it read each server, reshape the proposal on th
   // What runs comes first, ticked; projects from a repo alone wait under "On GitHub only", unticked.
   await expect(page.getByRole("heading", { name: /^Running on your servers/ })).toBeVisible();
   await expect(board.getByRole("group", { name: "Receiver" })).toBeVisible();
-  await expect(board.getByRole("group", { name: "Ledger" })).toBeHidden();
+  await expect(board.getByRole("group", { name: "Globe" })).toBeHidden();
   await expect(page.getByText("photon-analyzer")).toBeVisible();
   await expect(page.getByRole("button", { name: "Create 1 project, place 1" })).toBeVisible();
   await expect(page.getByText("2 of 4 chosen")).toBeVisible();
@@ -97,7 +97,7 @@ test("Map my servers: ask, watch it read each server, reshape the proposal on th
   }
   await expect(page.getByText("Moved oldbox to Receiver.")).toBeVisible();
   // GitHub only opened for the move, so its New project targets were there, and stays open.
-  await expect(board.getByRole("group", { name: "Ledger" })).toBeVisible();
+  await expect(board.getByRole("group", { name: "Globe" })).toBeVisible();
   // A new project from a repo, under another main project.
   await page.getByRole("button", { name: "Move load-model" }).click();
   await page.getByRole("button", { name: "New earnest.io project with load-model" }).click();

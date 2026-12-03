@@ -87,8 +87,14 @@ export interface RunConfigInput {
    */
   reads?: string[];
   /**
-   * How free its commands are (permissions that actually work,
-   * like Claude Code's auto mode). "careful" is the fixed list below, as before.
+   * More working folders beside its own: its copies of the project's other repos, each inside <data>/tasks.
+   * Written like its own folder; git trusts each.
+   */
+  works?: string[];
+  /** Plain read-only copies Weemuu keeps for reading (lean/read-files.ts), each inside <data>/work/files. */
+  shared?: string[];
+  /**
+   * How free its commands are. "careful" is the fixed list below, as before.
    * "free": any command runs inside the OS sandbox (autoAllowBashIfSandboxed), which stays the
    * wall: writes only in its folder and temp, no reads in home, Crew or its data, and the
    * network only to the package sites in PACKAGE_SITES. The deny rules that keep it from
@@ -102,8 +108,7 @@ export interface RunConfigInput {
    */
   tools?: readonly string[];
   /**
-   * The owner's sandbox switch per Weemuu (weemuus work the way Claude Code
-   * does: not in a sandbox by default; the sandbox is an option). Left out or true: Claude Code's OS
+   * The owner's sandbox switch per Weemuu. Left out or true: Claude Code's OS
    * sandbox (bwrap, seatbelt) as before, the only folder it writes being its own. False: no OS
    * sandbox, and the run starts as Weemuu's agent OS user (runs/agent-user.ts), which can't read
    * Weemuu's keys; the permission rules (no ssh, no push, no sudo, no env) stay the same, and git
@@ -123,7 +128,7 @@ export type Freedom = (typeof FREEDOMS)[number];
 export const isFreedom = (v: unknown): v is Freedom => (FREEDOMS as readonly unknown[]).includes(v);
 
 /**
- * The only places a free Weemuu's commands reach (the package sites only):
+ * The only places a free Weemuu's commands reach:
  * pip (pypi.org, files.pythonhosted.org), npm (registry.npmjs.org), and git clone and downloads
  * from GitHub. Not api.github.com, not upload.pypi.org.
  */
@@ -293,6 +298,15 @@ export function runConfig(i: RunConfigInput): RunConfig {
   const level = LEVELS[i.freedom ?? "careful"];
   const boxed = i.sandbox !== false;
   for (const d of reads) if (!isInside(d, readsHome) || d === readsHome) throw new Error(`${d} isn't in the agent's own reads folder`);
+  // Its other working copies and the shared read copies: only under their own roots, never above.
+  const works = [...new Set(i.works ?? [])].filter((d) => d !== i.cwd);
+  const tasksRoot = join(i.dataDir, "tasks");
+  for (const d of works) if (!isInside(d, tasksRoot) || d === tasksRoot) throw new Error(`${d} isn't a task copy in ${tasksRoot}`);
+  const shared = [...new Set(i.shared ?? [])];
+  const filesRoot = join(i.dataDir, "work", "files");
+  for (const d of shared) if (!isInside(d, filesRoot) || d === filesRoot) throw new Error(`${d} isn't one of Weemuu's read copies in ${filesRoot}`);
+  const readOnly = [...reads, ...shared];
+  const safeDirs = [i.cwd, ...works];
   return {
     dir,
     bin,
@@ -315,7 +329,7 @@ export function runConfig(i: RunConfigInput): RunConfig {
         GIT_COMMITTER_EMAIL: `${i.agentId}@crew.invalid`,
         // Unsandboxed, the run is another OS user than the one that made its copy: git trusts it
         // (command-line scope, which git honours for safe.directory).
-        ...(boxed ? {} : { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "safe.directory", GIT_CONFIG_VALUE_0: i.cwd }),
+        ...(boxed ? {} : { GIT_CONFIG_COUNT: String(safeDirs.length), ...Object.fromEntries(safeDirs.flatMap((d, n) => [[`GIT_CONFIG_KEY_${n}`, "safe.directory"], [`GIT_CONFIG_VALUE_${n}`, d]])) }),
         // Caches and settings the kits' programs keep go to the run's own temp folder, not the
         // home folder (denied): ezdxf (cad), matplotlib, Blender.
         ...(bin ? { XDG_CACHE_HOME: join(tmpDir, "cache"), XDG_CONFIG_HOME: join(tmpDir, "config"), XDG_DATA_HOME: join(tmpDir, "data"), MPLCONFIGDIR: join(tmpDir, "mpl"), BLENDER_USER_RESOURCES: join(tmpDir, "blender") } : {}),
@@ -327,6 +341,7 @@ export function runConfig(i: RunConfigInput): RunConfig {
           "Grep",
           `Edit(${quoted(i.cwd)})`,
           `Write(${quoted(i.cwd)})`,
+          ...works.flatMap((d) => [`Edit(${quoted(d)})`, `Write(${quoted(d)})`]),
           ...ALLOW_BASH.map((c) => `Bash(${c})`),
           // Each kit program by its name; pip and other installers stay denied below.
           ...programs.map(([name]) => `Bash(${name}:*)`),
@@ -346,11 +361,11 @@ export function runConfig(i: RunConfigInput): RunConfig {
           // Paperclip's home holds the cached system prompt it adds to the agent's runs.
           ...(i.paperclipHome ? [`Edit(${quoted(i.paperclipHome)})`, `Write(${quoted(i.paperclipHome)})`] : []),
           // The read-only copies: read, never changed (Edit rules cover every file-editing tool).
-          ...reads.map((d) => `Edit(${quoted(d)})`),
+          ...readOnly.map((d) => `Edit(${quoted(d)})`),
         ],
         // --restricted confines the file tools to the working folders: the read-only copies are
         // added as folders to read (probed on Claude Code 2.1.332: without it Read is refused).
-        ...(reads.length ? { additionalDirectories: reads } : {}),
+        ...(readOnly.length || works.length ? { additionalDirectories: [...works, ...readOnly] } : {}),
       },
       sandbox: {
         // Boxed: never run unsandboxed; Claude Code refuses to start if the sandbox can't work.
@@ -365,9 +380,9 @@ export function runConfig(i: RunConfigInput): RunConfig {
         // never the files that would change how git or Claude Code runs it.
         filesystem: {
           denyRead,
-          allowRead: [i.cwd, tmpDir, ...toolchain, ...kitRead, ...reads],
-          allowWrite: [i.cwd, tmpDir],
-          denyWrite: [...PROTECTED.map((f) => join(i.cwd, f)), ...(bin && i.kits ? [binDir, i.kits.toolsDir] : []), ...reads],
+          allowRead: [i.cwd, ...works, tmpDir, ...toolchain, ...kitRead, ...readOnly],
+          allowWrite: [i.cwd, ...works, tmpDir],
+          denyWrite: [...safeDirs.flatMap((d) => PROTECTED.map((f) => join(d, f))), ...(bin && i.kits ? [binDir, i.kits.toolsDir] : []), ...readOnly],
         },
         // Claude Code 2.1.328 takes {applyPath, argv0}; the hash is Crew's own check.
         ...(i.seccomp ? { seccomp: { applyPath: i.seccomp.applyPath } } : {}),

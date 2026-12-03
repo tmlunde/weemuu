@@ -262,3 +262,79 @@
   color: var(--color-needs-ink);
   overflow-wrap: anywhere;
 }
+
+/* How it runs (arch-note-view.ts): the keeper's explanation with their face, the owner's words, the quiet field. */
+.spaces-how {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.spaces-how__hero {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-panel);
+  background: var(--color-sunken);
+  overflow-wrap: anywhere;
+}
+.spaces-how__hero p {
+  margin: 0;
+  line-height: 1.55;
+}
+.spaces-how__words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.spaces-how__questions {
+  margin: 0;
+  padding-left: var(--space-5);
+  list-style: disc;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  color: var(--color-ink2);
+}
+.spaces-how__questions li {
+  list-style: disc;
+}
+.spaces-how__said {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.spaces-how__parts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+.spaces-how__parts li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  min-height: var(--space-touch);
+  align-items: center;
+  border-bottom: 1px solid var(--color-line);
+}
+.spaces-how__part {
+  font-weight: 600;
+}
+.spaces-how__field {
+  max-width: 560px;
+}
+.spaces-how__field input {
+  min-height: var(--space-touch);
+}
+.spaces-how__open {
+  min-height: var(--space-touch);
+}
+.spaces-runs__where {
+  margin: 0;
+  font-size: var(--size-item-title);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}

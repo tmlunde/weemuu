@@ -3,7 +3,7 @@
 // weaknesses of how Weemuu gets in. Only lines of the checks list go out (checks.ts).
 import { dockerInspect, FIXED, gitHead, gitRef, isContainerName, PROBE, type CheckResult } from "./checks.ts";
 import { CHECK_USER } from "./server-script.ts";
-import { parseCommit, parseDf, parseDockerInspect, parseDockerPs, parseGroups, parseHead, parseLoadavg, parseMeminfo, parseSshdT, parseSystemctl, parseUserName, type Container, type Load, type Memory, type Mount, type Unit } from "./parse.ts";
+import { parseCommit, parseDf, parseDockerInspect, parseDockerPs, parseGroups, parseHead, parseLoadavg, parseMeminfo, parseSshdT, parseSystemctl, parseUserName, type Container, type Load, type Memory, type Mount, type Unit, parseTimers } from "./parse.ts";
 
 /** Each true is a weakness the card flags; null is unknown. */
 export interface Flags {
@@ -35,6 +35,8 @@ export interface Snapshot {
   flags: Flags | null;
   checks: Record<string, { ok: boolean; reason: string | null }>;
   units: Unit[];
+  /** Services a timer starts (systemctl list-timers); absent from an older snapshot or a server that refused it. */
+  timers?: { timer: string; activates: string }[];
   /** Null when Docker isn't there or can't be read (checks.docker says which). */
   containers: (Container & { imageId: string | null })[] | null;
   memory: Memory | null;
@@ -90,6 +92,8 @@ export async function takeSnapshot(run: (line: string) => Promise<CheckResult>, 
   const mem = await one("meminfo", FIXED.meminfo);
   const df = await one("df", FIXED.df);
   const la = await one("loadavg", FIXED.loadavg);
+  // Optional: an older checker script on the server refuses it, and the check is as before.
+  const tm = await one("timers", FIXED.timers);
   let containers: Snapshot["containers"] = null;
   if (dk.ok) {
     containers = [];
@@ -128,6 +132,7 @@ export async function takeSnapshot(run: (line: string) => Promise<CheckResult>, 
     flags,
     checks,
     units: sys.ok ? parseSystemctl(sys.out) : [],
+    timers: tm.ok ? parseTimers(tm.out) : [],
     containers,
     memory: mem.ok ? parseMeminfo(mem.out) : null,
     disk: df.ok ? parseDf(df.out) : [],

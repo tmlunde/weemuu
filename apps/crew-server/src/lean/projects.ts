@@ -14,6 +14,8 @@ import { AccessError, atLeast, isLevel, type Access, type AccessState, type Leve
 export const MAX_PROJECT_REPOS = 5;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REPO = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
+/** A main project made in the same Organise save: its board key ("new-1"), never a uuid. */
+const NEW_BRAND = /^new-\d{1,3}$/;
 const DIR = /^\/[^\0\n]{0,300}$/;
 
 export class ProjectError extends Error {
@@ -220,6 +222,13 @@ export function createLeanProjects(d: LeanProjectsDeps) {
     };
     const step = (sid: "clone" | "scan"): Step => ({ id: sid, state: st[sid]?.state ?? "todo", reason: st[sid]?.reason ?? null, at: st[sid]?.at ?? null });
     const linked = servers.length > 0;
+    // A site published from git (GitHub Pages, Vercel, …: spaces/static-site.ts), or one the keeper
+    // read from the owner's note as needing no server (lean/architecture-note.ts), maps nothing.
+    const fromGit = !linked && (await pool.query<{ git: boolean }>(
+      `SELECT (site->'hosting' IS NOT NULL AND site->'hosting' <> 'null'::jsonb) OR (explained->'runs'->>'needsServer') = 'false' AS git FROM ${s}.view WHERE project_id = $1 AND kind = 'architecture'`,
+      [projectId],
+    )).rows[0]?.git === true;
+    const noServer = { state: "done" as const, reason: "It runs from git: no server to link or map.", at: null };
     const mapped = servers.some((x) => x.checks && x.checked);
     const lastAdded = servers.map((x) => x.at?.toISOString() ?? null).sort().at(-1) ?? null;
     return {
@@ -227,8 +236,8 @@ export function createLeanProjects(d: LeanProjectsDeps) {
       steps: [
         step("clone"),
         step("scan"),
-        { id: "servers", state: linked ? "done" : "todo", reason: linked ? null : "Link the servers it runs on, or skip it.", at: lastAdded },
-        { id: "server_map", state: mapped ? "done" : "todo", reason: mapped ? null : linked ? "Waiting for a check of a linked server (Servers › Check now)." : null, at: null },
+        fromGit ? { id: "servers", ...noServer } : { id: "servers", state: linked ? "done" : "todo", reason: linked ? null : "Link the servers it runs on, or skip it.", at: lastAdded },
+        fromGit ? { id: "server_map", ...noServer } : { id: "server_map", state: mapped ? "done" : "todo", reason: mapped ? null : linked ? "Waiting for a check of a linked server (Servers › Check now)." : null, at: null },
       ],
       projectHref: `/project.html?id=${projectId}&view=architecture`,
       repos,
@@ -371,12 +380,24 @@ export function createLeanProjects(d: LeanProjectsDeps) {
     const names = raw.names === undefined ? {} : raw.names;
     const brandNames = raw.brandNames === undefined ? {} : raw.brandNames;
     const brands = raw.brands === undefined ? {} : raw.brands;
-    if (!Array.isArray(moves) || !isObj(names) || !isObj(brandNames) || !isObj(brands)) throw new ProjectError("bad_input", "body");
+    const newBrands = raw.newBrands === undefined ? {} : raw.newBrands;
+    if (!Array.isArray(moves) || !isObj(names) || !isObj(brandNames) || !isObj(brands) || !isObj(newBrands)) throw new ProjectError("bad_input", "body");
     if (moves.length + Object.keys(names).length + Object.keys(brandNames).length + Object.keys(brands).length > 200) throw new ProjectError("bad_input", "body");
+    if (Object.keys(newBrands).length > 20 || Object.keys(newBrands).some((k) => !NEW_BRAND.test(k))) throw new ProjectError("bad_input", "newBrands");
     return tx(async (c) => {
       const log: NewEntry[] = [];
       const touched = new Set<string>();
       let changed = 0;
+      // New main projects first, so a project can go under one in the same save.
+      const made = new Map<string, string>();
+      for (const [k, n] of Object.entries(newBrands)) {
+        const next = name(n, "newBrands");
+        if ((await c.query(`SELECT 1 FROM ${s}.brand WHERE lower(name) = lower($1)`, [next])).rowCount) throw new ProjectError("bad_input", "newBrands", `There is a main project called ${next} already.`);
+        const id = (await c.query<{ id: string }>(`INSERT INTO ${s}.brand (name) VALUES ($1) RETURNING id`, [next])).rows[0]!.id;
+        made.set(k, id);
+        log.push({ ...entry("brand.created", id, `The owner made the main project ${next}`, { brandId: id, name: next }), targetType: "brand" });
+        changed++;
+      }
       const project = async (pid: unknown, field: string) => {
         if (typeof pid !== "string" || !UUID.test(pid)) throw new ProjectError("bad_input", field);
         const r = (await c.query<{ id: string; name: string; access: Level; example: boolean }>(`SELECT id, name, access, example FROM ${s}.project WHERE id = $1 FOR UPDATE`, [pid])).rows[0];
@@ -419,8 +440,9 @@ export function createLeanProjects(d: LeanProjectsDeps) {
         log.push({ ...entry("brand.renamed", bid, `The owner renamed the main project ${b.name} to ${next}`, { brandId: bid, from: b.name, to: next }), targetType: "brand" });
         changed++;
       }
-      for (const [pid, bid] of Object.entries(brands)) {
+      for (const [pid, given] of Object.entries(brands)) {
         const p = await project(pid, "brands");
+        const bid = typeof given === "string" && NEW_BRAND.test(given) ? (made.get(given) ?? "") : given;
         if (bid !== null && (typeof bid !== "string" || !UUID.test(bid) || !(await c.query(`SELECT 1 FROM ${s}.brand WHERE id = $1`, [bid])).rowCount)) throw new ProjectError("bad_input", "brands");
         const r = await c.query(`UPDATE ${s}.project SET brand_id = $2 WHERE id = $1 AND brand_id IS DISTINCT FROM $2`, [p.id, bid]);
         if (!r.rowCount) continue;
@@ -441,6 +463,16 @@ export function createLeanProjects(d: LeanProjectsDeps) {
       if (!Array.isArray(repos) || !repos.length || repos.length > MAX_PROJECT_REPOS || repos.some((r) => typeof r !== "string" || !REPO.test(r))) throw new ProjectError("bad_input", "repos");
       if (new Set(repos.map((r: string) => r.toLowerCase())).size !== repos.length) throw new ProjectError("bad_input", "repos");
       if (typeof raw.connectionId !== "string" || !UUID.test(raw.connectionId) || !(await d.isGithub(raw.connectionId))) throw new ProjectError("not_github", "connectionId");
+      // A repo through another GitHub connection (a token for repos on other accounts): each one
+      // a picked repo, each connection GitHub's.
+      const via = raw.repoConnections === undefined ? {} : raw.repoConnections;
+      if (!isObj(via) || Object.keys(via).length > MAX_PROJECT_REPOS) throw new ProjectError("bad_input", "repoConnections");
+      const pickedLower = new Set((repos as string[]).map((r) => r.toLowerCase()));
+      for (const [r, cid] of Object.entries(via)) {
+        if (!pickedLower.has(r.toLowerCase()) || typeof cid !== "string" || !UUID.test(cid)) throw new ProjectError("bad_input", "repoConnections");
+        if (!(await d.isGithub(cid))) throw new ProjectError("not_github", "repoConnections");
+      }
+      const connOf = (r: string) => (via[r] as string | undefined) ?? (raw.connectionId as string);
       const level = raw.access === undefined ? "read" : raw.access;
       if (!isLevel(level)) throw new ProjectError("bad_input", "access");
       const brandId = raw.brandId === undefined || raw.brandId === null || raw.brandId === "" ? null : raw.brandId;
@@ -455,7 +487,7 @@ export function createLeanProjects(d: LeanProjectsDeps) {
         const pid = (
           await c.query<{ id: string }>(`INSERT INTO ${s}.project (brand_id, name, key) VALUES ($1, $2, $3) RETURNING id`, [brandId, pname, key])
         ).rows[0]!.id;
-        for (const [i, r] of (repos as string[]).entries()) await c.query(`INSERT INTO ${s}.repo (project_id, position, connection_id, full_name) VALUES ($1, $2, $3, $4)`, [pid, i, raw.connectionId, r]);
+        for (const [i, r] of (repos as string[]).entries()) await c.query(`INSERT INTO ${s}.repo (project_id, position, connection_id, full_name) VALUES ($1, $2, $3, $4)`, [pid, i, connOf(r), r]);
         // Left out, a view's keeper is who keeps what it is made of (lean/keeps.ts): designs the
         // brand's design system's keeper, architecture the main repo's. Null or "": no one.
         const kept = async (k: string): Promise<string | null> => {

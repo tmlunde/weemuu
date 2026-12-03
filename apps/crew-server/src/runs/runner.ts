@@ -2,7 +2,7 @@
 // a Weemuu runs (tasks, chats, trials, describe, mapping, lead answers, asking a teammate)
 // starts here, and nothing here talks to Paperclip.
 //   1. A paused Weemuu doesn't run: checked before the spawn, its run is a closed "stopped" row
-//      with exit reason "paused". There is no budget (caps got in the way more than they helped);
+//      with exit reason "paused". There is no budget;
 //      each run's cost is still recorded, and Claude's own usage limit is its stop line.
 //   2. The run gets its own token for Weemuu's agent tools: only its sha256 is stored (run
 //      .token_hash), the token itself is only in this run's MCP config, in a private temp
@@ -26,6 +26,11 @@
 //      the current user, with agentEnv's clean env either way; its private folder (MCP config,
 //      settings, skills) is readable by that user, and a cwd outside the work folders becomes that
 //      folder. A failed start-up self-check, or a sandbox lookup that fails, refuses the run.
+//   4e. Kits: a profile with a bin folder (hire/runconfig.ts: the programs of the
+//      kits the agent has, each a small script naming the program's full path) puts it first on the
+//      run's PATH. The agent user can't read the agent's own folder (Weemuu's, 0700), so its run gets
+//      a copy in its run's folder, and its copied settings name that copy; the kits themselves are
+//      in <data>/kits, which scripts/agent-user.sh lets it read and run, never write.
 //   4d. Claude keeps its sessions per OS user, so a session made under the other sandbox setting
 //      (run.sandboxed of its newest run) can't be resumed: the run starts a fresh session instead,
 //      with the spec's freshPrompt (the whole context) when it has one, and says so (freshSession),
@@ -36,9 +41,9 @@
 //      left-over claude processes are stopped by runs/leftovers.ts (pid and command line checked).
 import { spawn as nodeSpawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { chmod, copyFile, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir, userInfo } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { isInside } from "@workforce/shared/sandbox";
 import { agentEnv, asAgentUser, type AgentUser, type Server, type SignInOf } from "./agent-user.ts";
 import { LEAN_GRANTABLE_TOOLS } from "@workforce/agent-tools/names";
@@ -87,6 +92,26 @@ export interface RunSpec {
    * run's log, end and token are the runner's either way, and a throw here is ignored.
    */
   onOutput?: (chunk: string) => void;
+  /**
+   * Files a person sent (lean/chat-files.ts, docs/plans/attachments.md): copied into the run's own
+   * folder's attachments/, which is added for Read (--add-dir, and Read among --tools when the
+   * profile names its tools). "@ATTACHMENTS@" in the prompt becomes that folder's path.
+   */
+  attachments?: readonly { from: string; name: string }[];
+}
+
+/** Where a run's attachments are, said in its prompt (runner.ts puts the real path in). */
+export const ATTACHMENTS_TOKEN = "@ATTACHMENTS@";
+
+/** A profile's args with a folder Read may read: --add-dir, and Read added to an explicit --tools list. */
+export function withReadFolder(args: readonly string[], folder: string): string[] {
+  const out = [...args];
+  const at = out.indexOf("--tools");
+  if (at !== -1 && at + 1 < out.length) {
+    const list = out[at + 1]!.split(",").map((x) => x.trim()).filter(Boolean);
+    if (!list.includes("Read")) out[at + 1] = [...list, "Read"].join(",");
+  }
+  return [...out, "--add-dir", folder];
 }
 
 export interface RunResult {
@@ -268,7 +293,8 @@ export function runner(d: RunnerDeps) {
       const mcpPath = join(dir, "mcp.json");
       const server = spec.profile.mcp?.mcpServers.crew ?? d.mcpServer;
       // The owner's grants: a failed lookup gives none (the built-ins only), never more.
-      const grants = d.granted ? await d.granted(spec.agent.id).catch(() => ({ tools: [], servers: [] })) : { tools: [], servers: [] };
+      // A coffee run (small talk) gets its built-ins only, never the agent's grants.
+      const grants = d.granted && spec.kind !== "coffee" ? await d.granted(spec.agent.id).catch(() => ({ tools: [], servers: [] })) : { tools: [], servers: [] };
       const grantable: readonly string[] = LEAN_GRANTABLE_TOOLS;
       const extra = [...new Set(grants.tools)].filter((t) => grantable.includes(t) && !spec.tools.includes(t));
       const named = grants.servers.filter((x) => /^[a-z][a-z0-9_-]{1,39}$/.test(x.name) && x.name !== "crew");
@@ -283,13 +309,44 @@ export function runner(d: RunnerDeps) {
       const pluginDir = await mountSkills(dir, spec.agent.skills ?? []);
       // The agent user can't read Weemuu's own files: the profile's settings file goes in the run's folder.
       let profile = spec.profile;
+      // The person's files for this turn, in the run's own folder (the agent user reads it, agent-user.sh).
+      if (spec.attachments?.length) {
+        const folder = join(dir, "attachments");
+        await mkdir(folder, { mode: 0o750 });
+        await chmod(folder, 0o750);
+        for (const f of spec.attachments) {
+          const to = join(folder, basename(f.name));
+          await copyFile(f.from, to);
+          await chmod(to, 0o640);
+        }
+        profile = { ...profile, args: withReadFolder(profile.args, folder) };
+        prompt = prompt.split(ATTACHMENTS_TOKEN).join(folder);
+      }
+      // 4e. The kits' programs: as the agent user, a copy it can read, in its run's folder.
+      let kitBin = profile.bin ?? null;
+      if (user && kitBin) {
+        const copyBin = join(dir, "bin");
+        await mkdir(copyBin, { mode: 0o750 });
+        await chmod(copyBin, 0o750);
+        for (const name of await readdir(kitBin)) {
+          await copyFile(join(kitBin, name), join(copyBin, name));
+          await chmod(join(copyBin, name), 0o755);
+        }
+        kitBin = copyBin;
+      }
       const at = profile.args.indexOf("--settings");
       if (user && at !== -1 && at + 1 < profile.args.length) {
         const copy = join(dir, "settings.json");
-        await copyFile(profile.args[at + 1]!, copy);
+        const from = profile.args[at + 1]!;
+        if (kitBin && profile.bin && kitBin !== profile.bin) {
+          const parsed = JSON.parse(await readFile(from, "utf8")) as { env?: { PATH?: string } };
+          if (typeof parsed.env?.PATH === "string") parsed.env.PATH = parsed.env.PATH.split(":").map((p) => (p === profile.bin ? kitBin! : p)).join(":");
+          await writeFile(copy, JSON.stringify(parsed, null, 2), { mode: 0o640 });
+        } else await copyFile(from, copy);
         await chmod(copy, 0o640);
         profile = { ...profile, args: profile.args.map((a, i) => (i === at + 1 ? copy : a)) };
       }
+      const withKits = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => (kitBin ? { ...env, PATH: [kitBin, ...(env.PATH ?? "").split(":").filter((p) => p && p !== kitBin)].join(":") } : env);
       const lessons = d.lessons ? await d.lessons(spec.projectId ?? null).catch(() => []) : [];
       // How it thinks, the culture and its project's design system (lean/company.ts); a failed read adds none.
       const co = d.company ? await d.company(spec.agent.id, spec.projectId ?? null).catch(() => null) : null;
@@ -297,10 +354,10 @@ export function runner(d: RunnerDeps) {
       const granted = [...extra.map((t) => `mcp__crew__${t}`), ...servers.map((x) => `mcp__${x.name}`)];
       const args = claudeArgs({ profile, mcpConfigPath: mcpPath, model, mode, session, pluginDir, granted, ...(system ? { system } : {}) });
       if (boxed) {
-        child = spawn(d.bin, args, { cwd: spec.cwd, env: runEnv(d.env ?? process.env, spec.profile), detached: true, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+        child = spawn(d.bin, args, { cwd: spec.cwd, env: withKits(runEnv(d.env ?? process.env, spec.profile)), detached: true, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
       } else {
         // Its own clean env, built from nothing; as the agent user through sudo, which keeps only these names.
-        const env = agentEnv({ env: d.env ?? process.env, crewUrl: d.crewUrl, user, nodeDir: dirname(process.execPath), ...(profile.env ? { profile: profile.env } : {}) });
+        const env = withKits(agentEnv({ env: d.env ?? process.env, crewUrl: d.crewUrl, user, nodeDir: dirname(process.execPath), ...(profile.env ? { profile: profile.env } : {}) })) as Record<string, string>;
         const run = user ? asAgentUser(user, user.claude ?? d.bin, args, env) : { command: d.bin, args };
         sudo = !!user;
         child = spawn(run.command, run.args, { cwd, env, detached: true, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });

@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS settings (
 -- Default budget limits for phase 1, per calendar month (UTC). The worker warns the owner at
 -- warnAt (80%) and, at 100% of any limit, cancels live runs and pauses the agent, or every
 -- agent in the company for a team limit. Costs are Claude Code's estimates in USD; a tiny
--- task costs about 0.4 to 0.6. Change them with:
+-- task costs about 0.4 to 0.6 (docs/spike-memo.md). Change them with:
 --   UPDATE settings SET value = jsonb_set(value, '{agent,costUsd}', '30'), updated_at = now()
 --   WHERE key = 'budget.limits';
 -- A missing or invalid value stops every agent until it is fixed (fail closed).

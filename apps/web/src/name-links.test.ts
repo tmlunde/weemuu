@@ -21,7 +21,7 @@ describe("a sent message's names", () => {
       { said: "@Kooti", start: 4, end: 10, kind: "weemuu", id: "weemuu:k", state: "ok" },
       { said: "x", start: 0, end: 3, kind: null, id: null, state: "did_you_mean" },
       { said: "@Nobody", start: 4, end: 11, kind: null, id: "weemuu:n", state: "no_such_name" },
-      { said: "moved", start: 0, end: 5, kind: "project", id: "project:hav", state: "ok" },
+      { said: "moved", start: 0, end: 5, kind: "project", id: "project:bok", state: "ok" },
       { said: "@Kooti", start: 4, end: 999, kind: "weemuu", id: "weemuu:k", state: "ok" },
     ];
     expect(sentRanges(text, names).map((n) => n.id)).toEqual(["weemuu:k", "project:photon-scan"]);

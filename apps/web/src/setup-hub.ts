@@ -28,7 +28,7 @@ export async function hub(state: SignedInState): Promise<void> {
     { id: "claude", href: "#claude", label: STEP_LABELS.claude, text: "The Claude sign-in your Weemuus work with, and the team's share of the plan.", done: ((w) => w.charAt(0).toUpperCase() + w.slice(1))(claudeWords(claudeNow ?? state.claude).replace(/^Connect Claude: /, "")) },
     { href: "#company", label: "Company and goals", text: "What you make and what matters most: Duuni asks in chat too." },
     { id: "github", href: "#github", label: STEP_LABELS.github, text: "The repos your Weemuus may read." },
-    { id: "servers", href: "#servers", label: STEP_LABELS.servers, text: "Servers Weemuu reads, read only, to map what runs where." },
+    { id: "servers", href: "#servers", label: STEP_LABELS.servers, text: "Servers your Weemuus read to map what runs where, and fix with your yes." },
     { id: "telegram", href: "#telegram", label: STEP_LABELS.telegram, text: "Answer your Weemuus from your phone." },
     { href: "/connections.html", label: "Connections", text: "GitHub and servers your Weemuus can reach. Every sign-in happens there, never in a terminal." },
     { href: "#hires", label: "First Weemuus", text: "Your Weemuus, and what this server needs to hire them." },

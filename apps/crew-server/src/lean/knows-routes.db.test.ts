@@ -104,6 +104,27 @@ describe.skipIf(!testDatabaseUrl)("what a Weemuu always knows", () => {
     expect(r.body.lessons).toBe(1);
   });
 
+  it("every design system they work under, the one they talked in first, each with its projects", async () => {
+    const a = await agent();
+    const ds = async (name: string, colour: string, projects: string[]) => {
+      const b = (await db.pool.query(`INSERT INTO ${s}.brand (name) VALUES ($1) RETURNING id`, [name])).rows[0].id as string;
+      await db.pool.query(`INSERT INTO ${s}.design_item (brand_id, section, kind, title, facts, state, origin) VALUES ($1, 'colour', 'colour', $2, '[{"label":"Value","value":"#151A16"}]', 'real', 'owner')`, [b, colour]);
+      const ids: string[] = [];
+      for (const [i, n] of projects.entries()) ids.push((await db.pool.query(`INSERT INTO ${s}.project (name, key, brand_id) VALUES ($1, $2, $3) RETURNING id`, [n, `${name.slice(0, 2).toUpperCase()}${i}X`, b])).rows[0].id as string);
+      return ids;
+    };
+    await ds("Photon", "Ink", ["Scan", "Map"]);
+    const [oldbox] = await ds("Oldbox", "Gold", ["Oldbox"]);
+    const chat = (await db.pool.query(`INSERT INTO ${s}.chat (project_id) VALUES ($1) RETURNING id`, [oldbox])).rows[0].id as string;
+    await db.pool.query(`INSERT INTO ${s}.chat_member (chat_id, agent_id, position) VALUES ($1, $2, 0)`, [chat, a]);
+    const r = await get(`/api/agents/${a}/knows`);
+    const part = r.body.parts.find((x: Body) => x.id === "design");
+    expect(part.title).toBe("Your design systems");
+    expect(part.text).toBe("Each run uses its own project's design system (use it; don't invent new colours, type or components). Yours:\n\nOldbox (Oldbox):\nColours: Gold #151A16\n\nPhoton (Map, Scan):\nColours: Ink #151A16");
+    expect(r.body.designs).toBe(2);
+    expect(r.body.project).toEqual({ id: oldbox, name: "Oldbox" });
+  });
+
   it("not found for a stranger or one let go; GET only; a session needed", async () => {
     const gone = await agent("Olli");
     await db.pool.query(`UPDATE ${s}.agent SET stage = 'gone', left_at = now() WHERE id = $1`, [gone]);

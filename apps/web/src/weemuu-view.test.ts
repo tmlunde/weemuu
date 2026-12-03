@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aboutValue, heroLine, skillsValue, agentIdFrom, isAgentPage, MODE_CHOICES, modeLine, SANDBOX_CHOICES, sandboxLine, sandboxSwitchNote, pageError, handText, houseRulesOf, isHandBody, isModelBody, notesOf, roleLine, ruleGroups, sameHand, statusLine, wayLine, weemuuHref, withNow } from "./weemuu-view.ts";
+import { aboutValue, heroLine, skillsValue, agentIdFrom, isAgentPage, MODE_CHOICES, modeLine, SANDBOX_CHOICES, sandboxLine, sandboxSwitchNote, pageError, programsValue, handText, houseRulesOf, isHandBody, isModelBody, notesOf, roleLine, ruleGroups, sameHand, statusLine, wayLine, weemuuHref, withNow } from "./weemuu-view.ts";
 
 const m = (o: object = {}) => ({ id: "a1", name: "Duuni", role: "Tech Lead", status: "working" as const, doing: "Planning PHO-15", paused: false, ...o });
 
@@ -105,5 +105,14 @@ describe("the page's folded rows (H3)", () => {
     expect(aboutValue("x".repeat(60))).toBe(`${"x".repeat(47)}…`);
     expect(skillsValue(["planning", "review"])).toBe("Planning, Review");
     expect(skillsValue([])).toBe("None");
+  });
+});
+
+describe("its programs (kits)", () => {
+  it("names the kits it has, says which aren't installed yet, and None", () => {
+    const kits = { kits: [{ label: "ImageMagick", state: "installed", agents: [{ id: "a1" }] }, { label: "Blender", state: "missing", agents: [{ id: "a1" }] }, { label: "jq and yq", state: "installed", agents: [{ id: "a2" }] }] };
+    expect(programsValue(kits, "a1")).toBe("ImageMagick · Blender, not installed yet");
+    expect(programsValue(kits, "a3")).toBe("None");
+    expect(programsValue({ error: "forbidden" }, "a1")).toBeNull();
   });
 });

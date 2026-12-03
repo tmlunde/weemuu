@@ -13,7 +13,8 @@
 // with textContent only.
 import { actionPill, avatar, face } from "@workforce/ui";
 import "./item-card.css";
-import { allowFoot, answerButtons, answeredLine, commandsOf, handInCard, isItem, isWaiting, kindWord, mayUndo, pickPictures, pushAgainOf, serverOf, stepsOf, UNDONE_NOTE, type Item } from "./item-card-view.ts";
+import { allowFoot, answerButtons, answeredLine, boardOfItem, linkOf, partsOf, commandsOf, handInCard, isItem, isWaiting, kindWord, looksLine, looksOf, mayUndo, pickPictures, pushAgainOf, serverOf, stepsOf, UNDONE_NOTE, type Item } from "./item-card-view.ts";
+import { boardHref, boardName, fileHref } from "./board-view.ts";
 import { request } from "./request.ts";
 import { h } from "./work-parts.ts";
 
@@ -77,6 +78,31 @@ function answeredView(i: Item, o: ItemCardOptions, replace: (next: Item) => void
 }
 
 /** One ask, open or answered. It replaces itself after a press. */
+function looksView(i: Item): HTMLElement | null {
+  const b = boardOfItem(i);
+  if (!b) return null;
+  const all = h("a", "item-card__board", [`See ${boardName(b)} ›`]);
+  all.href = boardHref(b.ref);
+  const looks = looksOf(i);
+  if (!looks) return h("p", "item-card__foot", [all]);
+  const figs = looks.map((l) => {
+    const frame = h("iframe", "item-card__screen") as HTMLIFrameElement;
+    frame.setAttribute("sandbox", "allow-scripts");
+    frame.setAttribute("loading", "lazy");
+    frame.setAttribute("tabindex", "-1");
+    frame.setAttribute("aria-hidden", "true");
+    frame.title = l.screenTitle;
+    frame.src = fileHref(b.ref, b.version, `screen-${l.screen}.html`);
+    const a = h("a", "item-card__look", [h("span", "item-card__phone", [frame]), h("span", "item-card__look-name", [l.option])]);
+    a.href = `${boardHref(b.ref)}#screen-${l.screen}`;
+    a.setAttribute("aria-label", `Look at ${l.option}`);
+    return h("li", "", [a]);
+  });
+  const list = h("ul", "item-card__looks", figs);
+  list.setAttribute("aria-label", "The designs");
+  return h("div", "item-card__compare", [h("p", "item-card__looks-line", [looksLine(i, looks.length)]), list, h("p", "item-card__foot", [all])]);
+}
+
 export function itemCard(i: Item, o: ItemCardOptions = {}): HTMLElement {
   let node: HTMLElement;
   const replace = (next: Item) => {
@@ -91,11 +117,29 @@ export function itemCard(i: Item, o: ItemCardOptions = {}): HTMLElement {
   const parts: HTMLElement[] = [h("header", "item-card__head", [faceOf(i, 24), title])];
   if (i.state === "undone") parts.push(h("p", "item-card__note", [UNDONE_NOTE]));
   if (i.why && i.kind !== "access") parts.push(h("p", "item-card__why", [i.why]));
+  // Where it's set (request_repo: the project's page), before the answer.
+  const go = linkOf(i);
+  if (go) parts.push(h("p", "item-card__go", [actionPill({ label: `${go.label} ›`, kind: "secondary", href: go.href })]));
   const list = i.kind === "access" ? commandsOf(i) : i.kind === "plan" ? stepsOf(i) : [];
   if (list.length) {
     const ul = h(i.kind === "plan" ? "ol" : "ul", `item-card__what${i.kind === "access" ? " mono" : ""}`, list.map((c) => h("li", "", [c])));
     ul.setAttribute("aria-label", i.kind === "access" ? "The commands" : "The steps");
     parts.push(ul);
+  }
+  // A plan that splits the work from the picked design: its parts, each with its story, design, APIs and test criteria.
+  const planned = i.kind === "plan" ? partsOf(i) : [];
+  if (planned.length) {
+    parts.push(h("p", "item-card__parts-line", [`It splits into ${planned.length} parts. Your OK makes them, and each starts with its builder.`]));
+    const list = h("ul", "item-card__parts", planned.map((p, n) => {
+      const body: HTMLElement[] = [h("p", "", [p.story])];
+      if (p.design) body.push(h("p", "", [h("strong", "", ["Design: "]), p.design]));
+      if (p.api) body.push(h("p", "", [h("strong", "", ["APIs and data: "]), p.api]));
+      body.push(h("p", "", [h("strong", "", [`Test criteria · ${p.tests.length}`])]), h("ul", "item-card__tests", p.tests.map((x) => h("li", "", [x]))));
+      const d = h("details", "item-card__part", [h("summary", "", [`${n + 1}. ${p.title}${p.who ? ` · ${p.who}` : ""}`]), ...body]);
+      return h("li", "", [d]);
+    }));
+    list.setAttribute("aria-label", "The parts");
+    parts.push(list);
   }
   // A hand-in (part 7): the diff in short, the pull request, why there is none yet.
   const hand = handInCard(i);
@@ -123,6 +167,10 @@ export function itemCard(i: Item, o: ItemCardOptions = {}): HTMLElement {
     if (hand.docs) parts.push(h("p", "item-card__foot", [`Design system and docs: ${hand.docs}`]));
     if (hand.ship) parts.push(h("p", "item-card__foot", [pushAgainOf(i) ? "Push again once that's fixed; then Ship it merges the pull request once its checks pass." : "Ship it merges the pull request once its checks pass."]));
   }
+  // A question about a board shows what it asks about: each look's first screen over its answer, or
+  // a link to the board.
+  const looksPart = looksView(i);
+  if (looksPart) parts.push(looksPart);
   // A design pick shows each design (Weemuu's picture route only).
   const pics = i.kind === "design_pick" ? pickPictures(i) : new Map<string, string>();
   if (pics.size) {

@@ -98,7 +98,7 @@ export function typedNames(text: string, entries: readonly { id: string; name: s
     if (i > 0 && (wordy.test(text[i - 1]!) || text[i - 1] === "@")) continue;
     if (out.length && i < out.at(-1)!.end) continue;
     const at = i + 1;
-    const ref = /^([A-Za-z][A-Za-z0-9]{1,4}-\d{1,6})(?![\p{L}\p{N}_-])/u.exec(text.slice(at));
+    const ref = /^([A-Za-z][A-Za-z0-9]{1,4}-\d{1,6}(?:\.\d{1,2})?)(?![\p{L}\p{N}_-])/u.exec(text.slice(at));
     if (ref && keys.has(ref[1]!.split("-")[0]!.toUpperCase())) {
       const name = ref[1]!.toUpperCase();
       out.push({ said: text.slice(i, at + ref[1]!.length), start: i, end: at + ref[1]!.length, kind: "record", id: `record:${name}`, state: "ok" });

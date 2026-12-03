@@ -8,7 +8,7 @@ export const SITE = (dark: boolean) => `<!doctype html><meta charset="utf-8"><st
   main{padding:22px;max-width:720px} h1{font-size:20px;margin:0 0 2px} p{margin:0 0 14px;color:${dark ? "#AEB8B0" : "#59635C"}}
   .post{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid ${dark ? "#2C342E" : "#E2E4DE"}}
   i{width:10px;height:10px;border-radius:50%;background:#3E8E5E} .q i{background:#C2410C} .ago{margin-left:auto;color:${dark ? "#AEB8B0" : "#59635C"}}
-</style><main><h1>Kiosk 12</h1><p>4 photo kiosks · 1 quiet</p>
+</style><main><h1>Ørnøya</h1><p>4 photo kiosks · 1 quiet</p>
 <div class="post q"><i></i><b>Post 3</b> · north pen<span class="ago">No clip for 34 min</span></div>
 <div class="post"><i></i><b>Post 1</b> · feed barge<span class="ago">4 min ago</span></div>
 <div class="post"><i></i><b>Post 2</b> · south pen<span class="ago">1 min ago</span></div>

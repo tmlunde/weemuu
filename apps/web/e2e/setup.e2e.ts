@@ -119,7 +119,7 @@ test("Install Claude: the step stays still while it installs, waits out the rest
   await page.getByRole("button", { name: "Install Claude" }).click();
   const status = page.getByText("Installing Claude on this server.");
   await expect(status).toBeVisible();
-  // The same screen, not a redraw every 2 s (redrawing made it flicker).
+  // The same screen, not a redraw every 2 s.
   await page.locator("h1").evaluate((e) => e.setAttribute("data-kept", "yes"));
   await page.waitForTimeout(4000);
   await expect(page.locator("h1[data-kept=yes]")).toHaveCount(1);
@@ -155,7 +155,7 @@ test("Claude: no Skip; a refused code says so; signed in, Duuni joins and the sh
   await expect(page.getByRole("button", { name: "Skip" })).toHaveCount(0);
   await page.getByRole("button", { name: /Sign in with Claude/ }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { opened: string[] }).opened)).toEqual(["https://claude.com/cai/oauth/authorize?x=1"]);
-  // One Sign in once the code field shows (there used to be two).
+  // One Sign in once the code field shows.
   await expect(page.getByRole("button", { name: /^Sign in/ })).toHaveCount(1);
   await expect(page.getByRole("button", { name: /Open claude.ai again/ })).toBeVisible();
   await page.getByLabel("The code Claude showed you").fill("wrong-code");

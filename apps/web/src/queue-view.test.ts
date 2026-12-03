@@ -396,7 +396,7 @@ describe("Needs you grouped by the chat each item came from (step 12)", () => {
 
   it("says which one is next, or that this is the last", () => {
     expect(nextLine({ kind: "result_to_review", title: "Typo", name: "PHO-22" })).toBe("After your answer, the next one is picked: Result to review · PHO-22.");
-    expect(nextLine({ kind: "access", title: "Permission: Read photon-lensmodel", name: undefined } as never)).toBe("After your answer, the next one is picked: Read photon-lensmodel.");
+    expect(nextLine({ kind: "access", title: "Permission: Read photon-licemodel", name: undefined } as never)).toBe("After your answer, the next one is picked: Read photon-licemodel.");
     expect(nextLine(null)).toBe("This is the last one.");
     expect(needsSummary(5)).toBe("5 waiting · each answered on its own · no “approve all”");
   });

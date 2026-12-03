@@ -65,6 +65,18 @@ export function pageRedirect(path: string, search: string): string | null {
 }
 
 /**
+ * The pages that show a design library (library.html, and project.html's Design library) may load
+ * the Google Fonts a project's repo links, so a type preview is drawn in the real face (web
+ * library-fonts.ts): stylesheets from fonts.googleapis.com and fonts from fonts.gstatic.com, on
+ * those two pages only. Google sees the viewer's address and the family, as it does for every
+ * visitor of the site itself; no referrer goes with it (referrer-policy: no-referrer).
+ */
+export const FONT_PAGES = new Set(["/library.html", "/project.html"]);
+export function withGoogleFonts(csp: string): string {
+  return csp.replace("style-src 'self'", "style-src 'self' https://fonts.googleapis.com").replace("font-src 'self'", "font-src 'self' https://fonts.gstatic.com");
+}
+
+/**
  * Sends the file for `path` (already decoded from the URL, without the query) from `root`,
  * a real, absolute folder. Hidden files, "..", backslashes and links that lead out of
  * the folder are refused.
@@ -87,6 +99,8 @@ export async function serveWeb(root: string, path: string, req: IncomingMessage,
   if (!info?.isFile()) return "not_found";
   // Vite names files in assets/ by their content, so they never change; pages always re-check.
   const cache = parts[0] === "assets" ? "public, max-age=31536000, immutable" : "no-cache";
+  const csp = res.getHeader("content-security-policy");
+  if (FONT_PAGES.has(name) && typeof csp === "string") res.setHeader("content-security-policy", withGoogleFonts(csp));
   res.writeHead(200, { "content-type": type, "content-length": String(info.size), "cache-control": cache });
   if (req.method === "HEAD") {
     res.end();

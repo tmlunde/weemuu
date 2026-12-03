@@ -16,6 +16,8 @@ export interface Config {
   allowedOrigins: string[];
   /** Runs and one-off calls (Show, the map's proposal): CREW_LEAD_MODEL (Opus) and CREW_LEAD_TIMEOUT_MS (10 min). */
   lead: { model: string; timeoutMs: number };
+  /** The coffee machine's short no-tools run (lean/coffee.ts): Haiku unless CREW_COFFEE_MODEL says otherwise. */
+  coffeeModel: string;
   /** CREW_REPOS_DIR: when set, project repo folders must be inside it; null allows any but / and home. */
   reposDir: string | null;
   /** The built web app crew-server serves at / (CREW_WEB_DIR, a real path); null when it isn't built. */
@@ -97,6 +99,9 @@ export function loadConfig(env: Env, { root = REPO_ROOT, isBuilt = builtWeb, ins
   // Runs look before they answer: Opus and minutes.
   const leadModel = (env.CREW_LEAD_MODEL || "claude-opus-5-5").trim();
   if (!/^[A-Za-z0-9][A-Za-z0-9._[\]-]{0,99}$/.test(leadModel)) throw new Error(`CREW_LEAD_MODEL must be a model name or alias, got "${leadModel}"`);
+  // The coffee machine's lines are small talk: the small, cheap model (docs/plans/coffee.md).
+  const coffeeModel = (env.CREW_COFFEE_MODEL || "claude-haiku-5-5").trim();
+  if (!/^[A-Za-z0-9][A-Za-z0-9._[\]-]{0,99}$/.test(coffeeModel)) throw new Error(`CREW_COFFEE_MODEL must be a model name or alias, got "${coffeeModel}"`);
   const leadTimeoutText = env.CREW_LEAD_TIMEOUT_MS || "600000";
   const leadTimeoutMs = Number(leadTimeoutText);
   if (!/^\d+$/.test(leadTimeoutText) || leadTimeoutMs < 1000) {
@@ -112,6 +117,7 @@ export function loadConfig(env: Env, { root = REPO_ROOT, isBuilt = builtWeb, ins
     cookieSecure: cookieSecureText ? cookieSecureText === "true" : publicUrl?.startsWith("https:") === true,
     allowedOrigins: origins,
     lead: { model: leadModel, timeoutMs: leadTimeoutMs },
+    coffeeModel,
     reposDir: env.CREW_REPOS_DIR?.trim() || null,
     webDir,
     publicUrl,

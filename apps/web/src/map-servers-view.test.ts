@@ -36,7 +36,7 @@ const proposal: NonNullable<MapState["proposal"]> = {
   at: "2026-11-25T10:00:00Z",
   brands: ["Photon", "earnest.io", "Quillo"],
   summary: "",
-  projects: [p("ledger", "earnest.io", false), p("receiver", "Photon", true, [{ id: "s1", label: "eu-b-photon01", dirs: ["/home/photon/r"] }])],
+  projects: [p("globe", "earnest.io", false), p("receiver", "Photon", true, [{ id: "s1", label: "eu-b-photon01", dirs: ["/home/photon/r"] }])],
   unplaced: { repos: ["example-org/oldbox"], running: [{ server: "eu-b-photon01", what: "photon-analyzer" }] },
   created: null,
 };
@@ -48,7 +48,7 @@ describe("Map my servers on the page", () => {
   });
 
   it("groups the projects in the owner's order and says what it's sure of", () => {
-    expect(groups(proposal).map((g) => [g.brand, g.projects.map((x) => x.key)])).toEqual([["Photon", ["receiver"]], ["earnest.io", ["ledger"]]]);
+    expect(groups(proposal).map((g) => [g.brand, g.projects.map((x) => x.key)])).toEqual([["Photon", ["receiver"]], ["earnest.io", ["globe"]]]);
     expect(foundText(boardFrom(proposal))).toBe(
       "1 running on your servers, under 1 main one, ticked. 1 more comes from repos that don't run on a server I read: below, unticked. 1 thing runs with no repo, and 1 repo I couldn't place.",
     );

@@ -4,6 +4,8 @@
 //   GET    /api/projects/:id/people            who is on it, and the team to add from (owner, admin)
 //   PUT    /api/projects/:id/people/:memberId  put a member on it (owner, admin)
 //   DELETE /api/projects/:id/people/:memberId  take them off (owner, admin)
+// Tell Duuni how it runs (lean/architecture-note.ts), the owner's only:
+//   PUT    /api/projects/:id/architecture-note {note}  the owner's words; starts the keeper's explanation (202)
 import type { ServerResponse } from "node:http";
 import { handled, HttpError, NEXT, objectBody, sendJson, type PlainRoute } from "../http-core.ts";
 import { LibraryError, type Library } from "./library.ts";
@@ -12,10 +14,11 @@ import { ProjectError, type LeanProjects } from "./projects.ts";
 import { originCheck } from "./setup-routes.ts";
 import { whoOf } from "./who-may.ts";
 import { ShowError, type Show } from "./show.ts";
+import { ArchNoteError, type ArchitectureNote } from "./architecture-note.ts";
 import { PeopleError, type LeanPeople } from "./people.ts";
 
 const ID = "([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})";
-const PROJECT = new RegExp(`^/api/projects/${ID}(?:/(access|onboarding|onboarding/retry|servers|made-of|scan|show|description))?$`, "i");
+const PROJECT = new RegExp(`^/api/projects/${ID}(?:/(access|onboarding|onboarding/retry|servers|made-of|scan|show|description|architecture-note))?$`, "i");
 const PEOPLE = new RegExp(`^/api/projects/${ID}/people(?:/${ID})?$`, "i");
 const LIBRARY = /^\/api\/brands\/([^/]{1,64})\/library(?:\/(read|copy-template))?$/;
 const DESIGN_ITEM = /^\/api\/design-items\/([^/]{1,80})\/(picture|real|comments)$/;
@@ -32,6 +35,7 @@ function failure(res: ServerResponse, e: unknown): void {
   if (e instanceof MadeOfError) return sendJson(res, MADE_OF_STATUS[e.code], { error: e.code === "no_view" ? "view_not_found" : e.code === "not_found" ? "project_not_found" : e.code, ...(e.message !== e.code ? { message: e.message } : {}) });
   if (e instanceof LibraryError) return sendJson(res, LIBRARY_STATUS[e.code], { error: e.code, ...(e.message !== e.code ? { message: e.message } : {}) });
   if (e instanceof ShowError) return sendJson(res, SHOW_STATUS[e.code], { error: e.code });
+  if (e instanceof ArchNoteError) return sendJson(res, e.code === "not_found" ? 404 : 400, { error: e.code === "not_found" ? "project_not_found" : e.code });
   if (e instanceof PeopleError) return sendJson(res, e.code === "not_found" ? 404 : 400, { error: e.code, ...(e.message !== e.code ? { message: e.message } : {}) });
   throw e;
 }
@@ -43,6 +47,8 @@ export interface ProjectRouteDeps {
   madeOf: MadeOf;
   library: Library;
   show: Show;
+  /** The owner's note on how it runs and the keeper's explanation; absent in tests that don't need it. */
+  archNote?: ArchitectureNote;
   allowedOrigins: readonly string[];
 }
 
@@ -157,11 +163,18 @@ export function projectRoutes(d: ProjectRouteDeps): PlainRoute[] {
             only("GET");
             const view = new URL(req.url ?? "/", "http://localhost").searchParams.get("view") ?? "architecture";
             if (!(VIEW_KINDS as readonly string[]).includes(view)) throw new MadeOfError("no_view");
-            return sendJson(res, 200, await d.madeOf.view(id, view as ViewKind));
+            const v = await d.madeOf.view(id, view as ViewKind);
+            if (v.note && d.archNote) Object.assign(v.note, { explaining: d.archNote.busy(id), who: await d.archNote.who(id) });
+            return sendJson(res, 200, v);
           }
           case "scan": {
             only("POST");
             return sendJson(res, 200, await d.madeOf.scan(id));
+          }
+          case "architecture-note": {
+            only("PUT");
+            if (!d.archNote) throw new HttpError(404, "not_found");
+            return sendJson(res, 202, await d.archNote.save(id, await objectBody(req, 4 * 1024)));
           }
           case "show":
             only("GET");

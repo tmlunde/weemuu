@@ -53,7 +53,7 @@ for (const w of WANT) {
 }
 const project = (await q<{ id: string }>(`INSERT INTO ${s}.project (name, key) VALUES ('Seed month', 'SEED') RETURNING id`))[0]!.id;
 
-const TITLES = ["Export the scan as CSV", "Lens count chart", "Site list paging", "Dark map tiles", "Faster tax fetch", "Sign-in copy", "Album track colours", "Gallery search", "Weekly report email", "Offline sheet upload", "Map legend", "Count sheet OCR retry"];
+const TITLES = ["Export the scan as CSV", "Lens count chart", "Site list paging", "Dark map tiles", "Faster tide fetch", "Sign-in copy", "Vessel track colours", "Harbour search", "Weekly report email", "Offline sheet upload", "Map legend", "Count sheet OCR retry"];
 const item = async (o: { kind: string; agent: string; chat?: string | null; ref?: string | null; created: Date; answered?: Date | null; state?: string; by?: string; payload?: unknown }) =>
   (
     await q<{ id: string }>(

@@ -58,8 +58,8 @@ function item(o: { key: string; title: string; section: string; facts?: Fact[]; 
 const BR = "photon-scan:design/brand/";
 const IC: Record<string, string> = {
   site: "M4 20h16M6 20V10l6-5 6 5v10M10 20v-5h4v5",
-  aperture: "M11 12.5a1 1 0 1 0 2 0 1 1 0 1 0-2 0M8.5 9a5 5 0 0 0 0 7M15.5 9a5 5 0 0 1 0 7M5.5 6a9 9 0 0 0 0 13M18.5 6a9 9 0 0 1 0 13",
-  print: "M3 12c3-4 8-5 12-3l4-3v12l-4-3c-4 2-9 1-12-3zM14.5 11h.01",
+  sonar: "M11 12.5a1 1 0 1 0 2 0 1 1 0 1 0-2 0M8.5 9a5 5 0 0 0 0 7M15.5 9a5 5 0 0 1 0 7M5.5 6a9 9 0 0 0 0 13M18.5 6a9 9 0 0 1 0 13",
+  fish: "M3 12c3-4 8-5 12-3l4-3v12l-4-3c-4 2-9 1-12-3zM14.5 11h.01",
   clip: "M6 3h8l4 4v14H6zM9.5 12v4M12 10v8M14.5 13v2",
   upload: "M12 16V4M7 9l5-5 5 5M5 20h14",
   alert: "M12 3l9.5 17h-19zM12 10v4M12 17v.5",
@@ -67,8 +67,8 @@ const IC: Record<string, string> = {
   map: "M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14",
   search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4",
   settings: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1",
-  album: "M3 15h18l-3 5H6zM6 15V9h9l3 6M10 9V5h3",
-  gallery: "M12 6v14M8 9h8M5 13a7 7 0 0 0 14 0M10.5 4.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0",
+  vessel: "M3 15h18l-3 5H6zM6 15V9h9l3 6M10 9V5h3",
+  harbour: "M12 6v14M8 9h8M5 13a7 7 0 0 0 14 0M10.5 4.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0",
   layers: "M12 3 2 8l10 5 10-5zM2 13l10 5 10-5M2 17.5l10 5 10-5",
 };
 /** The SVG the picture route serves for an icon or a logo read from the repo. */
@@ -89,20 +89,20 @@ const logo = (key: string, title: string, kind: string, file: string, svg: strin
 const swatch = (key: string, title: string, hex: string, about: string, o: Partial<Parameters<typeof item>[0]> = {}) => item({ key, title, section: "colour", about, preview: { kind: "swatch", hex }, facts: [{ label: "Value", value: hex }, { label: "Lives in", value: `${BR}colours.json` }], ...o });
 
 export const BRAND_ITEMS = [
-  logo("logo", "Logo", "logo", "design/brand/logo.svg", logoSvg("#0B3D5C", null, true), "On white and Paper. Clear space: the height of the mark."),
-  logo("logo-rev", "Logo, reversed", "logo-reversed", "design/brand/logo-reversed.svg", logoSvg("#FFFFFF", null, true), "White on Darkroom, nowhere else."),
+  logo("logo", "Logo", "logo", "design/brand/logo.svg", logoSvg("#0B3D5C", null, true), "On white and Foam. Clear space: the height of the mark."),
+  logo("logo-rev", "Logo, reversed", "logo-reversed", "design/brand/logo-reversed.svg", logoSvg("#FFFFFF", null, true), "White on Deep sea, nowhere else."),
   logo("mark", "Mark", "mark", "design/brand/mark.svg", logoSvg("#0B3D5C", null, false), "App icon and small places, 16 px and up."),
   logo("favicon", "Favicon", "favicon", "web/public/favicon.svg", logoSvg("#0B3D5C", "#EAF3F6", false), "Made from the mark.", "32 × 32"),
-  swatch("deep", "Darkroom", "#0B3D5C", "Headers and primary buttons."),
-  swatch("film", "Film", "#1F6E8C", "Links, focus and selected rows."),
-  swatch("moss", "Moss", "#2E6B4F", "Calm: all is well at a site."),
+  swatch("deep", "Deep sea", "#0B3D5C", "Headers and primary buttons."),
+  swatch("fjord", "Fjord", "#1F6E8C", "Links, focus and selected rows."),
+  swatch("kelp", "Kelp", "#2E6B4F", "Calm: all is well at a site."),
   swatch("coral", "Coral", "#E8735A", "Accent and charts. Never for text."),
-  swatch("foam", "Paper", "#EAF3F6", "Surfaces and panels."),
+  swatch("foam", "Foam", "#EAF3F6", "Surfaces and panels."),
   swatch("ink", "Ink", "#10212B", "Text."),
   item({ key: "display", title: "Display", section: "type", preview: { kind: "type", font: "Atkinson Hyperlegible Next", sample: "Site 4 is calm this morning", size: 30, weight: 700 }, facts: [{ label: "Value", value: "Photon Sans · 700 · 32 and 24" }, { label: "Font", value: "Photon Sans" }, { label: "Weight", value: "700" }, { label: "Lives in", value: `${BR}type.css` }] }),
   item({ key: "text", title: "Text", section: "type", preview: { kind: "type", font: "Atkinson Hyperlegible Next", sample: "Feeding stopped at 06:10 and started again at 06:24.", size: 15 }, facts: [{ label: "Value", value: "Photon Sans · 400 · 15 and 13" }, { label: "Lives in", value: `${BR}type.css` }] }),
   item({ key: "nums", title: "Numbers", section: "type", preview: { kind: "type", mono: true, sample: "06:10  8.4 °C  pen 2", size: 15 }, facts: [{ label: "Value", value: "Photon Mono · tabular" }, { label: "Lives in", value: `${BR}type.css` }] }),
-  ...(["site", "aperture", "print", "clip", "upload", "alert", "calm", "map", "search", "settings"] as const).map((k) => icon(k, { site: "Site", aperture: "Aperture", print: "Print", clip: "Clip", upload: "Upload", alert: "Alert", calm: "Calm", map: "Map", search: "Search", settings: "Settings" }[k], "photon-scan:design/icons/")),
+  ...(["site", "sonar", "fish", "clip", "upload", "alert", "calm", "map", "search", "settings"] as const).map((k) => icon(k, { site: "Site", sonar: "Listening", fish: "Fish", clip: "Clip", upload: "Upload", alert: "Alert", calm: "Calm", map: "Map", search: "Search", settings: "Settings" }[k], "photon-scan:design/icons/")),
   item({ key: "plain", title: "Plain and calm", section: "voice", about: "Say what happened at the site, then what to do. The colour carries the alarm, not the words.", preview: { kind: "voice", say: "Feeding stopped at Site 4 at 06:10.", not: "ANOMALY DETECTED at Site 4!" }, facts: [{ label: "Value", value: "tone" }, { label: "Lives in", value: `${BR}voice.md` }] }),
   item({ key: "sitefirst", title: "Site first", section: "voice", about: "Name the site and the pen before the sensor.", preview: { kind: "voice", say: "Site 4 · pen 2: three clips to listen to.", not: "Three clips from the sensor need review." }, facts: [{ label: "Value", value: "order" }, { label: "Lives in", value: `${BR}voice.md` }] }),
   item({ key: "units", title: "Units and a time", section: "voice", about: "Every number carries its unit and when it was measured.", preview: { kind: "voice", say: "Water 8.4 °C at 06:00.", not: "Temp: 8.4" }, facts: [{ label: "Value", value: "numbers" }, { label: "Lives in", value: `${BR}voice.md` }] }),
@@ -118,20 +118,20 @@ const B = (key: string) => BRAND_ITEMS.find((i) => i.id === uuid(key))!;
 
 const M = "photon-map";
 export const MAP_ITEMS = [
-  swatch("night", "Night print", "#082A3F", "Replaces Darkroom when the map is in night mode.", { from: "project", projectId: M, overrides: uuid("deep"), tasks: [{ id: "PMAP-4", title: "Night mode for the map" }], facts: [{ label: "Value", value: "#082A3F" }, { label: "Lives in", value: "photon-map:map/theme/night.json" }] }),
-  item({ key: "track", title: "Album track", section: "colour", from: "project", projectId: M, about: "Fades over 24 hours so galleries stay readable (PMAP-3).", preview: { kind: "ramp", hex: "#E8735A" }, facts: [{ label: "Value", value: "Coral, 100 → 10 %" }, { label: "Lives in", value: "photon-map:map/layers/tracks.ts" }] }),
-  swatch("gallery", "Gallery", "#6B4E16", "Gallery labels and pins.", { from: "project", projectId: M, facts: [{ label: "Value", value: "#6B4E16" }, { label: "Lives in", value: "photon-map:map/theme/colours.json" }] }),
+  swatch("night", "Sea at night", "#082A3F", "Replaces Deep sea when the map is in night mode.", { from: "project", projectId: M, overrides: uuid("deep"), tasks: [{ id: "PMAP-4", title: "Night mode for the map" }], facts: [{ label: "Value", value: "#082A3F" }, { label: "Lives in", value: "photon-map:map/theme/night.json" }] }),
+  item({ key: "track", title: "Vessel track", section: "colour", from: "project", projectId: M, about: "Fades over 24 hours so harbours stay readable (PMAP-3).", preview: { kind: "ramp", hex: "#E8735A" }, facts: [{ label: "Value", value: "Coral, 100 → 10 %" }, { label: "Lives in", value: "photon-map:map/layers/tracks.ts" }] }),
+  swatch("harbour", "Harbour", "#6B4E16", "Harbour labels and pins.", { from: "project", projectId: M, facts: [{ label: "Value", value: "#6B4E16" }, { label: "Lives in", value: "photon-map:map/theme/colours.json" }] }),
   swatch("land", "Land", "#F2F0EA", "Base map land.", { from: "project", projectId: M, facts: [{ label: "Value", value: "#F2F0EA" }, { label: "Lives in", value: "photon-map:map/theme/colours.json" }] }),
-  item({ key: "labels", title: "Map labels", section: "type", from: "project", projectId: M, preview: { kind: "type", font: "Atkinson Hyperlegible Next", sample: "Havn · Gallery", size: 14, weight: 600 }, facts: [{ label: "Value", value: "Photon Sans · 600 · 13 · Paper halo 2 px" }, { label: "Lives in", value: "photon-map:map/theme/labels.json" }] }),
-  icon("album", "Album", "photon-map:map/icons/", "project", M),
-  icon("gallery", "Gallery", "photon-map:map/icons/", "project", M),
+  item({ key: "labels", title: "Map labels", section: "type", from: "project", projectId: M, preview: { kind: "type", font: "Atkinson Hyperlegible Next", sample: "Havn · Harbour", size: 14, weight: 600 }, facts: [{ label: "Value", value: "Photon Sans · 600 · 13 · Foam halo 2 px" }, { label: "Lives in", value: "photon-map:map/theme/labels.json" }] }),
+  icon("vessel", "Vessel", "photon-map:map/icons/", "project", M),
+  icon("harbour", "Harbour", "photon-map:map/icons/", "project", M),
   icon("layers", "Layers", "photon-map:map/icons/", "project", M),
-  item({ key: "norsk", title: "Norwegian first", section: "voice", from: "project", projectId: M, about: "Place names and map labels in Norwegian first, English second.", preview: { kind: "voice", say: "Havn · Gallery", not: "Gallery (Havn)" }, facts: [{ label: "Value", value: "labels" }, { label: "Lives in", value: "photon-map:map/theme/labels.json" }] }),
+  item({ key: "norsk", title: "Norwegian first", section: "voice", from: "project", projectId: M, about: "Place names and map labels in Norwegian first, English second.", preview: { kind: "voice", say: "Havn · Harbour", not: "Harbour (Havn)" }, facts: [{ label: "Value", value: "labels" }, { label: "Lives in", value: "photon-map:map/theme/labels.json" }] }),
   item({ key: "pin-map", title: "Map pin", section: "components", from: "project", projectId: M, overrides: uuid("pin"), about: "Adds a cluster state for zoomed-out views.", facts: [{ label: "Value", value: "Site on a map, with clusters" }, { label: "States", value: "site, selected, alert, cluster" }, { label: "Lives in", value: "photon-map:map/ui/MapPin.tsx" }] }),
-  item({ key: "albumm", title: "Album marker", section: "components", from: "project", projectId: M, facts: [{ label: "Value", value: "GPS position" }, { label: "States", value: "moving, still, stale, selected" }, { label: "Lives in", value: "photon-map:map/ui/AlbumMarker.tsx" }] }),
+  item({ key: "vesselm", title: "Vessel marker", section: "components", from: "project", projectId: M, facts: [{ label: "Value", value: "AIS position" }, { label: "States", value: "moving, still, stale, selected" }, { label: "Lives in", value: "photon-map:map/ui/VesselMarker.tsx" }] }),
   item({ key: "layer", title: "Layer toggle", section: "components", from: "project", projectId: M, state: "progress", facts: [{ label: "Value", value: "Map layers" }, { label: "States", value: "on, off, loading" }, { label: "Lives in", value: "photon-map:map/ui/LayerToggle.tsx" }] }),
   item({ key: "s-map", title: "Map", section: "screens", from: "project", projectId: M, facts: [{ label: "Value", value: "map.photon.example" }, { label: "Lives in", value: "photon-map:map/pages/Map.tsx" }] }),
-  item({ key: "s-album", title: "Album panel", section: "screens", from: "project", projectId: M, facts: [{ label: "Value", value: "one album, last 24 h" }, { label: "Lives in", value: "photon-map:map/pages/AlbumPanel.tsx" }] }),
+  item({ key: "s-vessel", title: "Vessel panel", section: "screens", from: "project", projectId: M, facts: [{ label: "Value", value: "one vessel, last 24 h" }, { label: "Lives in", value: "photon-map:map/pages/VesselPanel.tsx" }] }),
   item({ key: "s-site", title: "Site panel", section: "screens", from: "project", projectId: M, facts: [{ label: "Value", value: "one site on the map" }, { label: "Lives in", value: "photon-map:map/pages/SitePanel.tsx" }] }),
 ];
 
@@ -146,7 +146,7 @@ export const PHOTON = {
   pictureProject: null,
   items: BRAND_ITEMS,
   projects: [
-    { id: M, name: "Photon Map", adds: 13, overrides: [{ itemId: uuid("deep"), by: uuid("night"), title: "Night print" }, { itemId: uuid("pin"), by: uuid("pin-map"), title: "Map pin" }] },
+    { id: M, name: "Photon Map", adds: 13, overrides: [{ itemId: uuid("deep"), by: uuid("night"), title: "Sea at night" }, { itemId: uuid("pin"), by: uuid("pin-map"), title: "Map pin" }] },
     { id: "photon-scan", name: "Photon Scan", adds: 0, overrides: [] },
   ],
   synced: synced("PR #41"),
@@ -189,6 +189,25 @@ export const FRESH_ITEMS = [
 ];
 export const FRESH_VIEW = view(H, "Hello world", null, FRESH_ITEMS, { at: new Date(Date.now() - 4 * 60_000).toISOString(), after: null });
 export const EMPTY_FRESH_VIEW = view(H, "Hello world", null, [], null as never);
+
+// ---- a static site read from its repo (spaces/fixtures/ember-grill): CSS in its pages' <style>,
+// Google Fonts, no logo file, so its header's name is the wordmark ---------------------------------
+
+const E = "ember";
+const ember = (key: string, o: Omit<Parameters<typeof item>[0], "key">) => item({ key: `ember-${key}`, from: "project", projectId: E, origin: "read", ...o });
+const FRAUNCES = "Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;1,9..144,300";
+const emberSwatch = (key: string, title: string, hex: string, used: string, more: Record<string, unknown> = {}) =>
+  ember(key, { title, section: "colour", preview: { kind: "swatch", hex, ...more }, facts: [{ label: "Value", value: typeof more.alpha === "number" ? `${hex} at ${Math.round((more.alpha as number) * 100)} %` : hex }, { label: "Token", value: `--${key}` }, { label: "Used", value: used }, { label: "Lives in", value: "ember-grill:index.html:12" }] });
+export const EMBER_ITEMS = [
+  ember("wordmark", { title: "Wordmark", section: "logo", preview: { kind: "logo", wordmark: true, word: "Ember Grill", font: "Fraunces", color: "#ECEAE4", background: "#0A0A0B", tracking: "0.3em", weight: 300, google: FRAUNCES }, facts: [{ label: "Text", value: "Ember Grill" }, { label: "Font", value: "Fraunces" }, { label: "Colour", value: "#ECEAE4 (Bone)" }, { label: "Letter-spacing", value: "0.3em" }, { label: "Weight", value: "300" }, { label: "Lives in", value: "ember-grill:index.html:33" }] }),
+  emberSwatch("bone", "Bone", "#ECEAE4", "5 times"),
+  emberSwatch("brass", "Brass", "#BFA06A", "3 times"),
+  emberSwatch("hairline", "Hairline", "#ECEAE4", "3 times", { alpha: 0.1, on: "#0A0A0B" }),
+  emberSwatch("coal", "Coal", "#0A0A0B", "2 times"),
+  ember("fraunces", { title: "Fraunces", section: "type", preview: { kind: "type", font: "Fraunces", weight: 300, size: 30, role: "Headings", google: FRAUNCES }, facts: [{ label: "Font", value: "Fraunces" }, { label: "Role", value: "Headings" }, { label: "Weight", value: "300, 400" }, { label: "Style", value: "Roman and italic" }, { label: "Source", value: "Google Fonts" }, { label: "Used", value: "in 7 rules" }, { label: "Lives in", value: "ember-grill:index.html:9" }] }),
+  ember("zen", { title: "Zen Kaku Gothic New", section: "type", preview: { kind: "type", font: "Zen Kaku Gothic New", weight: 300, role: "Body text", google: "Zen Kaku Gothic New:wght@300;400;500;700" }, facts: [{ label: "Font", value: "Zen Kaku Gothic New" }, { label: "Role", value: "Body text" }, { label: "Weight", value: "300, 400, 500, 700" }, { label: "Source", value: "Google Fonts" }, { label: "Used", value: "in 2 rules" }, { label: "Lives in", value: "ember-grill:index.html:9" }] }),
+];
+export const EMBER_VIEW = view(E, "Ember Grill", null, EMBER_ITEMS, { at: new Date(Date.now() - 4 * 60_000).toISOString(), after: null });
 
 // ---- earnest.io: a brand with no library yet -------------------------------------------------------
 
@@ -247,6 +266,7 @@ export function replies(extra: Record<string, Reply> = {}): Record<string, Reply
     "/api/projects/photon-map/made-of": { status: 200, body: MAP_VIEW },
     "/api/projects/photon-scan/made-of": { status: 200, body: SCAN_VIEW },
     "/api/projects/hello/made-of": { status: 200, body: FRESH_VIEW },
+    "/api/projects/ember/made-of": { status: 200, body: EMBER_VIEW },
     "/api/projects/wee-example/made-of": { status: 200, body: EXAMPLE_VIEW },
     "/api/team": { status: 200, body: TEAM },
     "/api/projects": { status: 200, body: PROJECTS },

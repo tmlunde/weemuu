@@ -181,12 +181,13 @@
 
 /* A page that names itself with a 28/700 title (frame-title): on a wide screen the header row
    keeps crumbs and page actions only, and is gone when it has neither. Its name shows there only
-   as the end of a crumb ("Team › Duuni"). */
+   as the end of a crumb ("Team › Duuni"). A project page keeps its name before its tabs on every
+   tab, so the bar never changes as the owner moves between them. */
 @media (min-width: 760px) {
   body.head-plain .app-head:not(.has-crumb):not(.has-actions):not(.has-tabs) {
     display: none;
   }
-  body.head-plain .app-head:not(.has-crumb) .app-head__title {
+  body.head-plain .app-head:not(.has-crumb):not(.has-tabs) .app-head__title {
     display: none;
   }
 }

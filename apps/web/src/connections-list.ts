@@ -1,7 +1,7 @@
 // Set up › Connections, the list and its routing (connections.ts): the side nav, one row per
 // connection, the Add panel, and which panel the URL hash opens.
 import { button } from "@workforce/ui";
-import { ANOTHER_KEY_ROW, GEMINI_ROW, GITHUB_ROW, SERVER_ROW, THIS_SERVER_ROW, claudeRow, connectionRow, isLocalServer, type Row } from "./connections-view.ts";
+import { ANOTHER_KEY_ROW, EARNESTIO_ROW, GEMINI_ROW, GITHUB_ROW, SERVER_ROW, THIS_SERVER_ROW, claudeRow, connectionRow, isLocalServer, type Row } from "./connections-view.ts";
 import { h, loaded } from "./spaces-parts.ts";
 import { telegramRow } from "./telegram-view.ts";
 import { api, main, INTRO, KEYS_ON, testing, byId, github, page } from "./connections-shared.ts";
@@ -74,6 +74,8 @@ export function listView(): HTMLElement[] {
   for (const c of keys) rows.push(rowView(connectionRow(c, testing.has(c.id)), `#c/${c.id}`));
   // Chat apps: tells the owner what waits for them (notify/telegram.ts on the server).
   rows.push(rowView(telegramRow(page.telegram), "#telegram"));
+  // earnest.io (coffee C5): Weemuu's own key, never a Weemuu's, so it isn't behind KEYS_ON.
+  if (!keys.some((c) => c.provider === "earnestio")) rows.push(rowView(EARNESTIO_ROW, "#new-earnestio"));
   if (KEYS_ON) {
     if (!keys.some((c) => c.provider === "gemini")) rows.push(rowView(GEMINI_ROW, "#new-gemini"));
     rows.push(rowView(ANOTHER_KEY_ROW, "#new-key"));
@@ -98,6 +100,7 @@ export function addPanel(): HTMLDialogElement {
   if (!github()) rows.push([GITHUB_ROW, "#github"]);
   rows.push([{ ...SERVER_ROW, name: "Server" }, "#new-server"]);
   if (!page.list!.connections.some(isLocalServer)) rows.push([THIS_SERVER_ROW, "#this-server"]);
+  if (!page.list!.connections.some((c) => c.provider === "earnestio")) rows.push([EARNESTIO_ROW, "#new-earnestio"]);
   if (KEYS_ON) {
     if (!page.list!.connections.some((c) => c.provider === "gemini")) rows.push([GEMINI_ROW, "#new-gemini"]);
     rows.push([ANOTHER_KEY_ROW, "#new-key"]);
@@ -125,8 +128,9 @@ export function panelFor(hash: string): HTMLDialogElement | null {
   if (hash === "#new-server") return serverNewPanel();
   if (hash === "#this-server") return thisServerPanel();
   if (hash === "#telegram") return telegramPanel();
-  if (KEYS_ON && hash === "#new-gemini") return keyNewPanel(true);
-  if (KEYS_ON && hash === "#new-key") return keyNewPanel(false);
+  if (KEYS_ON && hash === "#new-gemini") return keyNewPanel("gemini");
+  if (KEYS_ON && hash === "#new-key") return keyNewPanel("other");
+  if (hash === "#new-earnestio") return keyNewPanel("earnestio");
   const m = /^#c\/([0-9a-f-]{36})(?:\/(repos|who))?$/.exec(hash);
   const c = m ? byId(m[1]!) : null;
   if (!c) return null;

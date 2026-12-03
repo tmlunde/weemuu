@@ -15,7 +15,7 @@ import { isKeeps, suggestKeepers, type Keeps } from "./keeps-view.ts";
 import { avatar, button } from "@workforce/ui";
 import { connectionsApi } from "./connections-api.ts";
 import { parseDeployDirs } from "./servers-view.ts";
-import { connectionRow, serverWhere, type Connection, type Repo } from "./connections-view.ts";
+import { connectionRow, isApp, serverWhere, type Connection, type Repo } from "./connections-view.ts";
 import { accessPicker } from "./access-picker.ts";
 import { DEFAULT_LEVEL } from "./access-view.ts";
 import {
@@ -24,6 +24,7 @@ import {
   SERVER_RIGHTS,
   asOnboarded,
   createBody,
+  mergeRepos,
   defaultKeeper,
   isLinkedServers,
   isOnboarding,
@@ -161,21 +162,25 @@ async function reposStep(): Promise<void> {
   show([...head(0, "New project from GitHub", "Pick a repo you've connected. Weemuu reads it and writes a first overview for each role."), h("p", "", ["Loading…"])]);
   const [list, shell, kept] = await Promise.all([api.list(), request("/api/shell"), request("/api/keeps")]);
   if (!list.ok) return show([...head(0, "New project from GitHub", ""), h("p", "setup__alert", [list.message])]);
-  const github = list.value.connections.find((c) => c.kind === "github" && c.readable);
+  // Every GitHub connection: the app (the owner's own repos) first, then a token (repos on other accounts).
+  const all = list.value.connections.filter((c) => c.kind === "github" && c.readable).sort((a, b) => Number(isApp(b)) - Number(isApp(a)));
+  const github = all[0];
   if (!github)
     return show([
       ...head(0, "New project from GitHub", "Pick a repo you've connected. Weemuu reads it and writes a first overview for each role."),
       h("p", "setup__alert", ["Connect GitHub first. It takes a minute, all in the browser."]),
       h("div", "setup__nav", [button({ label: "Connect GitHub", href: "/connections.html#github" })]),
     ]);
-  const repos = await api.repos(github.id);
-  if (!repos.ok) return show([...head(0, "New project from GitHub", ""), h("p", "setup__alert", [repos.message])]);
+  const got = await Promise.all(all.map(async (c) => ({ c, r: await api.repos(c.id) })));
+  const failed = got.find((x) => !x.r.ok);
+  if (failed && !failed.r.ok && failed.c.id === github.id) return show([...head(0, "New project from GitHub", ""), h("p", "setup__alert", [failed.r.message])]);
+  const repos = { ok: true as const, value: mergeRepos(got.flatMap((x) => (x.r.ok ? [{ connectionId: x.c.id, repos: x.r.value }] : []))) };
   // The team and the main projects (groups) from the shell; none to pick when there are none, or they can't be read.
   const choices = keeperChoices(shell.status === 200 ? teamOf({ members: (shell.body as { team?: unknown } | null)?.team }) : []);
   reposForm(github, repos.value, choices, navGroups(shell.status, shell.body)?.groups ?? [], kept.status === 200 && isKeeps(kept.body) ? kept.body : null);
 }
 
-function reposForm(github: Connection, repos: Repo[], choices: ReturnType<typeof keeperChoices>, groups: NavGroup[], keeps: Keeps | null = null): void {
+function reposForm(github: Connection, repos: (Repo & { connectionId: string })[], choices: ReturnType<typeof keeperChoices>, groups: NavGroup[], keeps: Keeps | null = null): void {
   // From a link: ?repo= picks that repo (Connections' "Make a project"), ?brand= its main project.
   const query = new URLSearchParams(location.search);
   const wantRepo = query.get("repo")?.toLowerCase() ?? null;
@@ -200,7 +205,7 @@ function reposForm(github: Connection, repos: Repo[], choices: ReturnType<typeof
         return { r, cb: null as HTMLInputElement | null, li: h("li", "np-repo np-repo--off", [h("span", "np-repo__spacer"), text, open]) };
       }
       if (!r.allowed) {
-        const share = button({ label: "Share it in Connections", variant: "quiet", href: `/connections.html#c/${github.id}` });
+        const share = button({ label: "Share it in Connections", variant: "quiet", href: `/connections.html#c/${r.connectionId}` });
         return { r, cb: null as HTMLInputElement | null, li: h("li", "np-repo np-repo--off", [h("span", "np-repo__spacer"), text, share]) };
       }
       const cb = document.createElement("input");
@@ -291,7 +296,8 @@ function reposForm(github: Connection, repos: Repo[], choices: ReturnType<typeof
     if (!picked.length || picked.length > MAX_REPOS) return void (err.textContent = `Pick 1 to ${MAX_REPOS} repos.`);
     if (!name.value.trim()) return void (err.textContent = "Give the project a name.");
     (go as HTMLButtonElement).disabled = true;
-    const body = createBody({ connectionId: github.id, repos: picked, name: name.value, brandId: group?.s.value ?? "", architecture: arch.s.value, designs: des.s.value, access: level.value() });
+    const via = Object.fromEntries(rows.filter((x) => x.cb?.checked).map((x) => [x.r.fullName, x.r.connectionId]));
+    const body = createBody({ connectionId: via[picked[0]!] ?? github.id, via, repos: picked, name: name.value, brandId: group?.s.value ?? "", architecture: arch.s.value, designs: des.s.value, access: level.value() });
     void request("/api/projects", { method: "POST", body }).then((r) => {
       (go as HTMLButtonElement).disabled = false;
       const ok = r.status === 201 ? asOnboarded(r.body) : null;
@@ -349,7 +355,7 @@ async function serversStep(pid: string): Promise<void> {
     const check = document.createElement("input");
     check.type = "checkbox";
     check.checked = ps.servers.find((x) => x.connection.id === c.id)?.checks ?? true;
-    const checkLabel = h("label", "conn-check", [check, h("span", "", [h("span", "np-repo__name", ["Check this server"]), h("span", "setup__muted", [" · Weemuu runs read-only checks (services, containers, memory) to map what runs where. No Weemuu runs anything there."])])]);
+    const checkLabel = h("label", "conn-check", [check, h("span", "", [h("span", "np-repo__name", ["Check this server"]), h("span", "setup__muted", [" · Weemuu checks what runs there (services, containers, memory) to map what runs where. A change on it always asks you first."])])]);
     const dirs = document.createElement("textarea");
     dirs.id = `np-dirs-${c.id}`;
     dirs.rows = 2;

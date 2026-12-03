@@ -7,7 +7,7 @@ import { expectNoAxeViolations, expectNoSidewaysScroll, expectTextSizes, expectT
 
 type M = { id: string; name: string; role: string; way: string | null; status?: string; doing?: string | null; paused?: boolean; stage?: string };
 const member = (m: M) => ({ status: "asleep", doing: null, paused: false, stage: "live", mode: "manual", model: { id: "claude-opus-5-5", name: "Opus" }, month: { usd: 0, runs: 0, hours: 0 }, ...m });
-const DUUNI = member({ id: "a1", name: "Duuni", role: "Tech Lead", way: "finisher", status: "working", doing: "SRV-8 Restart catalog-api" });
+const DUUNI = member({ id: "a1", name: "Duuni", role: "Tech Lead", way: "finisher", status: "working", doing: "FIS-8 Restart catalog-api" });
 const FEENI = member({ id: "a2", name: "Feeni", role: "Designer", way: "explorer", status: "waiting", doing: "PHS-4 Dashboard, version B" });
 const FORMI = member({ id: "a3", name: "Formi", role: "Industrial designer", way: "maker" });
 const KOOTI = member({ id: "a4", name: "Kooti", role: "Tester", way: "skeptic", stage: "hired", paused: true });
@@ -20,7 +20,7 @@ const CHOICES = [role("designer", "Designer", "Designer 3", "explorer"), role("t
 const hires = (suggestion: unknown, you: string | null = "explorer", hireList: unknown[] = []) => ({ next: CHOICES[0], choices: CHOICES, suggestion, you, youName: "Ada", sandbox: { ok: true, repo: "crew-sandbox" }, model: "claude-opus-5-5", hires: hireList, trials: false });
 const ASK = { id: "11111111-1111-4111-8111-111111111111", kind: "design_pick", state: "open", title: "Dashboard, version B", why: "w", agent: { id: "a2", name: "Feeni", role: "Designer", face: null }, chatId: "c1", chatTitle: null, taskRef: "PHS-4", project: null, payload: {}, answer: null, answeredAt: null, answeredBy: null, createdAt: "2026-12-01T09:00:00.000Z" };
 
-type World = { team: { status: number; body: unknown }; hires: unknown; posted: unknown[]; put: unknown[] };
+type World = { team: { status: number; body: unknown }; hires: unknown; posted: unknown[]; put: unknown[]; people?: unknown; teamPut?: unknown[] };
 const world = (members: unknown[], h: unknown = hires({ role: "ops", way: "finisher", name: "Vakki", why: "Every way is covered. Vakki would plan it and see it through." })): World => ({
   team: { status: 200, body: { members, working: 1, waiting: 1 } },
   hires: h,
@@ -39,7 +39,12 @@ async function open(page: Page, w: World): Promise<World> {
       w.posted.push(req.postDataJSON());
       return json(route, 201, { hire: { id: "h7", role: "tech_lead", agentId: "a7", name: "Duuni", personality: "x", model: "claude-opus-5-5", stage: "live", createdAt: "" } });
     }
-    if (path === "/api/hires") return json(route, 200, w.hires);
+    if (path === "/api/hires") return w.hires === null ? json(route, 403, { error: "forbidden" }) : json(route, 200, w.hires);
+    if (path === "/api/team/people") return w.people ? json(route, 200, w.people) : json(route, 404, { error: "not_found" });
+    if (path === "/api/team/you") {
+      (w.teamPut ??= []).push(req.postDataJSON());
+      return json(route, 200, w.people);
+    }
     if (path === "/api/items") return json(route, 200, { open: [ASK], answered: [] });
     if (path === "/api/company/you") {
       w.put.push(req.postDataJSON());
@@ -61,6 +66,25 @@ async function foundations(page: Page): Promise<void> {
   await expectNoSidewaysScroll(page);
 }
 
+// People: the owner and the people they invited, as GET /api/team/people answers.
+type P = { id: string; name: string; role: "owner" | "admin" | "member"; way: string | null; projects?: string[]; you?: boolean };
+const person = (p: P) => ({ projects: [], everyProject: p.role === "owner", you: false, ...p });
+const peopleOf = (role: "owner" | "admin" | "member", list: P[]) => ({ me: { role, way: list.find((p) => p.you)?.way ?? null }, people: list.map(person) });
+const OWNER_PLUS_TWO = (ownerWay: string | null = "explorer") =>
+  peopleOf("owner", [
+    { id: "m0", name: "Ada", role: "owner", way: ownerWay, you: true },
+    { id: "m1", name: "Ada", role: "admin", way: "explorer", projects: ["Photon Scan", "Quay"] },
+    { id: "m2", name: "Ben", role: "member", way: null, projects: ["Photon Scan"] },
+  ]);
+const WITH_PEOPLE = (ownerWay: string | null = "explorer") => ({ ...world([DUUNI, FEENI, FORMI], hires({ role: "tester", way: "skeptic", name: "Kooti", why: "You and Ada dream it up, and the others help. Nobody tries to break it before you see it." }, ownerWay)), people: OWNER_PLUS_TWO(ownerWay) });
+// A member's own view: Who's next is the owner's (403), she sees the owner and who shares a project.
+const MEMBERS_VIEW = (way: string | null = null) => ({
+  ...world([DUUNI, FEENI], null),
+  people: peopleOf("member", [
+    { id: "m0", name: "Ada", role: "owner", way: "explorer" },
+    { id: "m2", name: "Ben", role: "member", way, projects: ["Photon Scan"], you: true },
+  ]),
+});
 const DAY_ONE = () => world([], hires({ role: "tech_lead", way: "finisher", name: "Duuni", why: "Plans the work in small steps and ships it." }, null));
 const ONE = () => world([DUUNI], hires({ role: "tester", way: "skeptic", name: "Kooti", why: "You dream it up and Duuni plans it. Nobody tries to break it before you see it." }));
 const STATES: [string, () => World][] = [
@@ -68,6 +92,10 @@ const STATES: [string, () => World][] = [
   ["one Weemuu", ONE],
   ["a team of five", () => world(FIVE)],
   ["an all-Explorer team", () => world(EXPLORERS, hires({ role: "tech_lead", way: "finisher", name: "Duuni", why: "Everyone here brings options. Duuni would plan it and see it through." }))],
+  ["owner and two people", () => WITH_PEOPLE()],
+  ["owner and two people, your way not set", () => WITH_PEOPLE(null)],
+  ["a member's own view", () => MEMBERS_VIEW()],
+  ["a member's own view, her way set", () => MEMBERS_VIEW("skeptic")],
   ["signed out", () => ({ ...world([]), team: { status: 401, body: { error: "signed_out" } } })],
   ["off", () => ({ ...world([]), team: { status: 503, body: { error: "team_off" } } })],
 ];
@@ -99,7 +127,7 @@ test("each row: face, name and role, what it is on; Review in yellow for whoever
   const rows = page.getByRole("list", { name: "Your Weemuus" });
   // Whoever waits for you first, then who works.
   await expect(rows.getByRole("listitem").first()).toContainText("Feeni");
-  await expect(rows.getByRole("listitem").nth(1)).toContainText("Working: SRV-8 Restart catalog-api");
+  await expect(rows.getByRole("listitem").nth(1)).toContainText("Working: FIS-8 Restart catalog-api");
   const review = rows.getByRole("link", { name: "Review Feeni's ask: Dashboard, version B" });
   await expect(review).toHaveText("Review");
   await expect(review).toHaveAttribute("href", "/chat.html?thread=c1");
@@ -186,4 +214,73 @@ test("after Hire with reduced motion: the new member is in place, no glide", asy
   const isa = page.locator('.team-ways [data-member="a5"]');
   await expect(isa).toBeVisible();
   expect(await isa.evaluate((e) => e.getAnimations().filter((a) => !(a instanceof CSSAnimation) && !(a instanceof CSSTransition)).length)).toBe(0);
+});
+
+test("people are on Team: in the columns as round initials (the owner yellow), counted in the mix, one row each with role, projects and way", async ({ page }) => {
+  await open(page, WITH_PEOPLE());
+  const ways = page.getByRole("list", { name: "The team by way of thinking" });
+  await expect(ways.getByRole("listitem", { name: "Explorer: you, Ada, Feeni" })).toBeVisible();
+  await expect(ways.getByRole("img", { name: "You" })).toHaveText("A");
+  await expect(ways.getByRole("img", { name: "You" })).not.toHaveClass(/team-you--person/);
+  await expect(ways.getByRole("img", { name: "Ada" })).toHaveClass(/team-you--person/);
+  await expect(page.locator(".team-mix__line")).toHaveText("You and Ada explore, and the others help. Nobody checks yet.");
+  await expect(page.locator(".team-mix__unset")).toHaveText("Not set yet: Ben");
+  const rows = page.getByRole("list", { name: "People" });
+  await expect(rows.getByRole("listitem")).toHaveCount(3);
+  await expect(rows.getByRole("listitem").nth(0)).toContainText("Ada (you)Owner");
+  await expect(rows.getByRole("listitem").nth(0)).toContainText("Every project · Explorer");
+  await expect(rows.getByRole("listitem").nth(1)).toContainText("AdaAdmin");
+  await expect(rows.getByRole("listitem").nth(1)).toContainText("Photon Scan and Quay · Explorer");
+  await expect(rows.getByRole("listitem").nth(2)).toContainText("Photon Scan · Not set yet");
+  await expect(page.getByRole("link", { name: "Invite someone" })).toHaveAttribute("href", "/members.html");
+  // No email anywhere, and no "How do you think?" once you've said.
+  await expect(page.locator("main")).not.toContainText("@");
+  await expect(page.getByRole("heading", { name: "How do you think?" })).toHaveCount(0);
+  // Who's next is still there for the owner.
+  await expect(page.getByRole("link", { name: /Who's next\?/ })).toContainText("Weemuu suggests Kooti, Tester");
+});
+
+test("the owner's way not set: How do you think? on Team, the four ways open; a choice saves through Company's route", async ({ page }) => {
+  const w = await open(page, WITH_PEOPLE(null));
+  await expect(page.getByRole("heading", { name: "How do you think?" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "The team by way of thinking" }).getByRole("img", { name: "You" })).toHaveCount(0);
+  await page.getByRole("group", { name: "You think like" }).first().getByRole("button", { name: "Finisher" }).click();
+  await expect.poll(() => w.put).toEqual([{ way: "finisher" }]);
+  expect(w.teamPut ?? []).toEqual([]);
+});
+
+test("the owner changes their way from their own row", async ({ page }) => {
+  const w = await open(page, WITH_PEOPLE());
+  const mine = page.getByRole("button", { name: /Ada \(you\).*Every project · Explorer.*Change how you think/ });
+  await expect(mine).toHaveAttribute("aria-expanded", "false");
+  await mine.click();
+  await expect(mine).toHaveAttribute("aria-expanded", "true");
+  const chips = page.locator("#team-you-ways");
+  await expect(chips.getByRole("button", { name: "Explorer" })).toHaveAttribute("aria-pressed", "true");
+  await chips.getByRole("button", { name: "Maker" }).click();
+  await expect.poll(() => w.put).toEqual([{ way: "maker" }]);
+});
+
+test("a member's own view: the Weemuus, the owner and who shares a project; no Who's next, no Invite; she sets only her own way", async ({ page }) => {
+  const w = await open(page, MEMBERS_VIEW());
+  const ways = page.getByRole("list", { name: "The team by way of thinking" });
+  await expect(ways.getByRole("listitem", { name: "Explorer: Ada, Feeni" })).toBeVisible();
+  await expect(ways.getByRole("img", { name: "Ada" })).not.toHaveClass(/team-you--person/);
+  await expect(page.getByRole("link", { name: /Who's next\?/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Invite someone" })).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "People" }).getByRole("listitem")).toHaveCount(2);
+  await expect(page.locator(".team-mix__unset")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "How do you think?" })).toBeVisible();
+  await page.getByRole("group", { name: "You think like" }).first().getByRole("button", { name: "Skeptic" }).click();
+  await expect.poll(() => w.teamPut).toEqual([{ way: "skeptic" }]);
+  expect(w.put).toEqual([]);
+});
+
+test("a member's way set: she stands in her column as you, neutral, and the mix names her as you", async ({ page }) => {
+  await open(page, MEMBERS_VIEW("skeptic"));
+  const ways = page.getByRole("list", { name: "The team by way of thinking" });
+  await expect(ways.getByRole("listitem", { name: "Skeptic: you" })).toBeVisible();
+  await expect(ways.getByRole("img", { name: "You" })).toHaveClass(/team-you--person/);
+  await expect(page.locator(".team-mix__line")).toHaveText("Ada and Feeni explore, and the others help. Nobody builds yet.");
+  await expect(page.getByRole("heading", { name: "How do you think?" })).toHaveCount(0);
 });

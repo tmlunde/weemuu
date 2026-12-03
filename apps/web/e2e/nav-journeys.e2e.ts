@@ -13,8 +13,8 @@ const PLAN_ID = "0f0e0d0c-0b0a-4908-8706-050403020100";
 const uuid = (n: number) => `${String(n).padStart(8, "0")}-0000-4000-8000-000000000000`;
 // The designs, with real ids, so one design has its own address.
 const ids = new Map(DESIGNS.items.map((i, n) => [i.id, uuid(n + 1)]));
-const DESIGN_VIEW = { ...DESIGNS, items: DESIGNS.items.map((i) => ({ ...i, id: ids.get(i.id)!, overrides: (i as { overrides?: string }).overrides ? ids.get((i as { overrides?: string }).overrides!) : undefined, picture: i.title === "Gallery detail panel" })) };
-const GALLERY = ids.get("gallery")!;
+const DESIGN_VIEW = { ...DESIGNS, items: DESIGNS.items.map((i) => ({ ...i, id: ids.get(i.id)!, overrides: (i as { overrides?: string }).overrides ? ids.get((i as { overrides?: string }).overrides!) : undefined, picture: i.title === "Harbour detail panel" })) };
+const HARBOUR = ids.get("harbour")!;
 
 const member = (id: string, name: string, role: string) => ({ id, name, role, status: "working", paused: false, doing: null, waitingFor: null, lastActive: AT, budget: null });
 // "Test Lead" isn't a cast name, and has a cast role: its face must still be one face (finding 9).
@@ -43,7 +43,7 @@ const world = (over: Partial<World> = {}): World => ({
   asks: [],
   chat: [
     { id: "m1", from: "owner", text: "How is the map server?", at: AT, item: null },
-    { id: "m2", from: "agent", text: "photon01 is at 81% disk, fix it. Also look at the new Gallery detail panel.", at: AT, item: null },
+    { id: "m2", from: "agent", text: "photon01 is at 81% disk, fix it. Also look at the new Harbour detail panel.", at: AT, item: null },
   ],
   posts: [],
   ...over,
@@ -63,7 +63,7 @@ const DETAIL = {
   id: P,
   name: "Photon Map",
   key: "PMAP",
-  about: "Albums, studios and galleries on one map",
+  about: "Vessels, farms and harbours on one map",
   brand: { id: "photon", name: "Photon" },
   brandId: "photon",
   access: { level: "read", at: AT, by: "owner", words: "The team reads the code and answers. Nothing changes." },
@@ -218,14 +218,14 @@ test("2. A record's Discuss opens Chat about its task, and Back returns to the r
 });
 
 test("3. Look at the designs on a pick card in the thread, pick one, and the card says which", async ({ page }) => {
-  const w = world({ threadItems: [{ id: "pick-1", kind: "design_pick", title: "Pick the gallery panel", agent: { id: "lead", name: "Duuni", role: "Tech Lead" }, chatId: THREAD, taskRef: "PHO-12", payload: { options: [{ id: GALLERY, title: "Gallery detail panel", picture: `/api/design-items/${GALLERY}/picture` }, { id: uuid(9), title: "Plain list" }] } }] });
+  const w = world({ threadItems: [{ id: "pick-1", kind: "design_pick", title: "Pick the harbour panel", agent: { id: "lead", name: "Duuni", role: "Tech Lead" }, chatId: THREAD, taskRef: "PHO-12", payload: { options: [{ id: HARBOUR, title: "Harbour detail panel", picture: `/api/design-items/${HARBOUR}/picture` }, { id: uuid(9), title: "Plain list" }] } }] });
   await go(page, projectChat, w);
   await chatReady(page);
   const card = page.locator(".item-card--design_pick");
-  await expect(card.getByRole("img", { name: "Gallery detail panel" })).toBeVisible();
+  await expect(card.getByRole("img", { name: "Harbour detail panel" })).toBeVisible();
   await shot(page, "j3-a-pick");
-  await card.getByRole("button", { name: "Gallery detail panel" }).click();
-  await expect(page.locator(".item-card--done")).toContainText("You picked Gallery detail panel.");
+  await card.getByRole("button", { name: "Harbour detail panel" }).click();
+  await expect(page.locator(".item-card--done")).toContainText("You picked Harbour detail panel.");
 });
 
 test("4. Work's row opens its record, and Back returns to Work", async ({ page }) => {

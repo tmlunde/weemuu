@@ -93,6 +93,8 @@ export function createLeanMap(d: LeanMapDeps) {
           if (!conn) throw new MapError("not_found", "Its repo isn't on a GitHub connection any more.");
           await c.query(`INSERT INTO ${s}.repo (project_id, position, connection_id, full_name) VALUES ($1, $2, $3, $4)`, [projectId, i, conn.connectionId, full]);
         }
+        // Its two views, as New project makes them (lean/projects.ts).
+        for (const k of ["architecture", "designs"]) await c.query(`INSERT INTO ${s}.view (project_id, kind) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [projectId, k]);
         for (const sv of p.servers) {
           await c.query(`INSERT INTO ${s}.project_server (project_id, server_id, checks, deploy_dirs) VALUES ($1, $2, true, $3) ON CONFLICT (project_id, server_id) DO UPDATE SET deploy_dirs = EXCLUDED.deploy_dirs`, [projectId, sv.id, JSON.stringify(sv.dirs)]);
         }

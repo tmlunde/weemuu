@@ -1,0 +1,243 @@
+/* What they may bring up (coffee.ts, the canvas's SmallTalk board): one calm column of quiet rows,
+   switches (company.css .wk-switch), fields, chips and three choices. Tokens only, no bars. */
+.ct {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 20px 16px 80px;
+}
+.ct p {
+  margin: 0;
+}
+.ct-head,
+.ct-sec,
+.ct-group,
+.ct-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.ct-sec {
+  gap: var(--space-3);
+}
+.ct-back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-width: 48px;
+  min-height: 48px;
+  color: var(--color-ink);
+  font-size: var(--size-ui);
+  text-decoration: none;
+}
+.ct-back:hover {
+  text-decoration: underline;
+}
+.ct-title {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.15;
+}
+.ct-lead {
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--color-ink2);
+}
+.ct-h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+.ct-h3 {
+  margin: var(--space-3) 0 0;
+  font-size: var(--size-ui);
+  font-weight: 700;
+}
+.ct-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-line);
+}
+.ct-row__words,
+.ct-level__words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ct-row__name {
+  font-size: 16px;
+  font-weight: 600;
+}
+.ct-row__about {
+  font-size: var(--size-small);
+  line-height: 1.45;
+  color: var(--color-ink2);
+}
+.ct-later {
+  color: var(--color-ink2);
+  font-style: italic;
+}
+.ct-label {
+  font-size: var(--size-small);
+  font-weight: 600;
+}
+.ct-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--size-body);
+}
+.ct-inline {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+.ct-inline .ct-input {
+  flex: 1;
+  min-width: 0;
+}
+.ct-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.ct-hint {
+  font-size: var(--size-meta);
+  line-height: 1.45;
+  color: var(--color-ink2);
+}
+.ct-chips,
+.ct-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ct-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 48px;
+  padding: 0 0 0 16px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-sunken);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 15px;
+}
+.ct-chip--add {
+  padding: 0 16px;
+  border: 1px dashed var(--color-border);
+  background: none;
+  cursor: pointer;
+}
+.ct-chip--add:disabled {
+  cursor: default;
+  color: var(--color-ink2);
+}
+.ct-chip__x {
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--color-ink2);
+  font: inherit;
+  font-size: 20px;
+  cursor: pointer;
+}
+.ct-chip__x:hover {
+  color: var(--color-ink);
+}
+.ct-sources {
+  flex-direction: column;
+  gap: 0;
+}
+.ct-source {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-line);
+}
+.ct-source__host {
+  font-size: 16px;
+  font-weight: 600;
+}
+.ct-source__url {
+  grid-row: 2;
+  font-size: var(--size-meta);
+  color: var(--color-ink2);
+  overflow-wrap: anywhere;
+}
+.ct-source > :last-child {
+  grid-row: 1 / 3;
+  grid-column: 2;
+}
+.ct-levels {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.ct-level {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  background: var(--color-surface);
+  cursor: pointer;
+}
+.ct-level:has(:checked) {
+  border: 2px solid var(--color-ink);
+  padding: 11px 15px;
+}
+/* The real radio covers the whole card, so the card is its hit area; the dot is drawn. */
+.ct-level__radio {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.ct-level__dot {
+  flex: none;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--color-border);
+  border-radius: 50%;
+}
+.ct-level:has(:checked) .ct-level__dot {
+  border: 6px solid var(--color-ink);
+}
+.ct-level:has(:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.ct-say {
+  min-height: 1.5em;
+  font-size: var(--size-small);
+  color: var(--color-ink2);
+}

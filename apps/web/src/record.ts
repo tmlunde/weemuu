@@ -29,15 +29,20 @@ import { h, handInView, limitsView } from "./work-parts.ts";
 import { ANOTHER_ROUND, askHref, askPageHref, asker, isRoundsStuck, itemPill, kindWord, nextAfter, shortTitle, titleText, type QueueItem } from "./queue-view.ts";
 import { addressOf, recordFrom, recordHref, withWaiting, type RecordView, type WorkRecord, type WorkStage } from "./record-view.ts";
 import { stageStrip } from "./stage-strip.ts";
+import { boardCard } from "./board-card.ts";
+import { cameFromWords, holderLine, mayDrop, STEP_LIST, stepWord, stripOf, type RecordProcess, type StepId } from "./pipeline-view.ts";
 import { handInOf, isTaskDetail, whenText, type TaskDetail } from "./work-view.ts";
 import { itemCard } from "./item-card.ts";
-import { actionsOf, asksOf, failedView, leanOf, stateLine, yesLine, type LeanRecord, type RecordAction } from "./record-lean-view.ts";
+import { actionsOf, asksOf, designLink, failedView, leanOf, stateLine, yesLine, type LeanRecord, type PartSpec, type RecordAction } from "./record-lean-view.ts";
 import { taskWork } from "./task-work.ts";
 import { isQuestionItem, questionChatHref } from "./question-view.ts";
 import { loadNameKeys } from "./name-links.ts";
 import type { TalkTo } from "./talk-view.ts";
 
 const nav = mountNav("projects");
+/** Moving a task is the owner's (the Pipeline's drag, and Move to here). */
+let mayMove = false;
+void nav.role().then((r) => (mayMove = r === "owner"));
 const main = document.getElementById("record")!;
 let names = new Map<string, string>();
 let live: RecordView | null = null;
@@ -210,9 +215,76 @@ const upOf = (r: RecordView) => (r.project ? { url: projectHref(r.project.id), l
 /** Discuss: Chat about this task (its newest open conversation, or a new one with the lead). */
 const discussHref = (r: RecordView) => `/chat.html?task=${encodeURIComponent(r.name.split(".")[0]!)}${r.project ? `&project=${encodeURIComponent(r.project.id)}` : ""}`;
 
+function processParts(l: LeanRecord, p: RecordProcess): HTMLElement[] {
+  const yours = asksOf(l).open.length > 0 || l.state === "review";
+  const out: HTMLElement[] = [stageStrip(stripOf(p, { yours, done: l.state === "done" }), p.step, () => undefined)];
+  out.push(h("p", "record__muted record-holder", [holderLine(p, { agent: l.agent?.name ?? null, state: l.state, running: l.running, now: Date.now() })]));
+  const link = (ref: string) => Object.assign(h("a", "mono", [ref]), { href: recordHref(ref) });
+  const links: (Node | string)[][] = [];
+  if (p.parent) links.push(["Part of ", link(p.parent.ref), ` · ${p.parent.title}`]);
+  if (p.waitsFor) links.push([p.waitsFor.handedIn ? "Waited for " : "Waits for ", link(p.waitsFor.name), ` · ${p.waitsFor.title}`]);
+  const from = cameFromWords(p.cameFrom);
+  if (from) links.push([from]);
+  if (links.length) out.push(h("ul", "record-links", links.map((x) => h("li", "", x))));
+  // Move to another step: what the Pipeline's drag does, without a drag (keyboard, screen reader).
+  const to = STEP_LIST.filter((s) => mayDrop({ step: p.step, part: !!p.parent, hasParts: p.parts.length > 0 }, s));
+  if (mayMove && l.state !== "done" && l.state !== "dropped" && to.length) {
+    const select = h("select", "record-move__select") as HTMLSelectElement;
+    select.id = "record-move";
+    for (const s of to) select.append(Object.assign(h("option", "", [stepWord(s)]), { value: s }));
+    const go = h("button", "pill pill--secondary record-move__go", ["Move"]) as HTMLButtonElement;
+    go.type = "button";
+    const said = h("p", "record__muted record-move__said");
+    said.setAttribute("role", "status");
+    go.addEventListener("click", async () => {
+      go.disabled = true;
+      const r = await request(`/api/tasks/${encodeURIComponent(l.ref)}/step`, { method: "POST", body: { step: select.value as StepId } });
+      go.disabled = false;
+      const b = r.body as { left?: { why: string }[]; message?: string } | null;
+      if (r.status !== 200) return void (said.textContent = b?.message ?? "That didn't move. Try again.");
+      said.textContent = b?.left?.length ? b.left.map((x) => x.why).join(" ") : `Moved to ${stepWord(select.value as StepId)}.`;
+      void reload();
+    });
+    const label = Object.assign(h("label", "record-move__label", [p.parts.length ? "Move its parts to" : "Move to"]), { htmlFor: select.id });
+    out.push(h("div", "record-move", [label, select, go]), said);
+  }
+  if (p.parts.length) {
+    const head = h("h2", "record__h", [`Parts · ${p.parts.filter((x) => x.done).length} of ${p.parts.length} in`]);
+    head.id = "record-parts";
+    const rows = p.parts.map((x) => h("li", "record-steps__row", [link(x.name), h("span", "record-steps__what", [h("b", "", [x.title])]), h("span", "record-steps__state", [x.done ? "In" : `${x.agent ?? "Nobody"} · ${stepWord(x.step)}`])]));
+    const sec = h("section", "record__section", [head, h("ol", "record-steps", rows)]);
+    sec.setAttribute("aria-labelledby", head.id);
+    out.push(sec);
+  }
+  return out;
+}
+
+/** A part made from the picked design: its user story, the design it builds, its APIs, its test criteria. */
+function specView(s: PartSpec): HTMLElement {
+  const head = h("h2", "record__h", ["What it builds"]);
+  head.id = "record-spec";
+  const rows: HTMLElement[] = [h("p", "record-spec__story", [s.story])];
+  if (s.design) {
+    const link = designLink(s.design);
+    const a = link ? h("a", "", [`${s.design} ›`]) : null;
+    if (a && link) a.href = `/board.html?ref=${encodeURIComponent(link.ref)}${link.screen ? `#screen-${link.screen}` : ""}`;
+    rows.push(h("p", "record-spec__line", [h("strong", "", ["Design: "]), a ?? s.design]));
+  }
+  if (s.api) rows.push(h("p", "record-spec__line", [h("strong", "", ["APIs and data: "]), s.api]));
+  const tests = h("ul", "record-spec__tests", s.tests.map((x) => h("li", "", [x])));
+  tests.setAttribute("aria-label", "Test criteria");
+  rows.push(h("p", "record-spec__line", [h("strong", "", [`Test criteria · ${s.tests.length}`])]), tests);
+  const sec = h("section", "record__section record-spec", [head, ...rows]);
+  sec.setAttribute("aria-labelledby", head.id);
+  return sec;
+}
+
 /** What the owner can do here, its asks as cards, the plan, and the work itself (part 7). */
 function leanParts(l: LeanRecord): HTMLElement[] {
   const out: HTMLElement[] = [];
+  // Where it is in the process (board Record): the path's steps, who has it, its parts and links.
+  if (l.process && !l.trial) out.push(...processParts(l, l.process));
+  if (l.spec) out.push(specView(l.spec));
   const line = h("p", "record-state", [h("span", "record-tag", [l.trial ? "Trial" : l.state === "todo" ? "To do" : l.state === "doing" ? "Doing" : l.state === "review" ? "Review" : l.state === "done" ? "Done" : "Dropped"]), h("span", "", [stateLine(l)])]);
   out.push(line);
   if (l.failed && l.state === "review") {
@@ -227,6 +299,15 @@ function leanParts(l: LeanRecord): HTMLElement[] {
     err.setAttribute("role", "alert");
     const row = h("div", "record-actions", acts.map((a) => actionButton(l, a, err)));
     out.push(h("div", "", [row, err]));
+  }
+  // What it made: its
+  // boards, before the questions about them, each with Click through it / Open.
+  if (l.boards.length) {
+    const head = h("h2", "record__h", [l.boards.length === 1 ? "What it made" : `What it made · ${l.boards.length}`]);
+    head.id = "record-made";
+    const sec = h("section", "record__section record-made", [head, ...l.boards.map((b) => boardCard(b, null))]);
+    sec.setAttribute("aria-labelledby", head.id);
+    out.push(sec);
   }
   const { open } = asksOf(l);
   if (open.length) {
@@ -512,7 +593,14 @@ async function load(name: string): Promise<{ r: RecordView; waiting: QueueItem[]
   if (res.status === 0) return null;
   const body: unknown = res.body;
   const read = res.status === 200 ? recordFrom(body) : null;
-  if (!read) return { status: res.status };
+  if (!read) {
+    // HAR-7 may be a board (docs/plans/boards.md §2: boards share the project's numbers): its own page.
+    if (res.status === 404 && (await request(`/api/boards/${encodeURIComponent(name)}`)).status === 200) {
+      location.replace(`/board.html?ref=${encodeURIComponent(name.toUpperCase())}`);
+      return null;
+    }
+    return { status: res.status };
+  }
   // Names by agent id: the record's own (who), then the team's.
   const who = (body as { who?: unknown }).who;
   names = new Map([...nav.team().map((m): [string, string] => [m.id, m.name]), ...(who && typeof who === "object" ? Object.entries(who as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === "string") : [])]);

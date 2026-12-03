@@ -161,3 +161,94 @@
   border-radius: 10px;
   background: var(--color-surface);
 }
+
+/* A question about a board: each look's first screen over its answer, side by side. */
+.item-card__compare {
+  display: grid;
+  gap: 10px;
+}
+.item-card__looks-line {
+  margin: 0;
+  font-weight: 600;
+}
+.item-card__looks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.item-card__look {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 10px;
+  border-radius: 16px;
+  background: var(--color-sunken);
+  color: inherit;
+  text-decoration: none;
+}
+.item-card__look:hover .item-card__look-name { text-decoration: underline; }
+.item-card__look:focus-visible { outline: 3px solid var(--color-focus, currentColor); outline-offset: 2px; }
+/* A screen at a third of a 390 × 760 phone; the link around it is what's tapped. */
+.item-card__phone {
+  width: 130px;
+  height: 253px;
+  overflow: hidden;
+  border-radius: 16px;
+  box-shadow: 0 0 0 3px var(--color-line);
+  background: var(--color-sunken);
+  pointer-events: none;
+}
+.item-card__screen {
+  width: 390px;
+  height: 760px;
+  border: 0;
+  transform: scale(0.3333);
+  transform-origin: 0 0;
+}
+.item-card__look-name {
+  font-weight: 600;
+  text-align: center;
+}
+.item-card__board {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  color: inherit;
+  font-weight: 600;
+}
+
+/* A plan that splits the work from the picked design: one fold per part. */
+.item-card__parts-line {
+  margin: 0;
+  font-weight: 600;
+}
+.item-card__parts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.item-card__part {
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+.item-card__part > summary {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.item-card__part > :not(summary) {
+  margin: 0 14px 8px;
+}
+.item-card__tests {
+  padding-left: 1.2em;
+}

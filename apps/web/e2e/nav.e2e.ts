@@ -224,9 +224,9 @@ test("groups fold with aria-expanded, a folded group with something waiting show
   await expect(photon).toHaveAccessibleName("Photon (something waits for you)");
   await expect(photon).toBeFocused();
   // earnest.io only moves: folded, no dot.
-  const ledger = nav.getByRole("button", { name: /^earnest\.io/ });
-  await ledger.click();
-  await expect(ledger.locator(".app-side__dot")).toHaveCount(0);
+  const earth = nav.getByRole("button", { name: /^earnest\.io/ });
+  await earth.click();
+  await expect(earth.locator(".app-side__dot")).toHaveCount(0);
   expect(JSON.parse((await page.evaluate(() => localStorage.getItem("weemuu.fold.owner")))!)).toEqual({ "brand:photon": true, "brand:earnestio": true });
   // Kept on the next page.
   await page.goto("/team.html");

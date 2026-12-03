@@ -1,4 +1,4 @@
-// The Company page (company.html) over lean.owner's culture and way (114), and what
+// The Company page over lean.owner's culture and way (114), and what
 // every run reads of it (runs/runner.ts company). Owner only, like every route not named in
 // who-may.ts; each change is one transaction with its task-log line, before and after.
 //   page       the owner's 0–2 styles, their own way, and the words (lean/culture.ts)
@@ -11,6 +11,8 @@ import { appendInTransaction } from "../tasklog/store.ts";
 import { isStyle, isWay, MAX_STYLES, STYLE_WORDS, STYLES, tidyStyles, WAY_WORDS, WAYS, type Style, type Way } from "./culture.ts";
 import { keptBy } from "./keeps.ts";
 import { designSummary, type Library } from "./library.ts";
+import { architectureSummary, type Explained } from "./architecture-note.ts";
+import type { SiteRow } from "./made-of.ts";
 
 export class CompanyError extends Error {
   readonly code: "bad_input";
@@ -36,12 +38,16 @@ export interface RunCompany {
   design: string | null;
   /** What the agent keeps (lean/keeps.ts), for its prompt's "You keep: …". */
   keeps: string[];
+  /** How the project runs: the read's publishing, the owner's note and the keeper's explanation (lean/architecture-note.ts). */
+  architecture?: string | null;
+  /** What it keeps about the owner from coffee chats (lean/notes.ts forRun; C3). */
+  ownerNotes?: string[];
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function createCompany(d: { pool: pg.Pool; schema: string; library?: Pick<Library, "designSystem"> | null; now?: () => number }) {
+export function createCompany(d: { pool: pg.Pool; schema: string; library?: Pick<Library, "designSystem"> | null; now?: () => number; notes?: ((agentId: string, projectId: string | null) => Promise<string[]>) | null }) {
   const { pool, schema: s } = d;
   const now = d.now ?? Date.now;
 
@@ -95,13 +101,24 @@ export function createCompany(d: { pool: pg.Pool; schema: string; library?: Pick
 
     /** For a run: its agent's way, the culture, and its project's design system (cut short). A failed part is left out. */
     async forRun(agentId: string, projectId: string | null): Promise<RunCompany> {
-      const [o, a, ds, kept] = await Promise.all([
+      const [o, a, ds, kept, arch, notes] = await Promise.all([
         read().catch(() => ({ culture: [] as Style[], way: null })),
         UUID.test(agentId) ? pool.query<{ way: string | null }>(`SELECT way FROM ${s}.agent WHERE id = $1`, [agentId]).then((r) => r.rows[0]?.way ?? null).catch(() => null) : Promise.resolve(null),
         projectId && d.library ? d.library.designSystem(projectId).catch(() => null) : Promise.resolve(null),
         keptBy(pool, s, agentId).catch(() => []),
+        projectId && UUID.test(projectId)
+          ? pool
+              .query<{ site: SiteRow | null; owner_note: string | null; explained: Explained | null; branch: string | null }>(
+                `SELECT v.site, v.owner_note, v.explained, (SELECT default_branch FROM ${s}.repo WHERE project_id = v.project_id ORDER BY position LIMIT 1) AS branch FROM ${s}.view v WHERE v.project_id = $1 AND v.kind = 'architecture'`,
+                [projectId],
+              )
+              .then((r) => (r.rows[0] ? architectureSummary({ ...r.rows[0], branch: r.rows[0].site?.hosting?.branch ?? r.rows[0].branch }) : null))
+              .catch(() => null)
+          : Promise.resolve(null),
+        // What it keeps about the owner (C3): a failed read adds none.
+        d.notes ? d.notes(agentId, projectId).catch(() => [] as string[]) : Promise.resolve([] as string[]),
       ]);
-      return { way: isWay(a) ? a : null, culture: o.culture, design: ds && ds.items.length ? designSummary(ds) : null, keeps: kept.map((k) => k.name) };
+      return { way: isWay(a) ? a : null, culture: o.culture, design: ds && ds.items.length ? designSummary(ds) : null, keeps: kept.map((k) => k.name), ...(arch ? { architecture: arch } : {}), ...(notes.length ? { ownerNotes: notes } : {}) };
     },
   };
 }

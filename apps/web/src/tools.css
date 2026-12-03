@@ -35,6 +35,49 @@
   color: var(--lichen);
 }
 
+/* Two quiet parts: Programs (kits Weemuu installs) and Connections for weemuus. */
+.tools-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.tools-part__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+.tools-part__intro {
+  margin: calc(-1 * var(--space-2)) 0 0;
+  color: var(--lichen);
+}
+/* A kit's row: the action sits in the third column; a row without one keeps the grid. */
+.tools-row__none {
+  width: 0;
+}
+.tools-kit__who {
+  display: flex;
+  flex-direction: column;
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.tools-kit__agent {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  border-top: 1px solid var(--hairline);
+}
+.tools-kit__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--color-ink);
+}
+.tools-kit__error {
+  color: var(--color-needs-ink);
+}
+
 /* A Weemuu and its tools. */
 .tools-who {
   display: flex;

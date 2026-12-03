@@ -70,12 +70,31 @@ export interface CreateBody {
   brandId?: string;
   keepers?: { architecture?: string; designs?: string };
   access: Level;
+  /** Picked repos that come through another GitHub connection than connectionId (a token for repos on other accounts). */
+  repoConnections?: Record<string, string>;
 }
 
 /** The body for Create: keepers only when picked, the main project only when there is one. */
-export function createBody(o: { connectionId: string; repos: string[]; name: string; brandId: string; architecture: string; designs: string; access: Level }): CreateBody {
+export function createBody(o: { connectionId: string; repos: string[]; name: string; brandId: string; architecture: string; designs: string; access: Level; via?: Record<string, string> }): CreateBody {
   const keepers = { ...(o.architecture ? { architecture: o.architecture } : {}), ...(o.designs ? { designs: o.designs } : {}) };
-  return { connectionId: o.connectionId, repos: o.repos, name: o.name.trim(), ...(o.brandId ? { brandId: o.brandId } : {}), ...(Object.keys(keepers).length ? { keepers } : {}), access: o.access };
+  const other = Object.fromEntries(o.repos.filter((r) => o.via?.[r] && o.via[r] !== o.connectionId).map((r) => [r, o.via![r]!]));
+  return { connectionId: o.connectionId, repos: o.repos, name: o.name.trim(), ...(o.brandId ? { brandId: o.brandId } : {}), ...(Object.keys(keepers).length ? { keepers } : {}), access: o.access, ...(Object.keys(other).length ? { repoConnections: other } : {}) };
+}
+
+/**
+ * The repos of every GitHub connection as one list, each with the connection it comes through:
+ * the app's first, then a token's (repos on other accounts). A repo both can see is listed once,
+ * through the one that shares it with Weemuu, else the first.
+ */
+export function mergeRepos<R extends { fullName: string; allowed?: boolean }>(lists: { connectionId: string; repos: R[] }[]): (R & { connectionId: string })[] {
+  const out = new Map<string, R & { connectionId: string }>();
+  for (const l of lists)
+    for (const r of l.repos) {
+      const k = r.fullName.toLowerCase();
+      const had = out.get(k);
+      if (!had || (!had.allowed && r.allowed)) out.set(k, { ...r, connectionId: l.connectionId });
+    }
+  return [...out.values()];
 }
 
 /** The project's page in this app, whatever path crew-server names. */
@@ -101,7 +120,7 @@ export function defaultKeeper(choices: ReturnType<typeof keeperChoices>, role: s
   return choices.find((c) => roleKey(c.role) === roleKey(role))?.agentId ?? null;
 }
 
-/** A project name from the first repo: "brightframe/reports-api" → "Reports api". */
+/** A project name from the first repo: "brightframe/reports-api" → "Forecast api". */
 export function nameFromRepo(fullName: string): string {
   const base = fullName.split("/").pop() ?? "";
   const words = base.replace(/[-_.]+/g, " ").trim();
@@ -146,7 +165,8 @@ const STEP_LABELS: Record<StepId, string> = {
 /** One line per step: what it is, how it stands, and why when it failed or waits. */
 export function stepLine(s: OnboardingStep): { label: string; state: string; tone: "ok" | "testing" | "failed" | "none"; reason: string | null } {
   const label = STEP_LABELS[s.id];
-  if (s.state === "done") return { label, state: "Done", tone: "ok", reason: null };
+  // Done with a reason: not needed (a site that runs from git has no server to link or map).
+  if (s.state === "done") return s.reason ? { label, state: "Not needed", tone: "none", reason: s.reason } : { label, state: "Done", tone: "ok", reason: null };
   if (s.state === "running") return { label, state: "Working…", tone: "testing", reason: null };
   if (s.state === "failed") return { label, state: "Didn't work", tone: "failed", reason: s.reason ?? "It stopped. Retry to carry on." };
   if (s.id === "servers") return { label, state: "Skipped", tone: "none", reason: "Link servers any time from the project." };

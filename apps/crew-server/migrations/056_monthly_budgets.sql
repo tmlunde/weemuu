@@ -1,4 +1,4 @@
--- Budgets become monthly (one budget model everywhere, the owner's yes of 26 Nov): the window
+-- Budgets become monthly (one budget model everywhere): the window
 -- moves from the week from Monday 00:00 UTC to the calendar month from the 1st, 00:00 UTC
 -- (budgets/usage.ts windowOf). Existing limits are converted so nothing gets looser than the
 -- same rate per week was:

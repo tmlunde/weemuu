@@ -123,11 +123,11 @@ test("Show: the gap is one question from the Tech Lead; Answer fills slide 1", a
   await ask.getByRole("button", { name: "Answer" }).click();
   await expect(ask.getByRole("alert")).toHaveText("Say what Photon Scan is, in a sentence or two.");
   expect(f.puts).toEqual([]);
-  await ask.getByRole("textbox", { name: "What is Photon Scan?" }).fill("Scans old prints and turns them into albums a family can share.");
+  await ask.getByRole("textbox", { name: "What is Photon Scan?" }).fill("Listens to fish farms and turns the sound into signals a farmer can act on.");
   await ask.getByRole("button", { name: "Answer" }).click();
   await expect(page.getByRole("region", { name: "One thing before the review" })).toHaveCount(0);
-  expect(f.puts).toEqual([{ about: "Scans old prints and turns them into albums a family can share." }]);
-  await expect(page.locator(".show-deck .slide__text")).toHaveText("Scans old prints and turns them into albums a family can share.");
+  expect(f.puts).toEqual([{ about: "Listens to fish farms and turns the sound into signals a farmer can act on." }]);
+  await expect(page.locator(".show-deck .slide__text")).toHaveText("Listens to fish farms and turns the sound into signals a farmer can act on.");
   await expect(page.getByRole("status").filter({ hasText: "Slide 1 updated" })).toBeVisible();
 });
 
@@ -149,7 +149,7 @@ test("Show: Later puts the question off for this visit; the deck's thumbnails pi
 });
 
 test("Present: the slide alone on a dark ground; arrows and a click move, the count is in the corner, Esc leaves", async ({ page }) => {
-  await open(page, { about: "Scans old prints.", puts: [] });
+  await open(page, { about: "Listens to fish farms.", puts: [] });
   await expect(page.getByRole("region", { name: "One thing before the review" })).toHaveCount(0);
   const present = page.getByRole("button", { name: "Present" });
   await present.click();
@@ -183,18 +183,18 @@ test("Show: the description in plain words, under fixed headings, with links to 
   await open(page, { id: "cashbook", name: "Cashbook", about: null, puts: [], described: [describedState()] });
   const about = page.getByRole("region", { name: "About Cashbook" });
   await expect(about.getByRole("heading", { level: 3 })).toHaveText(["What it is", "Who it helps", "How it works", "Where it lives", "Its parts", "Words to know"]);
-  await expect(about.getByText("Cashbook tells you how much money a shop has. It looks at money coming in and going out.")).toBeVisible();
+  await expect(about.getByText("Cashbook tells you how cloudy the sky will be. It looks at clouds high up and low down.")).toBeVisible();
   await expect(about.locator(".show-about__steps li")).toHaveCount(3);
   await expect(about.getByRole("link", { name: "cashbook.earnest.io" })).toHaveAttribute("href", "https://cashbook.earnest.io");
   await expect(about.getByRole("link", { name: "Code: example-org/cashbook" })).toHaveAttribute("href", "https://github.com/example-org/cashbook");
   await expect(about.getByRole("link", { name: "API docs" })).toHaveAttribute("href", "https://cashbook.earnest.io/docs");
-  await expect(about.getByText("Runs grid-balance-api, grid-fetcher.", { exact: false })).toBeVisible();
+  await expect(about.getByText("Runs gfs-cloud-api, gfs-fetcher.", { exact: false })).toBeVisible();
   await expect(about.getByText("No database found.")).toBeVisible();
   await expect(about.getByText("Written by Duuni on 30 Nov, from Weemuu's read of the project on 30 Nov.")).toBeVisible();
   await expect(about.getByRole("button", { name: "Write it again" })).toBeVisible();
   // Duuni's "What it is" fills slide 1, so there's nothing to ask; no yellow on the page.
   await expect(page.getByRole("region", { name: "One thing before the review" })).toHaveCount(0);
-  await expect(page.locator(".show-deck .slide__text")).toHaveText("Cashbook tells you how much money a shop has. It looks at money coming in and going out.");
+  await expect(page.locator(".show-deck .slide__text")).toHaveText("Cashbook tells you how cloudy the sky will be. It looks at clouds high up and low down.");
   await expect(page.locator(".pill--your-turn")).toHaveCount(0);
   await foundations(page);
   await page.screenshot({ path: test.info().outputPath("show-description.png"), fullPage: true });
@@ -223,7 +223,7 @@ test("Write it again: it says it's writing, then shows the new one; a stopped bu
 });
 
 test("Show: with no Tech Lead there is no Write it, and the card says who writes it", async ({ page }) => {
-  await open(page, { id: "cashbook", name: "Cashbook", about: "Bookkeeping for small shops.", puts: [], described: [describedState({ description: null, writer: null, off: "no_lead" })] });
+  await open(page, { id: "cashbook", name: "Cashbook", about: "Clouds for photographers.", puts: [], described: [describedState({ description: null, writer: null, off: "no_lead" })] });
   const about = page.getByRole("region", { name: "About Cashbook" });
   await expect(about.getByText("No description yet. A Tech Lead writes it; hire one on Team.")).toBeVisible();
   await expect(about.getByRole("button")).toHaveCount(0);
@@ -231,7 +231,7 @@ test("Show: with no Tech Lead there is no Write it, and the card says who writes
 });
 
 test("Show: the owner puts a team member on the project and takes her off; a member only sees who is on it", async ({ page }) => {
-  const f: Fake = { about: "Scans old prints.", puts: [] };
+  const f: Fake = { about: "Listens to fish farms.", puts: [] };
   await open(page, f);
   const people = page.getByRole("region", { name: "People" });
   await expect(people.getByText("No one from the team is on it yet. Add someone below.")).toBeVisible();
@@ -243,7 +243,7 @@ test("Show: the owner puts a team member on the project and takes her off; a mem
   await people.getByRole("button", { name: "Take off Meri Koski" }).click();
   await expect(people.getByRole("listitem")).toHaveCount(0);
 
-  const g: Fake = { about: "Scans old prints.", puts: [], people: { people: [{ id: "m1", name: "Meri Koski", role: "member", addedAt: ago(5) }], team: [], canEdit: false } };
+  const g: Fake = { about: "Listens to fish farms.", puts: [], people: { people: [{ id: "m1", name: "Meri Koski", role: "member", addedAt: ago(5) }], team: [], canEdit: false } };
   await page.unrouteAll();
   await open(page, g);
   const seen = page.getByRole("region", { name: "People" });

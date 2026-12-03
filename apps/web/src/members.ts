@@ -1,4 +1,4 @@
-// Members (part 8b, direction B's Members page; owner 1 Dec): who can sign in to this Weemuu.
+// Members (part 8b, direction B's Members page): who can sign in to this Weemuu.
 // An always-visible invite panel (Join as Member/Admin, Expires after, Make an invite link, or
 // send it to an email), the members with how they sign in and their role (Owner fixed; others a
 // role select and Remove for the owner and admins), and the open invites with Copy link and

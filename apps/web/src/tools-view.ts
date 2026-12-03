@@ -38,7 +38,7 @@ export function isToolsView(x: unknown): x is ToolsView {
 }
 
 /** The page's one sentence under its title. */
-export const TOOLS_INTRO = "What each Weemuu may use beyond the tools every run has (servers, asking a teammate, its task's own). A switch counts from that Weemuu's next run.";
+export const TOOLS_INTRO = "What your Weemuus may use beyond what every run has.";
 
 /** The agents after a tap on one Weemuu's switch: that one on or off, the rest as they are. */
 export function toggleAgent(agents: readonly string[], id: string): string[] {
@@ -67,3 +67,93 @@ export const rowSource = (t: Tool) => (t.kind === "agent" ? "Weemuu" : "MCP");
 export function switchedLine(name: string, label: string, on: boolean): string {
   return `${name} ${on ? "can now use" : "can no longer use"} ${label}, from the next run.`;
 }
+
+// Programs: GET /api/kits (crew-server
+// lean/kits.ts). Each kit Weemuu installs in user space for the Weemuus that have it: its state
+// here, the disk it needs before an install, and who has it (its role's default, or the owner's say).
+export type KitState = "unsupported" | "missing" | "installing" | "installed" | "failed";
+export interface Kit {
+  id: string;
+  label: string;
+  about: string;
+  programs: string[];
+  version: string | null;
+  state: KitState;
+  needMb: number;
+  sizeMb: number | null;
+  progress: { step: string; doneMb?: number; totalMb?: number } | null;
+  error: string | null;
+  agents: { id: string; byRole: boolean }[];
+  roles: string[];
+}
+export interface KitsView {
+  platform: string | null;
+  installing: string | null;
+  disk: { freeMb: number | null; kitsMb: number };
+  agents: ToolAgent[];
+  kits: Kit[];
+}
+
+const KIT_STATES: readonly string[] = ["unsupported", "missing", "installing", "installed", "failed"];
+export function isKitsView(x: unknown): x is KitsView {
+  if (!isObj(x) || !Array.isArray(x.kits) || !Array.isArray(x.agents) || !isObj(x.disk)) return false;
+  return x.kits.every(
+    (k) => isObj(k) && typeof k.id === "string" && typeof k.label === "string" && typeof k.about === "string" && KIT_STATES.includes(k.state as string) && typeof k.needMb === "number" && Array.isArray(k.programs) && Array.isArray(k.agents) && Array.isArray(k.roles),
+  );
+}
+
+/** Megabytes in words: "150 MB", "1.8 GB". */
+export const mbText = (mb: number) => (mb >= 1000 ? `${(Math.round(mb / 100) / 10).toLocaleString("en")} GB` : `${Math.max(1, Math.round(mb))} MB`);
+
+/** The few words at a kit row's end, in mono: where it is. */
+export function kitStateText(k: Kit): string {
+  switch (k.state) {
+    case "installed":
+      return k.version ? `Installed ${k.version}` : "Installed";
+    case "installing": {
+      const p = k.progress;
+      if (p?.doneMb !== undefined && p.totalMb) return `${p.doneMb} of ${mbText(p.totalMb)}`;
+      return "Installing…";
+    }
+    case "failed":
+      return "Didn't install";
+    case "unsupported":
+      return "No build here";
+    default:
+      return mbText(k.needMb);
+  }
+}
+
+/** The one action a row offers: Install (with its size), Cancel while it installs, else none. */
+export function kitAction(k: Kit, busy: string | null): { word: "Install" | "Try again" | "Cancel"; label: string; disabled: boolean } | null {
+  if (k.state === "installing") return { word: "Cancel", label: `Cancel installing ${k.label}`, disabled: false };
+  if (k.state === "missing" || k.state === "failed") return k.state === "failed" ? { word: "Try again", label: `Try again to install ${k.label}, ${mbText(k.needMb)}`, disabled: busy !== null } : { word: "Install", label: `Install ${k.label}, ${mbText(k.needMb)}`, disabled: busy !== null };
+  return null;
+}
+
+/** Who has the kit, by name, in the team's order: "Lena, Otso", or "Nobody yet". */
+export function kitWho(k: Kit, agents: readonly ToolAgent[]): string {
+  const names = agents.filter((a) => k.agents.some((x) => x.id === a.id)).map((a) => a.name);
+  return names.length ? names.join(", ") : "Nobody yet";
+}
+
+/** Whether one Weemuu has the kit, and whether that is its role's default. */
+export const kitHas = (k: Kit, agentId: string) => k.agents.find((a) => a.id === agentId) ?? null;
+
+/** The agents after a tap on one Weemuu's switch for a kit. */
+export const toggleKit = (k: Kit, agentId: string): string[] => toggleAgent(k.agents.map((a) => a.id), agentId);
+
+/** The status line after a kit switch. */
+export const kitSwitchedLine = (name: string, label: string, on: boolean, installed: boolean) =>
+  on ? `${name} has ${label}${installed ? ", from the next run." : " once it's installed."}` : `${name} no longer has ${label}, from the next run.`;
+
+/** The disk line under Programs. */
+export function diskLine(v: KitsView): string {
+  const used = v.disk.kitsMb ? `Programs use ${mbText(v.disk.kitsMb)}` : "No programs installed yet";
+  return v.disk.freeMb === null ? `${used}.` : `${used} · ${mbText(v.disk.freeMb)} free.`;
+}
+
+/** The sentence under Programs. */
+export const PROGRAMS_INTRO = "Programs a Weemuu runs in its tasks. Weemuu installs them in its own folder, never as root, each download checked.";
+/** The sentence under Connections for weemuus. */
+export const CONNECTIONS_INTRO = "Weemuu's own tools and MCP servers, per Weemuu. A switch counts from that Weemuu's next run.";

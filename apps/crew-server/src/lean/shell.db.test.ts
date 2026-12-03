@@ -107,7 +107,7 @@ describe.skipIf(!testDatabaseUrl)("part 1: shell, home and names over the lean t
       await db.pool.query(`DELETE FROM ${s}.run; DELETE FROM ${s}.item; DELETE FROM ${s}.project; DELETE FROM ${s}.brand; DELETE FROM ${s}.agent`);
       const r = createShell({ pool: db.pool, schema: s });
       expect(await r.shell()).toEqual({ brands: [], projects: [], waiting: 0, lessonWaits: false, team: [], leadId: null, mapWaiting: null, rulesOff: 0 });
-      expect(await r.home()).toEqual({ needs: [], team: [], projects: [], setup: null, readiness: null });
+      expect(await r.home()).toEqual({ needs: [], team: [], projects: [], setup: null, readiness: null, coffee: null, weather: null });
     });
   });
 });

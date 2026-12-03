@@ -9,6 +9,8 @@ import { EARNESTIO, EMPTY_FRESH_VIEW, replies, uuid, type Reply } from "./librar
 async function open(page: Page, path: string, extra: Record<string, Reply> = {}): Promise<void> {
   const all = replies(extra);
   await page.unrouteAll();
+  // No test reaches Google: a library's Google Fonts fail here, and the page says so.
+  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.abort());
   await page.route("**/api/**", (route) => {
     const r = all[new URL(route.request().url()).pathname] ?? { status: 404, body: { error: "not_found" } };
     return route.fulfill({ status: r.status, contentType: r.type ?? "application/json", body: typeof r.body === "string" ? r.body : JSON.stringify(r.body) });
@@ -22,11 +24,13 @@ const MAP = "/project.html?id=photon-map&view=designs";
 
 const STATES: [string, string, ((p: Page) => Promise<void>)?][] = [
   ["Photon's library", BRAND],
-  ["a section with a pick", BRAND, async (p) => (await p.getByRole("tab", { name: /^Colour/ }).click(), await p.getByRole("button", { name: "Darkroom" }).click())],
+  ["a section with a pick", BRAND, async (p) => (await p.getByRole("tab", { name: /^Colour/ }).click(), await p.getByRole("button", { name: "Deep sea" }).click())],
   ["Present", BRAND, async (p) => void (await p.getByRole("button", { name: "Present" }).click())],
   ["Map's library", MAP],
   ["Map's own colours", MAP, async (p) => (await p.getByRole("radio", { name: "Only Map's own" }).click(), await p.getByRole("tab", { name: /^Colour/ }).click())],
   ["a library read from the repo", "/project.html?id=hello&view=designs"],
+  ["a static site's library: its wordmark, palette and Google Fonts", "/project.html?id=ember&view=designs"],
+  ["a static site's type", "/project.html?id=ember&view=designs", async (p) => void (await p.getByRole("tab", { name: /^Type/ }).click())],
   ["a project that uses its brand's as it is", "/project.html?id=photon-scan&view=designs"],
   ["a brand with no library", "/library.html?brand=earnestio"],
   ["Weemuu's creatures", "/library.html?brand=weemuu", async (p) => void (await p.getByRole("tab", { name: /^Weemuus/ }).click())],
@@ -64,7 +68,7 @@ test("a brand's library: the head, the keeper line, every section with its count
   await expect(ov.locator(".lib-ov__kicker")).toHaveText("Photon · brand");
   await expect(ov.locator(".lib-ov__title")).toHaveText("Photon");
   await expect(ov.locator(".lib-ov__lead")).toHaveText("Calm, plain and site first: the look of every Photon product.");
-  await expect(ov.locator(".lib-ov__swname")).toHaveText(["Darkroom", "Film", "Moss", "Coral", "Paper", "Ink"]);
+  await expect(ov.locator(".lib-ov__swname")).toHaveText(["Deep sea", "Fjord", "Kelp", "Coral", "Foam", "Ink"]);
   await expect(ov.locator(".lib-ov__swratio").first()).toHaveText("11.4:1 on white");
   await expect(ov.locator(".lib-ov__chip")).toHaveText(["Overridden in Map"]);
   await expect(ov.locator(".lib-ov__fact")).toHaveText(["In the library31 items in 6 sections", "Lives inphoton-scan", "Kept byFeeni, after each merge"]);
@@ -79,21 +83,21 @@ test("a section's cards: nothing picked at first; a click picks, rings and opens
   await page.getByRole("tab", { name: /^Colour/ }).click();
   await expect(page.getByRole("list", { name: "Colour" }).locator(".lib-card")).toHaveCount(6);
   await expect(page.getByRole("complementary")).toHaveCount(0);
-  const deep = page.locator(".lib-card").filter({ hasText: "Darkroom" });
+  const deep = page.locator(".lib-card").filter({ hasText: "Deep sea" });
   await expect(deep).toContainText("#0B3D5C");
   await expect(deep).toContainText("Headers and primary buttons.");
   await expect(deep).toContainText(/On white 11\.4:1, AAA text · on Ink [0-9.]+:1/);
   await expect(deep).toContainText("Overridden in Map");
   await expect(deep.locator(".lib-card__path")).toHaveText("photon-scan:design/brand/colours.json");
-  await page.getByRole("button", { name: "Darkroom" }).click();
+  await page.getByRole("button", { name: "Deep sea" }).click();
   await expect(deep).toHaveClass(/is-picked/);
-  const panel = page.getByRole("complementary", { name: "Darkroom" });
+  const panel = page.getByRole("complementary", { name: "Deep sea" });
   await expect(panel.locator(".lib-panel__label")).toHaveText(["Value", "Where it lives", "Who keeps it", "Record"]);
   await expect(panel).toContainText("No change in flight.");
   await expect(panel).toContainText("Feeni, after each merge that touches it");
   await expect(panel.locator(".lib-panel__acts .pill")).toHaveText(["Copy #0B3D5C"]);
   await expect(panel.locator(".lib-panel__acts .pill--primary")).toHaveText("Copy #0B3D5C");
-  await page.getByRole("button", { name: "Darkroom", exact: true }).click();
+  await page.getByRole("button", { name: "Deep sea", exact: true }).click();
   await expect(page.getByRole("complementary")).toHaveCount(0);
   await expect(page.locator(".lib-card").filter({ hasText: "Coral" })).toContainText("decor only, never text");
 });
@@ -101,9 +105,9 @@ test("a section's cards: nothing picked at first; a click picks, rings and opens
 test("Ask for a change opens Ask, prefilled", async ({ page }) => {
   await open(page, BRAND);
   await page.getByRole("tab", { name: /^Colour/ }).click();
-  await page.getByRole("button", { name: "Darkroom" }).click();
+  await page.getByRole("button", { name: "Deep sea" }).click();
   await page.getByRole("complementary").getByRole("button", { name: "Ask for a change" }).click();
-  await expect(page.getByRole("dialog").locator("input.tell__input")).toHaveValue("Ask Feeni to change Darkroom in the Photon library: ");
+  await expect(page.getByRole("dialog").locator("input.tell__input")).toHaveValue("Ask Feeni to change Deep sea in the Photon library: ");
 });
 
 test("each kind gets its own action row: SVG for a logo, Copy the import for a component, Copy for voice", async ({ page }) => {
@@ -157,14 +161,14 @@ test("a project's library: its brand's, its overrides right after what they repl
   await expect(ov.locator(".lib-ov__fact")).toHaveText(["From Photon31 items", "Map adds13 items", "Map overrides2 items"]);
   await expect(ov.locator(".lib-flight")).toContainText("PMAP-4");
   await page.getByRole("tab", { name: /^Colour/ }).click();
-  await expect(page.locator(".lib-card .lib-card__pick")).toHaveText(["Darkroom", "Night print", "Film", "Moss", "Coral", "Paper", "Ink", "Album track", "Gallery", "Land"]);
-  const night = page.locator(".lib-card").filter({ hasText: "Night print" });
-  await expect(night.locator(".lchip")).toHaveText("Map overrides Darkroom");
+  await expect(page.locator(".lib-card .lib-card__pick")).toHaveText(["Deep sea", "Sea at night", "Fjord", "Kelp", "Coral", "Foam", "Ink", "Vessel track", "Harbour", "Land"]);
+  const night = page.locator(".lib-card").filter({ hasText: "Sea at night" });
+  await expect(night.locator(".lchip")).toHaveText("Map overrides Deep sea");
   await expect(night).toContainText("PMAP-4 in flight");
-  await expect(page.locator(".lib-card").filter({ hasText: "Film" }).locator(".lchip")).toHaveText("from Photon");
+  await expect(page.locator(".lib-card").filter({ hasText: "Fjord" }).locator(".lchip")).toHaveText("from Photon");
   await expect(page.locator(".lib-card").filter({ hasText: "Land" }).locator(".lchip")).toHaveText("Map only");
-  await page.getByRole("button", { name: "Night print" }).click();
-  const panel = page.getByRole("complementary", { name: "Night print" });
+  await page.getByRole("button", { name: "Sea at night" }).click();
+  const panel = page.getByRole("complementary", { name: "Sea at night" });
   await expect(panel.getByRole("link", { name: "Open PMAP-4" })).toBeVisible();
   await expect(panel).toContainText("Night mode for the map");
   await page.getByRole("radio", { name: "Only Map's own" }).click();
@@ -187,7 +191,32 @@ test("a fresh project's library, read from its repo; with no main project there 
   await page.getByRole("button", { name: "Violet" }).click();
   await expect(page.getByRole("complementary")).toContainText("hello-world:web/src/theme.css:4");
   await expect(page.getByRole("complementary").getByRole("button", { name: "Approve" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Read the repo again" })).toHaveCount(0);
+  // With no brand, Read the repo again reads the project's own repo into its own library.
+  const posts: string[] = [];
+  await page.route("**/api/projects/hello/library/read", (route) => (posts.push(route.request().method()), route.fulfill({ status: 200, contentType: "application/json", body: '{"items":9,"retired":0,"files":2,"partial":false}' })));
+  await page.getByRole("button", { name: "Read the repo again" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Read the repo: 9 items." })).toBeVisible();
+  expect(posts).toEqual(["POST"]);
+});
+
+test("a static site read from its repo: the header's name as the wordmark, the palette by use, a see-through line on its page, both fonts in their roles", async ({ page }) => {
+  await open(page, "/project.html?id=ember&view=designs");
+  await page.getByRole("tab", { name: /^Logo/ }).click();
+  const word = page.locator(".lp-logo__word--read").first();
+  await expect(word).toHaveText("Ember Grill");
+  await expect(word).toHaveCSS("letter-spacing", /px$/);
+  await expect(word).toHaveCSS("color", "rgb(236, 234, 228)");
+  await expect(page.locator(".lp-logo--wordmark").first()).toHaveCSS("background-color", "rgb(10, 10, 11)");
+  await page.getByRole("tab", { name: /^Colour/ }).click();
+  await expect(page.locator(".lp-swatch__hex")).toHaveText(["#ECEAE4", "#BFA06A", "#ECEAE4 · 10 %", "#0A0A0B"]);
+  await page.getByRole("tab", { name: /^Type/ }).click();
+  const sample = page.locator(".lp-type__sample").first();
+  await expect(sample).toHaveCSS("font-family", /Fraunces/);
+  await expect(sample).toHaveCSS("font-size", "30px");
+  // Google Fonts can't be reached here, and Fraunces isn't on this machine: the page says it's a stand-in.
+  await expect(page.locator(".lp-standin").first()).toHaveText("Shown in a stand-in font: Fraunces didn't load here.");
+  await page.getByRole("button", { name: "Fraunces" }).click();
+  await expect(page.getByRole("complementary")).toContainText("Headings");
 });
 
 test("Who keeps it: Feeni keeps Photon's design system; the owner changes it here (PUT /api/brands/:id/keeper)", async ({ page }) => {
@@ -334,9 +363,9 @@ test("Weemuu's example project: its Design library is Weemuu's own, with the Wee
 });
 
 test("a design's address opens it: #item= picks it in its section", async ({ page }) => {
-  await open(page, `${BRAND}#item=${uuid("film")}`);
+  await open(page, `${BRAND}#item=${uuid("fjord")}`);
   await expect(page.getByRole("tab", { name: /^Colour/ })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("complementary", { name: "Film" })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Fjord" })).toBeVisible();
 });
 
 test("an unknown brand says so", async ({ page }) => {
@@ -349,7 +378,7 @@ test("on a phone the section tabs scroll sideways in their own row, and the pane
   await open(page, BRAND);
   await expect(page.locator(".lib-tabs .page-tabs__list")).toHaveCSS("overflow-x", "auto");
   await page.getByRole("tab", { name: /^Colour/ }).click();
-  await page.getByRole("button", { name: "Film" }).click();
+  await page.getByRole("button", { name: "Fjord" }).click();
   await expect(page.locator("#lib-panel-title")).toBeFocused();
   const grid = await page.locator(".lib-grid").boundingBox();
   const panel = await page.locator(".lib-panel").boundingBox();

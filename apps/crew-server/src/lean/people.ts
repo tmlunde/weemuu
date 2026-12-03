@@ -1,10 +1,13 @@
-// The people on a project (migration 110 project_person): the owner and admins put
+// The people on a project: the owner and admins put
 // team members (lean.member, not Weemuus) on a project and take them off. A member or admin then
 // sees that project, its tasks on Work and the threads of both (who-may.ts projectWhere,
 // threadWhere). Who may change the list is who-may.ts's (admin and up); who may see a project's
 // list is whoever may open the project.
+// Team's people: team() lists the humans for Team beside the Weemuus, as who-may.ts
+// peopleWhere lets the viewer see them, and setWay() sets a member's own way (migration 121).
 import type pg from "pg";
-import { projectWhere, type Who } from "./who-may.ts";
+import { isWay, type Way } from "./culture.ts";
+import { peopleWhere, projectWhere, type Who } from "./who-may.ts";
 
 export class PeopleError extends Error {
   readonly code: "not_found" | "bad_input";
@@ -86,7 +89,72 @@ export function createProjectPeople(d: { pool: pg.Pool; schema: string }) {
     return list(projectId, by);
   }
 
-  return { projectsOf, mayOpen, list, add, remove };
+  /**
+   * Team's people: the owner and the invited admins and members, each with their
+   * way of thinking and the projects they are on, as `who` may see them (who-may.ts peopleWhere;
+   * the projects only those `who` may open). Never an email. The owner is listed first, from
+   * lean.owner when no member row was made yet; their way is lean.owner.way.
+   */
+  async function team(who: Who): Promise<TeamPeople> {
+    const o = (await q<{ name: string | null; way: string | null }>(`SELECT name, way FROM ${s}.owner`))[0];
+    const args: unknown[] = [];
+    const rows = await q<{ id: string; name: string; role: "owner" | "admin" | "member"; way: string | null }>(
+      `SELECT m.id, m.name, m.role, m.way FROM ${s}.member m WHERE m.removed_at IS NULL AND ${peopleWhere(who, args, { schema: s })}
+        ORDER BY (m.role = 'owner') DESC, lower(m.name), m.id`,
+      args,
+    );
+    const pArgs: unknown[] = [];
+    const on = await q<{ member_id: string; name: string }>(
+      `SELECT pp.member_id, p.name FROM ${s}.project_person pp JOIN ${s}.project p ON p.id = pp.project_id
+        WHERE ${projectWhere(who, pArgs, { schema: s, id: "p.id" })} ORDER BY lower(p.name), p.id`,
+      pArgs,
+    );
+    const projects = new Map<string, string[]>();
+    for (const r of on) projects.set(r.member_id, [...(projects.get(r.member_id) ?? []), r.name]);
+    const ownerWay = isWay(o?.way) ? o.way : null;
+    const people: TeamPerson[] = rows.map((r) => ({
+      id: r.id,
+      name: r.role === "owner" ? (o?.name?.trim() || r.name) : r.name,
+      role: r.role,
+      way: r.role === "owner" ? ownerWay : isWay(r.way) ? r.way : null,
+      projects: r.role === "owner" ? [] : (projects.get(r.id) ?? []),
+      everyProject: r.role === "owner",
+      you: who.role === "owner" ? r.role === "owner" : r.id === who.memberId,
+    }));
+    // The owner before members (no member row yet): from lean.owner.
+    if (!people.some((p) => p.role === "owner") && o) people.unshift({ id: "owner", name: o.name?.trim() || "Owner", role: "owner", way: ownerWay, projects: [], everyProject: true, you: who.role === "owner" });
+    const me = people.find((p) => p.you) ?? null;
+    return { me: { role: who.role, way: me?.way ?? null }, people };
+  }
+
+  /** A member's or admin's own way of thinking (the owner's is lean/company.ts setYou). Only their own row. */
+  async function setWay(who: Who, raw: unknown): Promise<TeamPeople> {
+    const v = typeof raw === "object" && raw !== null ? (raw as { way?: unknown }).way : undefined;
+    if (v !== null && !isWay(v)) throw new PeopleError("bad_input", "A way is explorer, maker, finisher or skeptic.");
+    if (who.role === "owner" || !who.memberId) throw new PeopleError("bad_input", "The owner's way is set on Company.");
+    const r = await d.pool.query(`UPDATE ${s}.member SET way = $2 WHERE id = $1 AND removed_at IS NULL`, [who.memberId, v]);
+    if (!r.rowCount) throw new PeopleError("not_found");
+    return team(who);
+  }
+
+  return { projectsOf, mayOpen, list, add, remove, team, setWay };
+}
+
+export interface TeamPerson {
+  /** lean.member's id ("owner" for an owner without a member row yet). */
+  id: string;
+  name: string;
+  role: "owner" | "admin" | "member";
+  way: Way | null;
+  /** The projects they are on that the viewer may open; the owner is on every one (everyProject). */
+  projects: string[];
+  everyProject: boolean;
+  /** This is the viewer. */
+  you: boolean;
+}
+export interface TeamPeople {
+  me: { role: Who["role"]; way: Way | null };
+  people: TeamPerson[];
 }
 
 export type LeanPeople = ReturnType<typeof createProjectPeople>;

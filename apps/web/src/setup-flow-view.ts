@@ -162,7 +162,7 @@ export function scanLine(states: ScanState[]): string {
 
 /**
  * What Duuni says under Servers' preview: the scan is his first job, so he says when it's done
- * (so it is clear the scan is done: Duuni says so).
+ *.
  */
 export function scanSays(states: ScanState[], entries: (ScanEntry | null)[], mapping: boolean): { mood: "idle" | "read" | "happy" | "needs"; text: string } | null {
   if (!states.length || states.every((s) => s === "waiting")) return null;

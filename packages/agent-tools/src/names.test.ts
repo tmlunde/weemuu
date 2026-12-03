@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TOOLS } from "./mcp.ts";
-import { AGENT_TOOLS, CHAT_TOOLS, GUEST_TOOLS, LEAD_CHAT_TOOLS, LEAD_TOOLS, LEAN_CHAT_TOOLS, LEAN_GRANTABLE_TOOLS, LEAN_TASK_TOOLS, TOOL_NAMES, isToolName } from "./names.ts";
+import { AGENT_TOOLS, CHAT_TOOLS, GUEST_TOOLS, LEAD_CHAT_TOOLS, LEAD_TOOLS, LEAN_CHAT_TOOLS, LEAN_COFFEE_TOOLS, LEAN_GRANTABLE_TOOLS, LEAN_TASK_TOOLS, TOOL_NAMES, isToolName } from "./names.ts";
 
 describe("tool names", () => {
   it("has a definition in mcp.ts for every name, and a name for every definition", () => {
@@ -22,16 +22,16 @@ describe("tool names", () => {
     for (const list of [CHAT_TOOLS, LEAD_CHAT_TOOLS, LEAD_TOOLS, GUEST_TOOLS] as readonly (readonly string[])[]) expect(list).not.toContain("ssh");
   });
 
-  it("gives a lean thread's reply ask_agent, ssh, propose_task and read_design_system (part 7): nothing that acts on a task", () => {
-    expect(LEAN_CHAT_TOOLS).toEqual(["ask_agent", "ssh", "propose_task", "read_design_system"]);
+  it("gives a lean thread's reply ask_agent, ssh, propose_task, read_design_system, show_board and server_fine (part 7): nothing that acts on a task", () => {
+    expect(LEAN_CHAT_TOOLS).toEqual(["ask_agent", "ssh", "propose_task", "read_design_system", "show_board", "server_fine"]);
     // The old runs never get it: their tool route refuses it.
     for (const list of [AGENT_TOOLS, CHAT_TOOLS, LEAD_CHAT_TOOLS, LEAD_TOOLS, GUEST_TOOLS] as readonly (readonly string[])[]) expect(list).not.toContain("ask_agent");
   });
 
-  it("gives a lean task run what it raises on its own task (part 7, owner's yes): plan, question, hand-in, close", () => {
-    expect(LEAN_TASK_TOOLS).toEqual(["ask_agent", "ssh", "propose_task", "submit_plan", "ask_owner", "hand_in", "close_task", "read_design_system"]);
-    // The old runs never get the lean ones: their tool route doesn't know them.
-    for (const list of [AGENT_TOOLS, CHAT_TOOLS, LEAD_CHAT_TOOLS, LEAD_TOOLS, GUEST_TOOLS, LEAN_CHAT_TOOLS] as readonly (readonly string[])[]) for (const t of ["submit_plan", "hand_in"]) expect(list).not.toContain(t);
+  it("gives a lean task run what it raises on its own task (part 7, owner's yes): plan, question, hand-in, close; and the process's hand_over and split_task (3 Dec)", () => {
+    expect(LEAN_TASK_TOOLS).toEqual(["ask_agent", "ssh", "propose_task", "submit_plan", "ask_owner", "hand_in", "close_task", "read_design_system", "request_tool", "show_board", "server_fine", "hand_over", "split_task", "add_part", "move_task", "request_repo"]);
+    // The old runs never get the lean ones: their tool route doesn't know them. A thread or coffee chat never moves a task.
+    for (const list of [AGENT_TOOLS, CHAT_TOOLS, LEAD_CHAT_TOOLS, LEAD_TOOLS, GUEST_TOOLS, LEAN_CHAT_TOOLS, LEAN_COFFEE_TOOLS] as readonly (readonly string[])[]) for (const t of ["submit_plan", "hand_in", "hand_over", "split_task", "add_part", "move_task", "request_repo"]) expect(list).not.toContain(t);
     for (const t of LEAN_TASK_TOOLS) expect(isToolName(t), t).toBe(true);
   });
 
@@ -43,10 +43,27 @@ describe("tool names", () => {
     expect(AGENT_TOOLS).toEqual(["propose_task", "ask_owner", "close_task", "report_view", "request_tool", "look", "progress", "hand_in_design", "tick_check", "propose_plan", "take_stack_shots", "propose_change", "needs_full_path", "propose_lesson", "ssh"]);
   });
 
+  it("offers server_fine to lean runs only: it changes nothing on a server, only Weemuu's count", () => {
+    expect(LEAN_CHAT_TOOLS).toContain("server_fine");
+    expect(LEAN_TASK_TOOLS).toContain("server_fine");
+    for (const list of [AGENT_TOOLS, CHAT_TOOLS, LEAD_CHAT_TOOLS, LEAD_TOOLS, GUEST_TOOLS, LEAN_GRANTABLE_TOOLS] as readonly (readonly string[])[]) expect(list).not.toContain("server_fine");
+  });
+
+  it("offers show_board to lean runs only: never an old run or a guest, never a grant", () => {
+    expect(LEAN_CHAT_TOOLS).toContain("show_board");
+    expect(LEAN_TASK_TOOLS).toContain("show_board");
+    for (const list of [AGENT_TOOLS, CHAT_TOOLS, LEAD_CHAT_TOOLS, LEAD_TOOLS, GUEST_TOOLS, LEAN_GRANTABLE_TOOLS] as readonly (readonly string[])[]) expect(list).not.toContain("show_board");
+  });
+
   it("offers read_design_system to lean runs only, read only: never an old run or a guest, never a grant", () => {
     expect(LEAN_CHAT_TOOLS).toContain("read_design_system");
     expect(LEAN_TASK_TOOLS).toContain("read_design_system");
     for (const list of [AGENT_TOOLS, CHAT_TOOLS, LEAD_CHAT_TOOLS, LEAD_TOOLS, GUEST_TOOLS, LEAN_GRANTABLE_TOOLS] as readonly (readonly string[])[]) expect(list).not.toContain("read_design_system");
+  });
+
+  it("offers request_tool to a lean task run only: never a thread's reply, a guest or a grant", () => {
+    expect(LEAN_TASK_TOOLS).toContain("request_tool");
+    for (const list of [LEAN_CHAT_TOOLS, GUEST_TOOLS, LEAN_GRANTABLE_TOOLS, CHAT_TOOLS, LEAD_CHAT_TOOLS, LEAD_TOOLS] as readonly (readonly string[])[]) expect(list).not.toContain("request_tool");
   });
 
   it("lets the owner grant only propose_lesson beyond a lean run's built-ins (part 8, owner's yes)", () => {
@@ -57,5 +74,8 @@ describe("tool names", () => {
       expect(LEAN_CHAT_TOOLS as readonly string[]).not.toContain(t);
       expect(LEAN_TASK_TOOLS as readonly string[]).not.toContain(t);
     }
+  });
+  it("a coffee chat's run (coffee C3) may only propose a task: nothing that reads, runs, asks a teammate or touches a server", () => {
+    expect(LEAN_COFFEE_TOOLS).toEqual(["propose_task"]);
   });
 });

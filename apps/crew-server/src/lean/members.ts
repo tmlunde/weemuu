@@ -1,4 +1,4 @@
-// Members and invites (part 8b, owner 1 Dec): who may sign in to this install, and how they come
+// Members and invites (part 8b): who may sign in to this install, and how they come
 // in. Only people the owner (or an admin) invites can join; they sign in at weemuu.com, which
 // hands them back here with a signed one-time token (handoff()).
 //   invite    Ed25519-signed by this install's own key (sealed by the vault, signing_key), single

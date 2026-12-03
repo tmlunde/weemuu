@@ -194,6 +194,21 @@ const specTitle = (text: string): string | null => /^\s*["']?title["']?\s*:\s*["
  * Reads one clone for its APIs and databases. `readme` only with the project's read yes: its
  * opening goes to the model as words, never to the page.
  */
+const HOME_PAGES = ["index.html", "docs/index.html", "public/index.html", "site/index.html"];
+
+/** A home page's title, description, headings and first words, as plain text (no tags, no links). */
+export function homePageWords(html: string): string | null {
+  const text = (s: string) => s.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&[a-z#0-9]+;/gi, " ").replace(/\s+/g, " ").trim();
+  const meta = (name: string) => new RegExp(`<meta[^>]+(?:name|property)=["']${name}["'][^>]*content=["']([^"']*)["']`, "i").exec(html)?.[1] ?? new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]*(?:name|property)=["']${name}["']`, "i").exec(html)?.[1];
+  const title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1];
+  const description = meta("description") ?? meta("og:description");
+  const headings = [...html.matchAll(/<h[1-3][^>]*>([\s\S]*?)<\/h[1-3]>/gi)].map((m) => text(m[1]!)).filter(Boolean).slice(0, 8);
+  const body = text((/<body[^>]*>([\s\S]*)<\/body>/i.exec(html)?.[1] ?? html).replace(/<(script|style|noscript|svg)[^>]*>[\s\S]*?<\/\1>/gi, " "));
+  const lines = [title && `Home page title: ${text(title)}`, description && `Description: ${text(description)}`, headings.length && `Headings: ${headings.join(" · ")}`, body && `Opening words: ${body.slice(0, 600)}`].filter(Boolean);
+  const out = lines.join("\n").replace(/https?:\/\/\S+/g, "");
+  return out ? clip(out, READ_LIMITS.readme) : null;
+}
+
 export async function readRepo(root: string, o: { readme: boolean }): Promise<RepoRead> {
   const files = await listFiles(root);
   const apis: RepoApi[] = [];
@@ -254,5 +269,14 @@ export async function readRepo(root: string, o: { readme: boolean }): Promise<Re
     dbs.unshift({ kind, file: ormTables[0]!.file, tables: ormTables.slice(0, READ_LIMITS.tables).map((t) => ({ name: t.name, columns: [] })) });
   } else if (kind && !dbs.length) dbs.push({ kind, file: null, tables: [] });
   for (const d of dbs) d.kind ??= kind;
+  // No README: a plain site says what it is on its home page.
+  if (o.readme && readme === null) {
+    for (const rel of HOME_PAGES) {
+      const html = await readInside(root, rel);
+      if (html === null) continue;
+      readme = homePageWords(html);
+      if (readme) break;
+    }
+  }
   return { apis, dbs, readme };
 }

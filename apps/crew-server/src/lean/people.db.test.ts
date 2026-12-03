@@ -1,4 +1,4 @@
-// Project members (110 project_person), through createApp with members: the owner
+// Project members, through createApp with members: the owner
 // and an admin put team members on a project and take them off; a member sees the projects she
 // is on, their tasks on Work and their records, and nothing of another project (404). Access
 // levels and servers stay the owner's. A brand's library and its pictures only through a project
@@ -40,7 +40,7 @@ describe.skipIf(!testDatabaseUrl)("project people (lean)", () => {
     ids.p = await one(`INSERT INTO ${s}.project (name, key) VALUES ('Photon Scan', 'PHO') RETURNING id`);
     ids.q = await one(`INSERT INTO ${s}.project (name, key) VALUES ('Quay', 'QQ') RETURNING id`);
     const people = createProjectPeople({ pool: db.pool, schema: s });
-    const task = (ref: string, projectId: string, state: TaskView["state"] = "todo") => ({ id: ref, ref, title: `Task ${ref}`, project: { id: projectId, name: "", access: "read" }, agent: null, goal: "", state, note: null, updatedAt: "", handIn: null, trial: false, mode: null, chatId: `chat-${ref}`, running: false, lastRun: null, plan: null }) as unknown as TaskView;
+    const task = (ref: string, projectId: string, state: TaskView["state"] = "todo") => ({ id: ref, ref, title: `Task ${ref}`, project: { id: projectId, name: "", access: "read" }, agent: null, goal: "", state, note: null, updatedAt: "", handIn: null, trial: false, mode: null, chatId: `chat-${ref}`, running: false, lastRun: null, plan: null, step: "brief", path: "small", stepAt: "", turnDue: false, parent: null, parts: [], waitsFor: null, cameFrom: null }) as unknown as TaskView;
     const tasks = [task("PHO-1", ids.p), task("QQ-1", ids.q), task("PHO-2", ids.p, "done")];
     const byRef = async (ref: string) => {
       const t = tasks.find((x) => x.ref === ref);
@@ -57,7 +57,7 @@ describe.skipIf(!testDatabaseUrl)("project people (lean)", () => {
         allowedOrigins: [ORIGIN],
         lean: {
           routes: [
-            ...leanRoutes({ shell: { shell: async () => shell, home: async () => ({ needs: [], team: [], projects: [], setup: null, readiness: null }), names: async () => ({ entries: [], keys: [] }) } as Pick<ShellReader, "shell" | "home" | "names">, projectsOf: people.projectsOf }),
+            ...leanRoutes({ shell: { shell: async () => shell, home: async () => ({ needs: [], team: [], projects: [], setup: null, readiness: null, coffee: null, weather: null }), names: async () => ({ entries: [], keys: [] }) } as Pick<ShellReader, "shell" | "home" | "names">, projectsOf: people.projectsOf }),
             ...projectRoutes({
               projects: { detail: async (id: string) => ({ id, name: id === ids.p ? "Photon Scan" : "Quay", access: { level: "read" }, servers: [{ id: "x" }] }) } as unknown as LeanProjects,
               people,

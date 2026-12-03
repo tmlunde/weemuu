@@ -1,5 +1,4 @@
--- Auto mode (permissions that actually work, like
--- Claude Code's auto mode; for everyone, on by default). How free a Weemuu's commands are
+-- Auto mode. How free a Weemuu's commands are
 -- (hire/runconfig.ts Freedom): 'free' runs any command inside its OS sandbox, with the package
 -- sites; 'careful' is the fixed list from before. An agent with no row is free. Only the owner
 -- sets a row (team/freedom.ts), and each change is logged (agent.freedom_set).

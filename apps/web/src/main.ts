@@ -9,9 +9,10 @@ import "./setup-done.css";
 import "./home.css";
 import "./all.css";
 import { HEALTH_PATH, isHealthResponse } from "@workforce/shared";
-import { actionPill, avatar, button, card, face } from "@workforce/ui";
+import { actionPill, avatar, button, card, face, mug } from "@workforce/ui";
 import { sitePath } from "./history-view.ts";
-import { HOME_UNREAD, homeOf, nextPath, notClaimed, roleOf, setupNotes, welcomeOf } from "./home-view.ts";
+import { atTheMachine, counterOf, dateLine, inWords, isSomethingElse, lineLink, paletteLabel, starterWho, weatherWords, whenOf, type Coffee, type Starter } from "./coffee-view.ts";
+import { HOME_UNREAD, type HomeMember, homeOf, nextPath, notClaimed, roleOf, setupNotes, welcomeOf } from "./home-view.ts";
 import { allProjects, greeting, ownProjects, type NeedCard, type ProjectCard } from "./all-view.ts";
 import { claudeBanner } from "./claude-banner.ts";
 import { loadPrepareCard } from "./prepare-card.ts";
@@ -24,6 +25,14 @@ import { statusText } from "./status.ts";
 const main = document.getElementById("home")!;
 
 type Child = Node | string;
+
+/** A palette's colours as swatches (coffee C6), named for screen readers. */
+function swatches(p: readonly string[]): HTMLElement {
+  const s = h("span", "cm-swatches", p.map((c) => Object.assign(h("span", "cm-swatch"), { style: `background: ${c}` })));
+  s.setAttribute("role", "img");
+  s.setAttribute("aria-label", paletteLabel(p));
+  return s;
+}
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", children: Child[] = []): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -127,13 +136,46 @@ function needCard(n: NeedCard, done: () => void): HTMLElement {
   return card;
 }
 
-function projectCard(c: ProjectCard, moving: boolean): HTMLElement {
+/** Starts a coffee chat (POST /api/coffee/chats) and opens it in Chat. */
+async function startCoffee(body: { members: string[]; seed?: { agentId: string; text: string }; answer?: string }): Promise<void> {
+  const r = await request("/api/coffee/chats", { method: "POST", body });
+  const id = (r.body as { thread?: { id?: unknown } } | null)?.thread?.id;
+  if (r.status !== 201 || typeof id !== "string") return toast("Weemuu couldn't start that chat right now.");
+  location.assign(`/chat.html?thread=${encodeURIComponent(id)}`);
+}
+
+/**
+ * The day's conversation starter (C3; the canvas's Main board): from the Weemuu the owner talked to
+ * least, a question and a few answers; an answer starts the coffee chat with it.
+ */
+function starterCard(st: Starter): HTMLElement {
+  const id = "all-starter";
+  const q = h("h2", "all-starter__q", [st.question]);
+  q.id = id;
+  const chips = h("div", "all-starter__chips");
+  chips.setAttribute("role", "group");
+  chips.setAttribute("aria-label", "Your answer");
+  for (const chip of st.chips) {
+    const b = h("button", "all-starter__chip", [chip]);
+    b.type = "button";
+    b.addEventListener("click", () => void startCoffee({ members: [st.agentId], seed: { agentId: st.agentId, text: st.question }, ...(isSomethingElse(chip) ? {} : { answer: chip }) }));
+    chips.append(b);
+  }
+  const s = h("section", "all-starter", [
+    h("p", "all-starter__who", [avatar({ name: st.name, role: st.role, id: st.agentId, size: 36, decorative: true }), h("span", "", [starterWho(st)])]),
+    q,
+    chips,
+    h("p", "all-starter__note", ["A coffee chat: a few lines, gone tomorrow unless you keep it."]),
+  ]);
+  s.setAttribute("aria-labelledby", id);
+  return s;
+}
+
+/** One project in Your projects: its name, and its few words (who is on it, Resting). */
+function projectRow(c: ProjectCard): HTMLElement {
   const a = link("", c.href);
-  a.className = `all-project${moving ? " all-project--moving" : ""}`;
-  const head = h("span", "all-project__head", [h("span", "all-project__name", [c.name])]);
-  const line = h("span", "all-project__line", [...(c.agent ? [avatar({ name: c.agent, decorative: true })] : []), h("span", "", [c.line])]);
-  a.append(head, line);
-  if (c.sub) a.append(h("span", "all-project__sub", [c.sub]));
+  a.className = "all-row";
+  a.append(h("span", "all-row__name", [c.name]), h("span", "all-row__state", [...(c.agent ? [avatar({ name: c.agent, size: 24, decorative: true })] : []), h("span", "", [c.state])]));
   return h("li", "", [a]);
 }
 
@@ -143,6 +185,43 @@ function section(label: string, className: string, list: HTMLElement[]): HTMLEle
   h2.id = id;
   const s = h("section", `all-section all-section--${className}`, [h2, h("ul", `all-${className}`, list)]);
   s.setAttribute("aria-labelledby", id);
+  return s;
+}
+
+/**
+ * At the coffee machine (docs/plans/coffee.md; the canvas's Main and Desktop boards): the first
+ * thing on Home. With today's lines, one card per Weemuu (their real face, who and when, the line,
+ * what it is about). On a quiet morning, the team at the counter with their mugs, nothing said yet.
+ * Either way, the coffee room is one tap on (the owner's).
+ */
+function coffeeSection(c: Coffee | null, team: HomeMember[], owner: boolean): HTMLElement | null {
+  const now = new Date();
+  const room = owner ? h("p", "all-coffee__room", [link("Go to the coffee room ›", "/coffee-room.html")]) : null;
+  if (c?.lines.length) {
+    const cards = c.lines.map((l) => {
+      const to = lineLink(l);
+      const who = h("p", "all-coffee__who", [h("b", "", [l.name]), ` · ${[l.role, whenOf(l.at, now)].filter(Boolean).join(" · ")}`]);
+      // Reply: a coffee chat with them, their line first (C3).
+      const reply = owner ? [actionPill({ label: "Reply", kind: "ghost", onClick: () => void startCoffee({ members: [l.agentId], seed: { agentId: l.agentId, text: l.text } }) })] : [];
+      const acts = [...(to ? [actionPill({ label: to.label, kind: "ghost", href: to.href })] : []), ...reply];
+      return h("li", "all-coffee__card", [
+        avatar({ name: l.name, role: l.role, id: l.agentId, size: 48, decorative: true }),
+        h("div", "all-coffee__body", [who, h("p", "all-coffee__line", [l.text]), ...(l.palette ? [swatches(l.palette)] : []), ...(acts.length ? [h("div", "all-coffee__acts", acts)] : [])]),
+      ]);
+    });
+    const s = section("At the coffee machine", "coffee", cards);
+    if (room) s.append(room);
+    return s;
+  }
+  const here = counterOf(team);
+  if (!owner || !here.length) return null;
+  const strip = here.map((m) => {
+    const face = avatar({ name: m.name, role: m.role, id: m.id, size: 48, decorative: true });
+    return h("li", "all-counter__who", [h("span", "all-counter__figure", [face, mug({ way: m.way, colour: face.dataset.colour ?? "currentColor", size: 22 })]), h("span", "all-counter__name", [m.name])]);
+  });
+  const s = section("At the coffee machine", "counter", strip);
+  s.append(h("p", "all-counter__words", [`${inWords(here.map((m) => m.name))} Nothing said yet today.`]));
+  if (room) s.append(room);
   return s;
 }
 
@@ -195,17 +274,29 @@ async function home(focus = false): Promise<void> {
     box.setAttribute("aria-label", "Welcome");
     parts.push(box);
   }
-  parts.push(h("div", "all-intro", [title, h("p", "all-intro__summary", [all.summary])]), ...setupCards);
+  // The coffee machine: the date over the greeting, and who is at the machine after the summary.
+  const coffee = data?.coffee ?? null;
+  const summary = [all.summary, atTheMachine(coffee)].filter(Boolean).join(" ");
+  parts.push(h("div", "all-intro", [h("p", "all-intro__date", [[dateLine(new Date()), ...(data?.weather ? [weatherWords(data.weather)] : [])].join(" · ")]), title, h("p", "all-intro__summary", [summary])]), ...setupCards);
   if (!data) parts.push(h("p", "setup__muted", [HOME_UNREAD]));
   if (all.needs.length) parts.push(section("Needs you", "needs", all.needs.map((n) => needCard(n, () => void home()))));
-  if (all.moving.length) parts.push(section("Moving", "moving", all.moving.map((c) => projectCard(c, true))));
-  if (all.resting.length) parts.push(section("Resting", "resting", all.resting.map((c) => projectCard(c, false))));
+  // The coffee machine, first after what needs you. Faces wait for the nav's saved ones.
+  await nav.ready().catch(() => undefined);
+  const owner = roleOf(session) === "owner";
+  const machine = coffeeSection(coffee, data?.team ?? [], owner);
+  if (machine) parts.push(machine);
+  // The conversation starter (C3), the owner's, under the machine.
+  if (owner && coffee?.starter) parts.push(starterCard(coffee.starter));
+  // Your projects: one short list (the coffee design's Home), moving ones first.
+  if (all.rows.length) parts.push(section("Your projects", "rows", all.rows.map(projectRow)));
   // Weemuu's example project isn't one of the owner's: with only it, Home still says how to start one.
   if (!ownProjects(projects).length) {
     const owner = roleOf(session) === "owner";
     const start = !data ? "Weemuu couldn't read your projects right now." : owner ? "No projects yet. Start one from your GitHub repos, and the team reads them only once you say yes." : "No projects yet. The owner starts them.";
     parts.push(h("div", "all-empty", [h("p", "", [start]), ...(owner ? [button({ label: "New project", href: "/new-project.html" })] : [])]));
   }
+  // What they may bring up (coffee C2): the owner's say over the coffee machine, on a quiet day too.
+  if (data && roleOf(session) === "owner") parts.push(h("p", "all-coffee-more", [link("What they may bring up ›", "/coffee.html")]));
   parts.push(serverLine());
   main.replaceChildren(...parts);
   if (focus) title.focus();

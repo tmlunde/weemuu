@@ -4,9 +4,8 @@ packages:
 savePrefix: ""
 engineStrict: true
 overrides:
-  # GHSA-g3hv-75wg-m249, and minimatch 11.0.3-11.0.7's own advisories (quadratic compile time,
-  # escape() mismatch, pattern-cache memory): typescript-eslint 8.72.1 asks for minimatch ^10 / ^11.0.1.
-  # Remove when typescript-eslint's range resolves to minimatch >= 11.0.8 by itself.
+  # GHSA-g3hv-75wg-m249: typescript-eslint 8.72.1 still asks for minimatch 10.x.
+  # Remove when typescript-eslint moves to minimatch >= 11.0.8.
   "minimatch@<11.0.8": "11.0.8"
   # axe-core 4.14.1 came out on 16 Nov 2026; hold at 4.14.0 until it has had time in the wild.
   "axe-core": "4.14.0"

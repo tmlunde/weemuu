@@ -18,6 +18,12 @@ export interface TaskFake {
   level: string;
   /** [path, body] of each POST to /api/tasks/… */
   posts: [string, unknown][];
+  /** Where it is in the process (docs/plans/process.md W3); left out, an older server's record. */
+  process?: unknown;
+  /** The boards it made (cards as a thread draws them). */
+  boards?: unknown[];
+  /** A part's spec from the plan (crew-server migration 135). */
+  spec?: unknown;
 }
 
 export const freshTask = (o: Partial<TaskFake> = {}): TaskFake => ({ ref: "PHS-41", state: "doing", running: false, lastRun: null, plan: null, handIn: null, startProblems: [], level: "ship", posts: [], ...o });
@@ -55,6 +61,9 @@ export function taskRecord(t: TaskFake, items: FakeItem[]) {
       merged: t.state === "done",
       items: items.filter((i) => i.taskRef === t.ref).map((i) => itemBody({ ...i, closed: t.state === "done" || t.state === "dropped" })),
       startProblems: t.startProblems,
+      ...(t.process ? { process: t.process } : {}),
+      boards: t.boards ?? [],
+      ...(t.spec ? { spec: t.spec } : {}),
     },
   };
 }

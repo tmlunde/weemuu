@@ -199,6 +199,23 @@ describe("an agent's run config", () => {
     }
   });
 
+  it("a task's other repos: its copies written like its own, Weemuu's read copies read only; nothing outside their roots", () => {
+    const cwd = "/home/ann/.local/share/crew/tasks/ear-1";
+    const works = ["/home/ann/.local/share/crew/tasks/ear-1-repos/example-org__earnestio-userbackend"];
+    const shared = ["/home/ann/.local/share/crew/work/files/example-org/forest-api"];
+    const r = runConfig({ ...input, cwd, works, shared, sandbox: false });
+    expect(r.settings.permissions.allow).toEqual(expect.arrayContaining([`Edit(/${works[0]}/**)`, `Write(/${works[0]}/**)`]));
+    expect(r.settings.permissions.allow).not.toContain(`Edit(/${shared[0]}/**)`);
+    expect(r.settings.permissions.deny).toContain(`Edit(/${shared[0]}/**)`);
+    expect(r.settings.permissions.additionalDirectories).toEqual([...works, ...shared]);
+    expect(r.settings.sandbox.filesystem.allowWrite).toEqual([cwd, ...works, TMP]);
+    expect(r.settings.sandbox.filesystem.denyWrite).toEqual(expect.arrayContaining([...shared, `${works[0]}/.git/config`]));
+    // git trusts each working copy (run as another OS user).
+    expect(r.settings.env).toMatchObject({ GIT_CONFIG_COUNT: "2", GIT_CONFIG_VALUE_0: cwd, GIT_CONFIG_VALUE_1: works[0] });
+    for (const bad of ["/home/ann/.local/share/crew/tasks", "/home/ann/.local/share/crew/agents/a1", "/home/ann/crew", "/home/ann/.local/share/crew/tasks/../vault"]) expect(() => runConfig({ ...input, cwd, works: [bad] }), bad).toThrow(/isn't a task copy/);
+    for (const bad of ["/home/ann/.local/share/crew/work/files", "/home/ann/.local/share/crew/work/repos/x", "/home/ann/.local/share/crew/work/files/../../vault"]) expect(() => runConfig({ ...input, cwd, shared: [bad] }), bad).toThrow(/read copies/);
+  });
+
   it("lets the file tools edit only inside the agent's folder", () => {
     const allow = rc.settings.permissions.allow;
     expect(allow).toEqual(expect.arrayContaining(["Edit(//home/ann/.local/share/crew/crew-sandbox/**)", "Write(//home/ann/.local/share/crew/crew-sandbox/**)"]));

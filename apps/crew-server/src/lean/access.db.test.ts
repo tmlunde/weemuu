@@ -100,7 +100,7 @@ describe.skipIf(!testDatabaseUrl)("project access (lean)", () => {
   });
 
   it("repoReadable follows the level of the project that holds the repo", async () => {
-    expect(await access.repoReadable("Example-Org/cashbook")).toBe(true);
+    expect(await access.repoReadable("EXAMPLE-ORG/cashbook")).toBe(true);
     expect(await access.repoReadable("example-org/other")).toBe(false);
     await access.setLevel(p, "off", { by: "owner", via: "project" });
     expect(await access.repoReadable("example-org/cashbook")).toBe(false);

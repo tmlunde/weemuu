@@ -96,7 +96,7 @@ function endings(w: string): { word: string; prosjekt: boolean }[] {
   return out;
 }
 
-/** A one-word name that is also a common word (Map, Hav, web, Vista). */
+/** A one-word name that is also a common word (Map, Bok, web, Vista). */
 export function isCommonWord(term: string): boolean {
   const k = termKey(term);
   if (!k || k.includes(" ")) return false;

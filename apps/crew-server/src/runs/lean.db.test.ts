@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { freshSchema, testDatabaseUrl } from "../db/testdb.ts";
 import { hashToken, mintToken, runIdentity } from "./identify.ts";
 import { leanSchema } from "./schema.ts";
-import { runStore, type RunStore } from "./store.ts";
+import { RUN_KINDS, runStore, type RunStore } from "./store.ts";
 
 describe.skipIf(!testDatabaseUrl)("lean tables (migration 088)", () => {
   let db: Awaited<ReturnType<typeof freshSchema>>;
@@ -23,12 +23,20 @@ describe.skipIf(!testDatabaseUrl)("lean tables (migration 088)", () => {
   it("lives in its own schema beside today's tables, with no company_id", async () => {
     expect(s).toBe(`"${db.schema}_lean"`);
     const { rows } = await db.pool.query<{ table_name: string }>(`SELECT c.relname AS table_name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND c.relkind = 'r' ORDER BY 1`, [`${db.schema}_lean`]);
-    expect(rows.map((r) => r.table_name)).toEqual(["agent", "brand", "chat", "chat_member", "chat_seen", "comment", "connection", "design_item", "design_picture", "flag", "grant", "hand_in", "invite", "item", "lesson", "map_proposal", "member", "memory_note", "message", "owner", "part", "part_link", "plan", "project", "project_description", "project_member", "project_onboarding", "project_person", "project_server", "repo", "run", "run_log", "server_check", "signing_key", "spend", "step", "task", "tool", "tool_grant", "view"]);
+    expect(rows.map((r) => r.table_name)).toEqual(["agent", "agent_note", "board", "board_answer", "board_version", "brand", "chat", "chat_file", "chat_member", "chat_seen", "coffee_day", "comment", "connection", "design_item", "design_picture", "flag", "grant", "hand_in", "invite", "item", "kit_grant", "kit_install", "lesson", "map_proposal", "member", "memory_note", "message", "owner", "part", "part_link", "plan", "project", "project_description", "project_member", "project_onboarding", "project_person", "project_server", "repo", "run", "run_log", "server_check", "signing_key", "spend", "step", "task", "tool", "tool_grant", "view"]);
     const cols = await db.pool.query(`SELECT 1 FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND a.attname = 'company_id'`, [`${db.schema}_lean`]);
     expect(cols.rowCount).toBe(0);
     // Today's tables are where they were; the migration left the search_path as it found it.
     const old = await db.pool.query(`SELECT 1 FROM owner_session LIMIT 1`);
     expect(old.rowCount).toBe(0);
+  });
+
+  it("a coffee chat's run is its own kind (coffee C3): the store and the database both know it, and nothing else new", async () => {
+    expect(RUN_KINDS).toEqual(["task", "chat", "trial", "describe", "map", "lead_answer", "ask_agent", "draft", "review", "coffee"]);
+    const a = await agentRow();
+    const id = await store.open({ agentId: a, kind: "coffee", cwd: "/w", model: "claude-haiku-5-5", sessionId: "s", tokenHash: mintToken().hash });
+    expect((await db.pool.query(`SELECT kind FROM ${s}.run WHERE id = $1`, [id])).rows[0].kind).toBe("coffee");
+    await expect(db.pool.query(`INSERT INTO ${s}.run (agent_id, kind, cwd) VALUES ($1, 'gossip', '/w')`, [a])).rejects.toThrow(/run_kind_check/);
   });
 
   it("agent: mode defaults to manual and is checked; two of one role are allowed; one owner row", async () => {

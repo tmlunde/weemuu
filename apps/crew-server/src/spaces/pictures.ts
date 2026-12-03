@@ -21,3 +21,27 @@ export function pastedType(type: string, b: Buffer): boolean {
       return false;
   }
 }
+
+// A file read from the repo for the design library (spaces/design-read.ts): a logo, an icon or a
+// share image, or the font file a type item is drawn in. Bigger than a pasted picture: a share
+// image is a photo. Never SVG; a font only by its first bytes.
+export const FONT_TYPES: Record<string, string> = { woff2: "font/woff2", woff: "font/woff", ttf: "font/ttf", otf: "font/otf" };
+export const READ_TYPES: Record<string, string> = { ...PICTURE_TYPES, ...FONT_TYPES };
+export const READ_MAX_BYTES = 4 * 1024 * 1024;
+
+/** Whether the bytes are a picture or a font of the type they claim, by their first bytes. */
+export function readType(type: string, b: Buffer): boolean {
+  const at = (i: number, ...xs: number[]) => xs.every((x, k) => b[i + k] === x);
+  switch (type) {
+    case "font/woff2":
+      return b.subarray(0, 4).toString("latin1") === "wOF2";
+    case "font/woff":
+      return b.subarray(0, 4).toString("latin1") === "wOFF";
+    case "font/ttf":
+      return at(0, 0x00, 0x01, 0x00, 0x00) || b.subarray(0, 4).toString("latin1") === "true";
+    case "font/otf":
+      return b.subarray(0, 4).toString("latin1") === "OTTO";
+    default:
+      return pastedType(type, b);
+  }
+}

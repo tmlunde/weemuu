@@ -3,7 +3,7 @@
 // it does now; the face is its editor: colour and ears), then Now and lately, its personality
 // (Edit, with Undo), how it works (its mode, its skills, its values), its hand (the sliders
 // behind Adjust, with Undo), what it remembers, and Tools and budget (the model switch, its
-// tools, what it spent this month (no cap), and the house rules behind one link). Let go sits at the end,
+// tools, what it spent this month (no cap: ), and the house rules behind one link). Let go sits at the end,
 // behind a confirm. The page reads GET /api/agents/<id> once; every setting is one PATCH to the
 // same address, which answers the page again. The hero and Now and lately read the same Now
 // answer, so they never disagree. Text with textContent only.
@@ -19,11 +19,11 @@ import { teamError, type AgentMode, type Member, type ModelRef } from "./team-vi
 import { backCloses } from "./history.ts";
 import { isNowView } from "./now-view.ts";
 import { request } from "./request.ts";
-import { aboutValue, heroLine, skillsValue, agentIdFrom, EAR_WORDS, spentText, handText, houseRulesOf, isAgentPage, MODE_CHOICES, modeLabel, modeLine, SANDBOX_CHOICES, sandboxLine, sandboxSwitchNote, pageError, ruleGroups, sameHand, statusLine, withNow, wayLine, type AgentPage, type NoteView, type WayChoice } from "./weemuu-view.ts";
+import { aboutValue, heroLine, skillsValue, agentIdFrom, EAR_WORDS, spentText, handText, houseRulesOf, isAgentPage, MODE_CHOICES, modeLabel, modeLine, SANDBOX_CHOICES, sandboxLine, sandboxSwitchNote, pageError, programsValue, ruleGroups, sameHand, statusLine, withNow, wayLine, type AgentPage, type NoteView, type WayChoice } from "./weemuu-view.ts";
 import { h } from "./work-parts.ts";
 import { barChart, countedHeading } from "./numbers-parts.ts";
 import { agentWords, isAgentNumbers, type AgentNumbers } from "./numbers-view.ts";
-import { knowsCard, readKnows } from "./knows.ts";
+import { knowsCard, notesCard, readKnows } from "./knows.ts";
 import { signInHref } from "./home-view.ts";
 import { givePart } from "./keeps-picker.ts";
 import { keepsValue, letGoKeeps, type Kept } from "./keeps-view.ts";
@@ -200,7 +200,7 @@ function textPart(m: Member, o: { field: "personality" | "values"; title: string
 }
 
 /** How it works (plan "How a Weemuu works": like Claude Code): its mode, one line each, its
- *  sandbox switch (off by default), and its skills from the library. Each change
+ *  sandbox switch (off by default: ), and its skills from the library. Each change
  *  is saved at once through PATCH /api/agents/:id, logged, with Undo. */
 function howPart(m: Member, page: AgentPage, tell: { way(name: string | null): void; mode(label: string): void; skills(list: string[]): void }): { way: HTMLElement | null; mode: HTMLElement; skills: HTMLElement } {
   let mode: AgentMode = page.member.mode;
@@ -539,7 +539,7 @@ function modelPart(m: Member, models: ModelRef[], onChange: (model: ModelRef) =>
   return h("div", "wm-kv__val", [chips, note]);
 }
 
-/** Tools (profile-cut): the model, its tools, what it spent this month (no cap),
+/** Tools (profile-cut): the model, its tools, what it spent this month (no cap: ),
  *  and the house rules behind one link. */
 function toolsPart(m: Member, page: AgentPage, onModel: (model: ModelRef) => void): HTMLElement {
   const month = page.member.month;
@@ -552,8 +552,17 @@ function toolsPart(m: Member, page: AgentPage, onModel: (model: ModelRef) => voi
   const row = (label: string, ...value: (Node | string)[]) => [h("dt", "t15", [label]), h("dd", "", value)];
   // What its runs cost this month (SUM(run.cost_usd) on the server), read only.
   const spent: (Node | string)[] = [h("b", "t17 mono", [spentText(month)])];
+  // Its programs (kits): read from Tools' Programs; an answer it can't read leaves the row out.
+  const programs = h("dd", "", ["…"]);
+  const programsRow = [h("dt", "t15", ["Programs"]), programs];
+  void getJson("/api/kits").then((r) => {
+    const v = r.status === 200 ? programsValue(r.body, m.id) : null;
+    if (v === null) for (const n of programsRow) n.remove();
+    else programs.textContent = v;
+  });
   const kv = h("dl", "wm-kv", [
     ...row("Model", modelPart(m, page.models, onModel)),
+    ...programsRow,
     ...row("Tools", tools),
     ...row("Spent this month", ...spent),
   ]);
@@ -671,7 +680,9 @@ function show(m: Member, page: AgentPage, nums: AgentNumbers | null = null): voi
   const skills = fold("skills", "Skills", skillsValue(page.skills), () => [howOf().skills]);
   const knows = fold("knows", `What ${m.name} always knows`, "5 things", () => {
     const box = h("div", "wm-knows", [h("p", "t13", ["Reading…"])]);
-    void readKnows(m.id).then((k) => box.replaceChildren(k ? knowsCard(k, { headingId: "wm-knows", level: "h2", titleShown: false }) : h("p", "wm-alert", ["Weemuu couldn't read this right now. Try again."])));
+    void Promise.all([readKnows(m.id), notesCard({ id: m.id, name: m.name })]).then(([k, notes]) =>
+      box.replaceChildren(k ? knowsCard(k, { headingId: "wm-knows", level: "h2", titleShown: false }) : h("p", "wm-alert", ["Weemuu couldn't read this right now. Try again."]), ...(notes ? [notes] : [])),
+    );
     return [box];
   });
   const lately = fold("now", "Now and lately", null, () => [now.el, work]);

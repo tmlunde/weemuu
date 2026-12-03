@@ -1,9 +1,11 @@
-// weemuu's wordmark and cast. The wordmark: "weemuu" in MuseoModerno 600 (SIL OFL 1.1) with our
-// own w, the font's m turned 180°, and the spacing opened 1.2 per cent, as outlines, so no font is
-// needed. `pnpm --filter @workforce/ui brand` writes the files to packages/ui/brand/ (brand-files.ts:
-// the wordmarks, the lockups, their PNGs), and brand.test.ts keeps them equal. A weemuu itself is
-// only ever drawn by face() (face.ts): the WebGL creature. The logo mark and favicon are that
-// creature too, as PNGs `pnpm logo` (scripts/render-logo.ts) renders into apps/web/public/.
+// Weemuu's wordmark and cast. The wordmark: "weemuu" in MuseoModerno
+// 600 (SIL OFL 1.1) with our own w, the font's m turned 180°, and the spacing opened 1.2 per cent,
+// as outlines, so no font is needed. `pnpm --filter @workforce/ui brand` writes the files to
+// packages/ui/brand/ (brand-files.ts: the wordmarks, the lockups, their PNGs), and brand.test.ts
+// keeps them equal. A Weemuu itself is only ever drawn by face() (face.ts): the WebGL creature. The
+// logo mark and favicon are that creature too, as PNGs `pnpm logo` (scripts/render-logo.ts) renders
+// into apps/web/public/. The flat mascot, mark, favicon and cast drawings are gone,
+// and so is the old lilac and plum wordmark.
 //
 // Only presentation attributes (fill=, stroke=), never style=: the CSP has style-src 'self'.
 

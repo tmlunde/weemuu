@@ -4,10 +4,10 @@
 --   origin       read (Weemuu read it from the repo), template (Weemuu's own library), keeper (a
 --                Weemuu reported it) or owner (the owner made or changed it); null before 085
 --   source_key   now also on a brand's rows, so template rows update in place
---   item_kind    for library rows it holds the item's slot (colour-darkroom), so making one colour
+--   item_kind    for library rows it holds the item's slot (colour-deep-sea), so making one colour
 --                real retires only an earlier version of that colour, never the brand's other colours
 -- Items read from the repo or copied from the template are real without the owner's Approve
--- (decision 2): they describe merged code or Weemuu's own look. A Weemuu's
+--: they describe merged code or Weemuu's own look. A Weemuu's
 -- proposals stay drafts until approved.
 ALTER TABLE view_item
   ADD COLUMN preview jsonb CHECK (

@@ -1,4 +1,4 @@
-// Chat (part 5; the owner's design of 1 Dec: desktop direction A, phone direction B): one page
+// Chat (part 5 desktop direction A, phone direction B): one page
 // for every thread, chat.html?thread=… (?agent=, ?project=, ?task= open or start one in that
 // context; chat-view.ts startOf).
 //   - Wide: the app nav, the Chats pane (search, filter chips, Needs you, Pinned, Recent), the
@@ -12,6 +12,9 @@
 //   - ⌘K switches between threads, Weemuus, projects and tasks; ⌘↵ starts a conversation about one.
 // The reply streams (live-reply.ts, GET /api/chats/:id/live) while the thread is read again every
 // 2 s. Every call goes through request(). Agent text is drawn with textContent (rich-text.ts).
+import { attacher, dropFiles, filesView, type Attacher } from "./attach.ts";
+import { boardCard } from "./board-card.ts";
+import { isBoardCard } from "./board-view.ts";
 import "@workforce/ui/styles.css";
 import "./base.css";
 import "./setup-steps.css";
@@ -25,7 +28,7 @@ import "./project-thread.css";
 import "./project-composer.css";
 import "./project-context.css";
 import "./chat.css";
-import { applyHand, avatar, castHand, LINE_ICONS, type Hand } from "@workforce/ui";
+import { actionPill, applyHand, avatar, castHand, LINE_ICONS, type Hand } from "@workforce/ui";
 import { chatGroups, contextChip, faces, threadRows } from "./chats-parts.ts";
 import {
   askWords,
@@ -51,6 +54,11 @@ import {
   threadControls,
   whoAnswersText,
   withText,
+  coffeeSub,
+  faceState,
+  faceWords,
+  keepBox,
+  TASK_START,
   type Draft,
   type Filter,
   type Hit,
@@ -58,6 +66,9 @@ import {
   type Pane,
   type Thread,
   type Who,
+  giverOf,
+  handoffOf,
+  handoffStatus,
 } from "./chat-view.ts";
 import { chatsError, checkDraft, MAX_MESSAGE, stampText } from "./chats-view.ts";
 import { loadClaudeBanner } from "./claude-banner.ts";
@@ -84,6 +95,8 @@ import { itemCard, type Item } from "./item-card.ts";
 
 
 const POLL_MS = 2000;
+/** An open task's thread with nothing running: read again this often, for the turn a handoff starts. */
+const SLOW_POLL_MS = 5000;
 const PHONE = matchMedia("(max-width: 759px)");
 const SVG = "http://www.w3.org/2000/svg";
 
@@ -341,6 +354,26 @@ function addMenu(anchor: HTMLElement, inIt: string[], add: (id: string) => void)
   );
 }
 
+/** Add a project: a thread started without one gets one, so its Weemuus read that project's files. */
+function projectMenu(anchor: HTMLElement, pick: (id: string, name: string) => void): void {
+  const all = pane?.projects ?? [];
+  popover(
+    anchor,
+    all.length
+      ? all.map((p) => {
+          const b = h("button", "chat-pop__row", [h("span", "", [p.name])]);
+          b.type = "button";
+          b.addEventListener("click", () => {
+            document.querySelector(".chat-pop")?.remove();
+            pick(p.id, p.name);
+          });
+          return b;
+        })
+      : [h("p", "chat-pop__muted", ["No projects yet."])],
+    "Add a project",
+  );
+}
+
 function threadHead(t: Thread["thread"] | null, d: (Draft & { mode: AgentMode | null }) | null): HTMLElement {
   const who: Who[] = t ? (t.peer ? [t.peer.from, t.peer.to] : t.members) : (d?.members ?? []).map((id) => pane?.agents.find((a) => a.id === id)).filter((a): a is NonNullable<typeof a> => !!a);
   // Phone: the title is the switcher (direction B). Wide: it is the title, with a pen to rename.
@@ -389,11 +422,21 @@ function threadHead(t: Thread["thread"] | null, d: (Draft & { mode: AgentMode | 
   if (t?.peer) ctx.append(h("span", "chat-head__with", [`${t.peer.from.name} asked ${t.peer.to.name}`]));
   else if (t) {
     ctx.append(h("span", "chat-head__with", [`with ${withText(t)}`]));
+    // A coffee chat says it fades (C3).
+    const sub = coffeeSub(t);
+    if (sub) ctx.append(h("span", "chat-head__with chat-head__coffee", [sub]));
     if (!t.readOnly && controls.add) {
       const add = h("button", "chat-head__add", [icon("plus", 14), "Add a Weemuu"]);
       add.type = "button";
       add.addEventListener("click", () => addMenu(add, t.members.map((m) => m.id), (id) => void patch(t.id, { members: [...t.members.map((m) => m.id), id] })));
       ctx.append(add);
+    }
+    // No project yet (and not a task's): the owner adds one, and the Weemuus read its files.
+    if (!t.readOnly && controls.mode && !t.project && !t.task) {
+      const proj = h("button", "chat-head__add", [icon("plus", 14), "Add a project"]);
+      proj.type = "button";
+      proj.addEventListener("click", () => projectMenu(proj, (id, name) => void patch(t.id, { projectId: id }).then((ok) => ok && say(`This conversation is about ${name} now. Its Weemuus read ${name}'s files.`))));
+      ctx.append(proj);
     }
   } else if (d) {
     ctx.append(h("span", "chat-head__with", ["With"]));
@@ -486,9 +529,46 @@ function messageView(m: Message, t: Thread["thread"], now: number): HTMLLIElemen
     li.append(line);
     return li;
   }
+  // A handoff in a task's thread (board Handoff): the baton passes from one face to the next.
+  const hand = handoffOf(m);
+  if (hand) {
+    li.classList.add("chat-handoff");
+    const i = current?.messages.findIndex((x) => x.id === m.id) ?? -1;
+    const giver = i >= 0 && current ? giverOf(current.messages, i) : null;
+    const face = (name: string) => {
+      const who = t.members.find((x) => x.name === name);
+      return avatar({ name, role: who?.role ?? null, id: who?.id ?? name, size: 28, decorative: true });
+    };
+    const track = h("span", "chat-handoff__track", [
+      ...(giver ? [h("span", "chat-handoff__face", [face(giver)]), h("span", "chat-handoff__path", [h("span", "chat-handoff__baton")])] : []),
+      h("span", "chat-handoff__face chat-handoff__face--to", [face(hand.holder)]),
+    ]);
+    track.setAttribute("aria-hidden", "true");
+    const steps = h("span", "chat-handoff__steps", [hand.from ? `${hand.from} → ${hand.to}` : hand.to]);
+    const what = h("p", "chat-handoff__what", [giver ? `${giver} hands ${hand.ref} to ${hand.holder}` : `${hand.holder} has ${hand.ref}`]);
+    const status = h("p", "chat-handoff__status");
+    status.setAttribute("aria-live", "polite");
+    li.append(h("section", "chat-handoff__card", [h("div", "chat-handoff__head", [track, steps]), what, ...(hand.note ? [h("p", "chat-handoff__note", [`"${hand.note}"`])] : []), status]));
+    li.querySelector("section")!.setAttribute("aria-label", `Handoff: ${hand.from ? `${hand.from} to ${hand.to}` : hand.to}`);
+    return li;
+  }
   if (m.kind === "note") {
     li.classList.add("chat-note");
     li.append(h("p", "chat-note__line", [m.text]));
+    return li;
+  }
+  // A coffee chat's face as a turn (C3): no words, the Weemuu's face doing it.
+  const facing = faceWords(m);
+  if (facing && m.agent) {
+    li.classList.add("chat-face");
+    li.append(h("p", "chat-face__line", [avatar({ name: m.agent.name, role: m.agent.role, id: m.agent.id, size: 24, decorative: true, state: faceState(m) }), h("span", "", [facing])]));
+    return li;
+  }
+  if (m.kind === "board" && m.board && isBoardCard(m.board)) {
+    // A board the Weemuu showed (docs/plans/boards.md): its card, under the maker's name.
+    li.classList.add("chat-msg--board");
+    if (m.agent) li.append(memberHead(m.agent));
+    li.append(boardCard(m.board, m.agent?.name ?? null));
     return li;
   }
   if (m.kind === "ask" && m.ask) {
@@ -521,7 +601,11 @@ function messageView(m: Message, t: Thread["thread"], now: number): HTMLLIElemen
   const bubble = m.author === "agent" ? h("div", "chat-msg__bubble rich crew-hand crew-hand--ink", [h("span", "sr-only", [`${name}: `]), ...richText(m.text, nameLinks)]) : h("p", "chat-msg__bubble", [h("span", "sr-only", [`${name}: `]), ...typedLinks(m.text)]);
   if (m.author === "agent" && m.agent) handFor(li, m.agent);
   const when = stampText(m.at, now);
-  li.append(bubble, h("span", "chat-msg__meta", [when ? `${name} · ${when}` : name]));
+  // The files sent with it (attachments, docs/plans/attachments.md); a message may be only files.
+  const files = filesView(t.id, m);
+  if (m.text || !files) li.append(bubble);
+  if (files) li.append(files);
+  li.append(h("span", "chat-msg__meta", [when ? `${name} · ${when}` : name]));
   return li;
 }
 
@@ -558,6 +642,13 @@ interface View {
   names: NamesComposer | null;
 }
 let view: View | null = null;
+/** Each thread's files to send (attach.ts), kept across draws. */
+const attachers = new Map<string, Attacher>();
+/** A new conversation's files, held until it exists (attach.ts uploadTo). */
+const draftFiles = attacher(null, (text) => {
+  const alert = threadEl.querySelector<HTMLElement>(".chat__error");
+  if (alert) alert.textContent = text;
+});
 
 function modePill(mode: AgentMode, own: boolean, set: (m: AgentMode | null) => void, agentMode: AgentMode): HTMLButtonElement {
   const b = h("button", "chat-mode", [h("span", `chat-mode__dot chat-mode__dot--${mode}`), modeLabel(mode), h("span", "chat-mode__caret", ["▾"])]);
@@ -592,7 +683,7 @@ function modePill(mode: AgentMode, own: boolean, set: (m: AgentMode | null) => v
  * one" when the text starts with a Weemuu), the mode pill, the mic and Send. `members`: the
  * conversation's Weemuus now, the first of them its host.
  */
-function composer(placeholder: string, mode: { mode: AgentMode; own: boolean; agentMode: AgentMode; set: (m: AgentMode | null) => void }, members: () => string[], submit: (text: string, p: NamesPayload) => Promise<void>): { el: HTMLElement; draft: HTMLTextAreaElement; send: HTMLButtonElement; error: HTMLElement; names: NamesComposer } {
+function composer(placeholder: string, mode: { mode: AgentMode; own: boolean; agentMode: AgentMode; set: (m: AgentMode | null) => void }, members: () => string[], submit: (text: string, p: NamesPayload, files: string[]) => Promise<void>, attach: Attacher | null = null): { el: HTMLElement; draft: HTMLTextAreaElement; send: HTMLButtonElement; error: HTMLElement; names: NamesComposer } {
   const label = h("label", "sr-only", [placeholder]);
   label.htmlFor = "draft";
   const draftEl = h("textarea", "chat__draft");
@@ -612,26 +703,40 @@ function composer(placeholder: string, mode: { mode: AgentMode; own: boolean; ag
   const mic = voiceButton(draftEl, grow);
   // The mode is the owner's to set (threadControls): no pill for anyone else.
   const pill = controls.mode ? [modePill(mode.mode, mode.own, mode.set, mode.agentMode)] : [];
-  const form = h("form", "chat__compose", [...pill, label, draftEl, ...(mic ? [mic] : []), send]);
+  // Two rows, like Claude's own composer: the files and the
+  // words the whole width, then the paperclip and mode at the left, the mic and send at the right.
+  const tools = h("div", "chat__tools", [...(attach ? [attach.button] : []), ...pill, h("span", "chat__tools-end", [...(mic ? [mic] : []), send])]);
+  const form = h("form", "chat__compose", [...(attach ? [attach.tray] : []), label, draftEl, tools]);
   form.noValidate = true;
   const names = attachNames(draftEl, { host: () => members()[0] ?? null, whoSays: (id, name) => whoAnswersText(name, members().includes(id)) });
   const error = h("p", "setup__alert chat__error");
   error.setAttribute("role", "alert");
   form.addEventListener("submit", (e) => {
     e.preventDefault();
-    const c = checkDraft(draftEl.value);
+    // Files alone are a message too; uploads still going, or one that failed, hold it.
+    const files = attach?.count() ?? 0;
+    if (attach?.busy()) {
+      error.textContent = "Wait a moment: the files are still uploading.";
+      return draftEl.focus();
+    }
+    if (attach?.failed()) {
+      error.textContent = "A file didn't upload. Remove it, or add it again.";
+      return draftEl.focus();
+    }
+    const c = files && !draftEl.value.trim() ? ({ ok: true, text: "" } as const) : checkDraft(draftEl.value);
     if (!c.ok) {
       error.textContent = c.message;
       return draftEl.focus();
     }
     error.textContent = "";
     send.disabled = true;
-    void submit(c.text, names.payload()).finally(() => {
+    void submit(c.text, names.payload(), attach?.ids() ?? []).finally(() => {
       send.disabled = false;
       grow();
     });
   });
   draftEl.addEventListener("input", grow);
+  if (attach) draftEl.addEventListener("paste", (e) => attach.paste(e));
   draftEl.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !matchMedia("(pointer: coarse)").matches) {
       e.preventDefault();
@@ -672,17 +777,59 @@ function render(): void {
       : ["Its task is done, so this conversation is read-only. Start a new one about it any time."];
     bottom = h("div", "chat__bottom chat-readonly", [h("p", "", note)]);
   } else {
-    const c = composer(`Write to ${t.thread.members[0]?.name ?? "the team"}…`, { mode: modeOf(t.thread), own: t.thread.mode !== null, agentMode: t.thread.agentMode, set: (m) => void patch(t.thread.id, { mode: m }) }, () => (current?.thread.id === t.thread.id ? current : t).thread.members.map((m) => m.id), (text, p) => post(t.thread.id, text, p));
+    // Its files to send stay while the thread is drawn again (one attacher per thread).
+    const files = attachers.get(t.thread.id) ?? attacher(t.thread.id, (text) => view && (view.error.textContent = text));
+    attachers.set(t.thread.id, files);
+    const c = composer(`Write to ${t.thread.members[0]?.name ?? "the team"}…`, { mode: modeOf(t.thread), own: t.thread.mode !== null, agentMode: t.thread.agentMode, set: (m) => void patch(t.thread.id, { mode: m }) }, () => (current?.thread.id === t.thread.id ? current : t).thread.members.map((m) => m.id), (text, p, ids) => post(t.thread.id, text, p, ids), files);
     bottom = c.el;
+    // A coffee chat always runs small and short (C3): no mode to choose.
+    if (t.thread.kind === "coffee") c.el.querySelector(".chat-mode")?.remove();
     ({ error, draft: draftEl, send, names } = c);
   }
   const v: View = { log, box, follow, live: null, liveWho: null, error, draft: draftEl, send, names };
   nowFor(t.thread.peer ? null : (t.thread.members[0] ?? null));
   const panel = h("div", "chat__panel", [box, follow.button, bottom]);
+  const dropTo = attachers.get(t.thread.id);
+  if (dropTo && !t.thread.readOnly) dropFiles(panel, dropTo);
   threadEl.replaceChildren(threadHead(t.thread, null), ...(banner ? [banner] : []), panel);
   view = v;
   update(v, t, true);
   box.setAttribute("role", "log");
+}
+
+/** Each handoff card's line: the new holder working now (See their work), done (See what they made). */
+function handoffs(v: View, t: Thread): void {
+  for (const li of v.log.querySelectorAll<HTMLLIElement>(".chat-handoff")) {
+    const i = t.messages.findIndex((m) => m.id === li.dataset.id);
+    const st = i >= 0 ? handoffStatus(t, i) : null;
+    const box = li.querySelector<HTMLElement>(".chat-handoff__status")!;
+    li.classList.toggle("chat-handoff--working", !!st?.link && st.link.to === "live");
+    if (!st) {
+      box.replaceChildren();
+      continue;
+    }
+    const key = `${st.text}|${st.link?.to ?? ""}`;
+    if (box.dataset.key === key) continue;
+    box.dataset.key = key;
+    const parts: (Node | string)[] = [h("span", "", [st.text])];
+    if (st.link) {
+      const to = st.link.to;
+      const a = h("a", "chat-handoff__see", [`${st.link.label} ›`]);
+      a.href = to === "live" ? "#live" : `#m-${to}`;
+      a.addEventListener("click", (e) => {
+        e.preventDefault();
+        const target = to === "live" ? (v.live?.line ?? null) : v.log.querySelector<HTMLElement>(`[data-id="${CSS.escape(to)}"]`);
+        if (!target) return;
+        target.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+        // Open the live trail, so "their work" is the steps they take, not only the pencil.
+        if (to === "live") target.querySelector<HTMLElement>("summary, .run-trail__toggle, button")?.click();
+        target.classList.add("chat-seen");
+        setTimeout(() => target.classList.remove("chat-seen"), 1600);
+      });
+      parts.push(" · ", a);
+    }
+    box.replaceChildren(...parts);
+  }
 }
 
 function update(v: View, t: Thread, scroll = false): void {
@@ -730,8 +877,47 @@ function update(v: View, t: Thread, scroll = false): void {
   }
   if (t.replying) v.live?.start();
   else v.live?.stop();
+  // A coffee chat's Keep it? (C3), last in the log while it asks.
+  const keep = keepBox(t);
+  const shownKeep = v.log.querySelector<HTMLElement>(".chat-keep");
+  if (keep?.show && !shownKeep) v.log.append(keepView(t.thread.id, keep, v));
+  else if (!keep?.show && shownKeep) shownKeep.remove();
+  else if (shownKeep && shownKeep !== v.log.lastElementChild) v.log.append(shownKeep);
+  handoffs(v, t);
   if (newest || scroll) v.follow.follow(newest?.classList.contains("chat-msg--agent") ? newest : null);
-  poll(!!t.replying || t.messages.some((m) => m.ask?.status === "working") || Date.now() < resumeUntil);
+  // An open task's thread keeps listening, slower: the next step's turn starts by itself (a handoff), not from here.
+  const busy = !!t.replying || t.messages.some((m) => m.ask?.status === "working") || Date.now() < resumeUntil;
+  poll(busy || (!!t.thread.task && !t.thread.readOnly), !busy);
+}
+
+/** Keep it? (C3): a task (the owner names the project with @), a note, or just chatting. */
+function keepView(id: string, k: NonNullable<ReturnType<typeof keepBox>>, v: View): HTMLLIElement {
+  const choose = (choice: "note" | "chat", done: string) => async () => {
+    const r = await request(`/api/chats/${encodeURIComponent(id)}/keep`, { method: "POST", body: { choice } });
+    if (r.status !== 200) return say("That didn't save. Try again.");
+    say(done);
+    // The header says it's kept now (the log redraws on refresh; the header doesn't).
+    if (choice === "note") for (const el of document.querySelectorAll<HTMLElement>(".chat-head__coffee")) el.textContent = coffeeSub({ kind: "coffee", kept: true });
+    await Promise.all([refresh(), loadPane()]);
+  };
+  const task = actionPill({
+    label: k.task,
+    kind: "ghost",
+    onClick: () => {
+      v.draft.value = TASK_START;
+      v.draft.focus();
+      v.draft.setSelectionRange(TASK_START.length, TASK_START.length);
+      // The @ list opens, as when the owner types the @ themself.
+      v.draft.dispatchEvent(new Event("input", { bubbles: true }));
+    },
+  });
+  const note = actionPill({ label: k.note, kind: "ghost", onClick: () => void choose("note", "Kept. Its notes are on What they always know.")() });
+  const chat = h("button", "chat-keep__chat", [k.chat]);
+  chat.type = "button";
+  chat.addEventListener("click", () => void choose("chat", "Fine. It fades tomorrow.")());
+  const box = h("li", "chat-msg chat-keep", [h("p", "chat-keep__ask", [k.ask]), h("div", "chat-keep__acts", [task, note, chat])]);
+  box.dataset.id = "keep";
+  return box;
 }
 
 function renderEmpty(): void {
@@ -768,17 +954,31 @@ function renderDraft(): void {
         c.error.textContent = "Add a Weemuu to talk to first, or start with @ and their name.";
         return;
       }
-      const r = await request("/api/chats", { method: "POST", body: { members, projectId: d.projectId, task: d.task, ...(d.mode ? { mode: d.mode } : {}), text } });
+      // With files (attachments): the conversation first, then its files, then the words with them.
+      const withFiles = draftFiles.count() > 0;
+      const r = await request("/api/chats", { method: "POST", body: { members, projectId: d.projectId, task: d.task, ...(d.mode ? { mode: d.mode } : {}), ...(withFiles ? {} : { text }) } });
       if (r.status !== 201 || !isCreated(r.body)) {
         c.error.textContent = (r.body as { message?: string } | null)?.message ?? "That didn't send. Your words are still here; try again.";
         return;
       }
+      const id = r.body.thread.id;
+      let failed: string | null = null;
+      if (withFiles) {
+        const ids = await draftFiles.uploadTo(id);
+        const sent = ids ? await request(`/api/chats/${encodeURIComponent(id)}/messages`, { method: "POST", body: { text, files: ids, ...(joiner ? {} : p.to ? { to: p.to } : {}) } }) : null;
+        if (!sent || sent.status !== 202) failed = (sent?.body as { message?: string } | null)?.message ?? "The conversation started, but a file didn't go. Add it again here.";
+      }
       draft = null;
+      draftFiles.reset();
       await loadPane();
-      await openThread(r.body.thread.id, false);
+      await openThread(id, false);
+      if (failed && view) view.error.textContent = failed;
     },
+    draftFiles,
   );
-  threadEl.replaceChildren(threadHead(null, d), ...(banner ? [banner] : []), h("div", "chat__panel", [h("div", "chat__log", [intro]), c.el]));
+  const panel = h("div", "chat__panel", [h("div", "chat__log", [intro]), c.el]);
+  dropFiles(panel, draftFiles);
+  threadEl.replaceChildren(threadHead(null, d), ...(banner ? [banner] : []), panel);
   view = null;
   stopPoll();
   c.draft.focus();
@@ -786,13 +986,14 @@ function renderDraft(): void {
 
 function startDraft(d: Draft): void {
   draft = { ...d, mode: null };
+  draftFiles.reset();
   current = null;
   history.pushState(null, "", `/chat.html?new=1${d.task ? `&task=${encodeURIComponent(d.task)}` : d.projectId ? `&project=${encodeURIComponent(d.projectId)}` : d.members[0] ? `&agent=${encodeURIComponent(d.members[0])}` : ""}`);
   drawPane();
   renderDraft();
 }
 
-async function post(id: string, text: string, p: NamesPayload): Promise<void> {
+async function post(id: string, text: string, p: NamesPayload, files: string[] = []): Promise<void> {
   const v = view;
   if (!v) return;
   // "@Kooti …" at the start, and Kooti isn't in this conversation: Kooti joins first, so Kooti answers.
@@ -806,13 +1007,14 @@ async function post(id: string, text: string, p: NamesPayload): Promise<void> {
       return;
     }
   }
-  const r = await request(`/api/chats/${encodeURIComponent(id)}/messages`, { method: "POST", body: { text, ...(p.to ? { to: p.to } : {}) } });
+  const r = await request(`/api/chats/${encodeURIComponent(id)}/messages`, { method: "POST", body: { text, ...(p.to ? { to: p.to } : {}), ...(files.length ? { files } : {}) } });
   if (r.status !== 202 || !isPosted(r.body)) {
     v.error.textContent = (r.body as { message?: string } | null)?.message ?? "That didn't send. Your words are still here; try again.";
     return;
   }
   v.draft.value = "";
   v.names?.reset();
+  attachers.get(id)?.reset();
   failures = 0;
   await refresh(true);
   void loadPane();
@@ -823,7 +1025,7 @@ function stopPoll(): void {
   if (timer) clearTimeout(timer);
   timer = null;
 }
-function poll(on: boolean): void {
+function poll(on: boolean, slow = false): void {
   stopPoll();
   if (!on) return;
   const g = gen;
@@ -836,7 +1038,7 @@ function poll(on: boolean): void {
         poll(true);
       }
     });
-  }, Math.min(POLL_MS * 2 ** failures, 30_000));
+  }, Math.min((slow ? SLOW_POLL_MS : POLL_MS) * 2 ** failures, 30_000));
 }
 
 /** Reads the thread on screen again; a reply that came in reads the pane again too. */
@@ -1036,6 +1238,16 @@ async function start(): Promise<void> {
   banner?.classList.add("chat__banner");
   if (ok) await route();
 }
+
+// The page is exactly the screen; only the messages scroll (chat-thread.css). A phone keyboard that
+// closes, or a message scrolled into view, can scroll the page itself and leave the composer
+// half way up with nothing under it: it goes back.
+function pinPage(): void {
+  if (window.scrollY !== 0 || document.documentElement.scrollTop !== 0) window.scrollTo(0, 0);
+}
+window.addEventListener("scroll", pinPage, { passive: true });
+window.visualViewport?.addEventListener("resize", pinPage);
+document.addEventListener("focusout", () => setTimeout(pinPage, 300));
 
 void start();
 

@@ -25,7 +25,7 @@ import { GitHubError } from "../connections/github.ts";
 import { handIn as takeIn, type HandInResult } from "../hire/handover.ts";
 import { agentSlug, plainOnGitHub, plainTitle, pushBranch as gitPush, weemuuBranch, type PushResult } from "../hire/branch-push.ts";
 import { mergeFailure, mergeRule, type MergeCode } from "../process/merge-rule.ts";
-import { atLeast } from "./access.ts";
+import { atLeast, type Level } from "./access.ts";
 import type { ItemView, LeanItems } from "./items.ts";
 import type { CardKeeper, KeeperReview } from "./keeper-review.ts";
 import { WorkError, type HandInView, type LeanWork, type TaskView } from "./work.ts";
@@ -47,10 +47,10 @@ export interface ShipGitHub {
 export interface ShipDeps {
   work: Pick<LeanWork, "get" | "ofRun" | "setState" | "addHandIn" | "noteHandIn">;
   items: Pick<LeanItems, "raise">;
-  /** The repo a task works in and Weemuu's clone of it (crew-sandbox for a trial); null: none. */
-  repoOf: (t: TaskView) => Promise<{ repo: string; shared: string; defaultBranch: string | null; noCi: boolean } | null>;
-  /** The task's copy (the agent's folder) and where Weemuu keeps what it takes in. */
-  copyDir: (t: TaskView) => string;
+  /** The repo a hand-in goes to: the one named (one of the task's repos), else the task's own. Throws for a repo it may not use. */
+  repoOf: (t: TaskView, repo?: string | null) => Promise<{ repo: string; shared: string; defaultBranch: string | null; noCi: boolean; access?: Level } | null>;
+  /** The task's working copy of that repo (its own folder, or the copy beside it), and where Weemuu keeps what it takes in. */
+  copyDir: (t: TaskView, repo?: string | null) => string;
   keepDir: (t: TaskView) => string;
   github: ShipGitHub | null;
   /** Where git pushes a repo to (a local bare repo in tests and click-throughs). */
@@ -98,7 +98,9 @@ export function createShip(d: ShipDeps) {
       await d.work.noteHandIn(t, set, line);
       return d.work.get(t.ref);
     };
-    if (!t.project || !atLeast(t.project.access, "work")) return t;
+    // The repo's own project says whether it is pushed (a repo the owner gave from another project too).
+    const level = (await d.repoOf(t, h.repo).catch(() => null))?.access ?? t.project?.access;
+    if (!t.project || !level || !atLeast(level, "work")) return t;
     const conn = d.github ? await d.github.connectionFor(h.repo).catch(() => null) : null;
     if (!d.github || !conn) return note({ failed: failed("no_connection", `No GitHub App connection may write ${h.repo}. Connect GitHub in Connections.`, h.failed) }, `${t.ref}: no GitHub connection for ${h.repo}`);
     const target = weemuuBranch(agentSlug(t.agent.name, t.agent.id), t.ref.toLowerCase());
@@ -107,7 +109,7 @@ export function createShip(d: ShipDeps) {
       const token = await d.github.writeToken(conn, h.repo);
       const pushed = await push({ repo: keepRepo, url: remoteUrl(h.repo), token, commit: h.commit, branch: target });
       if (!pushed.ok) return note({ failed: failed(pushed.code, PUSH_WORDS[pushed.code] ?? pushed.code, h.failed) }, `${t.ref}: the push to ${target} failed (${pushed.code})`);
-      const r = await d.repoOf(t);
+      const r = await d.repoOf(t, h.repo);
       const pr = await d.github.openPullRequest(conn, {
         repo: h.repo,
         head: target,
@@ -162,9 +164,11 @@ export function createShip(d: ShipDeps) {
       if (!docs || docs.length > 300) throw new WorkError("bad_input", "docs", 'Send docs: what you changed in the design system and the docs, in a few words, or "nothing to change".');
       let t = await d.work.ofRun(caller);
       if (t.state !== "doing") throw new WorkError("bad_state", null, `${t.ref} is ${t.state}; hand in while you work on it.`);
-      const r = await d.repoOf(t);
+      // The repo it hands in: the one named, else its own.
+      const named = typeof body.repo === "string" && body.repo.trim() ? body.repo.trim() : null;
+      const r = await d.repoOf(t, named).catch((e: Error) => Promise.reject(new WorkError("bad_input", "repo", e.message)));
       if (!r) throw new WorkError("bad_state", null, `${t.ref} has no repo to hand code in to. Use close_task.`);
-      const got = await take({ shared: r.shared, copyDir: d.copyDir(t), keepDir: d.keepDir(t), branch, commit });
+      const got = await take({ shared: r.shared, copyDir: d.copyDir(t, named ? r.repo : null), keepDir: d.keepDir(t), branch, commit });
       if (!got.ok) throw new WorkError("bad_input", null, got.reason);
       await d.work.addHandIn(t, { agentId: caller.agentId, branch, commit, repo: r.repo, files: got.handIn.files, moreFiles: got.handIn.moreFiles, report: { changed, howToCheck, docs } });
       t = await d.work.setState(t.ref, "review", { actorType: "agent", agentId: caller.agentId, runId: caller.runId }, { from: ["doing"] });
@@ -227,7 +231,7 @@ export function createShip(d: ShipDeps) {
           if (e instanceof GitHubError && e.code === "no_permission") return null;
           throw e;
         });
-        const r = await d.repoOf(t);
+        const r = await d.repoOf(t, h.repo);
         const v = mergeRule({ switchOn: true, noCi: r?.noCi ?? false, shipYes: true, stuck: false, verified: h.commit, pushed: h.commit, pr, ci, ref, sincePushMs: now() - Date.parse(h.at) });
         if (v.go) {
           const m = await d.github.mergePullRequest(conn, h.repo, h.pr.number, h.commit, `${t.ref}: ${plainTitle(t.title)} (#${h.pr.number})`);

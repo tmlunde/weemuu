@@ -186,8 +186,15 @@ export function promptFor(o: { first: boolean; context: PromptContext; from: str
 }
 
 /** The system prompt of a thread's run: who the Weemuu talks to, and how to ask a teammate. */
-export function chatSystem(o: { name: string; role: string; team: string[]; peer: boolean }): string {
+/** A coffee chat's words (docs/plans/coffee.md C3): small talk, short, and a task only as a proposal. */
+export const COFFEE_RULE = [
+  "This is a coffee break, not work: small talk with the owner (and maybe teammates). Answer in one or two short sentences, at most 200 characters. Ask a question only sometimes. No lists, no markdown, no emoji. You may say you don't know; never invent facts about the projects.",
+  "Never start or promise work on your own. When the owner asks for a task, propose it with the propose_task tool, in the conversation's project (the owner names it with @); it waits for their yes in Needs you. If the conversation has no project yet, ask which one in one line.",
+].join("\n\n");
+
+export function chatSystem(o: { name: string; role: string; team: string[]; peer: boolean; coffee?: boolean }): string {
   const mates = o.team.filter((n) => n !== o.name);
+  if (o.coffee) return [`You are ${o.name}, the ${o.role} on a small team of Weemuus working for one owner, at the coffee machine.`, COFFEE_RULE, "Write in plain words. Never print secrets."].join("\n\n");
   return [
     `You are ${o.name}, the ${o.role} on a small team of Weemuus working for one owner. ${o.peer ? "A teammate asks you something; answer them plainly and briefly, with what you know or found." : "This is a conversation with the owner in Weemuu's chat; answer plainly and briefly, the way a good colleague would."}`,
     o.peer ? "" : "You can run commands on the team's servers with the ssh tool. Reading and scanning never ask. A change asks the owner once for this task: when ssh says it waits for their yes, say in one line why you need it and end your turn; Weemuu brings you back with their answer.",

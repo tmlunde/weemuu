@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { askWords, initialsOf, projectGroups, contextText, foldText, isCollapseKey, isPane, isThread, joinerOf, personLine, previewOf, railFaces, sections, startOf, stopAction, switcherHits, threadControls, whoAnswersText, withText, type Message, type Pane, type ThreadRow } from "./chat-view.ts";
+import { askWords, initialsOf, projectGroups, contextText, foldText, isCollapseKey, isPane, isThread, joinerOf, personLine, previewOf, railFaces, sections, startOf, stopAction, switcherHits, threadControls, whoAnswersText, withText, type Message, type Pane, type ThreadRow, coffeeSub, faceState, faceWords, JUST_CHATTING, keepBox, TASK_START, type Thread, giverOf, handoffOf, handoffStatus } from "./chat-view.ts";
 
 const olli = { id: "11111111-1111-4111-8111-111111111111", name: "Olli", role: "Ops", face: null };
 const duuni = { id: "22222222-2222-4222-8222-222222222222", name: "Duuni", role: "Tech Lead", face: null };
@@ -182,5 +182,54 @@ describe("a Weemuu named at the start of a send (Names in chat)", () => {
   it("says who answers", () => {
     expect(whoAnswersText("Kooti", true)).toBe("Kooti answers this one");
     expect(whoAnswersText("Nuvi", false)).toBe("Nuvi joins and answers this one");
+  });
+});
+
+describe("a coffee chat (C3)", () => {
+  const who = { id: "d", name: "Duuni", role: "Tech Lead", face: null };
+  const msg = (o: Partial<Message>): Message => ({ id: Math.random().toString(36), author: "agent", agent: who, kind: "text", text: "x", stop: null, at: "2026-12-03T08:00:00Z", tools: null, ask: null, ...o });
+  it("a face is a turn, in words for the log", () => {
+    expect(faceWords(msg({ kind: "reaction", text: "surprised" }))).toBe("Duuni looks surprised");
+    expect(faceWords(msg({ kind: "reaction", text: "nod" }))).toBe("Duuni nods");
+    expect(faceWords(msg({ kind: "reaction", text: "happy" }))).toBe("Duuni boings: happy");
+    expect(faceWords(msg({ kind: "pass", text: "passes, and sips" }))).toBe("Duuni passes, and sips");
+    expect(faceWords(msg({}))).toBeNull();
+    expect(faceState(msg({ kind: "reaction", text: "surprised" }))).toBe("surprised");
+  });
+  it("Keep it? after the first reply to the owner, until kept or just chatting", () => {
+    const thread = (o: Partial<Thread["thread"]>, messages: Message[]) => ({ thread: { id: "c", title: "Coffee with Duuni", project: null, task: null, members: [who], peer: null, pinned: false, closed: false, needsYou: null, unread: false, working: null, last: null, at: "", mode: null, agentMode: "manual" as const, readOnly: false, parent: null, kind: "coffee" as const, ...o }, messages });
+    const owner = msg({ author: "owner", agent: null, text: "Clouds." });
+    expect(keepBox(thread({}, [msg({}), owner]))?.show).toBe(false);
+    expect(keepBox(thread({}, [owner, msg({})]))).toMatchObject({ show: true, task: "Make it a task for Duuni", note: "Keep as a note", chat: "Just chatting" });
+    expect(keepBox(thread({ kept: true }, [owner, msg({})]))?.show).toBe(false);
+    expect(keepBox(thread({}, [owner, msg({}), msg({ author: "weemuu", agent: null, kind: "note", text: JUST_CHATTING })]))?.show).toBe(false);
+    expect(keepBox(thread({ kind: "work" }, [owner, msg({})]))).toBeNull();
+    expect(coffeeSub({ kind: "coffee", kept: false })).toBe("Gone tomorrow unless you keep it");
+    expect(coffeeSub({ kind: "work" })).toBeNull();
+    expect(TASK_START).toBe("Make this a task in @");
+  });
+});
+
+describe("a handoff in a task's thread", () => {
+  const note = (id: string, text: string) => ({ id, author: "weemuu", agent: null, kind: "note", text, stop: null, at: "2026-12-03T09:10:00Z", tools: null, ask: null }) as Message;
+  const said = (id: string, name: string, kind: "text" | "board" = "text") => ({ id, author: "agent", agent: { id: name.toLowerCase(), name, role: "R" }, kind, text: "x", stop: null, at: "2026-12-03T09:11:00Z", tools: null, ask: null }) as Message;
+  const pass = 'EAR-1: Brief → Design, Nuvi has it. "Keep the map the hero."';
+  it("reads Weemuu's handoff line back, and nothing else", () => {
+    expect(handoffOf(note("n", pass))).toEqual({ ref: "EAR-1", from: "Brief", to: "Design", holder: "Nuvi", note: "Keep the map the hero." });
+    expect(handoffOf(note("n", "EAR-1: Brief, Duuni has it"))).toEqual({ ref: "EAR-1", from: null, to: "Brief", holder: "Duuni", note: null });
+    expect(handoffOf(note("n", "EAR-1.1: Grey tiles, Nuvi has it"))).toBeNull();
+    expect(handoffOf(note("n", "Olli started fresh (sandbox switched)"))).toBeNull();
+    expect(handoffOf({ author: "agent", kind: "note", text: pass })).toBeNull();
+  });
+  it("who gave it, and where the new holder is: working, done, about to start", () => {
+    const msgs = [note("a", "EAR-1: Brief, Duuni has it"), note("b", pass), said("c", "Duuni")];
+    expect(giverOf(msgs, 1)).toBe("Duuni");
+    expect(giverOf(msgs, 0)).toBeNull();
+    expect(handoffStatus({ messages: msgs, replying: null }, 1)).toEqual({ text: "Nuvi starts in a moment", link: null });
+    expect(handoffStatus({ messages: msgs, replying: { id: "nuvi", name: "Nuvi" } }, 1)).toEqual({ text: "Nuvi is designing now", link: { label: "See Nuvi work", to: "live" } });
+    const done = [...msgs, said("d", "Nuvi", "board"), said("e", "Nuvi")];
+    expect(handoffStatus({ messages: done, replying: null }, 1)).toEqual({ text: "Nuvi made a board", link: { label: "See what Nuvi made", to: "d" } });
+    // An earlier handoff says nothing more once the task has moved on.
+    expect(handoffStatus({ messages: done, replying: null }, 0)).toBeNull();
   });
 });

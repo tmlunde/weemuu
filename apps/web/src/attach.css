@@ -1,0 +1,155 @@
+/* Attachments (attach.ts, docs/plans/attachments.md): the paperclip beside the words, the chips
+   over the composer while they upload, a message's files under its words. */
+.chat__attach-wrap {
+  flex: none;
+  display: inline-flex;
+}
+.chat__attach {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--color-ink2);
+  cursor: pointer;
+}
+.chat__attach:hover {
+  background: var(--color-sunken);
+}
+.chat__attach:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
+.attach {
+  padding: 2px 2px 4px;
+}
+.attach[hidden] {
+  display: none;
+}
+.attach__chips,
+.chat-files__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.attach__chip,
+.chat-files__chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  max-width: 280px;
+  padding: 0 0 0 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  text-decoration: none;
+}
+.chat-files__chip {
+  padding-right: 14px;
+}
+.attach__chip[data-state="failed"] {
+  border-color: var(--danger);
+}
+.attach__thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex: none;
+}
+.attach__kind {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-sunken);
+  color: var(--color-ink);
+  font-size: var(--size-small);
+  font-weight: 600;
+}
+.attach__text {
+  display: grid;
+  min-width: 0;
+}
+.attach__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--size-small);
+  font-weight: 600;
+}
+.attach__state {
+  font-size: var(--size-small);
+  color: var(--color-ink2);
+}
+.attach__remove {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--color-ink2);
+  font-size: 20px;
+  cursor: pointer;
+}
+.attach__remove:hover {
+  background: var(--color-sunken);
+}
+.chat__panel--drop {
+  outline: 3px dashed var(--color-action);
+  outline-offset: -6px;
+}
+.chat-files {
+  display: grid;
+  gap: var(--space-2);
+  max-width: min(420px, 100%);
+}
+.chat-msg--owner .chat-files {
+  justify-self: end;
+  margin-left: auto;
+}
+.chat-files__pics {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chat-files__pics--2 { --cols: 2; }
+.chat-files__pics--3 { --cols: 3; }
+.chat-files__piclink {
+  display: block;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--color-sunken);
+}
+.chat-files__pic {
+  display: block;
+  width: 100%;
+  max-height: 320px;
+  object-fit: cover;
+}
+.chat-files__pics--2 .chat-files__pic,
+.chat-files__pics--3 .chat-files__pic {
+  aspect-ratio: 1;
+}
+.chat-files__video {
+  width: 100%;
+  max-height: 360px;
+  border-radius: 12px;
+  background: var(--color-ink);
+}

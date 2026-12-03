@@ -29,6 +29,8 @@ export const FIXED = {
   meminfo: "cat /proc/meminfo",
   df: "df -P -B1",
   loadavg: "cat /proc/loadavg",
+  /** Which services a timer starts: those stop between runs by design (docs/plans/servers.md §2). */
+  timers: "systemctl list-timers --all --no-pager --plain --no-legend",
 } as const;
 export type FixedCheck = keyof typeof FIXED;
 

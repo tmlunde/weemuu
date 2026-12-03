@@ -2,8 +2,32 @@
 // the record (`lean`), what the owner can do from it, and a push or merge that didn't happen in
 // the owner's words (an expired install is Reconnect GitHub, never "GitHub down").
 import { isItem, isWaiting, type Item } from "./item-card-view.ts";
+import { processOf, type RecordProcess } from "./pipeline-view.ts";
+import { isBoardCard, type BoardCard } from "./board-view.ts";
 
 export type TaskState = "todo" | "doing" | "review" | "done" | "dropped";
+/** A part's spec (crew-server lean/work.ts PartSpec). */
+export interface PartSpec {
+  story: string;
+  design: string | null;
+  api: string | null;
+  tests: string[];
+}
+/** The spec, checked; null when there is none. */
+export function specOf(v: unknown): PartSpec | null {
+  if (typeof v !== "object" || v === null) return null;
+  const o = v as Record<string, unknown>;
+  const s = (x: unknown) => (typeof x === "string" && x.trim() ? x : null);
+  const story = s(o.story);
+  const tests = Array.isArray(o.tests) ? o.tests.filter((x): x is string => typeof x === "string" && !!x.trim()) : [];
+  return story && tests.length ? { story, design: s(o.design), api: s(o.api), tests } : null;
+}
+/** A board named in a part's design ("EAR-1-B1 screens 1–3"), and its first screen, for a link. */
+export function designLink(design: string): { ref: string; screen: number | null } | null {
+  const m = /\b([A-Z][A-Z0-9]{1,5}-\d{1,6}(?:\.\d{1,2})?-B\d{1,2})\b(?:\D{0,12}(\d{1,2}))?/.exec(design);
+  return m ? { ref: m[1]!, screen: m[2] ? Number(m[2]) : null } : null;
+}
+
 export interface LeanRecord {
   ref: string;
   state: TaskState;
@@ -20,6 +44,12 @@ export interface LeanRecord {
   merged: boolean;
   items: Item[];
   startProblems: string[];
+  /** Where it is in the process (docs/plans/process.md W3); null from an older server. */
+  process: RecordProcess | null;
+  /** What it made: the boards in its thread and its parts', newest first (cards as a thread draws them). */
+  boards: BoardCard[];
+  /** A part made from the picked design (crew-server migration 135): what it builds and how it is tested. */
+  spec: PartSpec | null;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -51,6 +81,9 @@ export function leanOf(body: unknown): LeanRecord | null {
     level: isStr(l.level) ? l.level : null,
     agent: isObj(a) && isStr(a.id) && isStr(a.name) ? { id: a.id, name: a.name, role: isStr(a.role) ? a.role : "" } : null,
     plan,
+    process: processOf(l.process),
+    boards: Array.isArray(l.boards) ? l.boards.filter(isBoardCard) : [],
+    spec: specOf(l.spec),
     failed,
     merged: l.merged === true,
     items: l.items.filter(isItem),

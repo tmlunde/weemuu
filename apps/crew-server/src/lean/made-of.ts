@@ -5,9 +5,11 @@
 // per repo (lean/repo-files.ts), and only while the project is at Read or more.
 import type pg from "pg";
 import { scanRepo, readInsideBytes, type ArchScan } from "../spaces/architecture.ts";
+import type { Hosting, Outside } from "../spaces/static-site.ts";
+import type { Explained } from "./architecture-note.ts";
 import { readDesignFiles, repoLabel, type DesignRead } from "../spaces/design-read.ts";
 import { designFiles } from "../spaces/design-files.ts";
-import { PASTED_MAX_BYTES, PICTURE_TYPES, pastedType } from "../spaces/pictures.ts";
+import { READ_MAX_BYTES, READ_TYPES, readType } from "../spaces/pictures.ts";
 import { repoFiles } from "../connections/repo-files.ts";
 import { buildMap, type Declared, type MapServer, type ProjectMap } from "../servermap/map.ts";
 import type { Snapshot } from "../servermap/snapshot.ts";
@@ -78,6 +80,10 @@ export interface ViewDetail {
   designer: Person | null;
   /** Architecture only: where each part runs, from the latest checks of the project's servers. */
   runs?: ProjectMap & { servers: { id: string; label: string; checkedAt: string | null }[] };
+  /** Architecture only: how the repo is published, as its files say (spaces/static-site.ts), and the branch it publishes from. */
+  site?: { hosting: (Hosting & { branch: string | null }) | null; services: Outside[] } | null;
+  /** Architecture only: the owner's own words on how it runs, and the keeper's explanation (lean/architecture-note.ts). */
+  note?: { text: string | null; at: string | null; explained: Explained | null; explaining: boolean; who?: { id: string; name: string } | null };
   access: Level;
   /** Designs of a project under Weemuu's own brand (the example, migration 111): that library, from code. */
   home?: BrandLibrary;
@@ -141,6 +147,9 @@ export function designItem(r: DesignRow): ViewItem {
     origin: r.origin,
   };
 }
+
+/** view.site as the architecture read stores it (migration 123). */
+export type SiteRow = { hosting: Hosting | null; services: Outside[] };
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -207,6 +216,11 @@ export function createMadeOf(d: MadeOfDeps) {
     return (await pool.query<{ full_name: string; dir: string | null }>(`SELECT full_name, dir FROM ${s}.repo WHERE project_id = $1 ORDER BY position`, [projectId])).rows;
   }
 
+  /** The main repo's default branch, which a site with no deploy workflow publishes from. */
+  async function mainBranch(projectId: string): Promise<string | null> {
+    return (await pool.query<{ b: string | null }>(`SELECT default_branch AS b FROM ${s}.repo WHERE project_id = $1 ORDER BY position LIMIT 1`, [projectId])).rows[0]?.b ?? null;
+  }
+
   // ---- Where it runs (map.html, folded in) --------------------------------------------------
 
   /** Compose services and systemd units as the architecture read found them. */
@@ -260,13 +274,22 @@ export function createMadeOf(d: MadeOfDeps) {
   async function view(projectId: string, kind: ViewKind): Promise<ViewDetail> {
     const p = await project(projectId);
     const views = (
-      await pool.query<{ kind: ViewKind; keeper_id: string | null; checked_at: Date | null; sources: string[]; partial: boolean; synced_at: Date | null; synced_after: string | null; name: string | null; role: string | null }>(
-        `SELECT v.kind, v.keeper_id, v.checked_at, v.sources, v.partial, v.synced_at, v.synced_after, a.name, a.role FROM ${s}.view v LEFT JOIN ${s}.agent a ON a.id = v.keeper_id WHERE v.project_id = $1`,
+      await pool.query<{ kind: ViewKind; keeper_id: string | null; checked_at: Date | null; sources: string[]; partial: boolean; synced_at: Date | null; synced_after: string | null; name: string | null; role: string | null; site: SiteRow | null; owner_note: string | null; note_at: Date | null; explained: Explained | null }>(
+        `SELECT v.kind, v.keeper_id, v.checked_at, v.sources, v.partial, v.synced_at, v.synced_after, a.name, a.role, v.site, v.owner_note, v.note_at, v.explained FROM ${s}.view v LEFT JOIN ${s}.agent a ON a.id = v.keeper_id WHERE v.project_id = $1`,
         [projectId],
       )
     ).rows;
     const v = views.find((x) => x.kind === kind);
-    if (!v) throw new MadeOfError("no_view");
+    if (!v) {
+      // Every project has these two (New project makes them); one made by Map my servers before
+      // 3 Dec didn't, and its pages said "doesn't have this view". Made here, once.
+      if (kind === "architecture" || kind === "designs") {
+        // Both, so the other's tab shows too.
+        const made = await pool.query(`INSERT INTO ${s}.view (project_id, kind) SELECT $1, k FROM unnest($2::text[]) AS k ON CONFLICT DO NOTHING`, [projectId, ["architecture", "designs"]]);
+        if (made.rowCount) return view(projectId, kind);
+      }
+      throw new MadeOfError("no_view");
+    }
     const flags = (
       await pool.query<{ id: string; part_id: string | null; design_item_id: string | null; sentence: string; raised_at: Date; source: "repo" | "keeper" }>(
         `SELECT id, part_id, design_item_id, sentence, raised_at, source FROM ${s}.flag WHERE project_id = $1 AND view = $2 AND cleared_at IS NULL ORDER BY raised_at, id`,
@@ -323,7 +346,15 @@ export function createMadeOf(d: MadeOfDeps) {
       otherViews: VIEW_KINDS.filter((k) => k !== kind && views.some((x) => x.kind === k)),
       items,
       differs: flags.map((f) => ({ id: f.id, itemId: f.part_id ?? f.design_item_id, sentence: f.sentence, raisedAt: f.raised_at.toISOString(), source: f.source })),
-      ...(kind === "architecture" ? { sources: { files: v.sources, partial: v.partial }, runs: await whereItRuns(projectId), repos: await keptRepos(projectId) } : {}),
+      ...(kind === "architecture"
+        ? {
+            sources: { files: v.sources, partial: v.partial },
+            runs: await whereItRuns(projectId),
+            repos: await keptRepos(projectId),
+            site: v.site ? { hosting: v.site.hosting ? { ...v.site.hosting, branch: v.site.hosting.branch ?? (await mainBranch(projectId)) } : null, services: v.site.services } : null,
+            note: { text: v.owner_note, at: v.note_at?.toISOString() ?? null, explained: v.explained, explaining: false },
+          }
+        : {}),
       ...(kind === "designs" ? { synced: v.synced_at ? { at: v.synced_at.toISOString(), after: v.synced_after } : null } : {}),
       ...(kind === "designs" && p.builtin === WEEMUU_BRAND && p.brand_id && p.brand ? { home: weemuuLibrary({ id: p.brand_id, name: p.brand, shared: p.brand_shared }) } : {}),
       designer,
@@ -343,7 +374,7 @@ export function createMadeOf(d: MadeOfDeps) {
   }
 
   /** Re-reads the architecture from the main repo: parts, links and the repo's flags. */
-  async function scan(projectId: string): Promise<{ items: number; retired: number; differs: number; files: string[]; partial: boolean }> {
+  async function scan(projectId: string): Promise<{ items: number; retired: number; differs: number; files: string[]; partial: boolean; hosting: { name: string; domain: string | null } | null }> {
     const { p, repos: rs } = await readable(projectId);
     let sc: ArchScan;
     try {
@@ -388,11 +419,11 @@ export function createMadeOf(d: MadeOfDeps) {
         : await c.query(`UPDATE ${s}.part SET state = 'retired', updated_at = now() WHERE project_id = $1 AND view = 'architecture' AND source_key IS NOT NULL AND state <> 'retired' AND NOT (source_key = ANY($2::text[]))`, [projectId, sc.items.map((i) => clip(i.key, 500))]);
       await c.query(`UPDATE ${s}.flag SET cleared_at = now() WHERE project_id = $1 AND view = 'architecture' AND cleared_at IS NULL AND source = 'repo'`, [projectId]);
       for (const f of sc.differs) await c.query(`INSERT INTO ${s}.flag (project_id, view, part_id, sentence, source) VALUES ($1, 'architecture', $2, $3, 'repo')`, [projectId, f.key ? (ids.get(f.key) ?? null) : null, clip(f.sentence, 500)]);
-      await c.query(`UPDATE ${s}.view SET checked_at = $2, sources = $3, partial = $4 WHERE project_id = $1 AND kind = 'architecture'`, [projectId, new Date(now()), JSON.stringify(sc.files), sc.partial]);
+      await c.query(`UPDATE ${s}.view SET checked_at = $2, sources = $3, partial = $4, site = $5 WHERE project_id = $1 AND kind = 'architecture'`, [projectId, new Date(now()), JSON.stringify(sc.files), sc.partial, JSON.stringify({ hosting: sc.hosting, services: sc.services } satisfies SiteRow)]);
       await appendInTransaction(c, [
         entry("view.scanned", projectId, `Weemuu read ${plural(sc.files.length, "file")} of ${p.name}'s repo: ${plural(sc.items.length, "part")}, ${plural(sc.differs.length, "difference")}`, { projectId, files: sc.files.length, items: sc.items.length, retired: gone.rowCount ?? 0, differs: sc.differs.length, partial: sc.partial }),
       ]);
-      return { items: sc.items.length, retired: gone.rowCount ?? 0, differs: sc.differs.length, files: sc.files, partial: sc.partial };
+      return { items: sc.items.length, retired: gone.rowCount ?? 0, differs: sc.differs.length, files: sc.files, partial: sc.partial, hosting: sc.hosting ? { name: sc.hosting.name, domain: sc.hosting.domain } : null };
     });
   }
 
@@ -412,8 +443,8 @@ export function createMadeOf(d: MadeOfDeps) {
             const pictures = new Map<string, Buffer>();
             for (const it of read.items) {
               const ext = it.picture?.split(".").at(-1)?.toLowerCase() ?? "";
-              const bytes = it.picture && PICTURE_TYPES[ext] ? await readInsideBytes(root, it.picture, PASTED_MAX_BYTES).catch(() => null) : null;
-              if (bytes && pastedType(PICTURE_TYPES[ext]!, bytes)) pictures.set(it.key, bytes);
+              const bytes = it.picture && READ_TYPES[ext] ? await readInsideBytes(root, it.picture, READ_MAX_BYTES).catch(() => null) : null;
+              if (bytes && readType(READ_TYPES[ext]!, bytes)) pictures.set(it.key, bytes);
             }
             return { repo: r.full_name, read, pictures, designFiles: designFiles(files.map((f) => f.path)).count };
           }),
@@ -450,7 +481,7 @@ export function createMadeOf(d: MadeOfDeps) {
           items++;
           const bytes = pictures.get(it.key);
           const ext = it.picture?.split(".").at(-1)?.toLowerCase() ?? "";
-          if (bytes) await c.query(`INSERT INTO ${s}.design_picture (item_id, type, bytes) VALUES ($1, $2, $3) ON CONFLICT (item_id) DO UPDATE SET type = EXCLUDED.type, bytes = EXCLUDED.bytes, updated_at = now() WHERE design_picture.bytes <> EXCLUDED.bytes`, [row.id, PICTURE_TYPES[ext], bytes]);
+          if (bytes) await c.query(`INSERT INTO ${s}.design_picture (item_id, type, bytes) VALUES ($1, $2, $3) ON CONFLICT (item_id) DO UPDATE SET type = EXCLUDED.type, bytes = EXCLUDED.bytes, updated_at = now() WHERE design_picture.bytes <> EXCLUDED.bytes`, [row.id, READ_TYPES[ext], bytes]);
         }
         if (!read.partial) {
           const gone = await c.query(

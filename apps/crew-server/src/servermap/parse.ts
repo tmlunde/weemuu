@@ -63,6 +63,23 @@ export function parseSystemctl(text: string): Unit[] {
   return out;
 }
 
+/**
+ * `systemctl list-timers --all --no-pager --plain --no-legend`: each timer and the service it starts.
+ * Its first columns are dates with spaces; the last two are always the timer and what it activates.
+ */
+export function parseTimers(text: string): { timer: string; activates: string }[] {
+  const out: { timer: string; activates: string }[] = [];
+  for (const line of text.split("\n")) {
+    const t = line.trim().split(/\s+/);
+    const activates = t.at(-1) ?? "";
+    const timer = t.at(-2) ?? "";
+    if (!/^[A-Za-z0-9@:._\\-]{1,255}\.timer$/.test(timer) || !/^[A-Za-z0-9@:._\\-]{1,255}\.service$/.test(activates)) continue;
+    out.push({ timer, activates });
+    if (out.length >= MAX_ITEMS) break;
+  }
+  return out;
+}
+
 /** `docker ps --all --no-trunc --format '{{json .}}'`: one JSON object a line. */
 export function parseDockerPs(text: string): Container[] {
   const out: Container[] = [];

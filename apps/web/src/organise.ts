@@ -17,7 +17,7 @@ import "./organise.css";
 import { actionPill } from "@workforce/ui";
 import { moveProject, type Board } from "./map-servers-view.ts";
 import { mountNav } from "./nav.ts";
-import { apply, boardOf, refusedText, savedText, changeCount, changes, closedText, draftOf, isOrganiseState, mapLine, NO_BRAND, saveLabel, undoLast, type Draft, type OrganiseState } from "./organise-view.ts";
+import { addBrand, apply, boardOf, refusedText, savedText, changeCount, changes, closedText, draftOf, isOrganiseState, mapLine, NO_BRAND, saveLabel, undoLast, type Draft, type OrganiseState } from "./organise-view.ts";
 import { organiseView, resetBoard } from "./project-board.ts";
 import { h } from "./work-parts.ts";
 import { request } from "./request.ts";
@@ -80,7 +80,16 @@ async function save(): Promise<void> {
 function render(): void {
   const s = state!;
   const d = draft!;
-  const head = h("header", "map-head", [h("h1", "map-title", ["Organise projects"])]);
+  const newMain = h("button", "org-add", ["+ New main project"]);
+  newMain.type = "button";
+  newMain.addEventListener("click", () => {
+    set(addBrand(draft!.board));
+    // Straight to naming it: the new group's name is the first one on the board.
+    main.querySelector<HTMLElement>(".land-brand__name")?.focus();
+  });
+  const newProj = h("a", "org-add", ["+ New project"]);
+  newProj.href = "/new-project.html";
+  const head = h("header", "map-head org-head", [h("h1", "map-title", ["Organise projects"]), h("div", "org-adds", [newProj, newMain])]);
   const intro = h("p", "map-intro org-intro", [
     "Your projects, under their main projects. Drag a repo to another project, or tap it and then Move here. Tap a name to rename it. Nothing changes until you save.",
   ]);
@@ -99,7 +108,7 @@ function render(): void {
     add.href = "/new-project.html";
     const mapIt = h("a", "org-map__link", ["Map my servers"]);
     mapIt.href = "/map-servers.html";
-    main.replaceChildren(head, ...map, h("p", "map-intro", ["No projects yet. Make one from ", add, ", or let the Tech Lead propose them from ", mapIt, "."]));
+    main.replaceChildren(h("header", "map-head", [h("h1", "map-title", ["Organise projects"])]), ...map, h("p", "map-intro", ["No projects yet. Make one from ", add, ", or let the Tech Lead propose them from ", mapIt, "."]));
     return;
   }
   const last = d.past[d.past.length - 1];

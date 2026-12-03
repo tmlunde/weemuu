@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Makes the OS user a Weemuu with its sandbox off runs as (weemuus work the way
-# Claude Code does: not in a sandbox by default; the sandbox is an option). Keys never reach a Weemuu:
+# Makes the OS user a Weemuu with its sandbox off runs as. Keys never reach a Weemuu:
 # sandboxed runs by the box, unsandboxed runs by their own OS user. Run once as root, on Linux:
 #
 #   sudo scripts/agent-user.sh --service-user deploy [--agent-user weemuu-agent]
@@ -16,6 +15,8 @@
 #        <data>/runs    r-X, default r-X (a run's private folder: MCP config, settings, skills)
 #        <data>/work    r-X, default r-X (the clones a chat reads)
 #        <data>/node    r-X (the node that runs Weemuu's agent tools)
+#        <data>/kits    r-X, default r-X (the programs Weemuu installs on Tools, run from a Weemuu's PATH;
+#                       read and run, never written: only crew-server installs and removes them)
 #      crew-server makes a task copy 0770 and a run folder 0750, so the ACL's mask lets these through.
 #   4. Writes the one sudoers line, checked with visudo -c:
 #        <service> ALL=(<agent>) NOPASSWD:SETENV: <claude>, /usr/bin/test, /bin/bash
@@ -135,10 +136,10 @@ for d in "$APP_DIR" "$DATA_DIR"; do
   while [ "$p" != "/" ] && [ "$p" != "$SERVICE_HOME" ]; do pass+=("$p"); p="$(dirname "$p")"; done
 done
 for d in "${pass[@]}"; do run setfacl -m "u:$AGENT_USER:--x" "$d"; done
-run mkdir -p "$DATA_DIR/tasks" "$DATA_DIR/runs" "$DATA_DIR/work"
-run chown "$SERVICE_USER" "$DATA_DIR/tasks" "$DATA_DIR/runs" "$DATA_DIR/work"
+run mkdir -p "$DATA_DIR/tasks" "$DATA_DIR/runs" "$DATA_DIR/work" "$DATA_DIR/kits"
+run chown "$SERVICE_USER" "$DATA_DIR/tasks" "$DATA_DIR/runs" "$DATA_DIR/work" "$DATA_DIR/kits"
 run setfacl -R -m "u:$AGENT_USER:rwX,u:$SERVICE_USER:rwX" -m "d:u:$AGENT_USER:rwX,d:u:$SERVICE_USER:rwX" "$DATA_DIR/tasks"
-run setfacl -R -m "u:$AGENT_USER:rX" -m "d:u:$AGENT_USER:rX,d:u:$SERVICE_USER:rwX" "$DATA_DIR/runs" "$DATA_DIR/work"
+run setfacl -R -m "u:$AGENT_USER:rX" -m "d:u:$AGENT_USER:rX,d:u:$SERVICE_USER:rwX" "$DATA_DIR/runs" "$DATA_DIR/work" "$DATA_DIR/kits"
 if [ -d "$DATA_DIR/node" ] || [ "$DRY_RUN" -eq 1 ]; then run setfacl -R -m "u:$AGENT_USER:rX" "$DATA_DIR/node"; fi
 
 # 4. The one sudoers line.

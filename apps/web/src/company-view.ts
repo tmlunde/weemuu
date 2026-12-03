@@ -1,4 +1,4 @@
-// Company (company.ts draws it): the culture the owner picks (at most two of eight
+// Company: the culture the owner picks (at most two of eight
 // styles on a two-axis map), how the owner thinks, and each Weemuu's way. Pure parts, unit-tested.
 // The words come from crew-server (lean/culture.ts) in GET /api/company/culture; nothing is
 // written twice. Types mirror crew-server's, not imported from it.

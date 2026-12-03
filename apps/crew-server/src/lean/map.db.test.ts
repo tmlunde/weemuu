@@ -58,6 +58,8 @@ describe.skipIf(!testDatabaseUrl)("Map my servers (lean)", () => {
     expect(row).toEqual([{ name: "Photon Scan", brand: "Photon" }]);
     expect((await db.pool.query(`SELECT full_name, position, connection_id FROM ${s}.repo`)).rows).toEqual([{ full_name: "photon/scan", position: 0, connection_id: conn }]);
     expect((await db.pool.query(`SELECT server_id, deploy_dirs FROM ${s}.project_server`)).rows).toEqual([{ server_id: server, deploy_dirs: ["/srv/scan"] }]);
+    // Its two views, as New project makes them.
+    expect((await db.pool.query(`SELECT kind FROM ${s}.view ORDER BY kind`)).rows.map((r) => r.kind)).toEqual(["architecture", "designs"]);
     // The second one: its repo is taken now, so it's not made, and says why.
     const again = await map.create({ proposalId: st.proposal!.id, keys: ["p1"] });
     expect(again.proposal!.created).toEqual([{ key: "p1", projectId: null, error: "A project has its repo already." }]);

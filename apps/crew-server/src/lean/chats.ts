@@ -16,7 +16,14 @@
 //   - ask(): a running Weemuu asks a teammate. A child thread (parent_chat_id, peer_agent_id)
 //     holds the question and the answer; the asking thread gets an ask card. Two levels deep at
 //     most, never back to a Weemuu already in the chain, and within a time limit.
+//   - A coffee thread (chat.kind 'coffee'; docs/plans/coffee.md C3) is the same thread, set apart in
+//     a few places: its runs are kind coffee on the coffee model with only propose_task (no
+//     built-ins), its replies are cut at 280 characters, the one named answers else the one who has
+//     spoken least, a listener's face is a turn (a reaction, no run), a second voice may chime in or
+//     pass once a chat, and after four exchanges it rests. Unkept, it fades a day after its last
+//     word and is deleted after 7 (sweepCoffee). It never has a task, so no work run reads it.
 // Nothing here reaches Paperclip (tests/repo.test.ts).
+import { bobSays, isBob } from "./bob.ts";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -26,11 +33,13 @@ import type { Live } from "../chat/live.ts";
 import { roleById } from "../roles.ts";
 import { isAgentMode, type AgentMode } from "../runs/mode.ts";
 import type { RunProfile } from "../runs/args.ts";
-import type { RunResult, RunSpec } from "../runs/runner.ts";
+import { ATTACHMENTS_TOKEN, type RunResult, type RunSpec } from "../runs/runner.ts";
 import type { RunStore } from "../runs/store.ts";
 import { TrailBuilder } from "./trail.ts";
 import { scopeWords, type ItemView, type LeanItems } from "./items.ts";
 import { OWNER, projectWhere, threadWhere, type Who as Viewer } from "./who-may.ts";
+import { cutLine } from "./coffee.ts";
+import { attachmentsNote, ChatFileError, type Attachment, type ChatFiles } from "./chat-files.ts";
 import { chatSystem, doingOf, promptFor, replyOf, STOP_WORDS, stopOf, stopWords, titleFrom, type ClaudeUsers, type StopKind, type ToolFold, addressee } from "./chat-reply.ts";
 
 export const MAX_MESSAGE = 8000;
@@ -40,13 +49,13 @@ export const MAX_MEMBERS = 6;
 export const MAX_ASK_DEPTH = 2;
 export const ASK_TIMEOUT_MS = 5 * 60_000;
 const LIST_LIMIT = 300;
-const TASK_REF = /^[A-Z][A-Z0-9]{1,5}-[0-9]{1,6}$/;
+const TASK_REF = /^[A-Z][A-Z0-9]{1,5}-[0-9]{1,6}(\.[0-9]{1,2})?$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Tools a thread's run reads with, when its project is readable and cloned. */
 const READ_TOOLS = ["Read", "Glob", "Grep"];
 
 export class ChatError extends Error {
-  readonly code: "not_found" | "bad_input" | "replying" | "read_only" | "no_member" | "no_thread" | "too_deep" | "loop" | "no_answer" | "off" | "owner_only";
+  readonly code: "not_found" | "bad_input" | "replying" | "read_only" | "no_member" | "no_thread" | "too_deep" | "loop" | "no_answer" | "off" | "owner_only" | "too_large" | "too_many";
   readonly field: string | null;
   constructor(code: ChatError["code"], field: string | null = null, message?: string) {
     super(message ?? code);
@@ -72,6 +81,12 @@ export interface Who {
 export interface ThreadRow {
   id: string;
   title: string;
+  /** "coffee": a coffee chat (C3); "work": every other thread. */
+  kind: "work" | "coffee";
+  /** A coffee chat the owner kept (it doesn't fade). */
+  kept: boolean;
+  /** A coffee chat that rested after its four exchanges. */
+  rested: boolean;
   project: { id: string; name: string } | null;
   task: string | null;
   members: Who[];
@@ -96,13 +111,34 @@ export interface ThreadMessage {
   /** The person who wrote an owner or member line: their name, and whether it is whoever asks ("You"). */
   person: Person | null;
   /** "note": Weemuu's own quiet line ("Olli started fresh (sandbox switched)"). */
-  kind: "text" | "ask" | "stop" | "note";
+  /** "reaction": a face as a turn (happy, surprised or nod; coffee); "pass": a Weemuu let the moment go. */
+  kind: "text" | "ask" | "stop" | "note" | "board" | "reaction" | "pass";
   text: string;
+  /** The files a person sent with it (lean/chat-files.ts); none for most. */
+  attachments?: Attachment[];
   /** A stop line's kind. */
   stop: StopKind | null;
   at: string;
   tools: ToolFold | null;
   ask: { chatId: string; from: Who; to: Who; status: "working" | "answered" | "no_answer"; messages: number } | null;
+  /** A board's card (kind "board"; lean/boards.ts): enough for its miniatures, the board as it is now. */
+  board?: BoardCard | null;
+}
+/** What a board's card in the thread draws (docs/plans/boards.md §6). */
+export interface BoardCard {
+  ref: string;
+  /** "EAR-1 · design" under its task, else null (lean/boards.ts). */
+  label: string | null;
+  kind: string;
+  title: string;
+  version: number;
+  /** Up to 6 colours (a library's first colours section). */
+  colours: { name: string; value: string }[];
+  /** Up to 8 of its files, with how each is shown (screens, images, a pdf, a file). */
+  files: { name: string; show: string; size: number }[];
+  screens: number;
+  asks: number;
+  answered: number;
 }
 export interface Thread {
   thread: ThreadRow & { mode: AgentMode | null; agentMode: AgentMode; readOnly: boolean; parent: { id: string; title: string } | null };
@@ -145,10 +181,13 @@ export interface ChatDeps {
   askTimeoutMs?: number;
   /** Weemuu's agent tools a thread's run gets (agent-tools names.ts LEAN_CHAT_TOOLS). */
   tools: readonly string[];
-  /** A project's clone to read in, when its access allows; null: an empty folder. */
-  cwdFor?: (projectId: string) => Promise<string | null>;
+  /**
+   * A project's code to read: each repo, with its plain copy when its access allows (null: not
+   * readable, and why). The first copy is the run's folder, the rest are added read-only folders.
+   */
+  cwdFor?: (projectId: string) => Promise<ProjectFiles | null>;
   /** Needs you (lean/items.ts): a thread's cards, and a done task's Allows ending. */
-  items?: Pick<LeanItems, "ofChat" | "endScope"> | null;
+  items?: Pick<LeanItems, "ofChat" | "endScope" | "raise"> | null;
   /** Whether this Weemuu's turn in this thread is its task's work (lean/gate.ts runFor). */
   runFor?: (chatId: string, agentId: string) => Promise<TurnRun | null>;
   /** How long resume() waits for a reply in flight before it gives up (ms). */
@@ -156,10 +195,41 @@ export interface ChatDeps {
   log?: (line: string) => void;
   /** Whose Claude Code runs use, for the stop line "Claude Code isn't installed for <user>". */
   claudeUsers?: ClaudeUsers | null;
+  /**
+   * Coffee threads (C3): the coffee model, their agent tools (agent-tools LEAN_COFFEE_TOOLS),
+   * what happens when one rests (the note step, lean/notes.ts), and the dice for a second voice.
+   */
+  coffee?: { model: string; tools: readonly string[]; rested?: (chatId: string) => void; random?: () => number } | null;
+  /** Attachments (lean/chat-files.ts, docs/plans/attachments.md); without it a post's files are refused. */
+  files?: ChatFiles | null;
 }
 
 type AgentRow = { id: string; name: string; role: string; face: Face; mode: AgentMode; model: string | null; personality: string; values: string; skills: string[]; stage: string; paused: boolean };
-type ChatRow = { id: string; title: string; titled: boolean; project_id: string | null; task_ref: string | null; mode: AgentMode | null; closed_at: Date | null; parent_chat_id: string | null; peer_agent_id: string | null; started_by: string | null };
+type ChatRow = { id: string; title: string; titled: boolean; project_id: string | null; task_ref: string | null; mode: AgentMode | null; closed_at: Date | null; parent_chat_id: string | null; peer_agent_id: string | null; started_by: string | null; kind: "work" | "coffee"; kept: boolean; rested_at: Date | null; second_used: boolean };
+const CHAT_COLS = "id, title, titled, project_id, task_ref, mode, closed_at, parent_chat_id, peer_agent_id, started_by, kind, kept, rested_at, second_used";
+/**
+ * Coffee threads (C3) are the owner's alone (small talk; a member on its project never sees it),
+ * and an unkept one fades a day after its last word: hidden, as if it weren't there.
+ */
+const coffeeWhere = (viewer: Viewer) => (viewer.role === "owner" ? "(c.kind = 'work' OR c.kept OR c.last_activity_at > now() - interval '24 hours')" : "c.kind = 'work'");
+/** A coffee chat rests after this many of the owner's lines. */
+export const COFFEE_EXCHANGES = 4;
+/** Once a chat, a second Weemuu may chime in after a reply, this often. */
+export const SECOND_VOICE = 0.4;
+
+/** The coffee chat's answerer: the one named, else the one who has spoken least (then the first). */
+export function coffeeAddressee<T extends { id: string; name: string }>(text: string, members: readonly T[], spoken: ReadonlyMap<string, number>): T | null {
+  const t = text.trim().toLowerCase();
+  const named = members.find((m) => {
+    const n = m.name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(^|[^\\p{L}])@?${n}([^\\p{L}]|$)`, "u").test(t);
+  });
+  if (named) return named;
+  return [...members].sort((a, b) => (spoken.get(a.id) ?? 0) - (spoken.get(b.id) ?? 0))[0] ?? null;
+}
+
+/** A listener's face for the owner's line: surprised at a "!", a nod at a question, else happy. */
+export const reactionTo = (text: string): "happy" | "surprised" | "nod" => (/!/.test(text) ? "surprised" : /\?\s*$/.test(text) ? "nod" : "happy");
 
 const roleText = (role: string) => roleById(role)?.label ?? role;
 const who = (a: { id: string; name: string; role: string; face?: Face }): Who => ({ id: a.id, name: a.name, role: roleText(a.role), face: a.face ?? null });
@@ -219,7 +289,7 @@ export function createLeanChats(d: ChatDeps) {
   async function chatRow(id: string, viewer: Viewer = OWNER): Promise<ChatRow> {
     if (!UUID.test(id)) throw new ChatError("not_found");
     const args: unknown[] = [id];
-    const r = (await q<ChatRow>(`SELECT id, title, titled, project_id, task_ref, mode, closed_at, parent_chat_id, peer_agent_id, started_by FROM ${s}.chat c WHERE c.id = $1 AND ${threadWhere(viewer, args, { schema: s })}`, args))[0];
+    const r = (await q<ChatRow>(`SELECT ${CHAT_COLS} FROM ${s}.chat c WHERE c.id = $1 AND ${coffeeWhere(viewer)} AND ${threadWhere(viewer, args, { schema: s })}`, args))[0];
     if (!r) throw new ChatError("not_found");
     return r;
   }
@@ -274,11 +344,11 @@ export function createLeanChats(d: ChatDeps) {
     const seen = threadWhere(viewer, args, { schema: s });
     const owner = await ownerName();
     const r = await q<{
-      id: string; title: string; project_id: string | null; project_name: string | null; task_ref: string | null; pinned: boolean; closed: boolean; peer_agent_id: string | null;
+      id: string; title: string; kind: "work" | "coffee"; kept: boolean; rested: boolean; project_id: string | null; project_name: string | null; task_ref: string | null; pinned: boolean; closed: boolean; peer_agent_id: string | null;
       members: { id: string; name: string; role: string; face: Face }[] | null; last_author: string | null; last_name: string | null; last_member: string | null; last_person: string | null; last_kind: string | null; last_body: string | null; last_at: Date | null;
       waiting_title: string | null; unread: boolean; working_id: string | null; working_name: string | null; at: Date;
     }>(
-      `SELECT c.id, c.title, c.project_id, p.name AS project_name, c.task_ref, ${mark.pinned} AS pinned, c.closed_at IS NOT NULL AS closed, c.peer_agent_id, c.last_activity_at AS at,
+      `SELECT c.id, c.title, c.kind, c.kept, c.rested_at IS NOT NULL AS rested, c.project_id, p.name AS project_name, c.task_ref, ${mark.pinned} AS pinned, c.closed_at IS NOT NULL AS closed, c.peer_agent_id, c.last_activity_at AS at,
               (SELECT json_agg(json_build_object('id', a.id, 'name', a.name, 'role', a.role, 'face', a.face) ORDER BY m.position)
                  FROM ${s}.chat_member m JOIN ${s}.agent a ON a.id = m.agent_id WHERE m.chat_id = c.id) AS members,
               l.author AS last_author, la.name AS last_name, l.member_id AS last_member, lp.name AS last_person, l.kind AS last_kind, l.body AS last_body, l.created_at AS last_at,
@@ -293,7 +363,7 @@ export function createLeanChats(d: ChatDeps) {
          LEFT JOIN ${s}.member lp ON lp.id = l.member_id
          LEFT JOIN LATERAL (SELECT agent_id FROM ${s}.run WHERE chat_id = c.id AND status = 'running' ORDER BY started_at DESC LIMIT 1) wr ON true
          LEFT JOIN ${s}.agent wa ON wa.id = wr.agent_id
-        WHERE (${where}) AND ${seen}
+        WHERE (${where}) AND ${coffeeWhere(viewer)} AND ${seen}
         ORDER BY c.last_activity_at DESC, c.id LIMIT ${LIST_LIMIT}`,
       args,
     );
@@ -307,6 +377,9 @@ export function createLeanChats(d: ChatDeps) {
       return {
         id: x.id,
         title: x.title,
+        kind: x.kind,
+        kept: x.kept,
+        rested: x.rested,
         project: x.project_id ? { id: x.project_id, name: x.project_name ?? "" } : null,
         task: x.task_ref,
         members: ms,
@@ -345,14 +418,17 @@ export function createLeanChats(d: ChatDeps) {
 
   async function messagesOf(chatId: string, viewer: Viewer): Promise<ThreadMessage[]> {
     const owner = await ownerName();
-    const r = await q<{ id: string; author: ThreadMessage["author"]; agent_id: string | null; name: string | null; role: string | null; face: Face; member_id: string | null; person: string | null; kind: ThreadMessage["kind"]; body: string; tools: ToolFold | null; ask_chat_id: string | null; created_at: Date; ask_members: { id: string; name: string; role: string; face: Face }[] | null; ask_peer: string | null; ask_count: number | null; ask_answered: boolean | null; ask_running: boolean | null }>(
-      `SELECT m.id, m.author, m.agent_id, a.name, a.role, a.face, m.member_id, pm.name AS person, m.kind, m.body, m.tools, m.ask_chat_id, m.created_at,
+    const r = await q<{ id: string; author: ThreadMessage["author"]; agent_id: string | null; name: string | null; role: string | null; face: Face; member_id: string | null; person: string | null; kind: ThreadMessage["kind"]; body: string; tools: ToolFold | null; ask_chat_id: string | null; created_at: Date; attachments: Attachment[] | null; ask_members: { id: string; name: string; role: string; face: Face }[] | null; ask_peer: string | null; ask_count: number | null; ask_answered: boolean | null; ask_running: boolean | null; b_ref: string | null; b_label: string | null; b_kind: string | null; b_title: string | null; b_version: number | null; b_asks: number | null; b_answered: number | null; bv_files: { name: string; show: string; size: number }[] | null; bv_frames: { sections?: { kind: string; items?: { name?: string; value?: string }[] }[] } | null; bv_flow: { screens?: unknown[] } | null }>(
+      `SELECT m.id, m.author, m.agent_id, a.name, a.role, a.face, m.member_id, pm.name AS person, m.kind, m.body, m.tools, m.ask_chat_id, m.created_at, m.attachments,
+              b.ref AS b_ref, b.label AS b_label, b.kind AS b_kind, b.title AS b_title, b.version AS b_version, jsonb_array_length(b.asks) AS b_asks,
+              (SELECT count(*)::int FROM ${s}.board_answer ba WHERE ba.board_id = b.id) AS b_answered, bv.files AS bv_files, bv.frames AS bv_frames, bv.flow AS bv_flow,
               (SELECT json_agg(json_build_object('id', x.id, 'name', x.name, 'role', x.role, 'face', x.face) ORDER BY cm.position) FROM ${s}.chat_member cm JOIN ${s}.agent x ON x.id = cm.agent_id WHERE cm.chat_id = m.ask_chat_id) AS ask_members,
               ac.peer_agent_id AS ask_peer,
               (SELECT count(*)::int FROM ${s}.message WHERE chat_id = m.ask_chat_id) AS ask_count,
               EXISTS (SELECT 1 FROM ${s}.message WHERE chat_id = m.ask_chat_id AND author = 'agent' AND agent_id = ac.peer_agent_id) AS ask_answered,
               EXISTS (SELECT 1 FROM ${s}.run WHERE chat_id = m.ask_chat_id AND status = 'running') AS ask_running
          FROM ${s}.message m LEFT JOIN ${s}.agent a ON a.id = m.agent_id LEFT JOIN ${s}.member pm ON pm.id = m.member_id LEFT JOIN ${s}.chat ac ON ac.id = m.ask_chat_id
+              LEFT JOIN ${s}.board b ON b.id = m.board_id LEFT JOIN ${s}.board_version bv ON bv.board_id = b.id AND bv.v = b.version
         WHERE m.chat_id = $1 ORDER BY m.created_at, m.id LIMIT 1000`,
       [chatId],
     );
@@ -372,10 +448,26 @@ export function createLeanChats(d: ChatDeps) {
         person: personOf(m.author, m.member_id, m.person, owner, viewer),
         kind: m.kind,
         text: stop ? stopWords(stop, d.claudeUsers) : m.body,
+        ...(m.attachments?.length ? { attachments: m.attachments } : {}),
         stop,
         at: m.created_at.toISOString(),
         tools: m.tools,
         ask,
+        board:
+          m.kind === "board" && m.b_ref
+            ? {
+                ref: m.b_ref,
+                label: m.b_label,
+                kind: m.b_kind ?? "file",
+                title: m.b_title ?? "",
+                version: m.b_version ?? 1,
+                colours: (m.bv_frames?.sections?.find((x) => x.kind === "colours")?.items ?? []).slice(0, 6).map((x) => ({ name: x.name ?? "", value: x.value ?? "" })),
+                files: (m.bv_files ?? []).slice(0, 8).map((f) => ({ name: f.name, show: f.show, size: f.size })),
+                screens: m.bv_flow?.screens?.length ?? 0,
+                asks: m.b_asks ?? 0,
+                answered: m.b_answered ?? 0,
+              }
+            : null,
       };
     });
   }
@@ -474,6 +566,15 @@ export function createLeanChats(d: ChatDeps) {
       args.push(body.mode);
       sets.push(`mode = $${args.length}`);
     }
+    // The owner puts a thread under a project. Not a task's thread (its project is the task's), nor an ask.
+    if (body.projectId !== undefined) {
+      if (!owner) throw new ChatError("owner_only", "projectId");
+      if (c.task_ref || c.peer_agent_id || c.parent_chat_id) throw new ChatError("read_only", "projectId");
+      const pid = body.projectId;
+      if (pid !== null && (typeof pid !== "string" || !UUID.test(pid) || !(await q(`SELECT 1 FROM ${s}.project WHERE id = $1`, [pid])).length)) throw new ChatError("bad_input", "projectId");
+      args.push(pid);
+      sets.push(`project_id = $${args.length}`);
+    }
     const next = body.members !== undefined ? await checkAgents(body.members) : null;
     if (next && (c.closed_at || c.peer_agent_id)) throw new ChatError("read_only");
     if (!sets.length && !next && ownPin === null) throw new ChatError("bad_input");
@@ -497,7 +598,7 @@ export function createLeanChats(d: ChatDeps) {
     return { thread: (await rows("c.id = $1", [id], viewer))[0]! };
   }
 
-  async function addMessage(m: { chatId: string; author: ThreadMessage["author"]; agentId?: string | null; memberId?: string | null; kind?: "text" | "ask" | "stop" | "note"; body: string; runId?: string | null; tools?: ToolFold | null; askChatId?: string | null }) {
+  async function addMessage(m: { chatId: string; author: ThreadMessage["author"]; agentId?: string | null; memberId?: string | null; kind?: "text" | "ask" | "stop" | "note" | "reaction" | "pass"; body: string; runId?: string | null; tools?: ToolFold | null; askChatId?: string | null }) {
     const r = (await q<{ id: string; created_at: Date }>(
       `INSERT INTO ${s}.message (chat_id, author, agent_id, member_id, kind, body, run_id, tools, ask_chat_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id, created_at`,
       [m.chatId, m.author, m.agentId ?? null, m.memberId ?? null, m.kind ?? "text", clip(m.body, 20_000), m.runId ?? null, m.tools ? JSON.stringify(m.tools) : null, m.askChatId ?? null],
@@ -506,33 +607,268 @@ export function createLeanChats(d: ChatDeps) {
     return r;
   }
 
+  /** A person's message with files, in one transaction: the message, then its files marked as sent; any file not theirs or not there sends nothing. */
+  async function postWithFiles(chatId: string, owner: boolean, by: string | null, text: string, ids: unknown[]): Promise<{ m: { id: string; created_at: Date }; attachments: Attachment[] }> {
+    const client = await d.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const m = (await client.query<{ id: string; created_at: Date }>(
+        `INSERT INTO ${s}.message (chat_id, author, member_id, kind, body, attachments) VALUES ($1, $2, $3, 'text', $4, $5) RETURNING id, created_at`,
+        [chatId, owner ? "owner" : "member", by, clip(text, 20_000), JSON.stringify(ids.map((x) => ({ id: x })))],
+      )).rows[0]!;
+      const attachments = await d.files!.claim(client, chatId, ids, by, m.id);
+      await client.query(`UPDATE ${s}.message SET attachments = $2 WHERE id = $1`, [m.id, JSON.stringify(attachments)]);
+      await client.query(`UPDATE ${s}.chat SET last_activity_at = now() WHERE id = $1`, [chatId]);
+      await client.query("COMMIT");
+      return { m, attachments };
+    } catch (e) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      if (e instanceof ChatFileError) throw new ChatError("bad_input", "files", e.message);
+      throw e;
+    } finally {
+      client.release();
+    }
+  }
+
+  /** A file for a thread, before it is sent: whoever may see the thread and post in it (POST /api/chats/:id/files). */
+  async function upload(id: string, raw: { bytes: Buffer; name: unknown; type: unknown }, viewer: Viewer = OWNER) {
+    const c = await chatRow(id, viewer);
+    if (c.closed_at || c.peer_agent_id) throw new ChatError("read_only");
+    if (!d.files) throw new ChatError("off");
+    try {
+      return { file: await d.files.upload(id, raw, viewer.role === "owner" ? null : (viewer.memberId ?? null)) };
+    } catch (e) {
+      if (e instanceof ChatFileError) throw new ChatError(e.code === "too_many" ? "too_many" : e.code === "too_large" ? "too_large" : "bad_input", "file", e.message);
+      throw e;
+    }
+  }
+
+  /** One of a thread's files, for whoever may see the thread (GET /api/chats/:id/files/:file/:name). */
+  async function fileOf(id: string, fileId: string, name: string, viewer: Viewer = OWNER) {
+    await chatRow(id, viewer);
+    const f = d.files ? await d.files.file(id, fileId, name) : null;
+    if (!f) throw new ChatError("not_found");
+    return f;
+  }
+
   /** A person's message (the owner's, or a member's or admin's under their own id); the Weemuu it is for answers in the background. */
   async function post(id: string, body: Record<string, unknown>, viewer: Viewer = OWNER) {
     const c = await chatRow(id, viewer);
     if (c.closed_at || c.peer_agent_id) throw new ChatError("read_only");
-    const text = str(body.text, "text", MAX_MESSAGE);
+    // A message may be only files (attachments, 134).
+    const fileIds = Array.isArray(body.files) && body.files.length ? body.files : null;
+    if (fileIds && !d.files) throw new ChatError("bad_input", "files");
+    const text = fileIds && (body.text === undefined || body.text === null || body.text === "") ? "" : str(body.text, "text", MAX_MESSAGE);
     if (!d.runner || !d.runs) throw new ChatError("off");
     if (replying.has(id)) throw new ChatError("replying");
     const ms = await members(id);
     // to "host": the owner took "Duuni answers this one" away in the composer, so the thread's first Weemuu answers.
-    const to = body.to === "host" ? (ms[0] ?? null) : addressee(text, ms);
+    // A coffee chat: the one named, else the one who has spoken least (C3).
+    const coffee = c.kind === "coffee";
+    const spoken = coffee ? new Map((await q<{ agent_id: string; n: number }>(`SELECT agent_id, count(*)::int AS n FROM ${s}.message WHERE chat_id = $1 AND author = 'agent' AND kind = 'text' GROUP BY agent_id`, [id])).map((r) => [r.agent_id, r.n])) : null;
+    const to = body.to === "host" ? (ms[0] ?? null) : coffee ? coffeeAddressee(text, ms, spoken!) : addressee(text, ms);
     if (!to) throw new ChatError("no_member");
     replying.set(id, { id: to.id, name: to.name });
     try {
       const firstPerson = !(await q(`SELECT 1 FROM ${s}.message WHERE chat_id = $1 AND author IN ('owner', 'member') LIMIT 1`, [id])).length;
       const owner = viewer.role === "owner";
-      const m = await addMessage({ chatId: id, author: owner ? "owner" : "member", memberId: owner ? null : viewer.memberId, body: text });
-      if (!c.titled && firstPerson) await q(`UPDATE ${s}.chat SET title = $2 WHERE id = $1`, [id, titleFrom(text)]);
+      const by = owner ? null : (viewer.memberId ?? null);
+      const sent = fileIds ? await postWithFiles(id, owner, by, text, fileIds) : { m: await addMessage({ chatId: id, author: owner ? "owner" : "member", memberId: by, body: text }), attachments: [] as Attachment[] };
+      const m = sent.m;
+      if (!c.titled && firstPerson) await q(`UPDATE ${s}.chat SET title = $2 WHERE id = $1`, [id, titleFrom(text || sent.attachments.map((a) => a.name).join(", "))]);
+      // A thread with no project joins the first project @-mentioned in it.
+      if (!c.project_id && !c.task_ref) {
+        const p = await mentionedProject(text, viewer);
+        if (p) {
+          await q(`UPDATE ${s}.chat SET project_id = $2 WHERE id = $1 AND project_id IS NULL`, [id, p.id]);
+          await addMessage({ chatId: id, author: "weemuu", kind: "note", body: `This conversation is now in ${p.name}, so ${to.name} can read its files and propose tasks there.` });
+        }
+      }
       await markSeen(id, viewer);
       const name = owner ? null : ((await q<{ name: string }>(`SELECT name FROM ${s}.member WHERE id = $1`, [viewer.memberId]))[0]?.name ?? "");
+      // A coffee chat: one listener's face is a turn too, no run (C3).
+      const others = ms.filter((m) => m.id !== to.id);
+      if (coffee && !c.rested_at && others.length) await addMessage({ chatId: id, author: "agent", agentId: others[Math.floor(dice() * others.length)]!.id, kind: "reaction", body: reactionTo(text) });
       // The Weemuu hears the owner as "You", and anyone else by their name.
-      void reply(c, to, text, name ?? "You").catch((e: unknown) => d.log?.(`chat reply failed: ${(e as Error).name}`));
+      void reply(c, to, text, name ?? "You")
+        .then((r) => (coffee ? afterCoffee(id, to.id, r.text) : undefined))
+        .catch((e: unknown) => d.log?.(`chat reply failed: ${(e as Error).name}`));
       const person: Person = owner ? { id: null, name: await ownerName(), you: true } : { id: viewer.memberId, name: name ?? "", you: true };
-      return { message: { id: m.id, author: owner ? ("owner" as const) : ("member" as const), agent: null, person, kind: "text" as const, text, stop: null, at: m.created_at.toISOString(), tools: null, ask: null } };
+      return { message: { id: m.id, author: owner ? ("owner" as const) : ("member" as const), agent: null, person, kind: "text" as const, text, ...(sent.attachments.length ? { attachments: sent.attachments } : {}), stop: null, at: m.created_at.toISOString(), tools: null, ask: null } };
     } catch (e) {
       replying.delete(id);
       throw e;
     }
+  }
+
+  const dice = () => (d.coffee?.random ?? Math.random)();
+
+  /**
+   * A Weemuu the watchdog stopped, or whose run failed, waits for the owner: a question in Needs you
+   *, whose answer resumes it in its thread. One open
+   * at a time per thread.
+   */
+  async function stoppedAsk(c: ChatRow, me: AgentRow, stop: StopKind, runId: string): Promise<void> {
+    if (!d.items || (stop !== "stuck" && stop !== "looping" && stop !== "failed")) return;
+    const open = await q(`SELECT 1 FROM ${s}.item WHERE chat_id = $1 AND kind = 'question' AND state IN ('open', 'undone') AND payload ? 'stopped' LIMIT 1`, [c.id]);
+    if (open.length) return;
+    const where = c.task_ref ?? `"${c.title}"`;
+    const why = stop === "looping" ? "the watchdog saw the same step over and over" : stop === "stuck" ? "the watchdog saw no progress for 45 minutes" : "its run failed";
+    await d.items.raise({
+      kind: "question",
+      title: `${me.name} stopped on ${where}: ${why}. What should ${me.name} try?`,
+      why: `${STOP_WORDS[stop]} Answer here and ${me.name} goes on in ${where}'s conversation with your words.`,
+      agentId: me.id,
+      runId,
+      chatId: c.id,
+      projectId: c.project_id,
+      taskRef: c.task_ref,
+      payload: { options: ["Go on as you were", "Stop and tell me where you are"], recommended: 0, stopped: stop },
+    });
+  }
+
+  /**
+   * One coffee turn (C3): a run of kind coffee on the coffee model, no built-in tools, only the
+   * coffee tools (propose_task), its own session per thread; the reply cut at 280 characters. A
+   * second voice may answer PASS: then it passes, and sips.
+   */
+  async function coffeeReply(c: ChatRow, me: AgentRow & { session_id: string | null }, ms: (AgentRow & { session_id: string | null })[], text: string, from: string, second: boolean): Promise<{ text: string | null; stop: StopKind | null }> {
+    if (!d.runner || !d.runs || !d.coffee) throw new Error("no coffee runner");
+    const dir = await mkdtemp(join(tmpdir(), "weemuu-coffee-"));
+    try {
+      const settings = join(dir, "settings.json");
+      await writeFile(settings, JSON.stringify({ permissions: { allow: d.coffee.tools.map((t) => `mcp__crew__${t}`) } }), { mode: 0o600 });
+      const session = { id: me.session_id ?? randomUUID(), resume: !!me.session_id };
+      const context = await contextOf(c, ms, !me.session_id);
+      const ask = second ? `${from} just said that, in this coffee chat. Chime in only if you have something short to add; if not, answer exactly PASS.` : text;
+      const coffeeFiles = d.files ? await d.files.forTurn(c.id, me.id).catch(() => []) : [];
+      const coffeeSaid = coffeeFiles.length ? `${attachmentsNote(coffeeFiles, ATTACHMENTS_TOKEN, false)}\n\n${text || "(No words: only the files.)"}` : text;
+      const { runId, done } = await d.runner.start({
+        // Manual, not plan: Claude Code's plan mode refuses every tool call, propose_task too. Safe:
+        // no built-in tools (--tools ""), the allow list names propose_task only, and a proposal
+        // waits for the owner's yes in Needs you.
+        agent: { id: me.id, mode: "manual", model: d.coffee.model, personality: me.personality, values: me.values, skills: [] },
+        kind: "coffee",
+        prompt: promptFor({ first: !me.session_id, context, from, text: second ? `${coffeeSaid}\n\n(${ask})` : coffeeSaid }),
+        // A picture in a coffee chat (attachments, 134): Read for that folder only, nothing else.
+        ...(coffeeFiles.length ? { attachments: coffeeFiles.map((f) => ({ from: f.path, name: f.name })) } : {}),
+        system: chatSystem({ name: me.name, role: roleText(me.role), team: ms.map((m) => m.name), peer: false, coffee: true }),
+        cwd: dir,
+        session,
+        tools: d.coffee.tools,
+        profile: { args: ["--restricted", "--tools", "", "--setting-sources", "", "--settings", settings] },
+        limits: { timeoutMs: Math.min(d.timeoutMs, 120_000) },
+        mode: "manual",
+        chatId: c.id,
+        projectId: c.project_id,
+      });
+      const r = await done;
+      let out = "";
+      for (let after = -1; ; ) {
+        const chunks = await d.runs.log(runId, after, 5000);
+        if (!chunks.length) break;
+        out += chunks.map((x) => x.chunk).join("");
+        after = chunks.at(-1)!.seq;
+      }
+      const got = replyOf(out, 0);
+      if (!me.session_id) await q(`UPDATE ${s}.chat_member SET session_id = $3 WHERE chat_id = $1 AND agent_id = $2`, [c.id, me.id, session.id]);
+      const said = got.text ? cutLine(got.text) : "";
+      if (second && (!said || /^pass\.?$/i.test(said))) {
+        await addMessage({ chatId: c.id, author: "agent", agentId: me.id, kind: "pass", body: "passes, and sips", runId });
+        return { text: null, stop: null };
+      }
+      const stop = stopOf(r, got);
+      if (stop) {
+        await addMessage({ chatId: c.id, author: "weemuu", kind: "stop", body: stop, runId });
+        return { text: null, stop };
+      }
+      await addMessage({ chatId: c.id, author: "agent", agentId: me.id, body: said, runId, tools: got.tools });
+      return { text: said, stop: null };
+    } finally {
+      await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+    }
+  }
+
+  /**
+   * After a coffee reply (C3): once a chat, a second Weemuu may chime in, or pass; after the
+   * owner's fourth line the chat rests (a quiet note, no more second voices or faces) and its note
+   * step runs (lean/notes.ts).
+   */
+  async function afterCoffee(chatId: string, answered: string, said: string | null): Promise<void> {
+    const c = (await q<ChatRow>(`SELECT ${CHAT_COLS} FROM ${s}.chat WHERE id = $1`, [chatId]))[0];
+    if (!c || c.rested_at) return;
+    const ms = await members(chatId);
+    const second = ms.filter((m) => m.id !== answered);
+    if (said && !c.second_used && second.length && dice() < SECOND_VOICE) {
+      await q(`UPDATE ${s}.chat SET second_used = true WHERE id = $1`, [chatId]);
+      const by = second[Math.floor(dice() * second.length)]!;
+      await reply(c, by, said, ms.find((m) => m.id === answered)?.name ?? "A teammate", { second: true });
+    }
+    const n = (await q<{ n: number }>(`SELECT count(*)::int AS n FROM ${s}.message WHERE chat_id = $1 AND author IN ('owner', 'member') AND kind = 'text'`, [chatId]))[0]?.n ?? 0;
+    if (n >= COFFEE_EXCHANGES) {
+      await q(`UPDATE ${s}.chat SET rested_at = now() WHERE id = $1 AND rested_at IS NULL`, [chatId]);
+      await addMessage({ chatId, author: "weemuu", kind: "note", body: "That's the coffee for now. This chat fades tomorrow unless you keep it." });
+      d.coffee?.rested?.(chatId);
+    }
+  }
+
+  /**
+   * Keep it? (C3) "note": the owner keeps the chat, and its note step runs now; "chat": just
+   * chatting, nothing to keep. A task goes through the thread itself ("make this a task in @…").
+   */
+  async function keep(id: string, choice: unknown, viewer: Viewer = OWNER): Promise<{ thread: ThreadRow }> {
+    const c = await chatRow(id, viewer);
+    if (c.kind !== "coffee") throw new ChatError("bad_input", "kind");
+    if (choice !== "note" && choice !== "chat") throw new ChatError("bad_input", "choice");
+    if (choice === "note") {
+      await q(`UPDATE ${s}.chat SET kept = true WHERE id = $1`, [id]);
+      d.coffee?.rested?.(id);
+    } else await addMessage({ chatId: id, author: "weemuu", kind: "note", body: "Just chatting. It fades tomorrow." });
+    return { thread: (await rows("c.id = $1", [id], viewer))[0]! };
+  }
+
+  /**
+   * A coffee chat (C3), the owner's: with `members`, and its first line from Weemuu's side (a
+   * coffee line replied to, the day's starter question), then, with `answer`, the owner's line.
+   */
+  async function startCoffee(o: { members: string[]; seed: { agentId: string; text: string } | null; answer?: string | null }) {
+    const agents = await checkAgents(o.members);
+    const title = agents.length === 1 ? `Coffee with ${agents[0]!.name}` : `Coffee · ${agents.map((a) => a.name).join(", ")}`;
+    const id = (await q<{ id: string }>(`INSERT INTO ${s}.chat (title, titled, kind) VALUES ($1, true, 'coffee') RETURNING id`, [clip(title, MAX_TITLE)]))[0]!.id;
+    for (const [i, a] of agents.entries()) await q(`INSERT INTO ${s}.chat_member (chat_id, agent_id, position) VALUES ($1, $2, $3)`, [id, a.id, i]);
+    if (o.seed && agents.some((a) => a.id === o.seed!.agentId)) await addMessage({ chatId: id, author: "agent", agentId: o.seed.agentId, body: clip(o.seed.text, 600) });
+    if (o.answer) await post(id, { text: o.answer });
+    return { thread: (await rows("c.id = $1", [id], OWNER))[0]! };
+  }
+
+  /** Unkept coffee chats a week after their last word, with nothing waiting in them: gone. */
+  async function sweepCoffee(): Promise<number> {
+    const r = await d.pool.query(`DELETE FROM ${s}.chat c WHERE c.kind = 'coffee' AND NOT c.kept AND c.last_activity_at < now() - interval '7 days' AND NOT EXISTS (SELECT 1 FROM ${s}.item i WHERE i.chat_id = c.id)`);
+    return r.rowCount ?? 0;
+  }
+
+  /** The first project `@<name>` in the text that `viewer` may see, by where it is said; null when none. */
+  async function mentionedProject(text: string, viewer: Viewer): Promise<{ id: string; name: string } | null> {
+    if (!text.includes("@")) return null;
+    const args: unknown[] = [];
+    const where = viewer.role === "owner" ? "true" : projectWhere(viewer, args, { schema: s, id: "p.id" });
+    const all = await q<{ id: string; name: string }>(`SELECT p.id, p.name FROM ${s}.project p WHERE ${where}`, args);
+    const lower = text.toLowerCase();
+    let best: { id: string; name: string; at: number } | null = null;
+    // Longest names first, so "@earnest.io API 2" isn't read as "@earnest.io API".
+    for (const p of [...all].sort((a, b) => b.name.length - a.name.length)) {
+      const needle = `@${p.name.toLowerCase()}`;
+      let at = lower.indexOf(needle);
+      while (at >= 0) {
+        // A whole name: "@earnest.io APIs" isn't "@earnest.io API".
+        // …and an e-mail address (a@b) isn't a mention.
+        if (!/[\p{L}\p{N}_]/u.test(lower.charAt(at + needle.length)) && (at === 0 || !/[\p{L}\p{N}_.]/u.test(lower.charAt(at - 1)))) break;
+        at = lower.indexOf(needle, at + 1);
+      }
+      // The earliest; at the same place the longer name, which came first, stays.
+      if (at >= 0 && (!best || at < best.at)) best = { ...p, at };
+    }
+    return best ? { id: best.id, name: best.name } : null;
   }
 
   /** Who started a thread, as a viewer: what its Weemuu may read of the other threads is what they may see. */
@@ -561,29 +897,42 @@ export function createLeanChats(d: ChatDeps) {
    * One member's turn: a run in the thread's mode, streamed live, stored as a reply or a stop
    * line. `from` is who said `text` ("You", or the asking Weemuu in a peer thread).
    */
-  async function reply(c: ChatRow, to: AgentRow, text: string, from: string, o: { timeoutMs?: number } = {}): Promise<{ text: string | null; stop: StopKind | null }> {
+  async function reply(c: ChatRow, to: AgentRow, text: string, from: string, o: { timeoutMs?: number; second?: boolean } = {}): Promise<{ text: string | null; stop: StopKind | null }> {
     replying.set(c.id, { id: to.id, name: to.name });
     d.live.begin(key(c.id));
     let dir: string | null = null;
     try {
       const ms = await members(c.id);
       const me = ms.find((m) => m.id === to.id);
+      // Bob, the easter egg (lean/bob.ts): one excuse, no run, no cost.
+      if (me && isBob(me.name)) {
+        const excuse = bobSays(`${c.id}:${text}`);
+        await addMessage({ chatId: c.id, author: "agent", agentId: me.id, body: excuse });
+        return { text: excuse, stop: null };
+      }
       if (!me || !d.runner || !d.runs) throw new Error("no member or runner");
-      const fresh = (await q<ChatRow>(`SELECT id, title, titled, project_id, task_ref, mode, closed_at, parent_chat_id, peer_agent_id, started_by FROM ${s}.chat WHERE id = $1`, [c.id]))[0] ?? c;
+      const fresh = (await q<ChatRow>(`SELECT ${CHAT_COLS} FROM ${s}.chat WHERE id = $1`, [c.id]))[0] ?? c;
+      // A coffee chat (C3): its own run, short and small; nothing of the work turn below.
+      if (fresh.kind === "coffee") return await coffeeReply(fresh, me, ms, text, from, !!o.second);
       const first = !me.session_id;
       const context = await contextOf(fresh, ms, first);
       dir = await mkdtemp(join(tmpdir(), "weemuu-chat-"));
       // The task's work, when this is its Weemuu in its thread while it is doing (part 7).
       const work = runFor && !fresh.peer_agent_id ? await runFor(c.id, me.id).catch((e: unknown) => (d.log?.(`task turn refused: ${(e as Error).message}`), null)) : null;
-      const clone = work ? null : fresh.project_id && d.cwdFor ? await d.cwdFor(fresh.project_id).catch(() => null) : null;
+      const files = work ? null : fresh.project_id && d.cwdFor ? await d.cwdFor(fresh.project_id).catch(() => null) : null;
+      const copies = (files?.repos ?? []).filter((r): r is { repo: string; dir: string } => !!r.dir);
+      const clone = copies[0]?.dir ?? null;
       const cwd = work?.cwd ?? clone ?? dir;
       const team = (await agentsBy(null)).map((a) => a.name);
       // The run's own allow list: its agent tools, and reading the project's clone when it has one.
       const settings = join(dir, "settings.json");
       await writeFile(settings, JSON.stringify({ permissions: { allow: [...d.tools.map((t) => `mcp__crew__${t}`), ...(clone ? READ_TOOLS : [])] } }), { mode: 0o600 });
       const session = { id: me.session_id ?? randomUUID(), resume: !!me.session_id };
+      // The files people sent since this Weemuu last answered (attachments, 134): in its run's folder, said before the words.
+      const sentFiles = d.files ? await d.files.forTurn(c.id, me.id).catch(() => []) : [];
+      const said = sentFiles.length ? `${attachmentsNote(sentFiles, ATTACHMENTS_TOKEN, !!work)}\n\n${text || "(No words: only the files.)"}` : text;
       // A session made under the other sandbox setting starts fresh in the runner: then it reads the whole context.
-      const freshPrompt = me.session_id ? promptFor({ first: true, context: await contextOf(fresh, ms, true), from, text }) : undefined;
+      const freshPrompt = me.session_id ? promptFor({ first: true, context: await contextOf(fresh, ms, true), from, text: said }) : undefined;
       const started = Date.now();
       let rest = "";
       const trail = new TrailBuilder();
@@ -592,13 +941,14 @@ export function createLeanChats(d: ChatDeps) {
       const { runId, done } = await d.runner.start({
         agent: { id: me.id, mode: me.mode, model: me.model, personality: me.personality, values: me.values, skills: me.skills },
         kind: work ? "task" : fresh.peer_agent_id ? "ask_agent" : "chat",
-        prompt: promptFor({ first, context, from, text }),
+        prompt: promptFor({ first, context, from, text: files ? `${filesLine(files)}\n\n${said}` : said }),
+        ...(sentFiles.length ? { attachments: sentFiles.map((f) => ({ from: f.path, name: f.name })) } : {}),
         ...(freshPrompt ? { freshPrompt } : {}),
         system: work ? `${system}\n\n${work.system}` : system,
         cwd,
         session,
         tools: work?.tools ?? d.tools,
-        profile: work?.profile ?? { args: ["--restricted", "--tools", clone ? READ_TOOLS.join(",") : "", "--setting-sources", "", "--settings", settings, "--include-partial-messages"] },
+        profile: work?.profile ?? { args: ["--restricted", "--tools", clone ? READ_TOOLS.join(",") : "", ...copies.slice(1).flatMap((c) => ["--add-dir", c.dir]), "--setting-sources", "", "--settings", settings, "--include-partial-messages"] },
         limits: { timeoutMs: o.timeoutMs ?? work?.timeoutMs ?? d.timeoutMs },
         ...(mode ? { mode } : {}),
         ...(work ? { taskId: work.taskId } : {}),
@@ -628,6 +978,7 @@ export function createLeanChats(d: ChatDeps) {
       const stop = stopOf(r, got);
       if (stop) {
         await addMessage({ chatId: c.id, author: "weemuu", kind: "stop", body: stop, runId });
+        await stoppedAsk(fresh, me, stop, runId).catch((e: unknown) => d.log?.(`stop ask failed: ${(e as Error).name}`));
         return { text: null, stop };
       }
       // Claude keeps sessions per OS user: the sandbox switch made this one start fresh, and the thread says so, quietly.
@@ -731,13 +1082,46 @@ export function createLeanChats(d: ChatDeps) {
     void reply(c, me, clip(text, MAX_MESSAGE * 2), "Weemuu").catch((e: unknown) => d.log?.(`task turn failed: ${(e as Error).name}`));
   }
 
+  /**
+   * A thread Weemuu itself starts for a Weemuu (docs/plans/servers.md §3: a check found something):
+   * the owner's thread, in manual mode so a change on a server always waits for the owner's Allow,
+   * with Weemuu's note and then the Weemuu's turn on the brief.
+   */
+  async function startForWeemuu(o: { agentId: string; projectId: string | null; title: string; note: string; text: string }): Promise<string> {
+    const { thread } = await create({ members: [o.agentId], projectId: o.projectId, mode: "manual", title: o.title });
+    await addMessage({ chatId: thread.id, author: "weemuu", kind: "note", body: o.note });
+    await turn(thread.id, o.agentId, o.text);
+    return thread.id;
+  }
+
   /** The gate is built after the threads (it starts its turns here): it says which turns are task work. */
   const setRunFor = (f: NonNullable<ChatDeps["runFor"]>) => void (runFor = f);
 
   /** The live route's check: the thread's live key, if `viewer` may see it (else not_found). */
   const liveOf = async (id: string, viewer: Viewer = OWNER) => key((await chatRow(id, viewer)).id);
 
-  return { list, thread, create, patch, post, ask, closeTask, resume, turn, setRunFor, liveKey: key, liveOf };
+  return { list, thread, create, patch, post, upload, fileOf, ask, closeTask, resume, turn, startForWeemuu, setRunFor, liveKey: key, liveOf, startCoffee, keep, sweepCoffee };
 }
 
 export type LeanChats = ReturnType<typeof createLeanChats>;
+
+/** A project's repos for a thread's run: each one's read-only plain copy, or null and why (wire/lean.ts). */
+export interface ProjectFiles {
+  repos: { repo: string; dir: string | null }[];
+  why: string | null;
+}
+
+/**
+ * Said before the owner's words on every turn in a project's thread: which repos it has and where each is, or why it can't be read.
+ */
+export function filesLine(f: ProjectFiles): string {
+  if (!f.repos.length) return "(Weemuu: this project has no repo yet.)";
+  const there = f.repos.filter((r) => r.dir);
+  const lines = f.repos.map((r) => `- ${r.repo}: ${r.dir ? r.dir : "not readable here"}`);
+  return [
+    `(Weemuu: this project's repos, read only with Read, Glob and Grep${there.length ? ", the first one is your folder" : ""}:`,
+    ...lines,
+    ...(f.why ? [f.why] : []),
+    ")",
+  ].join("\n");
+}

@@ -1,5 +1,5 @@
 // Builds a release for `curl -fsSL https://weemuu.com/install | sh` (plan doc: the one-line
-// install). The release file is what servers download.
+// install). The repo stays private; the release file is what servers download.
 //   pnpm release <version> [--ref REF] [--out DIR]
 // It writes, and publishes nothing:
 //   DIR/weemuu-<version>.tar.gz          git archive of REF (default HEAD), under weemuu-<version>/

@@ -110,7 +110,7 @@ export async function claude(): Promise<void> {
     show([status]);
     if (stage === "restarting") return afterRestart(again, (text) => (status.textContent = text));
     // Check quietly and redraw only when the stage moves on: a redraw every 2 s replays the
-    // screen's rise and flickers (seen on a fresh install).
+    // screen's rise and flickers.
     const check = (): void => {
       api<ClaudeInfo>("/api/setup/claude")
         .then((next) => (claudeStage(next) === stage ? later(check, 2000) : again()))
@@ -141,7 +141,7 @@ export async function claude(): Promise<void> {
   if (stage === "signed_in") {
     signedPlan = c.plan;
     // The team's sign-in, when one is to make, is the step's one yellow action; Continue goes on
-    // without it and stays quiet, so it doesn't look like it (people pressed Continue for it).
+    // without it and stays quiet, so it doesn't look like it.
     const teamFirst = !!teamWords(c.team)?.action;
     const go = actionPill({ label: "Continue", kind: teamFirst ? "ghost" : "primary" }) as HTMLButtonElement;
     const other = c.replacesOwnSignIn ? [actionPill({ label: "Use another account", kind: "ghost", onClick: () => void startSignIn(c, alert, true) })] : [];
@@ -250,7 +250,7 @@ export async function startSignIn(c: ClaudeInfo, alert: HTMLElement, replacing: 
     window.open(url, "_blank", "noopener");
     page.claudeCodeOpen = true;
     if (replacing) return void claude();
-    // Redraw once, so the code field comes with a single Sign in (there used to be two).
+    // Redraw once, so the code field comes with a single Sign in.
     await claude();
     document.querySelector<HTMLInputElement>("#claude-code")?.focus();
   } catch (e) {

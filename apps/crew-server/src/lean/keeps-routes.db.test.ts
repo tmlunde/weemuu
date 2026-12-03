@@ -39,7 +39,7 @@ describe.skipIf(!testDatabaseUrl)("who keeps what", () => {
     brand = (await db.pool.query(`INSERT INTO ${s}.brand (name) VALUES ('Photon') RETURNING id`)).rows[0].id;
     weemuu = (await db.pool.query(`INSERT INTO ${s}.brand (name, builtin) VALUES ('Weemuu', 'weemuu') RETURNING id`)).rows[0].id;
     project = (await db.pool.query(`INSERT INTO ${s}.project (brand_id, name, key) VALUES ($1, 'Scan', 'SCN') RETURNING id`, [brand])).rows[0].id;
-    repo = (await db.pool.query(`INSERT INTO ${s}.repo (project_id, position, full_name) VALUES ($1, 0, 'ada/photon-app') RETURNING id`, [project])).rows[0].id;
+    repo = (await db.pool.query(`INSERT INTO ${s}.repo (project_id, position, full_name) VALUES ($1, 0, 'ada/weemuu') RETURNING id`, [project])).rows[0].id;
     other = (await db.pool.query(`INSERT INTO ${s}.repo (project_id, position, full_name) VALUES ($1, 1, 'ada/scan-api') RETURNING id`, [project])).rows[0].id;
     await db.pool.query(`INSERT INTO ${s}.view (project_id, kind) VALUES ($1, 'designs'), ($1, 'architecture')`, [project]);
     keeps = createKeeps({ pool: db.pool, schema: s });
@@ -63,8 +63,8 @@ describe.skipIf(!testDatabaseUrl)("who keeps what", () => {
     expect((await call("GET", "/api/keeps")).body).toEqual({
       designSystems: [{ id: weemuu, name: "Weemuu", keeper: null }, { id: brand, name: "Photon", keeper: null }],
       codebases: [
-        { id: repo, fullName: "ada/photon-app", name: "photon-app", project: { id: project, name: "Scan" }, keeper: null },
         { id: other, fullName: "ada/scan-api", name: "scan-api", project: { id: project, name: "Scan" }, keeper: null },
+        { id: repo, fullName: "ada/weemuu", name: "weemuu", project: { id: project, name: "Scan" }, keeper: null },
       ],
     });
     // Weemuu's own library by its code id: the builtin brand row.
@@ -80,7 +80,7 @@ describe.skipIf(!testDatabaseUrl)("who keeps what", () => {
       { kind: "design_system", id: brand, name: "the Photon design system" },
       { kind: "design_system", id: weemuu, name: "the Weemuu design system" },
     ]);
-    expect((await keeps.of(duuni)).map((k) => k.name)).toEqual(["the photon-app codebase", "the scan-api codebase"]);
+    expect((await keeps.of(duuni)).map((k) => k.name)).toEqual(["the scan-api codebase", "the weemuu codebase"]);
     // The library says who keeps it.
     const library = createLibrary({ pool: db.pool, schema: s, madeOf: { readDesign: async () => Promise.reject(new Error("no")) } });
     expect((await library.library(brand)).keeper).toEqual({ id: nuvi, name: "Nuvi" });
@@ -93,7 +93,7 @@ describe.skipIf(!testDatabaseUrl)("who keeps what", () => {
       "The owner gave the Weemuu design system to Nuvi",
       "The owner gave the Photon design system to Nuvi",
       "The owner gave the scan-api codebase to Duuni",
-      "The owner gave the photon-app codebase to Duuni",
+      "The owner gave the weemuu codebase to Duuni",
       "The owner cleared who keeps the Photon design system",
     ]);
   });
@@ -119,13 +119,13 @@ describe.skipIf(!testDatabaseUrl)("who keeps what", () => {
     await keeps.setRepo(repo, nuvi);
     expect((await team.agent(nuvi)).keeps).toEqual([
       { kind: "design_system", id: weemuu, name: "the Weemuu design system" },
-      { kind: "codebase", id: repo, name: "the photon-app codebase" },
+      { kind: "codebase", id: repo, name: "the weemuu codebase" },
     ]);
-    expect(await team.letGo(nuvi, { by: "owner" })).toEqual({ id: nuvi, name: "Nuvi", stage: "gone", cleared: ["the Weemuu design system", "the photon-app codebase"] });
+    expect(await team.letGo(nuvi, { by: "owner" })).toEqual({ id: nuvi, name: "Nuvi", stage: "gone", cleared: ["the Weemuu design system", "the weemuu codebase"] });
     expect((await db.pool.query(`SELECT count(*)::int AS n FROM ${s}.brand WHERE keeper_id IS NOT NULL`)).rows[0].n).toBe(0);
     expect((await db.pool.query(`SELECT count(*)::int AS n FROM ${s}.repo WHERE keeper_id IS NOT NULL`)).rows[0].n).toBe(0);
     expect(await viewKeeper("designs")).toBe(null);
-    expect((await db.pool.query(`SELECT summary FROM audit_event WHERE action = 'agent.let_go'`)).rows[0].summary).toBe("The owner let Nuvi go; no one keeps the Weemuu design system or the photon-app codebase now");
+    expect((await db.pool.query(`SELECT summary FROM audit_event WHERE action = 'agent.let_go'`)).rows[0].summary).toBe("The owner let Nuvi go; no one keeps the Weemuu design system or the weemuu codebase now");
   });
 
   it("suggests New project's keepers: the brand's design system keeper and the main repo's", async () => {
@@ -133,7 +133,7 @@ describe.skipIf(!testDatabaseUrl)("who keeps what", () => {
     const duuni = await agent("Duuni", "live", "tech_lead");
     await keeps.setBrand(brand, nuvi);
     await keeps.setRepo(repo, duuni);
-    expect(await keeps.suggest(brand, ["Ada/Photon-App"])).toEqual({ designs: { id: nuvi, name: "Nuvi" }, architecture: { id: duuni, name: "Duuni" } });
+    expect(await keeps.suggest(brand, ["Ada/Weemuu"])).toEqual({ designs: { id: nuvi, name: "Nuvi" }, architecture: { id: duuni, name: "Duuni" } });
     expect(await keeps.suggest(null, [])).toEqual({ designs: null, architecture: null });
   });
 
@@ -142,14 +142,14 @@ describe.skipIf(!testDatabaseUrl)("who keeps what", () => {
     const duuni = await agent("Duuni", "live", "tech_lead");
     await keeps.setBrand(brand, nuvi);
     await keeps.setRepo(repo, duuni);
-    expect(await keeps.reviewers({ repo: "ada/photon-app", projectId: project, designTouched: true })).toEqual([
+    expect(await keeps.reviewers({ repo: "ada/weemuu", projectId: project, designTouched: true })).toEqual([
       { keeper: { id: nuvi, name: "Nuvi" }, what: ["the Photon design system"] },
-      { keeper: { id: duuni, name: "Duuni" }, what: ["the photon-app codebase"] },
+      { keeper: { id: duuni, name: "Duuni" }, what: ["the weemuu codebase"] },
     ]);
-    expect(await keeps.reviewers({ repo: "ada/photon-app", projectId: project, designTouched: false })).toEqual([{ keeper: { id: duuni, name: "Duuni" }, what: ["the photon-app codebase"] }]);
+    expect(await keeps.reviewers({ repo: "ada/weemuu", projectId: project, designTouched: false })).toEqual([{ keeper: { id: duuni, name: "Duuni" }, what: ["the weemuu codebase"] }]);
     await keeps.setRepo(repo, nuvi);
-    expect(await keeps.reviewers({ repo: "ada/photon-app", projectId: project, designTouched: true })).toEqual([{ keeper: { id: nuvi, name: "Nuvi" }, what: ["the Photon design system", "the photon-app codebase"] }]);
+    expect(await keeps.reviewers({ repo: "ada/weemuu", projectId: project, designTouched: true })).toEqual([{ keeper: { id: nuvi, name: "Nuvi" }, what: ["the Photon design system", "the weemuu codebase"] }]);
     await db.pool.query(`UPDATE ${s}.agent SET paused_at = now(), paused_by = 'owner' WHERE id = $1`, [nuvi]);
-    expect(await keeps.reviewers({ repo: "ada/photon-app", projectId: project, designTouched: true })).toEqual([]);
+    expect(await keeps.reviewers({ repo: "ada/weemuu", projectId: project, designTouched: true })).toEqual([]);
   });
 });

@@ -128,7 +128,7 @@ export function inviteLine(i: Invite, now: number): string {
   return `${ROLE_WORD[i.role]} · ${i.email ? "sent" : "made"} ${ago(i.createdAt, now)} · ${expiresIn(i.expiresAt, now)}`;
 }
 
-/** The two-letter mark for a person without a face: "Ada Owner" → "AO". */
+/** The two-letter mark for a person without a face: "Ada Owner" → "TL". */
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   const two = parts.length > 1 ? parts[0]![0]! + parts.at(-1)![0]! : (parts[0] ?? "?").slice(0, 2);

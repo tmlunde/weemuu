@@ -181,3 +181,216 @@
   .all-welcome { padding: var(--space-4); }
   .all-welcome > .wf { display: none; }
 }
+
+/* At the coffee machine (main.ts coffeeSection, docs/plans/coffee.md): one or two quiet cards,
+   a face, who and when, their line. Warm but calm: the sunken ground, no border, no badge. */
+.all-intro__date {
+  margin: 0;
+  font-size: var(--size-small);
+  color: var(--color-ink2);
+}
+.all-coffee {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 900px) {
+  .all-coffee:has(> :nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.all-coffee__card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border-radius: 20px;
+  background: var(--color-sunken);
+}
+.all-coffee__card .crew-avatar {
+  flex: none;
+}
+.all-coffee__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.all-coffee__who {
+  margin: 0;
+  font-size: var(--size-small);
+  color: var(--color-ink2);
+}
+.all-coffee__who b {
+  color: var(--color-ink);
+}
+.all-coffee__line {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.all-coffee__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-top: var(--space-1);
+}
+.all-coffee-more {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-5);
+  margin: 0;
+  font-size: var(--size-ui);
+}
+.all-coffee-more a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  color: var(--color-ink);
+}
+
+/* Your projects (main.ts projectRow; the coffee design's Home): one short list, a hairline
+   between rows, the name and its few words. */
+.all-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.all-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-line);
+  color: var(--color-ink);
+  text-decoration: none;
+}
+.all-row:hover .all-row__name {
+  text-decoration: underline;
+}
+.all-row__name {
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.all-row__state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--size-small);
+  color: var(--color-ink2);
+}
+/* At the coffee machine on a quiet morning: the team at a small counter, each with its mug. */
+.all-counter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-5);
+  margin: 0;
+  padding: var(--space-4) var(--space-5) var(--space-3);
+  list-style: none;
+  border-radius: 20px 20px 0 0;
+  border-bottom: 5px solid color-mix(in oklab, var(--color-your-turn) 16%, var(--color-line));
+  background: color-mix(in oklab, var(--color-your-turn) 7%, var(--color-sunken));
+  /* The yellow rule: a yellow tint carries ink words. */
+  color: var(--color-ink);
+}
+.all-counter__who {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.all-counter__figure {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+}
+.all-counter__name {
+  font-size: var(--size-small);
+  font-weight: 700;
+}
+.all-counter__words,
+.all-coffee__room {
+  margin: 0;
+  font-size: var(--size-ui);
+  color: var(--color-ink2);
+}
+.all-coffee__room a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  color: var(--color-ink);
+  font-weight: 600;
+}
+/* The conversation starter (main.ts starterCard; the canvas's Main board): one question from the
+   Weemuu talked to least, and a few answers as pills. */
+.all-starter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: 2px solid var(--color-ink);
+  border-radius: 20px;
+  background: var(--color-surface);
+}
+.all-starter__who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  font-size: var(--size-small);
+  color: var(--color-ink2);
+}
+.all-starter__q {
+  margin: 0;
+  font-size: 21px;
+  line-height: 1.3;
+}
+.all-starter__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.all-starter__chip {
+  min-height: 48px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-ground);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+.all-starter__chip:hover {
+  border-color: var(--color-ink);
+}
+.all-starter__note {
+  margin: 0;
+  font-size: var(--size-meta);
+  color: var(--color-ink2);
+}
+
+/* A palette a Weemuu made for fun (coffee C6): its colours as swatches under the line. */
+.cm-swatches {
+  display: inline-flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.cm-swatch {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px rgba(21, 26, 22, 0.12);
+}

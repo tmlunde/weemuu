@@ -1,7 +1,7 @@
-// Who's next? (docs/plans/hiring.md H1): ONE suggestion for the next hire, from
+// Who's next?: ONE suggestion for the next hire, from
 // the team's ways of thinking and the owner's own. Pure, no AI, so it is the same every time.
 //   - Day one (no Weemuus yet): the Tech Lead, a Finisher.
-//   - Otherwise the emptiest of the four ways (the owner counts too), as the role whose default
+//   - Otherwise the emptiest of the four ways (the owner counts too, and so do the invited people with a way), as the role whose default
 //     way it is: Explorer → Designer, Maker → Builder, Finisher → Tech Lead (else Ops, else
 //     Writer), Skeptic → Tester. A role that isn't open to hire is skipped; a tie goes Finisher,
 //     Skeptic, Maker, Explorer.
@@ -127,7 +127,7 @@ function teamLine(groups: [Way, string[]][]): string {
  * The one suggestion, or null when no role is open. `open`: the role ids that may be hired now,
  * with their label and cast name.
  */
-export function nextHire(d: { team: readonly TeamMate[]; you: Way | null; open: readonly { id: string; label: string; name?: string }[] }): Suggestion | null {
+export function nextHire(d: { team: readonly TeamMate[]; you: Way | null; people?: readonly { name: string; way: Way | null }[]; open: readonly { id: string; label: string; name?: string }[] }): Suggestion | null {
   const openIds = new Set(d.open.map((r) => r.id));
   const taken = d.team.map((m) => m.name);
   const live = d.team.filter((m) => m.live !== false);
@@ -146,6 +146,8 @@ export function nextHire(d: { team: readonly TeamMate[]; you: Way | null; open: 
     names[w].push(who);
   };
   if (d.you) add(d.you, "You");
+  // The people the owner invited count like Weemuus, by their own way.
+  for (const p of d.people ?? []) if (p.way) add(p.way, p.name);
   for (const m of live) if (m.way) add(m.way, m.name);
   const roleCount = (id: string) => d.team.filter((m) => m.role === id).length;
 

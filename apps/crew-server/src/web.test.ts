@@ -18,6 +18,7 @@ beforeAll(() => {
   mkdirSync(join(web, "sub"));
   writeFileSync(join(web, "index.html"), "<!doctype html><title>Crew</title>");
   writeFileSync(join(web, "queue.html"), "<!doctype html><title>Queue</title>");
+  writeFileSync(join(web, "library.html"), "<!doctype html><title>Library</title>");
   writeFileSync(join(web, "assets", "main-abc123.js"), "console.log(1)");
   writeFileSync(join(web, ".env"), SECRET);
   writeFileSync(join(base, "secret.txt"), SECRET);
@@ -74,6 +75,16 @@ describe("the built web app", () => {
     const head = await raw("/queue.html", "HEAD");
     expect(head.status).toBe(200);
     expect(head.body).toBe("");
+  });
+
+  it("lets only the design library's pages load Google Fonts, for a repo's own type (web library-fonts.ts)", async () => {
+    await start();
+    const lib = await raw("/library.html");
+    expect(lib.headers["content-security-policy"]).toBe(
+      "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; img-src 'self' data:; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self' https://github.com; frame-ancestors 'none'",
+    );
+    expect(lib.headers["referrer-policy"]).toBe("no-referrer");
+    expect((await raw("/queue.html")).headers["content-security-policy"]).toBe(SECURITY_HEADERS["content-security-policy"]);
   });
 
   it("sends Chats and a project's chat to chat.html (part 5: one Chat page)", async () => {

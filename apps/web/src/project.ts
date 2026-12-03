@@ -7,6 +7,8 @@
 // project's access level (Off, Read, Work, Ship). Reads GET /api/projects/:id/made-of?view=, scans
 // with POST /api/projects/:id/scan, sets the level with PUT /api/projects/:id/access, all through
 // request(). Agent and repo text goes in with textContent only.
+import { boardCard } from "./board-card.ts";
+import { isBoard, type Board, type BoardCard } from "./board-view.ts";
 import "@workforce/ui/styles.css";
 import "./base.css";
 import "./setup-steps.css";
@@ -20,7 +22,7 @@ import "./projects-wide.css";
 import "./connections.css";
 import "./servers.css";
 import { orderPlaces } from "./arch-links-view.ts";
-import { avatar, button } from "@workforce/ui";
+import { actionPill, avatar, button } from "@workforce/ui";
 import { checkedText, FIRST_VIEWS, isViewDetail, kindName, viewError, viewName, viewParams, viewTabs, type ViewDetail, type ViewItem } from "./projects-view.ts";
 import { fromProject, sectionOf, type LibItem } from "./library-view.ts";
 import { hasLibrary, libraryNodes, newLibraryState, presentButton, type LibraryState } from "./library-page.ts";
@@ -29,20 +31,27 @@ import { fact, isScanResult, itemDiffers, itemTitle, pipeRows, places, ROLES, sc
 import { failure, flag, h, loaded } from "./spaces-parts.ts";
 import { request } from "./request.ts";
 import { toast } from "./shell-parts.ts";
-import { accessPicker } from "./access-picker.ts";
-import { accessError, isAccessState, LEVEL_NAMES, lowerQuestion, lowers, type Level } from "./access-view.ts";
+import { accessError, isAccessState, LEVEL_NAMES, LEVEL_WORDS, LEVELS, lowerQuestion, lowers, type Level } from "./access-view.ts";
+import { nextStep, type NextStep } from "./madeof-view.ts";
 import { linkServersHref, mapByServer, mapHeadline, partWords, RUNS_EMPTY, RUNS_NOTE, runsChecked, type MapPart, type Runs } from "./map-view.ts";
 import { mountNav } from "./nav.ts";
 import { arrows, chipGroups, firstPart, lit, NO_LINKS, stubs } from "./arch-links-view.ts";
 import { drawArrows } from "./arch-links.ts";
 import { whoKeeps } from "./keeps-picker.ts";
 import { keptSaid } from "./keeps-view.ts";
+import { current, explainer, fallbackWords, fieldOpen, MAX_NOTE, noteError, servicesLine, whereLine, whereWhy } from "./arch-note-view.ts";
 
 const nav = mountNav("projects");
 const main = document.getElementById("project")!;
-const { id, view: asked } = viewParams(location.search);
+const { id, view: askedRaw } = viewParams(location.search);
+/** Made of › Boards (docs/plans/boards.md §6): the header of the project's first view, then its boards. */
+const boardsMode = askedRaw === "boards";
+const asked = boardsMode ? null : askedRaw;
 /** The view on screen: the one the address names, else the first of FIRST_VIEWS the project has. */
 let view: string = asked ?? FIRST_VIEWS[0];
+/** The project's boards, once read (Boards tab). */
+let boardList: BoardCard[] | null = null;
+let boardWho: Map<string, string> = new Map();
 
 let detail: ViewDetail | null = null;
 let picked: string | null = null;
@@ -51,12 +60,17 @@ const lib: LibraryState = newLibraryState();
 /** Said after reading the repo again: what it found, or what went wrong. */
 let notice: { text: string; alert: boolean } | null = null;
 let scanning = false;
-/** Lowering the level waits for the owner's yes here; what was said after a change. */
-let lowering: Level | null = null;
+/** What was said after a change of access level, and whether one is being saved. */
 let accessSaid: { text: string; alert: boolean } | null = null;
 let accessBusy = false;
 /** The owner changes who keeps a codebase here; a member only reads it. */
 let isOwner = false;
+/** Tell <keeper> how it runs: the field is open, what's typed in it, a save under way, what a failed save said. */
+let noteEditing = false;
+let noteDraft: string | null = null;
+let noteBusy = false;
+let noteSaid: string | null = null;
+let notePoll: ReturnType<typeof setTimeout> | null = null;
 
 /** Only where the page can't say which project it is: the way to All projects. */
 function back(): HTMLAnchorElement {
@@ -66,17 +80,10 @@ function back(): HTMLAnchorElement {
 }
 
 function header(d: ViewDetail): HTMLElement {
-  const title = h("h1", "t28", [`What ${d.project.name} is made of`]);
-  const top = h("div", "spaces-head__title", [...(d.project.brand ? [h("p", "setup__muted", [`${d.project.brand.name} brand`])] : []), title]);
-  const who = d.kind === "designs"
-    ? h("span", "")
-    : d.keeper
-    ? h("p", "spaces-keeper", [avatar({ name: d.keeper.name, id: d.keeper.id, decorative: true }), h("span", "", [h("strong", "", [d.keeper.name]), ` keeps this view. ${checkedText(d.checkedAt, d.refreshing)}`])])
-    : h("p", "spaces-keeper", [`No one keeps this view yet. ${checkedText(d.checkedAt, d.refreshing)}`]);
   const tabs = h(
     "ul",
     "spaces-tabs",
-    viewTabs(d).map((t) => {
+    viewTabs(d, boardsMode).map((t) => {
       const a = h("a", "spaces-tab", [t.label]);
       a.href = t.href;
       if (t.current) a.setAttribute("aria-current", "page");
@@ -85,79 +92,182 @@ function header(d: ViewDetail): HTMLElement {
   );
   const views = h("nav", "spaces-tabs-nav", [tabs]);
   views.setAttribute("aria-label", "Views of this project");
-  const level = d.access ? [accessBox(d, d.access)] : [];
-  // Made of › Design library: the tabs only; the library has its own head (the artboard).
-  if (d.kind === "designs") return h("div", "spaces-head spaces-head--tabs", [...level, views]);
-  return h("div", "spaces-head", [h("div", "spaces-head__row", [top, who]), ...level, views]);
-}
-
-/** The project's access level: Off · Read · Work · Ship, its one line, and the owner's yes before lowering it. */
-function accessBox(d: ViewDetail, level: Level): HTMLElement {
-  const title = h("p", "crew-label", ["Access"]);
-  title.id = "access-title";
-  const picker = accessPicker({
-    label: `Access to ${d.project.name}`,
-    level,
-    onPick: (to, from) => {
-      if (accessBusy) return false;
-      accessSaid = null;
-      if (lowers(from, to)) {
-        lowering = to;
-        draw();
-        document.getElementById("access-yes")?.focus();
-        return false;
-      }
-      void setLevel(d, to);
-      return false;
-    },
-  });
-  const parts: Node[] = [title, picker.el];
-  if (lowering) {
-    const q = lowerQuestion(d.project.name, lowering);
-    const to = lowering;
-    const yes = button({ label: q.yes, onClick: () => void setLevel(d, to) });
-    yes.id = "access-yes";
-    const keep = button({ label: `Keep ${LEVEL_NAMES[level]}`, variant: "quiet", onClick: () => ((lowering = null), draw(), focusLevel(level)) });
-    const ask = h("div", "spaces-access__ask", [h("p", "t15", [h("b", "", [q.question])]), h("p", "t13", [q.note]), h("div", "conn-buttons", [yes, keep])]);
-    ask.setAttribute("role", "group");
-    ask.setAttribute("aria-label", q.question);
-    parts.push(ask);
-  }
-  const said = h("p", accessSaid?.alert ? "setup__alert" : "setup__muted", accessSaid ? [accessSaid.text] : []);
+  const access = d.access ? [accessButton(d, d.access)] : [];
+  const said = h("p", accessSaid?.alert ? "setup__alert" : "setup__muted spaces-access__said", accessSaid ? [accessSaid.text] : []);
   said.setAttribute("role", accessSaid?.alert ? "alert" : "status");
-  parts.push(said);
-  const box = h("section", "spaces-access", parts);
-  box.setAttribute("aria-labelledby", title.id);
-  return box;
+  // Made of › Design library: the tabs and Access only; the library has its own head (the artboard).
+  if (d.kind === "designs") return h("div", "spaces-head spaces-head--tabs", [h("div", "spaces-head__tabsrow", [views, ...access]), said]);
+  const title = h("h1", "t28", [`What ${d.project.name} is made of`]);
+  const checked = checkedText(d.checkedAt, d.refreshing);
+  const meta = d.keeper
+    ? h("p", "spaces-meta", [avatar({ name: d.keeper.name, id: d.keeper.id, decorative: true }), h("span", "", [h("strong", "", [d.keeper.name]), ` keeps this view. ${checked}`])])
+    : h("p", "spaces-meta", [`No one keeps this view yet. ${checked}`]);
+  const top = h("div", "spaces-head__title", [...(d.project.brand ? [h("p", "setup__muted", [`${d.project.brand.name} brand`])] : []), title, meta]);
+  return h("div", "spaces-head", [h("div", "spaces-head__row", [top, ...access]), views, said]);
 }
 
-function focusLevel(level: Level): void {
-  main.querySelector<HTMLElement>(`.spaces-access [data-level="${level}"]`)?.focus();
+/** The project's access level in the header: "Access Ship", which opens the levels for the owner. */
+function accessButton(d: ViewDetail, level: Level): HTMLElement {
+  const words: Node[] = [h("span", "spaces-access-btn__label", ["Access"]), document.createTextNode(" "), h("b", "", [accessBusy ? "Saving…" : LEVEL_NAMES[level]])];
+  if (!isOwner) return h("p", "spaces-access-btn spaces-access-btn--still", words);
+  const chev = h("span", "spaces-access-btn__chev", ["▾"]);
+  chev.setAttribute("aria-hidden", "true");
+  const b = h("button", "spaces-access-btn", [...words, chev]) as HTMLButtonElement;
+  b.type = "button";
+  b.id = "access-open";
+  b.setAttribute("aria-haspopup", "dialog");
+  b.disabled = accessBusy;
+  b.addEventListener("click", () => openAccess(d, level));
+  return b;
+}
+
+/** Off · Read · Work · Ship in a small window: pick one, then Set it to …; lowering says what stops. */
+function openAccess(d: ViewDetail, level: Level): void {
+  const dialog = h("dialog", "spaces-sheet") as HTMLDialogElement;
+  const title = h("h2", "spaces-sheet__title", [`What may the team do on ${d.project.name}?`]);
+  title.id = "access-title";
+  dialog.setAttribute("aria-labelledby", title.id);
+  let pick: Level = level;
+  const group = h("div", "spaces-levels");
+  group.setAttribute("role", "radiogroup");
+  group.setAttribute("aria-label", "Access level");
+  const foot = h("div", "spaces-sheet__foot");
+  const drawFoot = () => {
+    const parts: Node[] = [];
+    if (pick !== level) {
+      const q = lowerQuestion(d.project.name, pick);
+      if (lowers(level, pick)) parts.push(h("p", "spaces-sheet__warn", [q.note]));
+      const yes = actionPill({ label: q.yes, kind: "your-turn", onClick: () => (dialog.close(), void setLevel(d, pick)) });
+      parts.push(h("div", "conn-buttons", [yes, button({ label: `Keep ${LEVEL_NAMES[level]}`, variant: "quiet", onClick: () => dialog.close() })]));
+    } else parts.push(h("div", "conn-buttons", [button({ label: "Close", variant: "quiet", onClick: () => dialog.close() })]));
+    foot.replaceChildren(...parts);
+  };
+  // Each level is one row, the whole row its hit area (a button with the radio role).
+  for (const l of LEVELS) {
+    const row = h("button", "spaces-level", [h("span", "spaces-level__dot"), h("span", "spaces-level__text", [h("b", "", [LEVEL_NAMES[l], ...(l === level ? [h("span", "setup__muted", [" · now"])] : [])]), h("span", "", [LEVEL_WORDS[l]])])]) as HTMLButtonElement;
+    row.type = "button";
+    row.setAttribute("role", "radio");
+    row.dataset.level = l;
+    row.setAttribute("aria-checked", String(l === level));
+    row.addEventListener("click", () => {
+      pick = l;
+      for (const x of group.querySelectorAll<HTMLElement>(".spaces-level")) x.setAttribute("aria-checked", String(x.dataset.level === l));
+      drawFoot();
+    });
+    group.append(row);
+  }
+  drawFoot();
+  const close = h("button", "spaces-sheet__close", ["×"]) as HTMLButtonElement;
+  close.type = "button";
+  close.setAttribute("aria-label", "Close");
+  close.addEventListener("click", () => dialog.close());
+  dialog.append(h("div", "spaces-sheet__head", [title, close]), group, foot);
+  dialog.addEventListener("close", () => {
+    dialog.remove();
+    document.getElementById("access-open")?.focus();
+  });
+  dialog.addEventListener("click", (e) => e.target === dialog && dialog.close());
+  document.body.append(dialog);
+  dialog.showModal();
+  group.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
 }
 
 async function setLevel(d: ViewDetail, to: Level): Promise<void> {
   accessBusy = true;
+  accessSaid = null;
+  draw();
   const r = await request(`/api/projects/${encodeURIComponent(d.project.id)}/access`, { method: "PUT", body: { level: to } });
   accessBusy = false;
-  lowering = null;
   if (r.status === 200 && isAccessState(r.body)) {
     if (detail) detail = { ...detail, access: r.body.level };
     accessSaid = { text: `${d.project.name} is at ${LEVEL_NAMES[r.body.level]} now. It's logged.`, alert: false };
   } else accessSaid = { text: accessError(r.status, r.body), alert: true };
   draw();
-  focusLevel(detail?.access ?? to);
+  document.getElementById("access-open")?.focus();
   // Raising it from Off picks the reading up: the view follows.
   if (r.status === 200) void reload();
+}
+
+// ---- The one next step (madeof-view.ts) ----
+
+function stepOf(d: ViewDetail): NextStep {
+  return nextStep({
+    name: d.project.name,
+    access: d.access,
+    owner: isOwner,
+    parts: d.items.filter((i) => i.state !== "retired").length,
+    checkedAt: d.checkedAt,
+    site: d.site,
+    note: d.note,
+    servers: d.runs?.servers.length ?? 0,
+    who: (d.note?.who ?? d.keeper)?.name ?? null,
+  });
+}
+
+/** The card at the top: what to do next, with one your-turn button. */
+function nextCard(d: ViewDetail, step: NextStep): HTMLElement {
+  const title = h("h2", "spaces-next__title", [step.title]);
+  title.id = "next-title";
+  const kids: Node[] = [h("p", "spaces-next__label", ["Next step"]), title, h("p", "spaces-next__body", [step.body])];
+  const name = explainer(d.note, d.keeper);
+  if (step.kind === "off") {
+    const row = h("div", "spaces-next__actions");
+    if (step.button) row.append(actionPill({ label: accessBusy ? "Saving…" : step.button, kind: "your-turn", big: true, onClick: () => void setLevel(d, "read") }));
+    if (isOwner && d.access) {
+      const levels = h("button", "spaces-next__link", ["What the levels mean"]) as HTMLButtonElement;
+      levels.type = "button";
+      levels.addEventListener("click", () => openAccess(d, d.access!));
+      row.append(levels);
+    }
+    if (row.childNodes.length) kids.push(row);
+  } else if (step.kind === "read") {
+    const read = actionPill({ label: scanning ? "Reading the repo…" : step.button, kind: "your-turn", big: true, onClick: () => void scan(d) }) as HTMLButtonElement;
+    read.disabled = scanning;
+    read.classList.add("spaces-scan__button");
+    const row = h("div", "spaces-next__actions", [read]);
+    if (isOwner && !noteEditing) {
+      const tell = h("button", "spaces-next__link", [`Or tell ${name} how it runs`]) as HTMLButtonElement;
+      tell.type = "button";
+      tell.addEventListener("click", () => ((noteEditing = true), draw(), document.getElementById("arch-note")?.focus()));
+      row.append(tell);
+    }
+    kids.push(row, noticeLine());
+  } else if (step.kind === "tell") {
+    kids.push(noteField(d, name, true));
+  } else {
+    const ask = actionPill({ label: step.button, kind: "your-turn", big: true, href: `/chat.html?project=${encodeURIComponent(d.project.id)}` });
+    kids.push(h("div", "spaces-next__actions", [ask]));
+  }
+  const card = h("section", `spaces-next spaces-next--${step.kind}`, kids);
+  card.setAttribute("aria-labelledby", title.id);
+  return card;
+}
+
+/** What reading the repo found, or why it failed. */
+function noticeLine(): HTMLElement {
+  const said = h("p", notice?.alert ? "setup__alert" : "setup__muted", notice ? [notice.text] : []);
+  said.setAttribute("role", notice?.alert ? "alert" : "status");
+  return said;
 }
 
 /** Where else to go from here, as one quiet line at the foot of the page. */
 function elsewhere(d: ViewDetail): HTMLElement {
   const link = (text: string, href: string) => Object.assign(h("a", "", [text]), { href });
-  const links = [link("What runs where", `/project.html?id=${encodeURIComponent(d.project.id)}&view=architecture#runs`), link("Discuss with the Tech Lead", `/chat.html?project=${encodeURIComponent(d.project.id)}`)];
-  if (d.keeper) links.push(link(`Chat with ${d.keeper.name} about it`, chatHref(d.keeper.id)));
+  const items: HTMLElement[] = [];
+  // Reading the repo again: here, unless it is the next step's own button.
+  const readHere = d.kind === "architecture" && d.access !== "off" && stepOf(d).kind !== "read";
+  if (readHere) {
+    const again = h("button", "spaces-elsewhere__button spaces-scan__button", [scanning ? "Reading the repo…" : "Read the repo again"]) as HTMLButtonElement;
+    again.type = "button";
+    again.disabled = scanning;
+    again.addEventListener("click", () => void scan(d));
+    items.push(again);
+  }
+  if (d.keeper) items.push(link(`Ask ${d.keeper.name} about it`, chatHref(d.keeper.id)));
+  items.push(link("Discuss with the Tech Lead", `/chat.html?project=${encodeURIComponent(d.project.id)}`));
   // A wrapping row with space between, so no "·" is left hanging at a line's end on a phone.
-  const list = h("ul", "t13 spaces-elsewhere", links.map((a) => h("li", "", [a])));
-  const nav = h("nav", "", [list]);
+  const list = h("ul", "t13 spaces-elsewhere", items.map((a) => h("li", "", [a])));
+  const nav = h("nav", "spaces-foot", [list, ...(readHere ? [noticeLine()] : [])]);
   nav.setAttribute("aria-label", "Elsewhere");
   return nav;
 }
@@ -207,19 +317,6 @@ function focusPanel(): void {
 }
 
 // ---- Architecture ----
-
-function scanBar(d: ViewDetail): HTMLElement {
-  const read = button({ label: scanning ? "Reading the repo…" : "Read the repo again", variant: "quiet", onClick: () => void scan(d) }) as HTMLButtonElement;
-  read.disabled = scanning;
-  read.classList.add("spaces-scan__button");
-  const said = h("p", notice?.alert ? "setup__alert" : "setup__muted", notice ? [notice.text] : []);
-  said.setAttribute("role", notice?.alert ? "alert" : "status");
-  const from = sourcesText(d.sources);
-  const lines = [h("p", "t15 spaces-scan__from", [from ? `${from}${d.items.length ? " Click a part." : ""}` : "Weemuu reads this from the project's repo. Nothing on the servers is checked yet."])];
-  // Parts, but nothing that says how they connect.
-  if (d.items.some((i) => i.state !== "retired") && !arrows(d.items).length) lines.push(h("p", "t15 setup__muted spaces-scan__links", [NO_LINKS]));
-  return h("div", "spaces-scan", [h("div", "spaces-scan__text", [...lines, said]), read]);
-}
 
 async function scan(d: ViewDetail): Promise<void> {
   scanning = true;
@@ -364,6 +461,20 @@ function runsSection(d: ViewDetail, m: Runs): HTMLElement {
   const title = h("h2", "spaces-shelf__title", ["Where it runs"]);
   title.id = "runs-title";
   title.tabIndex = -1;
+  // Published from git with no server linked: where, and no server to wait for.
+  const host = d.site?.hosting;
+  const e = current(d.note);
+  if (!m.servers.length && (host || e?.runs)) {
+    const services = servicesLine(d.site?.services ?? []);
+    const lines = host
+      ? [h("p", "spaces-runs__where", [whereLine(host)]), h("p", "t13 setup__muted", [whereWhy(host)])]
+      : [h("p", "spaces-runs__where", [e!.runs!.where]), h("p", "t13 setup__muted", [`As ${e!.by?.name ?? "the keeper"} read your note.${e!.runs!.needsServer ? "" : " No server needed."}`])];
+    const link = !host && e?.runs?.needsServer ? [button({ label: "Link servers", variant: "quiet", href: linkServersHref(d.project.id) })] : [];
+    const box = h("section", "spaces-runs", [title, ...lines, ...(services ? [h("p", "t13 setup__muted", [services])] : []), ...link]);
+    box.id = "runs";
+    box.setAttribute("aria-labelledby", title.id);
+    return box;
+  }
   const issues = m.parts.filter((p) => p.issue).length;
   const head = h("p", issues ? "setup__alert" : "setup__lead", [mapHeadline(m)]);
   const groups = mapByServer(m).map((g, i) => {
@@ -398,11 +509,124 @@ function codebases(d: ViewDetail): Node[] {
   return [s];
 }
 
+// ---- How it runs: the owner's words and the keeper's explanation (lean/architecture-note.ts) ----
+
+/** The keeper's explanation with their face (the view's one hero), the owner's note, and the quiet field to say it. */
+function howItRuns(d: ViewDetail): HTMLElement | null {
+  const n = d.note;
+  if (!n) return null;
+  const e = current(n);
+  const name = explainer(n, d.keeper);
+  const who = e?.by ?? n.who ?? d.keeper;
+  const kids: Node[] = [];
+  const face = (state?: "read") => (who ? [avatar({ name: who.name, id: who.id, decorative: true, size: 48, ...(state ? { state } : {}) })] : []);
+  if (n.explaining) {
+    const said = h("p", "t15", [`${name} is reading your note…`]);
+    said.setAttribute("role", "status");
+    kids.push(h("div", "spaces-how__hero", [...face("read"), said]));
+  } else if (e?.text) {
+    const words = h("div", "spaces-how__words", [h("p", "t15", [h("strong", "", [`${e.by?.name ?? name}: `]), e.text])]);
+    if (e.questions.length) words.append(h("ul", "spaces-how__questions t13", e.questions.map((q) => h("li", "", [q]))));
+    kids.push(h("div", "spaces-how__hero", [...face(), words]));
+  }
+  if (n.text && !(isOwner && fieldOpen({ owner: isOwner, editing: noteEditing, parts: d.items.length, site: d.site, note: n }))) {
+    kids.push(h("p", "t13 setup__muted spaces-how__said", [`You said: “${n.text}”`]));
+    const fb = n.explained && n.explained.note === n.text && !n.explaining ? n.explained.fallback : null;
+    if (fb) kids.push(h("p", "t13 setup__muted", [fallbackWords(fb, name)]));
+  }
+  // The keeper's parts, when the repo gave none of its own.
+  if (e?.parts.length && !d.items.some((i) => i.state !== "retired")) {
+    kids.push(h("ul", "spaces-how__parts", e.parts.map((p) => h("li", "", [h("span", "spaces-how__part", [p.name]), h("span", "setup__muted", [p.what])]))));
+  }
+  if (isOwner && (n.text || noteEditing) && stepOf(d).kind !== "tell") kids.push(noteField(d, name));
+  if (!kids.length) return null;
+  const box = h("div", "spaces-how", kids);
+  return box;
+}
+
+function noteField(d: ViewDetail, name: string, inCard = false): HTMLElement {
+  const n = d.note;
+  if (!inCard && !fieldOpen({ owner: isOwner, editing: noteEditing, parts: d.items.length, site: d.site, note: n })) {
+    const open = button({ label: n?.text ? `Change what you told ${name}` : `Tell ${name} how it runs`, variant: "quiet", onClick: () => ((noteEditing = true), draw(), document.getElementById("arch-note")?.focus()) });
+    open.classList.add("spaces-how__open");
+    return h("div", "spaces-how__row", [open]);
+  }
+  const input = h("input", "") as HTMLInputElement;
+  input.id = "arch-note";
+  input.type = "text";
+  input.maxLength = MAX_NOTE;
+  input.autocomplete = "off";
+  input.placeholder = "GitHub Pages";
+  input.value = noteDraft ?? n?.text ?? "";
+  input.setAttribute("aria-describedby", "arch-note-hint arch-note-said");
+  input.addEventListener("input", () => (noteDraft = input.value));
+  const label = h("label", "", [inCard ? "How it runs" : `Tell ${name} how it runs`]);
+  label.setAttribute("for", input.id);
+  const hint = h("p", "t13 setup__muted", ["For example GitHub Pages, Vercel from main, or a Raspberry Pi in the office. Your words stay as you wrote them."]);
+  hint.id = "arch-note-hint";
+  const said = h("p", "field__error", noteSaid ? [noteSaid] : []);
+  said.id = "arch-note-said";
+  said.setAttribute("role", "alert");
+  const save = (inCard ? actionPill({ label: noteBusy ? "Saving…" : `Tell ${name}`, kind: "your-turn", big: true, type: "submit" }) : button({ label: noteBusy ? "Saving…" : "Save", type: "submit" })) as HTMLButtonElement;
+  save.disabled = noteBusy;
+  const actions = h("div", "conn-buttons", [save]);
+  if (!inCard && (n?.text || noteEditing)) actions.append(button({ label: "Cancel", variant: "quiet", onClick: () => ((noteEditing = false), (noteDraft = null), (noteSaid = null), draw()) }));
+  const form = h("form", `field spaces-how__field${inCard ? " spaces-how__field--card" : ""}`, [label, input, hint, said, actions]);
+  form.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    void saveNote(d, input.value);
+  });
+  return form;
+}
+
+async function saveNote(d: ViewDetail, text: string): Promise<void> {
+  noteBusy = true;
+  noteSaid = null;
+  draw();
+  const r = await request(`/api/projects/${encodeURIComponent(d.project.id)}/architecture-note`, { method: "PUT", body: { note: text } });
+  noteBusy = false;
+  if (r.status === 202) {
+    noteEditing = false;
+    noteDraft = null;
+    await reload();
+    main.querySelector<HTMLElement>(".spaces-how")?.scrollIntoView({ block: "nearest" });
+  } else {
+    noteSaid = noteError(r.status);
+    draw();
+    document.getElementById("arch-note")?.focus();
+  }
+}
+
+/** While the keeper reads the note, look again every two seconds. */
+function pollNote(d: ViewDetail): void {
+  if (notePoll || !d.note?.explaining) return;
+  notePoll = setTimeout(() => {
+    notePoll = null;
+    void reload();
+  }, 2000);
+}
+
+/** A section of Made of: a 20 px heading, then what it holds. */
+function section(id: string, title: string, kids: Node[], cls = ""): HTMLElement {
+  const t = h("h2", "spaces-section__title", [title]);
+  t.id = id;
+  const s = h("section", `spaces-section ${cls}`.trim(), [t, ...kids]);
+  s.setAttribute("aria-labelledby", t.id);
+  return s;
+}
+
 function architecture(d: ViewDetail): Node[] {
-  const bar = scanBar(d);
+  const step = stepOf(d);
+  const card = nextCard(d, step);
   const kept = codebases(d);
   const runs = d.runs ? [runsSection(d, d.runs)] : [];
-  if (!d.items.length) return [bar, h("p", "setup__lead", ["Nothing here yet. Read the repo to see what it says runs where."]), ...runs, ...kept];
+  const how = howItRuns(d);
+  pollNote(d);
+  const live = d.items.filter((i) => i.state !== "retired");
+  // What it is: the keeper's explanation (or the field, when the owner is changing their words).
+  const empty = step.kind === "read" || step.kind === "off" ? "Nothing read yet. The next step fills this in." : live.length ? null : "No parts read from the repo.";
+  const what = how || empty ? [section("what-title", "What it is", [...(how ? [how] : []), ...(empty && !how ? [h("p", "setup__muted", [empty])] : [])])] : [];
+  if (!d.items.length) return [card, ...what, ...runs, ...kept];
   const sel = d.items.find((i) => i.id === picked) ?? firstPart(d.items, (id) => itemDiffers(d, id).length > 0)!;
   // Parts within each place in the order that crosses the fewest arrows (the drawing pass).
   const found = places(d.items);
@@ -417,9 +641,49 @@ function architecture(d: ViewDetail): Node[] {
   }
   if (arrows(d.items).length) boxes.classList.add("spaces-places--linked");
   if (p.gone.length) boxes.append(place("Gone from the repo", p.gone, d, sel, "place-gone", lighted));
+  const from = sourcesText(d.sources);
+  const lines = [h("p", "t15 setup__muted spaces-scan__from", [from ? `${from} Click a part.` : "Weemuu reads this from the project's repo."])];
+  // Parts, but nothing that says how they connect.
+  if (live.length && !arrows(d.items).length) lines.push(h("p", "t15 setup__muted spaces-scan__links", [NO_LINKS]));
   // The clicked part's detail goes under the whole drawing, as the design's part card does:
   // it never splits a place's parts, and no arrow runs behind it.
-  return [bar, boxes, servicePanel(sel, d), ...runs, ...kept];
+  const parts = section("parts-title", "Its parts", [...lines, boxes, servicePanel(sel, d)]);
+  return [card, ...what, parts, ...runs, ...kept];
+}
+
+// ---- Boards (docs/plans/boards.md §6) ----
+
+/** The project's boards as their cards, newest first; read once. */
+function boardsBody(d: ViewDetail): Node[] {
+  if (!boardList) {
+    void request(`/api/projects/${encodeURIComponent(d.project.id)}/boards`).then((r) => {
+      const all = (r.body as { boards?: unknown } | null)?.boards;
+      const list = Array.isArray(all) ? all.filter(isBoard) : [];
+      boardWho = new Map(list.map((b) => [b.ref, b.by?.name ?? ""]));
+      boardList = list.map(cardOf);
+      draw();
+    });
+    return [h("p", "setup__muted", ["Loading the boards…"])];
+  }
+  if (!boardList.length)
+    return [h("p", "setup__lead", [`No boards yet. When a Weemuu draws something for ${d.project.name} (a design library, a prototype, a PDF, a file a tool made), it shows in its conversation as a card and lands here with an ID like ${d.project.name.slice(0, 3).toUpperCase()}-7.`])];
+  return [h("p", "setup__muted", ["What the team made for this project. Each opens back into the conversation it came from."]), h("div", "board-list", boardList.map((c) => boardCard(c, boardWho.get(c.ref) || null)))];
+}
+
+/** A board as its card, from the board itself (the list has the whole board). */
+function cardOf(b: Board): BoardCard {
+  const colours = b.frames?.sections.find((x) => x.kind === "colours");
+  return {
+    ref: b.ref,
+    kind: b.kind,
+    title: b.title,
+    version: b.version,
+    colours: colours && colours.kind === "colours" ? colours.items.slice(0, 6).map((x) => ({ name: x.name, value: x.value })) : [],
+    files: b.files.slice(0, 8).map((f) => ({ name: f.name, show: f.show, size: f.size })),
+    screens: b.flow?.screens.length ?? 0,
+    asks: b.asks.length,
+    answered: Object.keys(b.answers).length,
+  };
 }
 
 // ---- Data & models ----
@@ -495,7 +759,7 @@ function draw(): void {
   nav.setProject(d.project.id, "madeof", d.project.name);
   const box = differsBox(d);
   const designs = d.kind === "designs";
-  const libCtx = { redraw: draw, reload, ask: (text: string) => nav.tell(text) };
+  const libCtx = { redraw: draw, reload, ask: (text: string) => nav.tell(text, { project: { id: d.project.id, name: d.project.name } }) };
   const library = designs ? fromProject(d) : null;
   // The library's one header action: Present (the artboard's), only when there is a library.
   // Discuss (part 5): this project's newest conversation, or a new one with its lead.
@@ -503,7 +767,7 @@ function draw(): void {
   nav.setActions(discuss, ...(library && hasLibrary(library) ? [presentButton(lib, libCtx)] : []));
   main.classList.toggle("is-presenting", designs && lib.presenting);
   main.classList.toggle("spaces--library", designs);
-  const body = library ? libraryNodes(library, lib, libCtx) : d.kind === "architecture" ? architecture(d) : d.kind === "data" ? data(d) : later(d);
+  const body = boardsMode ? boardsBody(d) : library ? libraryNodes(library, lib, libCtx) : d.kind === "architecture" ? architecture(d) : d.kind === "data" ? data(d) : later(d);
   // One hero per page: the view itself. The project's status and the Tech Lead's switches live in its chat.
   main.replaceChildren(...(designs && lib.presenting ? [] : [header(d)]), ...(box && !lib.presenting ? [box] : []), ...body, ...(designs ? [] : [elsewhere(d)]), loaded(`${viewName(d.kind)} loaded: ${d.items.length} ${d.items.length === 1 ? "item" : "items"}.`));
   arrowsNow();

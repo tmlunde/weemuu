@@ -1,6 +1,6 @@
 # Design library: the prototype's page, a default template, read from the repo, Weemuu as the default project
 
-Plan for branch `feat/design-library` (from main at 91079c6). Why: the first design library did not match the clickable prototype. Build the pages from the prototype, and apply it to weemuu itself, added as a default project on a fresh install.
+Plan for branch `feat/design-library` (from main at 91079c6). 
 
 **The spec is the design library in the prototype's upper-left artboard (WeemuuApp.dc.html, Photon as the example), exactly as drawn**: layout, sections, states and wording. One exception: wherever it draws a flat Weemuu face, the app shows the 3D WebGL creature (`face()` from `packages/ui`). Nothing else on the canvas is in scope, and LibPreview counts only as far as that artboard uses it. The artboard's Photon colours, paths and record names are stand-ins. Its line "Stand-in content … Values in [brackets] are not known yet" belongs to the prototype only and is not built.
 
@@ -46,7 +46,7 @@ A project lists the brand's items in brand order, puts each override right after
 - **Value**, with contrast and "States: …"
 - **Where it lives**: the path and **Copy path**
 - **Who keeps it**: a 24 px face, "Feeni, after each merge that touches it"
-- **Record**: the change in flight with **Open PMAP-4**, or "No change in flight." with **Ask for a change** (this opens Ask prefilled with "Ask Feeni to change Darkroom in the Photon library: ")
+- **Record**: the change in flight with **Open PMAP-4**, or "No change in flight." with **Ask for a change** (this opens Ask prefilled with "Ask Feeni to change Deep sea in the Photon library: ")
 - an action row, depending on the item: **Copy #0B3D5C** (primary) for a colour, **SVG** and **PNG** for logos and icons, **Copy the import** for a component, **Copy** for type and voice, **PNG** for a screen
 
 **Present.** The head, scope and tabs go away. Only the overview card is left, on a darker ground (#F3F5F2). No panel.
@@ -63,7 +63,7 @@ A project lists the brand's items in brand order, puts each override right after
 - type, icon, voice, screen
 - the four component kinds the artboard uses for Photon's brand: button (Primary · Secondary · Quiet), input, card and chip (states)
 
-These are Photon's own and are examples only: map pin and cluster, site card, album marker, layer toggle, clip player. **The template never hard-codes a project's own component.** It draws one from Weemuu's render of the real component (a picture, from the see kit or a hand-in). Without a render it shows its states as a strip, which is what our page already does.
+These are Photon's own and are examples only: map pin and cluster, site card, vessel marker, layer toggle, clip player. **The template never hard-codes a project's own component.** It draws one from Weemuu's render of the real component (a picture, from the see kit or a hand-in). Without a render it shows its states as a strip, which is what our page already does.
 
 ## 2. What we built, and the gap
 
@@ -83,7 +83,7 @@ We built: migrations 019, 060 and 084, the `view_item` rows (brand_id or project
 | Contrast grades "large text and marks only", "decor only, never text" | "large text only", "not for text" | Use the proto words |
 | Proto empty states, Ask prefilled | Draft buttons that start a refresh straight away, plus a "See Weemuu's library" link | Proto wording; secondary goes to the brand's library or Weemuu's |
 | A library with content from day one | Empty until a keeper's paid run reports; "Start from Weemuu's library" is a paid agent run that copies a constant | Read from the repo (section 4) and a free template copy |
-| One stable id per item | `item_kind` is the "one real" slot (`view_item_one_real_*`), so two real colours of one kind retire each other | Each library item gets its own slot (`colour-darkroom`) |
+| One stable id per item | `item_kind` is the "one real" slot (`view_item_one_real_*`), so two real colours of one kind retire each other | Each library item gets its own slot (`colour-deep-sea`) |
 | Structured preview data | Everything in `facts` labels | A `preview` jsonb (section 3) |
 
 Also: `PROGRESS-library.md` (a scratch file) was committed to main. Delete it in step 1.
@@ -211,7 +211,7 @@ Each step is committed once `pnpm check:fast` passes. Each step names its CHANGE
 6. **"Last synced after PR #".** *I recommend* a free re-read from the repo after each merge (your yes, own commit), with no automatic paid keeper run.
 7. **The no-WebGL fallback becomes baked PNG stills, not the SVG face.** *I recommend yes*, so no flat drawing is left anywhere.
 
-**Decisions: yes to all seven, as recommended.**
+**yes to all seven, as recommended.**
 1. Keep Approve (inside Record, for drafts) and Comments (folded, shown only when there are some).
 2. Items read from the repo count as real without Approve; Weemuu proposals stay drafts.
 3. Reuse an existing `weemuu` project and put it under the Weemuu brand; never a second.

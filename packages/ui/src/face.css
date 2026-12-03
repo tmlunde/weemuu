@@ -218,3 +218,44 @@
   }
 }
 /* face:end */
+/* mug:start (mug.ts: a Weemuu's mug in the coffee room, by way of thinking; C4). The white cup and
+   ink line are tokens; the paint and sticker are the Weemuu's own colour. A sip tilts it toward the
+   face (wf-mug--sip, 1.1 s, never with reduced motion). */
+.wf-mug {
+  flex: none;
+  overflow: visible;
+  transform-origin: 30% 92%;
+}
+.wf-mug__body {
+  fill: var(--white);
+}
+.wf-mug__line {
+  fill: none;
+  stroke: var(--spruce);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+.wf-mug__coffee {
+  fill: var(--slate);
+}
+.wf-mug__chip {
+  fill: var(--panel);
+  stroke: var(--spruce);
+  stroke-width: 0.9;
+  stroke-linejoin: round;
+}
+.wf-mug--sip {
+  animation: wf-mug-sip 1.1s ease-in-out;
+}
+@keyframes wf-mug-sip {
+  0%,
+  100% { transform: none; }
+  35%,
+  65% { transform: translate(-5px, -9px) rotate(-38deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wf-mug--sip {
+    animation: none;
+  }
+}
+/* mug:end */

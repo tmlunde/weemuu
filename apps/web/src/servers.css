@@ -316,3 +316,161 @@
   font-size: 13px;
   color: var(--color-ink3);
 }
+
+/* ---- The redesign (docs/plans/servers.md §4) ---- */
+/* A list row: the name, one dot and a few words, the time. */
+.srv-card__when {
+  font-size: 13px;
+  color: var(--color-ink3);
+}
+.srv-card__status-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 14px;
+  color: var(--color-ink2);
+}
+.srv-dot {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--color-border);
+}
+.srv-dot--failed,
+.srv-dot--warn {
+  background: var(--color-broken-dot);
+}
+.srv-dot--ok {
+  background: var(--color-ok);
+}
+/* The one next step: a card with one your-turn button (as Made of's). */
+.srv-next {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 24px 28px;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  background: var(--color-surface);
+}
+.srv-next__label {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-ink3);
+}
+.srv-next .srv-next__title {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.25;
+}
+.srv-next__body {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--color-ink2);
+}
+.srv-next__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+@media (max-width: 759px) {
+  .srv-next {
+    padding: 20px;
+  }
+  .srv-next .srv-next__title {
+    font-size: 20px;
+  }
+}
+/* Checked and fine: folded, each with why. */
+.srv-fine__summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--space-touch);
+  font-weight: 700;
+  font-size: 17px;
+  cursor: pointer;
+}
+.srv-fine {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.srv-fine li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-line);
+  font-size: 15px;
+}
+.srv-maydo {
+  margin: 0;
+  max-width: 68ch;
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--color-ink2);
+}
+.srv-section > p > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+@media (pointer: coarse) {
+  .srv-section > p > a {
+    min-height: var(--space-touch);
+  }
+}
+.srv-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+.srv-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-line);
+}
+a.srv-worth__asked {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  color: var(--color-ink);
+}
+@media (pointer: coarse) {
+  a.srv-worth__asked {
+    min-height: var(--space-touch);
+  }
+}
+.srv-worth__row .srv-worth__fine {
+  flex: 0 0 auto;
+}
+.srv-fine li.srv-fine__said {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: var(--space-3);
+}
+.srv-fine li.srv-fine__said > .setup__muted {
+  grid-column: 1;
+}
+.srv-fine li.srv-fine__said > button {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.srv-worth__acts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}

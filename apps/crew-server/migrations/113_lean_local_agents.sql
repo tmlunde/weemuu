@@ -1,5 +1,4 @@
--- "This server", for Weemuus too, when the owner allows it (it can be
--- overridden with a clear warning: a small team may start with one server). Same schema
+-- "This server", for Weemuus too, on the owner's say. Same schema
 -- rule as 088 (runs/schema.ts).
 --   "grant"       on the local server only while its config.agentsMayUse is true (a JSON true, set
 --                 only by lean/connections.ts setAgentsMayUse, the owner's switch). Replaces 112's

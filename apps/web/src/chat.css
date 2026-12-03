@@ -1,4 +1,4 @@
-/* Chat (part 5; the owner's design of 1 Dec): the Chats pane beside the thread on a wide screen,
+/* Chat (part 5): the Chats pane beside the thread on a wide screen,
    one thread on a phone. Builds on chat-thread.css, project-thread.css and project-composer.css
    (the quiet thread and the pill composer) and on @workforce/ui's tokens. Selected and active
    states use the soft --selected pill; never a dark bar or stripe beside a row or card. */
@@ -876,4 +876,173 @@
     flex: 1;
     border-left: 0;
   }
+}
+
+/* A coffee chat (coffee C3): a face as a turn, quiet; and Keep it?, a light card at the end. */
+.chat-face__line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--size-small);
+  color: var(--color-ink2);
+}
+.chat-head__coffee {
+  color: var(--color-ink2);
+}
+.chat-keep {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: 18px;
+  background: var(--color-surface);
+}
+.chat-keep__ask {
+  margin: 0;
+  font-size: 15px;
+  color: var(--color-ink2);
+}
+.chat-keep__acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.chat-keep__chat {
+  min-height: 48px;
+  padding: 0 var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 15px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* A handoff in a task's thread (board Handoff): the baton passes from one face to the next, once. */
+.chat-msg.chat-handoff {
+  list-style: none;
+  align-self: stretch;
+  max-width: none;
+  text-align: left;
+}
+.chat-handoff__card {
+  width: 100%;
+  box-sizing: border-box;
+}
+.chat-handoff__card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--color-sunken);
+}
+.chat-handoff__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.chat-handoff__track {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.chat-handoff__face {
+  display: inline-flex;
+}
+.chat-handoff__path {
+  position: relative;
+  display: block;
+  width: 40px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--color-line);
+}
+.chat-handoff__baton {
+  position: absolute;
+  top: -3px;
+  left: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-ink);
+  animation: chat-baton 0.9s ease-in-out 0.2s 1 both;
+}
+.chat-handoff__face--to {
+  animation: chat-catch 0.5s ease-out 1.05s 1 both;
+}
+@keyframes chat-baton {
+  from { transform: translateX(0); }
+  to { transform: translateX(32px); }
+}
+@keyframes chat-catch {
+  0% { transform: none; }
+  45% { transform: translateY(-4px) scale(1.08); }
+  100% { transform: none; }
+}
+.chat-handoff__what,
+.chat-handoff__note,
+.chat-handoff__status {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.chat-handoff__note {
+  color: var(--color-ink2);
+}
+.chat-handoff__status {
+  font-size: 13px;
+  color: var(--color-ink2);
+}
+.chat-handoff__status:empty {
+  display: none;
+}
+.chat-handoff--working .chat-handoff__status::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--color-ink);
+  vertical-align: middle;
+  animation: chat-working 1.4s ease-in-out infinite;
+}
+@keyframes chat-working {
+  50% { opacity: 0.25; }
+}
+.chat-handoff__see {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.chat-seen {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 4px;
+  border-radius: 12px;
+  transition: outline-color 1.2s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-handoff__baton,
+  .chat-handoff__face--to,
+  .chat-handoff--working .chat-handoff__status::before {
+    animation: none;
+  }
+  .chat-handoff__baton {
+    transform: translateX(32px);
+  }
+}
+
+/* A board's card in a thread never pushes the thread wider than the screen. */
+.chat-msg--board {
+  min-width: 0;
+  max-width: 100%;
 }

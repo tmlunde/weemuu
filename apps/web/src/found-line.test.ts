@@ -7,13 +7,13 @@ const entries: (NameEntry & ListedEntry)[] = [
   { id: "project:photon-scan", kind: "project", name: "Photon Scan", key: "PHO", terms: ["example-org/photon-scan", "Scan"], canRead: true },
   { id: "project:kamera-app", kind: "project", name: "Kamera-app", key: "KAM", terms: ["example-org/camera-app"], groupTerms: ["photon-camera"], canRead: true },
   { id: "repo:example-org/photon-camera", kind: "repo", name: "photon-camera", terms: ["example-org/photon-camera"], picked: true },
-  { id: "project:vista", kind: "project", name: "Vista", key: "VIS", terms: [], canRead: false },
-  { id: "project:bok", kind: "project", name: "Bok", key: "BOK", terms: ["example-org/hub-api"], canRead: true },
-  { id: "project:bok-2", kind: "project", name: "Bok", key: "BK", terms: [], canRead: true },
+  { id: "project:vista", kind: "project", name: "Vista", key: "VAN", terms: [], canRead: false },
+  { id: "project:bok", kind: "project", name: "Bok", key: "BOK", terms: ["example-org/bok-api"], canRead: true },
+  { id: "project:bok-2", kind: "project", name: "Bok", key: "HV", terms: [], canRead: true },
   { id: "weemuu:formi", kind: "weemuu", name: "Formi", terms: [], role: "Industrial Designer" },
   { id: "repo:tmlunde/crew-sandbox", kind: "repo", name: "crew-sandbox", terms: ["tmlunde/crew-sandbox"] },
 ];
-const ix = buildIndex(entries, ["PHO", "VIS", "KAM", "BOK", "BK"]);
+const ix = buildIndex(entries, ["PHO", "VAN", "KAM", "BOK", "HV"]);
 const byId = new Map(entries.map((e) => [e.id, e as ListedEntry]));
 const items = (t: string, o: { removed?: string[]; dismissed?: string[] } = {}) =>
   foundItems(t, ix, byId, [], new Set(o.removed ?? []), new Set(o.dismissed ?? [])).map((i) => [i.type, i.said, ...("id" in i ? [i.id] : []), ...("note" in i && i.note ? [i.note] : []), ...("choices" in i ? i.choices.map((c) => c.id) : [])]);

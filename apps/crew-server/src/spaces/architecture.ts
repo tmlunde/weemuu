@@ -17,6 +17,7 @@ import { lstat, open, readdir, realpath } from "node:fs/promises";
 import { isInside } from "@workforce/shared/sandbox";
 import { basename, dirname, join, posix, relative, sep } from "node:path";
 import { isMap, isSeq, parseDocument, type Document } from "yaml";
+import { readSite, type Hosting, type Outside } from "./static-site.ts";
 
 export type ArchFact = { label: string; value: string };
 /** How a part connects: it needs the other running, sends it traffic, or uses its code. */
@@ -29,7 +30,7 @@ export type ArchLink = { to: string; how: ArchHow; why: string; outside?: string
 export type ArchItem = {
   /** Stable across scans: what the item is and the file it comes from. */
   key: string;
-  kind: "service" | "site" | "package";
+  kind: "service" | "site" | "package" | "page";
   title: string;
   about: string | null;
   facts: ArchFact[];
@@ -44,6 +45,10 @@ export type ArchScan = {
   files: string[];
   /** True when a limit stopped the walk early. */
   partial: boolean;
+  /** How the repo is published, when its files say (spaces/static-site.ts): GitHub Pages, Vercel, … */
+  hosting: Hosting | null;
+  /** Outside services a plain site's pages send visitors to (booking, ordering, fonts). */
+  services: Outside[];
 };
 
 export const LIMITS = { depth: 8, entries: 20_000, files: 200, bytes: 256 * 1024, items: 200, links: 40 } as const;
@@ -111,8 +116,12 @@ export async function readInsideBytes(root: string, rel: string, max: number): P
   }
 }
 
-async function walk(root: string): Promise<{ found: Found[]; partial: boolean; exists: (rel: string) => Promise<boolean> }> {
+/** At most this many of the repo's file names are kept for the static-site read. */
+const ALL_FILES = 5000;
+
+async function walk(root: string): Promise<{ found: Found[]; all: string[]; partial: boolean; exists: (rel: string) => Promise<boolean> }> {
   const found: Found[] = [];
+  const all: string[] = [];
   let entries = 0;
   let partial = false;
   const queue: { dir: string; depth: number }[] = [{ dir: root, depth: 0 }];
@@ -135,6 +144,7 @@ async function walk(root: string): Promise<{ found: Found[]; partial: boolean; e
       }
       if (!d.isFile()) continue;
       const rel = posixPath(relative(root, abs));
+      if (all.length < ALL_FILES) all.push(rel);
       const type = typeOf(rel, d.name);
       if (!type) continue;
       if (found.length >= LIMITS.files) {
@@ -149,7 +159,7 @@ async function walk(root: string): Promise<{ found: Found[]; partial: boolean; e
     if (norm.startsWith("../") || norm === ".." || posix.isAbsolute(norm)) return false;
     return !!(await lstat(join(root, ...norm.split("/"))).catch(() => null));
   };
-  return { found, partial, exists };
+  return { found, all, partial, exists };
 }
 
 // ---- compose -------------------------------------------------------------------------
@@ -330,7 +340,7 @@ const DEP_FIELDS = ["dependencies", "devDependencies", "peerDependencies", "opti
 export async function scanRepo(root: string): Promise<ArchScan> {
   const st = await lstat(root).catch(() => null);
   if (!st || st.isSymbolicLink() || !st.isDirectory()) throw new Error(`${root} isn't a folder Weemuu can read`);
-  const { found, partial, exists } = await walk(root);
+  const { found, all, partial, exists } = await walk(root);
   const items: ArchItem[] = [];
   const differs: ArchScan["differs"] = [];
   const files: string[] = [];
@@ -649,6 +659,14 @@ export async function scanRepo(root: string): Promise<ArchScan> {
     }
   }
 
+  // How it is published, and a plain site's pages when nothing else here is a part (spaces/static-site.ts).
+  const site = await readSite(all, (rel) => readInside(root, rel), { pages: items.length === 0, server: items.some((i) => i.kind === "service") });
+  files.push(...site.files.filter((f) => !files.includes(f)));
+  for (const it of site.items) {
+    items.push({ ...it, links: [] });
+    for (const l of it.links) link(it.key, l);
+  }
+
   const seen = new Set<string>();
   const unique = items.filter((i) => (seen.has(i.key) ? false : (seen.add(i.key), true)));
   const kept = unique.slice(0, LIMITS.items);
@@ -665,5 +683,7 @@ export async function scanRepo(root: string): Promise<ArchScan> {
     differs: [...new Map(differs.map((d) => [d.sentence, d])).values()].slice(0, 20),
     files: files.sort(),
     partial: partial || unique.length > LIMITS.items,
+    hosting: site.hosting,
+    services: site.services,
   };
 }

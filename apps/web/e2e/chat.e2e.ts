@@ -1,4 +1,4 @@
-// Chat (part 5, the owner's design of 1 Dec) at phone, touch and desktop sizes: the one page for
+// Chat (part 5) at phone, touch and desktop sizes: the one page for
 // every thread. The pane's sections (Needs you, Pinned, Recent) and filters, a row opening its
 // thread in place, tool calls folded, an ask card opening the Weemuu↔Weemuu thread read-only,
 // the stop line, sending and the reply coming in, a new conversation about a task, the mode pill,
@@ -292,12 +292,20 @@ test("⌘K finds a thread, and ⌘↵ starts a conversation about a task", async
   test.skip(isPhone(page), "keyboard");
   await serve(page);
   await page.goto(`/chat.html?thread=${T3}`);
-  await page.keyboard.press("ControlOrMeta+k");
+  // ⌘K can land before the page's key handler is wired (a slow touch runner, or just after the
+  // Enter below changed thread): press again until the switcher is open, never fill a closed one.
+  const openSwitcher = () =>
+    expect(async () => {
+      await page.keyboard.press("ControlOrMeta+k");
+      await expect(page.locator(".chat-switch__input")).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
+  await openSwitcher();
   await page.locator(".chat-switch__input").fill("502");
   await expect(page.locator(".chat-switch__row")).toHaveCount(1);
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(new RegExp(`thread=${T1}`));
-  await page.keyboard.press("ControlOrMeta+k");
+  await expect(page.locator(".chat-switch__input")).toBeHidden();
+  await openSwitcher();
   await page.locator(".chat-switch__input").fill("PHO-41");
   await page.locator(".chat-switch__row", { hasText: "PHO-41" }).last().click({ modifiers: ["ControlOrMeta"] });
   await expect(page.locator(".chat-intro__title")).toContainText("New conversation about PHO-41");
@@ -348,3 +356,15 @@ test("a project's Conversations: about the project, then per task, with + New co
   await expectNoSidewaysScroll(page);
 });
 
+
+test("a thread with no project: Add a project puts it under one, so its Weemuus read that project's files", async ({ page }) => {
+  const fake = await serve(page);
+  await page.goto(`/chat.html?thread=${T2}`);
+  const add = page.getByRole("button", { name: "Add a project" });
+  await add.click();
+  await page.locator(".chat-pop").getByRole("button", { name: P.name }).click();
+  await expect.poll(() => fake.patches).toEqual([{ projectId: P.id }]);
+  // A thread with a project or a task has no such button.
+  await page.goto(`/chat.html?thread=${T3}`);
+  await expect(page.getByRole("button", { name: "Add a project" })).toHaveCount(0);
+});

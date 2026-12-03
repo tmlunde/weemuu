@@ -1,5 +1,4 @@
-// Words meant for the Weemuu never reach the owner as the Weemuu's own (a tool
-// result or an instruction meant for the agent is not something Duuni said). A tool's answer
+// Words meant for the Weemuu never reach the owner as the Weemuu's own. A tool's answer
 // to the run says what happened and what to do next ("End your turn now: Weemuu brings you back
 // here with the owner's answer."); a model may repeat it in its reply. Pure.
 //   ownerWords   the Weemuu's text without Weemuu's instructions to it, and without sentences it

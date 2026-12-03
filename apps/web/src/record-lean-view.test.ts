@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionsOf, asksOf, doingNow, failedView, leanOf, RESUME_GRACE_MS, stateLine, yesLine } from "./record-lean-view.ts";
+import { actionsOf, asksOf, designLink, doingNow, specOf, failedView, leanOf, RESUME_GRACE_MS, stateLine, yesLine } from "./record-lean-view.ts";
 
 const item = (kind: string, state: string) => ({ id: `i-${kind}-${state}`, kind, state, title: "t", why: "", agent: null, chatId: null, chatTitle: null, taskRef: "PHS-1", project: null, payload: {}, answer: null, answeredAt: null, answeredBy: null, createdAt: "2026-12-01T10:00:00Z" });
 const body = (lean: Record<string, unknown>) => ({ lean: { ref: "PHS-1", state: "todo", running: false, items: [], startProblems: [], agent: { id: "a", name: "Duuni", role: "Builder" }, ...lean } });
@@ -64,5 +64,18 @@ describe("a task's record (lean)", () => {
     expect(yesLine(leanOf(body({ items: [item("plan", "open")] }))!)).toBe("Waiting for it");
     expect(yesLine(leanOf(body({ items: [item("plan", "undone")] }))!)).toBe("Waiting for it");
     expect(yesLine(leanOf(body({}))!)).toBe("Not asked yet");
+  });
+});
+
+describe("a part's spec", () => {
+  it("is read only with a story and at least one test criterion", () => {
+    expect(specOf({ story: "As a hiker …", design: "EAR-1-B1 screens 1–2", api: null, tests: ["Golden hour shows"] })).toEqual({ story: "As a hiker …", design: "EAR-1-B1 screens 1–2", api: null, tests: ["Golden hour shows"] });
+    expect(specOf({ story: "As a hiker …", tests: [] })).toBeNull();
+    expect(specOf(null)).toBeNull();
+  });
+  it("links the board a design names, at its first screen", () => {
+    expect(designLink("EAR-1-B1 screens 1–2")).toEqual({ ref: "EAR-1-B1", screen: 1 });
+    expect(designLink("the board EAR-1.2-B3")).toEqual({ ref: "EAR-1.2-B3", screen: null });
+    expect(designLink("the painted look")).toBeNull();
   });
 });

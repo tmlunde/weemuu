@@ -46,7 +46,7 @@ function gitRepo(dir: string): string {
   writeFileSync(join(dir, "docker-compose.yml"), COMPOSE);
   mkdirSync(join(dir, "src"));
   writeFileSync(join(dir, "src", "tokens.css"), CSS);
-  writeFileSync(join(dir, "README.md"), "# Scan\nReads print scans.\n");
+  writeFileSync(join(dir, "README.md"), "# Scan\nReads fish sounds.\n");
   const git = (...a: string[]) => execFileSync("git", ["-C", dir, "-c", "user.name=T", "-c", "user.email=t@example.invalid", ...a], { stdio: "ignore" });
   git("init", "-q", "-b", "main");
   git("add", ".");
@@ -66,7 +66,8 @@ describe.skipIf(!testDatabaseUrl)("projects, made of, library and show routes (l
   let gh: string;
   let lead: string;
   let runs: RunSpec[];
-  let reply: { result: RunResult; stdout: string };
+  let reply: { result: RunResult; stdout: string; queue?: string[] };
+  const knownGithub = new Set<string>();
   const clones: string[] = [];
 
   beforeEach(async () => {
@@ -94,9 +95,9 @@ describe.skipIf(!testDatabaseUrl)("projects, made of, library and show routes (l
         await madeOf.scan(pid);
         return { designFiles: (await madeOf.readDesign(pid)).designFiles };
       },
-      isGithub: async (id) => id === gh,
+      isGithub: async (id) => id === gh || knownGithub.has(id),
     });
-    reply = { result: { runId: "", status: "done", exitReason: "done", costUsd: 0.01, costKnown: true, tokensIn: 1, tokensOut: 1, sessionId: null, signedOut: false }, stdout: "" };
+    reply = { queue: [], result: { runId: "", status: "done", exitReason: "done", costUsd: 0.01, costKnown: true, tokensIn: 1, tokensOut: 1, sessionId: null, signedOut: false }, stdout: "" };
     show = createShow({
       pool: db.pool,
       schema: s,
@@ -106,6 +107,7 @@ describe.skipIf(!testDatabaseUrl)("projects, made of, library and show routes (l
       timeoutMs: 10_000,
       runClaude: async (spec) => {
         runs.push(spec);
+        if (reply.queue?.length) reply.stdout = reply.queue.shift()!;
         const runId = (await db.pool.query(`INSERT INTO ${s}.run (agent_id, kind, status, ended_at, cost_usd, cost_known) VALUES ($1, $2, 'done', now(), 0.01, true) RETURNING id`, [spec.agent.id, spec.kind])).rows[0].id;
         return { ...reply.result, runId };
       },
@@ -232,6 +234,30 @@ describe.skipIf(!testDatabaseUrl)("projects, made of, library and show routes (l
     expect(ok.body.rereads.map((x: Body) => x.projectId).sort()).toEqual([a, b].sort());
   });
 
+  it("create: a repo through another GitHub connection (a token for repos on other accounts) keeps that connection; a non-GitHub one or an unpicked repo is refused", async () => {
+    const tok = (await db.pool.query(`INSERT INTO ${s}.connection (id, kind, provider, label, sealed_secret) VALUES (gen_random_uuid(), 'github_token', 'github_token', 'GitHub token', 'v1.000000000000.x') RETURNING id`)).rows[0].id as string;
+    knownGithub.add(tok);
+    const ok = await send("/api/projects", "POST", { connectionId: gh, repos: ["photon/scan", "josue/topp3"], name: "Topp3", repoConnections: { "josue/topp3": tok } });
+    expect(ok.status).toBe(201);
+    await projects.settled(ok.body.projectId);
+    const rows = (await db.pool.query(`SELECT full_name, connection_id FROM ${s}.repo WHERE project_id = $1 ORDER BY position`, [ok.body.projectId])).rows;
+    expect(rows).toEqual([{ full_name: "photon/scan", connection_id: gh }, { full_name: "josue/topp3", connection_id: tok }]);
+    expect((await send("/api/projects", "POST", { connectionId: gh, repos: ["photon/other"], name: "X", repoConnections: { "josue/elsewhere": tok } })).status).toBe(400);
+    expect((await send("/api/projects", "POST", { connectionId: gh, repos: ["photon/other"], name: "X", repoConnections: { "photon/other": "00000000-0000-4000-8000-000000000000" } })).status).not.toBe(201);
+  });
+
+  it("organise: a new main project is made in the same save, and a project goes under it; a taken name is refused", async () => {
+    const a = (await create()).body.projectId as string;
+    const ok = await send("/api/organise", "POST", { newBrands: { "new-1": "Oldbox" }, brands: { [a]: "new-1" } });
+    expect(ok.status).toBe(200);
+    const made = ok.body.brands.find((b: Body) => b.name === "Oldbox");
+    expect(made).toBeTruthy();
+    expect(ok.body.projects.find((p: Body) => p.id === a).brandId).toBe(made.id);
+    const again = await send("/api/organise", "POST", { newBrands: { "new-1": "oldbox" } });
+    expect(again.status).toBe(400);
+    expect((await send("/api/organise", "POST", { newBrands: { "x": "Bad key" } })).status).toBe(400);
+  });
+
   it("library: Weemuu's own from code; a brand starts from it, comments, makes real; send back says when it comes", async () => {
     const weemuu = await get("/api/brands/weemuu/library");
     expect(weemuu.body).toMatchObject({ brand: { id: "weemuu", name: "Weemuu" }, readOnly: true });
@@ -276,8 +302,8 @@ describe.skipIf(!testDatabaseUrl)("projects, made of, library and show routes (l
 
   it("show: one read; Write it again runs the Tech Lead through the runner (kind describe, no tools) and keeps a fingerprint, not the facts", async () => {
     const id = (await create()).body.projectId as string;
-    expect((await send(`/api/projects/${id}`, "PATCH", { about: "Scans prints." })).body.about).toBe("Scans prints.");
-    const text = { what: "Photon scan turns old prints into albums.", who: "Families.", how: ["It reads each print.", "It finds blur."], parts: {}, words: [] };
+    expect((await send(`/api/projects/${id}`, "PATCH", { about: "Listens to fish." })).body.about).toBe("Listens to fish.");
+    const text = { what: "Photon scan listens to fish farms.", who: "Fish farmers.", how: ["It records sound.", "It finds lens."], parts: {}, words: [] };
     reply.stdout = `${JSON.stringify({ type: "result", subtype: "success", is_error: false, result: JSON.stringify(text) })}\n`;
     const post = await send(`/api/projects/${id}/description`, "POST");
     expect(post.status).toBe(202);
@@ -285,9 +311,9 @@ describe.skipIf(!testDatabaseUrl)("projects, made of, library and show routes (l
     await show.settled(id);
     expect(runs).toHaveLength(1);
     expect(runs[0]).toMatchObject({ kind: "describe", tools: [], mode: "plan", agent: { id: lead } });
-    expect(runs[0]!.prompt).toContain("Reads print scans");
+    expect(runs[0]!.prompt).toContain("Reads fish sounds");
     const sh = await get(`/api/projects/${id}/show`);
-    expect(sh.body).toMatchObject({ project: { id, about: "Scans prints." }, status: { doing: [], waiting: { count: 0, first: null } }, description: { writing: false, error: null, description: { text, writer: { id: lead, name: "Duuni" } } } });
+    expect(sh.body).toMatchObject({ project: { id, about: "Listens to fish." }, status: { doing: [], waiting: { count: 0, first: null } }, description: { writing: false, error: null, description: { text, writer: { id: lead, name: "Duuni" } } } });
     const row = (await db.pool.query(`SELECT * FROM ${s}.project_description`)).rows[0];
     expect(row.fingerprint).toMatch(/^[0-9a-f]{32}$/);
     expect(Object.keys(row)).not.toContain("facts");
@@ -298,6 +324,40 @@ describe.skipIf(!testDatabaseUrl)("projects, made of, library and show routes (l
     expect((await get(`/api/projects/${id}/description`)).body.error).toContain("is paused");
   });
 
+  it("show: the facts carry how it runs (the read's address and services, the owner's note) and the site's address", async () => {
+    const id = (await create()).body.projectId as string;
+    const site = { hosting: { host: "github_pages", name: "GitHub Pages", domain: "oldbox.no", branch: null, build: null, from: ["CNAME"], sure: false }, services: [{ name: "Google Fonts", what: "fonts" }] };
+    await db.pool.query(`UPDATE ${s}.view SET site = $2, owner_note = 'GitHub Pages' WHERE project_id = $1 AND kind = 'architecture'`, [id, JSON.stringify(site)]);
+    const f = await show.facts(id);
+    expect(f.sites).toEqual([{ id: "w1", url: "https://oldbox.no" }]);
+    expect(f.howItRuns).toContain("Published by GitHub Pages at oldbox.no");
+    expect(f.howItRuns).toContain("Google Fonts (fonts)");
+    expect(f.howItRuns).toContain('The owner says how it runs (their words are the truth): "GitHub Pages"');
+    reply.stdout = `${JSON.stringify({ type: "result", subtype: "success", is_error: false, result: JSON.stringify({ what: "A site.", who: "Guests.", how: ["It shows the menu."], parts: {}, words: [] }) })}\n`;
+    await send(`/api/projects/${id}/description`, "POST");
+    await show.settled(id);
+    expect(runs.at(-1)!.prompt).toContain("Published by GitHub Pages at oldbox.no");
+  });
+
+  it("show: an answer outside the template gets one more try, told why; twice out says so plainly", async () => {
+    const id = (await create()).body.projectId as string;
+    const out = (o: unknown) => `${JSON.stringify({ type: "result", subtype: "success", is_error: false, result: JSON.stringify(o) })}\n`;
+    const good = { what: "Photon scan listens to fish farms.", who: "Fish farmers.", how: ["It records sound."], parts: {}, words: [] };
+    const long = { ...good, what: "One. Two. Three." };
+    reply.queue = [out(long), out(good)];
+    await send(`/api/projects/${id}/description`, "POST");
+    await show.settled(id);
+    expect(runs.filter((r) => r.kind === "describe")).toHaveLength(2);
+    expect(runs.at(-1)!.prompt).toContain("Your last answer was refused: what is more than two sentences");
+    expect((await get(`/api/projects/${id}/description`)).body).toMatchObject({ error: null, description: { text: good } });
+    reply.queue = [out(long), out(long)];
+    await send(`/api/projects/${id}/description`, "POST");
+    await show.settled(id);
+    expect(runs.filter((r) => r.kind === "describe")).toHaveLength(4);
+    const err = (await get(`/api/projects/${id}/description`)).body.error as string;
+    expect(err).toContain("couldn't write it in the short form twice");
+    expect(err).not.toContain("template");
+  });
   it("servers: linked by id, with checks and deploy folders; who may do what stays per agent", async () => {
     const id = (await create()).body.projectId as string;
     const srv = (await db.pool.query(`INSERT INTO ${s}.connection (id, kind, provider, label, sealed_secret, config) VALUES (gen_random_uuid(), 'server', 'ssh', 'earnest03', 'v1.000000000000.x', '{"host":"203.0.113.7","user":"weemuu","publicKey":"ssh-ed25519 AAAA"}') RETURNING id`)).rows[0].id;

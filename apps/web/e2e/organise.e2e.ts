@@ -21,15 +21,15 @@ const STATE = {
     { id: "weemuu", name: "Weemuu", fixed: true },
   ],
   projects: [
-    proj("atlas-reports", "Atlas reports", "atlas", ["atlas", "atlas-api"]),
+    proj("atlas-forecast", "Atlas forecast", "atlas", ["atlas", "atlas-api"]),
     proj("cashbook", "Cashbook", "atlas", ["cashbook"], { access: "read" }),
-    proj("earnest-io", "earnest.io", "atlas", ["earnest.io", "earnestio-userbackend"]),
-    proj("report-pages", "Report pages", "atlas", ["upstreamReportFetcher", "upstreamReportTiler", "grid-tiles", "upstream-site"]),
+    proj("earth-gl", "earnest.io", "atlas", ["earnest.io", "earnestio-userbackend"]),
+    proj("weather-tiles", "Weather tiles", "atlas", ["unheardWeatherFetcher", "unheardWeatherTiler", "gfs-tiles", "unheardheard"]),
     proj("peer-gl", "peer.gl", "peer", ["peer.gl", "peer-user"]),
     proj("photon-insight", "Photon Insight", "photon", ["photon-insight", "photon-logistics-insight", "photon-map", "photon-catalog", "photon-fetch-hais"]),
-    proj("photon-lens", "Photon lens", "photon", ["photon-lensmodel", "photon-logbook", "photon-registry"], { busy: `Work is open there ("Add the lens layer"). Move its repos once it's done or dropped.` }),
+    proj("photon-lens", "Photon lens", "photon", ["photon-licemodel", "photon-lusedagbok", "photon-matilsynet"], { busy: `Work is open there ("Add the lens layer"). Move its repos once it's done or dropped.` }),
     proj("photon-streaming", "Photon streaming", "photon", ["photon-streamer", "photon-receiver", "photon-camera", "photon-manager"], { access: "work" }),
-    proj("photon-frames", "Photon frames", "photon", ["photon-frames"], { access: "read" }),
+    proj("photon-ocean", "Photon ocean", "photon", ["photon-ocean"], { access: "read" }),
     proj("crew-sandbox", "Crew sandbox", null, ["crew-sandbox", "crew-sandbox-2"]),
     proj("weemuu", "Weemuu", "weemuu", [], { fixed: true }),
   ],
@@ -54,7 +54,7 @@ async function open(page: Page, f: Fake): Promise<void> {
       // As the server answers a Save that moved repos: the projects' architecture read again.
       const rereads = [
         { projectId: "photon-insight", name: "Photon Insight", started: true, why: null },
-        { projectId: "photon-frames", name: "Photon frames", started: true, why: null },
+        { projectId: "photon-ocean", name: "Photon ocean", started: true, why: null },
       ];
       return json(200, { ...STATE, projects: STATE.projects.map((x) => (x.id === "cashbook" ? { ...x, name: "Cashbook API" } : x)), rereads });
     }
@@ -86,10 +86,10 @@ test("Organise projects: the projects under their main projects, a waiting map, 
   await expect(group(page, "Main project No main project")).toContainText("Crew sandbox");
   await expect(group(page, "Photon Insight").getByRole("button", { name: /^Move / })).toHaveCount(5);
   await expect(group(page, "Photon lens")).toContainText("3 repos · work going on");
-  await expect(page.getByRole("button", { name: "photon-lensmodel, stays in this project" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "photon-licemodel, stays in this project" })).toBeDisabled();
   // Each project with its access level; a level closes nothing here, the server checks the move.
   await expect(group(page, "Photon streaming")).toContainText("4 repos · Work");
-  await expect(group(page, "Photon frames")).toContainText("1 repo · Read");
+  await expect(group(page, "Photon ocean")).toContainText("1 repo · Read");
   await expect(group(page, "Crew sandbox")).toContainText("2 repos · Off");
   await expect(group(page, "Weemuu")).toContainText("Weemuu's own look");
   await expect(group(page, "Weemuu").getByRole("combobox")).toHaveCount(0);
@@ -118,8 +118,8 @@ test("Organise projects: move a repo, rename, put a project under another main p
   // A repo into another project: drag with a mouse, tap then Move here without.
   if (!isMobile && !hasTouch) {
     // Both in sight first: a scroll in the middle of an HTML drag drops it.
-    await group(page, "Photon frames").scrollIntoViewIfNeeded();
-    await page.getByRole("button", { name: "Move photon-map" }).dragTo(group(page, "Photon frames"));
+    await group(page, "Photon ocean").scrollIntoViewIfNeeded();
+    await page.getByRole("button", { name: "Move photon-map" }).dragTo(group(page, "Photon ocean"));
   } else {
     await page.getByRole("button", { name: "Move photon-map" }).click();
     // While a repo is picked, a project with work going on says why, and offers no Move here;
@@ -128,10 +128,10 @@ test("Organise projects: move a repo, rename, put a project under another main p
     await expect(group(page, "Photon lens").getByRole("button", { name: "Move here" })).toHaveCount(0);
     await expect(group(page, "Photon streaming").getByRole("button", { name: "Move here" })).toHaveCount(1);
     if (process.env.ORG_SHOTS) await page.screenshot({ path: `${process.env.ORG_SHOTS}/organise-picked-${test.info().project.name}.png`, fullPage: false });
-    await group(page, "Photon frames").getByRole("button", { name: "Move here" }).click();
+    await group(page, "Photon ocean").getByRole("button", { name: "Move here" }).click();
   }
-  await expect(page.getByText("Moved photon-map to Photon frames.")).toBeVisible();
-  await expect(group(page, "Photon frames").getByRole("button", { name: "Move photon-map" })).toBeVisible();
+  await expect(page.getByText("Moved photon-map to Photon ocean.")).toBeVisible();
+  await expect(group(page, "Photon ocean").getByRole("button", { name: "Move photon-map" })).toBeVisible();
   // Rename a project and a main project: tap the name, type, Enter.
   await page.getByRole("button", { name: "Rename project Cashbook" }).click();
   await page.getByLabel("New name for project Cashbook").fill("Cashbook API");
@@ -161,11 +161,29 @@ test("Organise projects: move a repo, rename, put a project under another main p
 
   // Save sends only what changed, then the page shows the projects as they are now.
   await page.getByRole("button", { name: "Save 2 changes" }).click();
-  await expect.poll(() => f.saved).toEqual([{ moves: [{ repo: "example-org/photon-map", to: "photon-frames" }], names: { cashbook: "Cashbook API" } }]);
-  await expect(page.getByRole("status").filter({ hasText: "Saved. Weemuu is reading the architecture of Photon Insight and Photon frames again, from their repos as they are now (free, no agent)." })).toBeVisible();
+  await expect.poll(() => f.saved).toEqual([{ moves: [{ repo: "example-org/photon-map", to: "photon-ocean" }], names: { cashbook: "Cashbook API" } }]);
+  await expect(page.getByRole("status").filter({ hasText: "Saved. Weemuu is reading the architecture of Photon Insight and Photon ocean again, from their repos as they are now (free, no agent)." })).toBeVisible();
   await shot(page, "organise-saved");
   await expect(page.getByRole("button", { name: "Nothing to save" })).toBeDisabled();
   await expect(group(page, "Cashbook API")).toBeVisible();
+});
+
+test("Organise projects: + New project leads to New project; + New main project is named and takes a project", async ({ page }) => {
+  const f: Fake = { saved: [] };
+  await open(page, f);
+  await expect(page.getByRole("link", { name: "+ New project" })).toHaveAttribute("href", "/new-project.html");
+  await page.getByRole("button", { name: "+ New main project" }).click();
+  await expect(page.getByText("Added the main project New main project.")).toBeVisible();
+  await page.getByRole("button", { name: "Rename main project New main project" }).click();
+  await page.getByLabel("New name for main project New main project").fill("Oldbox");
+  await page.keyboard.press("Enter");
+  await page.getByLabel("Main project of Crew sandbox").selectOption({ label: "Oldbox" });
+  await expect(group(page, "Main project Oldbox")).toContainText("Crew sandbox");
+  await expectNoAxeViolations(page);
+  await expectTouchTargets(page);
+  await shot(page, "organise-new-main");
+  await page.getByRole("button", { name: "Save 2 changes" }).click();
+  await expect.poll(() => f.saved).toEqual([{ brands: { "crew-sandbox": "new-1" }, newBrands: { "new-1": "Oldbox" } }]);
 });
 
 test("Organise projects: when Save is refused, the server's reason shows and the changes stay", async ({ page }) => {

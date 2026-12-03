@@ -1,4 +1,4 @@
-// A run's trail (watched live, the way Claude Code's terminal shows it): the
+// A run's trail: the
 // steps crew-server reads from claude's stream-json (lean/trail.ts), grouped for the page. Pure.
 //   - each call is "Tool(main argument)" with "⎿ short result" under it
 //   - runs of the same plain kind (reading, shell commands) fold to one quiet line, "Read 4

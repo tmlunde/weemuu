@@ -1,5 +1,4 @@
-// Following the thread, as Claude, ChatGPT and Gemini do (the chat
-// must follow new messages to the bottom while chatting). The thread stays pinned to the
+// Following the thread, as Claude, ChatGPT and Gemini do. The thread stays pinned to the
 // newest line unless the owner scrolls up themselves; a keyboard opening or the window
 // resizing keeps it pinned (before, a phone keyboard made the page think the owner had
 // scrolled away). Sending pins it again. A long reply opens at its start, so it reads from the

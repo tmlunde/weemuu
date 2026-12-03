@@ -7,6 +7,7 @@
 import "./library-preview.css";
 import { actionPill, avatar, button, card as uiCard, face, FACE_STATES, isLineIcon, kbd, lineIcon, LINE_ICONS, pill, wordmarkSvg, type FaceState } from "@workforce/ui";
 import { fact, hexOf, onSwatch, param, sectionOf, statesOf, themeOf, voiceOf, weightOf, type Library, type LibItem } from "./library-view.ts";
+import { standInNote, wearFont } from "./library-fonts.ts";
 import { h } from "./work-parts.ts";
 
 /** A font name as a CSS family: letters, digits, spaces and dashes only. */
@@ -116,6 +117,7 @@ function logoPreview(lib: Library, i: LibItem, kind: string, big: boolean, pictu
   const box = h("div", `lp lp-logo lp-logo--${kind}${big ? " lp-logo--big" : ""}`);
   const theme = themeOf(lib);
   if (kind === "logo-reversed") box.style.background = theme.primary;
+  if (i.preview?.wordmark === true && param(i, "word")) return wordmarkPreview(i, box, big);
   const src = picture ?? ownSrc(param(i, "src"));
   const who = param(i, "creature") ?? (i.preview?.kind === "creature" ? (param(i, "who") ?? "weemuu") : null);
   if (src) box.append(img(src, "lp-logo__img", ""));
@@ -135,15 +137,53 @@ function logoPreview(lib: Library, i: LibItem, kind: string, big: boolean, pictu
   return box;
 }
 
-function typePreview(i: LibItem): HTMLElement {
+/** A six-digit colour from a preview parameter, or null. */
+const hexParam = (i: LibItem, k: string): string | null => (/^#[0-9A-Fa-f]{6}$/.test(param(i, k) ?? "") ? param(i, k) : null);
+
+/**
+ * A site's name set as its header sets it (read from the repo when it has no logo file): its
+ * text in its font, colour and letter-spacing, on the page's own background.
+ */
+function wordmarkPreview(i: LibItem, box: HTMLElement, big: boolean): HTMLElement {
+  box.classList.add("lp-logo--wordmark");
+  const bg = hexParam(i, "background");
+  const ink = hexParam(i, "color");
+  if (bg) box.style.background = bg;
+  const w = h("span", "lp-logo__word lp-logo__word--read", [param(i, "word")!.slice(0, 40)]);
+  if (ink) w.style.color = ink;
+  else if (bg) w.style.color = onSwatch(bg);
+  const tracking = param(i, "tracking");
+  if (tracking && /^-?\d*\.?\d+(em|px|rem)$/.test(tracking) && parseFloat(tracking) <= 2) w.style.letterSpacing = tracking;
+  const weight = weightOf(i);
+  w.style.fontWeight = weight ?? "400";
+  if (i.preview?.italic === true) w.style.fontStyle = "italic";
+  const note = standInNote();
+  if (bg) note.style.color = onSwatch(bg);
+  const font = param(i, "font");
+  if (font) wearFont(w, note, { family: font, google: param(i, "google"), weight, italic: i.preview?.italic === true });
+  box.append(h("span", "lp-st lp-wordmark", [w, note]));
+  if (big) box.classList.add("lp-logo--big");
+  return box;
+}
+
+function typePreview(i: LibItem, picture: string | null): HTMLElement {
   const sample = param(i, "sample") ?? (i.preview?.mono || /mono|code/i.test(fact(i, "Font") ?? "") ? "0123456789  08:30  12.5 °C" : "The quick brown fox jumps over the lazy dog.");
-  const s = h("div", "lp lp-type", [sample]);
-  const fam = i.preview?.mono ? "var(--font-mono)" : family(param(i, "font") ?? fact(i, "Font", "Typeface", "Family"));
-  if (fam) s.style.fontFamily = fam;
+  const text = h("span", "lp-type__sample", [sample]);
+  const note = standInNote();
+  const s = h("div", "lp lp-type", [h("span", "lp-st", [text, note])]);
   const w = weightOf(i);
-  if (w) s.style.fontWeight = w;
+  if (w) text.style.fontWeight = w;
   const size = Number(param(i, "size") ?? 0);
-  if (size >= 12 && size <= 40) s.style.fontSize = `${size}px`;
+  if (size >= 12 && size <= 40) text.style.fontSize = `${size}px`;
+  const font = param(i, "font") ?? fact(i, "Font", "Typeface", "Family");
+  // The repo's own font when it ships one or links Google Fonts; else the family by name.
+  const google = param(i, "google");
+  const file = i.preview?.file === true ? picture : null;
+  if (font && (google || file)) wearFont(text, note, { family: font, google, fileHref: file, weight: w });
+  else {
+    const fam = i.preview?.mono ? "var(--font-mono)" : family(font);
+    if (fam) text.style.fontFamily = fam;
+  }
   return s;
 }
 
@@ -296,10 +336,19 @@ export function preview(lib: Library, i: LibItem, opts: { big?: boolean; picture
     out = h("div", `lp lp-ramp${big ? " lp-ramp--big" : ""}`, [h("span", "lp-ramp__bar"), h("span", "lp-ramp__caps", [cap("now · 100 %"), cap("24 h · 10 %")])]);
     (out.firstChild as HTMLElement).style.background = `linear-gradient(90deg, ${hex} 0%, ${hex}8C 30%, ${hex}1A 100%)`;
   } else if (hex) {
-    out = h("div", `lp lp-swatch${big ? " lp-swatch--big" : ""}`, [h("span", "lp-swatch__hex mono", [hex])]);
-    out.style.background = hex;
-    (out.firstChild as HTMLElement).style.color = onSwatch(hex);
-  } else if (s === "type") out = typePreview(i);
+    // A see-through colour (a 10 % line) on the page it sits on, as the site shows it.
+    const alpha = typeof i.preview?.alpha === "number" && i.preview.alpha > 0 && i.preview.alpha < 1 ? i.preview.alpha : null;
+    const on = hexParam(i, "on") ?? "#FFFFFF";
+    out = h("div", `lp lp-swatch${big ? " lp-swatch--big" : ""}`, [h("span", "lp-swatch__hex mono", [alpha ? `${hex} · ${Math.round(alpha * 100)} %` : hex])]);
+    if (alpha) {
+      const [r, g, b] = [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16));
+      out.style.background = `linear-gradient(rgb(${r} ${g} ${b} / ${alpha}), rgb(${r} ${g} ${b} / ${alpha})), ${on}`;
+      (out.firstChild as HTMLElement).style.color = onSwatch(on);
+    } else {
+      out.style.background = hex;
+      (out.firstChild as HTMLElement).style.color = onSwatch(hex);
+    }
+  } else if (s === "type") out = typePreview(i, opts.picture);
   else if (s === "icons") out = iconPreview(i, big, opts.picture);
   else if (s === "voice") out = voicePreview(i);
   else if (s === "rules") out = voicePreview(i, true);

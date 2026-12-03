@@ -3,7 +3,7 @@
 // the fixed list, 20 s and 256 KB a call), kept as lean.server_check rows of kind check or survey.
 // Looking reads the database only; Check now runs in the background, one at a time per server.
 // What a project of the server runs there (from its repos' parts) comes with part 3's made-of.
-// This server (provider local, owner 2 Dec): the machine Weemuu runs on, added by the owner with
+// This server (provider local): the machine Weemuu runs on, added by the owner with
 // one press (addThis); the same lines run here as Weemuu's own user (withLocal), no key, no ssh.
 // No probe for it: the access card is about an ssh key, and it has none.
 // "Let Weemuus use this server": PATCH {agentsMayUse}, the owner's only; it turns
@@ -19,6 +19,7 @@ import { parseDockerPs, parseSystemctl } from "../servermap/parse.ts";
 import { CheckError, KEEP_CHECKS, KEEP_SURVEYS, SCHEDULES, servicesOf, type ServerEntry, type ServerProject, type SurveyEntry } from "../servermap/service.ts";
 import { accessOf, takeSnapshot, type Flags, type Snapshot } from "../servermap/snapshot.ts";
 import { takeSurvey, type Survey } from "../servermap/survey.ts";
+import { isIssueKey, issuesOf, MAX_SETTLED, newIssues, settledOf, type Issue } from "../servermap/issues.ts";
 import { LOCAL_PROVIDER, type LeanConnections, type LeanConnectionView } from "./connections.ts";
 
 type Trigger = "owner" | "test" | "schedule" | "map";
@@ -36,6 +37,7 @@ export interface LeanServersDeps {
   /** This machine's name, for this server's label (os.hostname()). */
   hostname?: () => string;
   now?: () => Date;
+  log?: (line: string) => void;
 }
 
 /** This server's label: "This server" and the machine's name, held to the label's rules. */
@@ -123,6 +125,35 @@ export function createLeanServers(deps: LeanServersDeps) {
     return withServer({ key: secret, address: a, knownHosts, ...exec }, f);
   }
 
+  /** Who reads what a check found (wired after the threads exist); null: nobody, as in tests. */
+  let look: ((c: LeanConnectionView, issues: Issue[]) => Promise<string | null>) | null = null;
+  const setLook = (f: typeof look) => void (look = f);
+
+  /**
+   * After a check that found something new, the lead Weemuu reads it, once per problem
+   * (docs/plans/servers.md §3; no issue, no run). The keys handed over are kept on
+   * the connection, so a scheduled check doesn't start a run for the same problem again.
+   */
+  async function handOver(c: LeanConnectionView, snap: Snapshot): Promise<void> {
+    if (!snap.ok) return;
+    const settled = settledOf(c);
+    const found = issuesOf(snap).filter((i) => !settled.includes(i.key));
+    const looked = Array.isArray(c.config.looked) ? (c.config.looked as string[]) : [];
+    const fresh = newIssues(found, looked);
+    const keys = found.map((i) => i.key);
+    // The thread it was handed over in, so the Servers page links to it instead of asking again.
+    const chat = fresh.length && look ? await look(c, fresh).catch((e: unknown) => (deps.log?.(`server look failed: ${(e as Error).name}`), null)) : null;
+    if (chat || keys.length !== looked.length || keys.some((k) => !looked.includes(k))) await connections.updateConfig(c.id, { looked: keys, ...(chat ? { lookChat: chat } : {}) });
+  }
+
+  /** One problem is fine (on) or not any more: config.settled, never handed over or counted again. */
+  async function settle(c: LeanConnectionView, key: unknown, fine: boolean): Promise<LeanConnectionView> {
+    if (!isIssueKey(key)) throw new ConnectionError("bad_input", "settle");
+    const now = settledOf(c);
+    const next = fine ? [...now.filter((k) => k !== key), key].slice(-MAX_SETTLED) : now.filter((k) => k !== key);
+    return connections.updateConfig(c.id, { settled: next.length ? next : null });
+  }
+
   async function runOnce(c: LeanConnectionView, trigger: Trigger): Promise<Snapshot> {
     const dirs = (await deployDirs(c.id)).map((d) => d.dir);
     const snap = await session(c, trigger === "schedule" ? "scheduled check" : "check what runs", (run) => takeSnapshot(run, { deployDirs: dirs, probe: trigger !== "schedule" && !isLocal(c), now }));
@@ -135,6 +166,7 @@ export function createLeanServers(deps: LeanServersDeps) {
       details: { trigger, ok: snap.ok, forced: snap.forced, checks: Object.fromEntries(Object.entries(snap.checks).map(([k, v]) => [k, v.ok])) },
     });
     if (snap.flags) await connections.updateConfig(c.id, { flags: { ...snap.flags }, access: accessOf(snap.flags) });
+    await handOver(c, snap);
     return snap;
   }
 
@@ -225,6 +257,9 @@ export function createLeanServers(deps: LeanServersDeps) {
   const servers = async () => (await connections.list()).filter((c) => c.kind === "server");
 
   return {
+    setLook,
+    /** An agent's say, through the server_fine tool: the same as the owner's (lean/task-tools.ts). */
+    settle: async (id: string, key: unknown, fine: boolean) => entry(await settle(await server(id), key, fine)),
     /** Check now: the run goes on in the background (202). */
     async check(id: string): Promise<void> {
       void start(await server(id), "owner");
@@ -259,10 +294,16 @@ export function createLeanServers(deps: LeanServersDeps) {
     /**
      * PATCH /api/servers/:id {everyHours}: off (null), or every 1, 6 or 24 hours. {agentsMayUse}:
      * this server only, the owner's switch; on only with a ready agent user (LocalAgentsError).
+     * {settle, fine}: one problem's key (stopped:<name>, disk, …) is fine, or not any more
+     *.
      */
     async patch(id: string, body: Record<string, unknown>) {
       let c = await server(id);
       const keys = Object.keys(body);
+      if ("settle" in body) {
+        if (keys.some((k) => k !== "settle" && k !== "fine") || typeof body.fine !== "boolean") throw new ConnectionError("bad_input", "settle");
+        return entry(await settle(c, body.settle, body.fine));
+      }
       if (!keys.length || keys.some((k) => k !== "everyHours" && k !== "agentsMayUse")) throw new ConnectionError("bad_input", keys.find((k) => k !== "agentsMayUse") ?? "everyHours");
       if ("everyHours" in body) {
         const raw = body.everyHours;

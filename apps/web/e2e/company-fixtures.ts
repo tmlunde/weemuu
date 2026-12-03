@@ -117,7 +117,7 @@ export const WEEK = {
     { date: "2026-11-29", inside: 0, outside: 1 },
     { date: "2026-11-30", inside: 0, outside: 0 },
   ],
-  shipped: ["Export the scan as CSV", "Fix the login redirect", "Lens count chart", "Site list paging", "Dark map tiles", "Faster tax fetch", "Sign-in copy"].map((title, i) => ({ ref: `PHS-${40 + i}`, title })),
+  shipped: ["Export the scan as CSV", "Fix the login redirect", "Lens count chart", "Site list paging", "Dark map tiles", "Faster tide fetch", "Sign-in copy"].map((title, i) => ({ ref: `PHS-${40 + i}`, title })),
   needed: 11,
   outside: 1,
   guard: null,

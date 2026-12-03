@@ -22,6 +22,8 @@ import {
   roleWay,
   type MeetFrom,
   type Profile,
+  BOB_NOTE,
+  isBob,
 } from "./hire-meet-view.ts";
 import { tryBox } from "./hire-try.ts";
 import { claudeNeedWords, type ClaudeNeed } from "./trial-view.ts";
@@ -89,6 +91,7 @@ export function openMeet(d: MeetDeps): void {
   const status = h("p", "meet__status");
   status.setAttribute("role", "status");
   const notice = h("div", "meet__notice");
+  const bobNote = h("p", "meet__notice-text meet__bob");
 
   // About <name>: one tap deeper, editable as text.
   const nameInput = Object.assign(h("input"), { id: "meet-name-input", maxLength: 40, autocomplete: "off" });
@@ -120,7 +123,7 @@ export function openMeet(d: MeetDeps): void {
   const hireButton = button({ label: "Hire", type: "button" }) as HTMLButtonElement;
   const bar = h("div", "wn-bar meet__bar", [backButton, hireButton]);
 
-  const page = h("div", "meet", [hero, chat, tries.el, status, notice, about, changeForm, error, bar]);
+  const page = h("div", "meet", [hero, bobNote, chat, tries.el, status, notice, about, changeForm, error, bar]);
   d.main.replaceChildren(page);
   d.main.classList.add("wn");
 
@@ -174,6 +177,8 @@ export function openMeet(d: MeetDeps): void {
     tries.sync(off);
     tries.el.hidden = !p || !!d.need;
     hireButton.textContent = p ? `Hire ${p.name.trim() || "them"}` : "Hire";
+    bobNote.textContent = p && isBob(p.name) ? BOB_NOTE : "";
+    bobNote.hidden = !(p && isBob(p.name));
     hireButton.disabled = busy || !p;
     d.setTitle(p ? `Meet ${p.name}` : "Meet someone new");
   }

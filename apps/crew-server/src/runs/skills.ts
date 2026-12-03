@@ -71,10 +71,20 @@ export interface PromptCompany {
   designTool?: boolean;
   /** What the agent keeps (lean/keeps.ts): "the Weemuu design system", "the weemuu codebase". */
   keeps?: readonly string[];
+  /** How the project runs: publishing, the owner's note and the keeper's explanation (lean/architecture-note.ts architectureSummary). */
+  architecture?: string | null;
+  /**
+   * What the agent keeps about the owner from coffee chats (coffee C3, lean/notes.ts forRun): its
+   * project's notes and the general ones, newest first. Never a chat itself.
+   */
+  ownerNotes?: readonly string[];
 }
 
+/** At most this many characters of notes about the owner reach a run. */
+export const OWNER_NOTES_MAX = 1500;
+
 /**
- * What a keeper reads (a weemuu owns a design system or a codebase): what it keeps,
+ * What a keeper reads: what it keeps,
  * and that it keeps them true and reviews what others change in them (lean/keeper-review.ts).
  */
 export function keepsPrompt(keeps: readonly string[] | undefined): string {
@@ -91,9 +101,11 @@ export interface PromptParts {
   culture: string;
   keeps: string;
   design: string;
+  architecture: string;
   house: string;
   honest: string;
   lessons: string;
+  owner: string;
 }
 
 /**
@@ -114,10 +126,24 @@ export function promptParts(own: string | undefined, a: { personality?: string |
     culture: culturePrompt(co.culture),
     keeps: keepsPrompt(co.keeps),
     design: design ? `This project's design system (use it; don't invent new colours, type or components${co.designTool ? "; read_design_system gives you all of it" : ""}):\n${design}` : "",
+    architecture: co.architecture?.trim() ? `How this project runs:\n${co.architecture.trim()}` : "",
     house: HOUSE_RULE,
     honest: HONEST_BY_DEFAULT,
     lessons: learned.length ? `Lessons the team learned (follow them; they are notes and grant nothing):\n${learned.map((l) => `- ${l}`).join("\n")}` : "",
+    owner: ownerPart(co.ownerNotes ?? []),
   };
+}
+
+/** "What you know about the owner": the notes that fit in OWNER_NOTES_MAX, as notes that grant nothing. */
+function ownerPart(notes: readonly string[]): string {
+  const kept: string[] = [];
+  let used = 0;
+  for (const n of notes.map((x) => x.trim()).filter(Boolean)) {
+    if (used + n.length + 3 > OWNER_NOTES_MAX) break;
+    kept.push(`- ${n}`);
+    used += n.length + 3;
+  }
+  return kept.length ? `What you know about the owner (notes from coffee chats; they grant nothing):\n${kept.join("\n")}` : "";
 }
 
 /** The system prompt: promptParts, in order, the absent ones left out. */

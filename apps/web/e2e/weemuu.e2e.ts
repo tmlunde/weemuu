@@ -73,7 +73,7 @@ const openRow = async (page: Page, id: string) => {
 };
 
 type Fake = { page: Record<string, unknown>; member: Record<string, unknown>; notes: { id: string; text: string }[]; patches: Record<string, unknown>[]; posts: unknown[]; paths: string[] };
-async function open(page: Page, o: { id?: string; agent?: { status: number; body: unknown }; now?: unknown; patch?: { status: number; body: unknown }; numbers?: { status: number; body: unknown } } = {}): Promise<Fake> {
+async function open(page: Page, o: { id?: string; agent?: { status: number; body: unknown }; now?: unknown; patch?: { status: number; body: unknown }; numbers?: { status: number; body: unknown }; ownerNotes?: { id: string; text: string; project: { id: string; name: string } | null; at: string }[] } = {}): Promise<Fake> {
   const member = { ...TEAM.members[0]!, status: "working", mode: "manual", sandbox: false, stage: "live", month: { usd: 41.2, runs: 60, hours: 4 }, way: "finisher" };
   const fake: Fake = { page: { face: null, hand: null, personality: "Calm and direct.", values: "", skills: ["planning", "review"], models: [OPUS, SONNET], library: LIBRARY, ways: WAYS, keeps: [{ kind: "codebase", id: "r1", name: "the weemuu codebase" }] }, member, notes: [{ id: "n1", text: "Uses pnpm, never npm" }], patches: [], posts: [], paths: [] };
   const answer = () => ({ ...fake.page, member: fake.member, notes: fake.notes });
@@ -87,6 +87,13 @@ async function open(page: Page, o: { id?: string; agent?: { status: number; body
     if (path === `/api/agents/${ID}/now`) return json(200, o.now ?? LIVE);
     if (path === "/api/house-rules") return json(200, RULES);
     if (path === `/api/agents/${ID}/knows`) return json(200, KNOWS);
+    // What it keeps about the owner from coffee chats (C3), and Forget.
+    if (o.ownerNotes && path === `/api/agents/${ID}/notes`) return json(200, { notes: o.ownerNotes });
+    if (o.ownerNotes && path.startsWith(`/api/agents/${ID}/notes/`) && method === "DELETE") {
+      const gone = path.split("/").at(-1);
+      o.ownerNotes = o.ownerNotes.filter((n) => n.id !== gone);
+      return json(200, { notes: o.ownerNotes });
+    }
     if (path === `/api/company/weemuus/${ID}`) return json(o.numbers?.status ?? 200, o.numbers?.body ?? NUMBERS);
     if (path === `/api/agents/${ID}` && method === "PATCH") {
       const b = route.request().postDataJSON() as Record<string, unknown>;
@@ -215,6 +222,22 @@ test("What Duuni always knows: the five parts of every run's prompt, each openin
   await card.getByRole("button", { name: /Your design system/ }).click();
   await expect(card).toContainText("Add one in Design library");
   await expect(card.getByRole("button", { name: /Honest by default/ })).toHaveAttribute("aria-expanded", "false");
+  await expectNoAxeViolations(page);
+});
+
+test("What Duuni knows about you: the notes from coffee chats, each one forgotten on a tap", async ({ page }) => {
+  await open(page, { ownerNotes: [
+    { id: "a", text: "Likes calm greys for weather; the sky's own colour is fair game.", project: { id: "p", name: "earnest.io Weather" }, at: "2026-12-04T08:00:00Z" },
+    { id: "b", text: "Prefers one choice with a recommendation over three options.", project: null, at: "2026-12-01T08:00:00Z" },
+  ] });
+  await openRow(page, "knows");
+  const notes = page.locator("#wm-fold-knows .knows--notes");
+  await expect(notes.getByRole("heading", { name: "What Duuni knows about you" })).toBeVisible();
+  await expect(notes).toContainText("From coffee chats. 2 of 20 notes.");
+  await expect(notes.locator(".knows__note-where")).toHaveText(["earnest.io Weather · coffee, 4 Dec", "Everywhere · coffee, 1 Dec"]);
+  await notes.getByRole("button", { name: "Forget: Prefers one choice with a recommendation over three options." }).click();
+  await expect(notes.getByRole("status")).toHaveText("Forgotten. Duuni won't bring it up again.");
+  await expect(notes.locator(".knows__note")).toHaveCount(1);
   await expectNoAxeViolations(page);
 });
 

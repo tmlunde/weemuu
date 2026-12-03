@@ -25,6 +25,8 @@ export interface ServerService {
   detail: string | null;
   restarts24h: number | null;
   group: "app" | "infra" | "system";
+  /** Stopped by design, and why (docs/plans/servers.md §2): it never counts as something to fix. */
+  fine?: string | null;
 }
 export interface ServerDeploy {
   path: string;
@@ -87,6 +89,16 @@ export class CheckError extends Error {
 }
 
 
+/**
+ * Why a stopped unit is fine, or null: one that ran and exited cleanly (a oneshot such as ufw, or a
+ * wrapper such as postgresql whose instance runs), or one a timer starts (certbot).
+ */
+export function fineWhy(active: string, sub: string, timer: string | null): string | null {
+  if (active === "active" && sub === "exited") return "It ran once and finished, as it should.";
+  if (timer && (active === "inactive" || (active === "active" && sub === "exited"))) return `It runs from ${timer} and stops between runs.`;
+  return null;
+}
+
 function unitState(active: string, sub: string): { state: ServiceState; detail: string | null } {
   if (active === "active" && sub === "running") return { state: "running", detail: null };
   if (sub === "auto-restart" || active === "activating" || active === "reloading") return { state: "restarting", detail: sub };
@@ -100,9 +112,12 @@ const containerState = (s: string): ServiceState => (s === "running" ? "running"
 /** The services a server's card shows: every loaded unit but the OS's own (unless failed), and every container. */
 export function servicesOf(s: Snapshot): ServerService[] {
   const out: ServerService[] = [];
+  const timerOf = new Map((s.timers ?? []).map((t) => [t.activates, t.timer]));
   for (const u of s.units) {
     if (u.load !== "loaded" || (u.group === "system" && u.active !== "failed")) continue;
-    out.push({ name: u.unit.replace(/\.service$/, ""), kind: "systemd", ...unitState(u.active, u.sub), restarts24h: null, group: u.group });
+    const st = unitState(u.active, u.sub);
+    const fine = st.state === "stopped" ? fineWhy(u.active, u.sub, timerOf.get(u.unit) ?? null) : null;
+    out.push({ name: u.unit.replace(/\.service$/, ""), kind: "systemd", ...st, restarts24h: null, group: u.group, ...(fine ? { fine } : {}) });
   }
   for (const c of s.containers ?? []) out.push({ name: c.name, kind: "docker", state: containerState(c.state), detail: c.status || null, restarts24h: null, group: "app" });
   return out;

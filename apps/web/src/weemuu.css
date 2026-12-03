@@ -307,6 +307,11 @@
   background: var(--color-ink);
   color: var(--color-surface);
 }
+/* Picked, not yet in force (the access picker, while it waits for the owner's yes or the save). */
+.wm-seg--pending {
+  border: 2px dashed var(--color-ink);
+  font-weight: 600;
+}
 
 /* Personality (Edit in place) and the end of the page (Let go, behind a confirm). */
 .wm-sec__row {

@@ -23,6 +23,15 @@ export interface Item {
   createdAt: string;
   /** Its task is done or dropped: the answer stands, so the card has no Undo. */
   closed?: boolean;
+  /** A question's board: the last one made in its thread before it was asked (crew-server items.ts). */
+  board?: ItemBoard | null;
+}
+export interface ItemBoard {
+  ref: string;
+  label: string | null;
+  kind: string;
+  version: number;
+  screens: string[];
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -37,11 +46,65 @@ const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is
 export const commandsOf = (i: Item): string[] => strings(i.payload.commands);
 export const serverOf = (i: Item): string => (typeof i.payload.server === "string" ? i.payload.server : "the server");
 export const stepsOf = (i: Item): string[] => strings(i.payload.steps);
+/** Where an ask points the owner (request_repo: the project page where it's set): a page in Weemuu only, else none. */
+export function linkOf(i: Item): { label: string; href: string } | null {
+  const l = i.payload.link;
+  if (!isObj(l) || typeof l.label !== "string" || typeof l.href !== "string") return null;
+  return /^\/[a-z-]+\.html(\?[^\s"'<>]{0,300})?$/.test(l.href) && l.label.trim() ? { label: l.label.slice(0, 80), href: l.href } : null;
+}
+
+/** A plan's parts, split from the picked design (crew-server work.ts readParts): each one's title and spec. */
+export function partsOf(i: Item): { title: string; story: string; design: string | null; api: string | null; tests: string[]; who: string | null }[] {
+  const raw = Array.isArray(i.payload.parts) ? i.payload.parts : [];
+  const s = (x: unknown) => (typeof x === "string" && x.trim() ? x : null);
+  return raw.flatMap((p) => {
+    if (!isObj(p) || !s(p.title) || !s(p.story)) return [];
+    return [{ title: p.title as string, story: p.story as string, design: s(p.design), api: s(p.api), tests: strings(p.tests), who: s(p.who) }];
+  });
+}
 /** A question's answers, in order, and the one the Weemuu suggests. */
 export function questionOptions(i: Item): { label: string; suggested: boolean }[] {
   const rec = typeof i.payload.recommended === "number" ? i.payload.recommended : -1;
   return strings(i.payload.options).map((label, n) => ({ label, suggested: n === rec }));
 }
+/** The question's board, checked: null when it has none or an older server sent none. */
+export function boardOfItem(i: Item): ItemBoard | null {
+  const b = i.board;
+  if (!isObj(b) || typeof b.ref !== "string" || typeof b.kind !== "string" || typeof b.version !== "number" || !Array.isArray(b.screens)) return null;
+  return { ref: b.ref, label: typeof b.label === "string" ? b.label : null, kind: b.kind, version: b.version, screens: strings(b.screens) };
+}
+
+/** One look to pick: its answer, and the first screen of that look (screen-<n>.html). */
+export interface Look {
+  option: string;
+  suggested: boolean;
+  screen: number;
+  screenTitle: string;
+}
+
+/**
+ * The looks a question picks between, when its board's screens say which is which: options
+ * "A · Sky Strata", "B · Light Bloom" and screens "A · NOW", "B · NOW" give A's first screen and
+ * B's side by side. An option
+ * with no screen of its own (a mix, "B, plus A's…") is left to the buttons. Null under two looks.
+ */
+export function looksOf(i: Item): Look[] | null {
+  const b = boardOfItem(i);
+  if (!b || b.kind !== "prototype" || !b.screens.length) return null;
+  const tag = (s: string) => /^\s*([A-Za-z0-9]{1,3})\s*(?:·|:|-|\.|\))\s/.exec(s)?.[1]?.toUpperCase() ?? null;
+  const looks: Look[] = [];
+  for (const o of questionOptions(i)) {
+    const k = tag(o.label);
+    if (!k || looks.some((l) => tag(l.option) === k)) continue;
+    const n = b.screens.findIndex((s) => tag(s) === k);
+    if (n >= 0) looks.push({ option: o.label, suggested: o.suggested, screen: n + 1, screenTitle: b.screens[n]! });
+  }
+  return looks.length >= 2 ? looks.slice(0, 4) : null;
+}
+
+/** The line over the looks: "Nuvi made 2 designs. Pick one." */
+export const looksLine = (i: Item, n: number): string => `${i.agent?.name ?? "The Weemuu"} made ${n} designs. Pick one.`;
+
 /** A design pick's choices: {id, title}. */
 export function pickOptions(i: Item): { id: string; title: string }[] {
   const raw = Array.isArray(i.payload.options) ? i.payload.options : [];
@@ -89,6 +152,9 @@ export function answerButtons(i: Item): { label: string; choice: string; yes: bo
       return [{ label: "Done", choice: "yes", yes: true }, { label: "Send back", choice: "no", yes: false }];
     case "proposal":
       return [{ label: "Make it a task", choice: "yes", yes: true }, { label: "No", choice: "no", yes: false }];
+    case "tool":
+      // request_tool: Install gives the kit to the Weemuu that asked, and installs it.
+      return [{ label: i.payload.installed === true ? `Give it to ${who(i)}` : `Install and give to ${who(i)}`, choice: "yes", yes: true }, { label: "Not now", choice: "no", yes: false }];
     default:
       return [{ label: "Yes", choice: "yes", yes: true }, { label: "No", choice: "no", yes: false }];
   }
@@ -171,6 +237,10 @@ export function answeredLine(i: Item): string {
       return yes ? `You took it: done.` : `You sent it back to ${who(i)}.`;
     case "proposal":
       return yes ? `You made it a task.` : `You said no to the proposal.`;
+    case "tool": {
+      const label = typeof i.payload.label === "string" ? i.payload.label : "it";
+      return yes ? `${who(i)} has ${label}${i.payload.installed === true ? "" : " once it's installed"}, from the next run. Remove it on Tools.` : `Not now: ${who(i)} goes on without ${label}.`;
+    }
     default:
       return yes ? "You said yes." : "You said no.";
   }
@@ -180,5 +250,5 @@ export function answeredLine(i: Item): string {
 export const UNDONE_NOTE = "You undid your answer. Answer again when you're ready.";
 
 /** The kind as a word, for Needs you's rows. */
-const KIND_WORDS: Record<string, string> = { access: "Allow", plan: "Plan", design_pick: "Design pick", question: "Question", comment: "Sent back", proposal: "Proposal", result_to_review: "Result to review", ship: "Ship", lesson: "Lesson", stuck: "Stuck" };
+const KIND_WORDS: Record<string, string> = { access: "Allow", plan: "Plan", design_pick: "Design pick", question: "Question", comment: "Sent back", proposal: "Proposal", result_to_review: "Result to review", ship: "Ship", lesson: "Lesson", stuck: "Stuck", tool: "Program" };
 export const kindWord = (kind: string) => KIND_WORDS[kind] ?? "Needs you";

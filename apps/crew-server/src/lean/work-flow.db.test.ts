@@ -50,7 +50,7 @@ process.stdin.on("end", async () => {
   const out = (m) => process.stdout.write(JSON.stringify(m) + "\n");
   const call = async (name, args) => (await fetch(env.CREW_URL + "/api/agent/tools/" + name, { method: "POST", headers: { authorization: "Bearer " + env.WEEMUU_RUN_TOKEN, "content-type": "application/json" }, body: JSON.stringify(args) })).json();
   let said = "Echo";
-  if (/Your task/.test(input)) said = "Plan: " + (await call("submit_plan", { summary: "Add last_seen and show it", steps: ["Add it to the query", "Show it on the page"] })).message;
+  if (/Your task|is yours at/.test(input)) said = "Plan: " + (await call("submit_plan", { summary: "Add last_seen and show it", steps: ["Add it to the query", "Show it on the page"] })).message;
   else if (/OK'd your plan/.test(input)) said = "Done: " + (await call("hand_in", { branch: "work", commit: "${COMMIT}", changed: "The site page shows when each post last sent.", howToCheck: "Open a site.", docs: "nothing to change" })).message;
   out({ type: "assistant", message: { content: [{ type: "tool_use", id: "t1", name: "Read", input: { file_path: "a.ts" } }] } });
   out({ type: "result", subtype: "success", is_error: false, result: said, session_id: sid, total_cost_usd: 0 });

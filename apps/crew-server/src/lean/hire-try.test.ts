@@ -67,6 +67,18 @@ describe("try briefs", () => {
 });
 
 describe("try them first", () => {
+  it("Bob, the easter egg, dozes off: an excuse, the easter egg's verdict, and no run at all", async () => {
+    const f = fake([ASKED, noticed]);
+    const got = await f.tries.try({ ...pikko, name: "Bob", role: "tester" });
+    expect(got.answer).toMatch(/ Zzz…$/);
+    expect(got.verdict).toMatchObject({ noticed: false, how: "missed", label: "Fell asleep" });
+    expect(got.verdict!.line).toContain("the team's easter egg");
+    expect(f.specs).toHaveLength(0);
+    // His sample reply on Meet is an excuse too, with no run.
+    expect((await f.drafts.sample({ ...pikko, name: "bob" })).reply).toBeTruthy();
+    expect(f.specs).toHaveLength(0);
+  });
+
   it("noticed: the answer from a no-tools run with their real prompt parts, then the verdict", async () => {
     const { tries, specs } = fake([ASKED, noticed]);
     const t = await tries.try(pikko);

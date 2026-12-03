@@ -174,6 +174,17 @@ esac
     expect(ran()).toBe(false);
   });
 
+  it("a server as a Weemuu says it: its name without 'This server · ', 'this server', or its host; an unknown one names the servers there are", async () => {
+    const said = (p: Promise<unknown>) => p.then(() => "ran", (e: unknown) => (e instanceof BrokerError ? e.message : String(e)));
+    const quillo = (await db.pool.query<{ id: string }>(`INSERT INTO ${s}.connection (id, kind, provider, label, sealed_secret, status) VALUES (gen_random_uuid(), 'server', 'local', 'This server · quillo', NULL, 'ok') RETURNING id`)).rows[0]!.id;
+    expect(await run("none", READ_LINE, broker(), "203.0.113.7")).toMatchObject({ exitCode: 0, server: "earnest03" });
+    // This server, off: each of its names says why, and where the owner turns it on; nothing runs.
+    for (const name of ["This server · quillo", "quillo", "This server", "QUILLO"])
+      expect(await said(run("writer", READ_LINE, broker(), name)), name).toBe(`This server · quillo is the machine Weemuu runs on, and the owner hasn't let Weemuus use it. Tell the owner in one line: they turn on "Let Weemuus use this server" on its page in Servers. Don't try other names for it.`);
+    expect(await said(run("writer", READ_LINE, broker(), "nowhere-99"))).toBe("Weemuu knows no server nowhere-99. Its servers: earnest03, This server · quillo. Use one of those names.");
+    expect(await store.serverKey(quillo, agents.writer.id)).toBeNull();
+  });
+
   it("every Weemuu may scan every known server: no grant still reads; an unknown server is refused", async () => {
     expect(await run("none", READ_LINE)).toMatchObject({ exitCode: 0 });
     rmSync(join(dir, "args"));

@@ -4,7 +4,7 @@
 //   PUT  /api/tools/:id/grants      {agents: [agentId…]}: who may use it, from their next run
 //   POST /api/tools                 {name, command, about?, agents?}: an MCP server the owner adds
 //   POST /api/tools/:id/remove      an MCP server the owner added goes, with its grants
-// A grant is per Weemuu; installs of kits and packages are not part of Weemuu any more.
+// A grant is per Weemuu. Programs (kits) Weemuu installs are lean/kit-routes.ts (/api/kits).
 import type { ServerResponse } from "node:http";
 import { handled, HttpError, NEXT, objectBody, sendJson, type PlainRoute } from "../http-core.ts";
 import { originCheck } from "./setup-routes.ts";

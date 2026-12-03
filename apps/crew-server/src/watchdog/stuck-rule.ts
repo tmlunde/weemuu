@@ -1,7 +1,7 @@
-// The stuck rule's pure part (watchdog/stuck.ts; owner's yes 26 Nov): when a run last made
+// The stuck rule's pure part (watchdog/stuck.ts): when a run last made
 // progress, from its steps, its progress lines and its hand-ins. Nothing here reaches Paperclip,
 // so the lean watchdog (lean/watchdog.ts) uses it too.
-import type { Step } from "../now/steps.ts";
+import { sameCallKey, type Step } from "../now/steps.ts";
 
 /** A Weemuu's own progress line and when it said it. */
 export interface ProgressLine {
@@ -24,7 +24,7 @@ export function lastProgressAt(startedAt: string, steps: readonly Step[], lines:
   for (const s of steps) {
     if (s.kind === "commit" || s.kind === "handin" || s.kind === "progress") bump(s.at);
     if (NOT_A_CALL.has(s.kind)) continue;
-    const key = `${s.kind}\u0000${s.about ?? s.title}`;
+    const key = sameCallKey(s);
     if (!seen.has(key)) bump(s.at);
     seen.add(key);
   }

@@ -6,13 +6,14 @@ import type pg from "pg";
 import { Secret } from "../secret.ts";
 import { cloneRepo, GitHubError, parseRepo, pullRepo, type GitHub, type Repo } from "./github.ts";
 import { RECONNECT, type GitHubApp } from "./github-app.ts";
+import { EARNESTIO_REASONS, EarnestioError, type Earnestio } from "./earnestio.ts";
 import { GEMINI_DOMAIN, GEMINI_REASONS, GeminiError, type Gemini, type ImageModel } from "./gemini.ts";
 import { authorizedKeysLine, generateKey, parseHost, parsePort, parseUser, SERVER_REASONS, ServerError, testServer, type Run } from "./servers.ts";
 import { CHECK_USER, cleanupScript, forcedKeyLine, parseFrom, setupScript } from "../servermap/server-script.ts";
 import { ConnectionError, type ConfigValue, type Connections, type ConnectionView, type RoleGrant } from "./store.ts";
 
 /** API key providers whose Test Weemuu knows: saving one tests it at once. */
-const KEY_TESTS = new Set(["gemini"]);
+const KEY_TESTS = new Set(["gemini", "earnestio"]);
 
 /** Plain sentences for a failed Test; never GitHub's own text, which could echo input. */
 const GITHUB_REASONS: Partial<Record<GitHubError["code"], string>> = {
@@ -27,6 +28,8 @@ export interface ActionsDeps {
   github: GitHub;
   /** Google's Gemini API, for an API key's Test. Required, so a test can't reach the real one by accident. */
   gemini: Gemini;
+  /** earnest.io's light and weather (coffee C5), for an earnestio key's Test; none: the key shows as Not tested. */
+  earnestio?: Earnestio;
   /** Runs ssh-keygen and ssh (servers.ts runCommand). Required, so a test can't log in anywhere by accident. */
   run: Run;
   /** Where clones go (CREW_REPOS_DIR, default <data folder>/repos). */
@@ -186,6 +189,18 @@ export function createConnectionActions(deps: ActionsDeps) {
       } catch (e) {
         if (!(e instanceof GeminiError)) throw e;
         return { connection: await connections.setStatus(id, "failed", GEMINI_REASONS[e.code]), models: [] };
+      }
+    }
+    // earnest.io's key (coffee C5): one briefing at 0°, 0° (no place of the owner's goes out in a Test).
+    if (c.kind === "api_key" && c.provider === "earnestio" && deps.earnestio) {
+      const { secret } = await connections.forOwner(id, "test");
+      try {
+        const b = await deps.earnestio.briefing(secret, 0, 0, 1);
+        await connections.updateConfig(id, { domains: [] });
+        return { connection: await connections.setStatus(id, b ? "ok" : "failed", b ? null : "earnest.io answered, but not with a light briefing.") };
+      } catch (e) {
+        if (!(e instanceof EarnestioError)) throw e;
+        return { connection: await connections.setStatus(id, "failed", EARNESTIO_REASONS[e.code]) };
       }
     }
     // This server (provider local) has no key or address to test: Check now is its test.

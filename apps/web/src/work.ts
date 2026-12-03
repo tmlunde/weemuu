@@ -43,12 +43,20 @@ import {
 } from "./work-view.ts";
 import { mountNav } from "./nav.ts";
 import { request } from "./request.ts";
-import { tabRow } from "./shell-parts.ts";
+import { tabRow, toast } from "./shell-parts.ts";
 import { choicesOf, newTaskError, type Choices } from "./work-new.ts";
 import { h } from "./work-parts.ts";
 import { signInHref } from "./home-view.ts";
+import { pipelineView } from "./pipeline.ts";
+import type { PipelineTask } from "./pipeline-view.ts";
+import "./pipeline.css";
 
 const nav = mountNav("work");
+/** Moving tasks is the owner's (crew-server: the step route is theirs). */
+let isOwner = false;
+void nav.role().then((r) => {
+  isOwner = r === "owner";
+});
 nav.plainHead();
 const main = document.getElementById("work")!;
 main.classList.add("page-col");
@@ -213,7 +221,18 @@ function failed(status: number): void {
   main.replaceChildren(h("h1", "work-title", ["Work"]), p, h("div", "setup__nav", [next]));
 }
 
+/** A card dropped on another step: the server moves it (gate.ts move), Work reads again, and says what stayed. */
+async function moveTask(ref: string, to: string): Promise<void> {
+  const r = await request(`/api/tasks/${encodeURIComponent(ref)}/step`, { method: "POST", body: { step: to } });
+  const b = r.body as { moved?: string[]; left?: { why: string }[]; message?: string } | null;
+  if (r.status !== 200) toast(b?.message ?? "That didn't move. Try again.");
+  else if (b?.left?.length) toast(b.left.map((l) => l.why).join(" "));
+  else toast(`${ref} moved to ${to.charAt(0).toUpperCase()}${to.slice(1)}.`);
+  await load();
+}
+
 async function load(): Promise<void> {
+  isOwner = (await nav.role().catch(() => "member")) === "owner";
   const res = await request("/api/work");
   if (res.status !== 200) return failed(res.status);
   const raw: unknown = res.body;
@@ -238,7 +257,8 @@ async function load(): Promise<void> {
   const newButton = choices.projects.length && choices.agents.length ? button({ label: "New task", variant: "quiet", onClick: () => ((creating = true), draw()) }) : null;
   const formSlot = () => (creating ? [newTaskForm(choices, projectId, () => ((creating = false), draw()))] : []);
   const asked = location.hash.slice(1);
-  let tab: Tab = asked === "finished" ? "finished" : "active";
+  // Pipeline first (docs/plans/process.md W3: where each task is in the process), then the list, then what's finished.
+  let tab: "pipeline" | Tab = asked === "finished" ? "finished" : asked === "active" ? "active" : "pipeline";
   const panel = h("div", "work-panel");
   panel.setAttribute("role", "tabpanel");
   const counts = projectId ? { active: groups.reduce((n, g) => n + g.tasks.length, 0), finished: finished.length } : { active: tabCount("active", body), finished: tabCount("finished", body) };
@@ -248,7 +268,8 @@ async function load(): Promise<void> {
       main.replaceChildren(headRow, ...formSlot(), ...(creating ? [] : [emptyView(project, choices)]));
       return;
     }
-    const tabs = tabRow("Work", TABS.map((t) => ({ ...t, count: counts[t.id] })), tab, (id) => {
+    const tabList = [{ id: "pipeline" as const, label: "Pipeline", count: counts.active }, ...TABS.map((t) => ({ ...t, label: t.id === "active" ? "List" : t.label, count: counts[t.id] }))];
+    const tabs = tabRow("Work", tabList, tab, (id) => {
       tab = id;
       try {
         history.replaceState(null, "", `${location.search}#${id}`);
@@ -261,7 +282,11 @@ async function load(): Promise<void> {
     const tabEl = tabs.querySelector<HTMLElement>(`[role=tab][data-tab="${tab}"]`)!;
     tabEl.id = "work-tab";
     panel.setAttribute("aria-labelledby", tabEl.id);
-    if (tab === "active") {
+    // The Pipeline takes the page's width (board Main): six columns side by side.
+    main.classList.toggle("work--wide", tab === "pipeline");
+    if (tab === "pipeline") {
+      panel.replaceChildren(pipelineView(body.inProgress as PipelineTask[], { projectId, hrefOf: (c) => `/n.html?${encodeURIComponent(c.ref)}`, ...(isOwner ? { move: (ref, to) => void moveTask(ref, to) } : {}) }));
+    } else if (tab === "active") {
       const top = lanes ? [lanesView(lanes)] : [];
       panel.replaceChildren(...top, ...(groups.length ? groups.map((g, i) => group(g.title, g.tasks, i)) : lanes ? [] : [h("p", "work-none", ["Nothing on the go right now."])]), ...allowance(body));
     } else {

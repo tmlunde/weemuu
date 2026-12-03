@@ -1,5 +1,6 @@
 # Company, simple: from the design canvas
 
+Design: https://claude.ai/artifact/D52NeWFU67VXeGSrj4eU7s (page "Simple": SCompany, SGuard, SDayOne, SExplorers, SCulture, SNumbers, SWeek, SDesktop, SMotion).
 The owner rejected the first pass as "information overload with no clear visual hierarchy". So:
 
 - ONE answer per screen first, with air. Three levels at most: Company → Culture / Your week; a Weemuu's numbers on its own page.

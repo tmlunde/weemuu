@@ -45,12 +45,12 @@ const summary = (over: Partial<ViewSummary> = {}): ViewSummary => ({
 const project = (over: Partial<Project> = {}): Project => ({
   id: "photon-map",
   name: "Photon Map",
-  about: "Albums, studios and galleries on one map",
+  about: "Vessels, farms and harbours on one map",
   brandId: "photon",
   paperclipProjectId: null,
   team: [ingrid],
   views: [summary()],
-  now: "Draw the gallery panel",
+  now: "Draw the harbour panel",
   ...over,
 });
 
@@ -65,7 +65,7 @@ const item = (over: Partial<DesignItem> = {}): DesignItem => ({
   createdAt: "2026-11-01T12:00:00.000Z",
   updatedAt: "2026-11-12T12:00:00.000Z",
   approvedAt: "2026-11-02T12:00:00.000Z",
-  url: "https://designs.example.com/abc",
+  url: "https://claude.ai/artifact/abc",
   tasks: [],
   replaces: null,
   replacedBy: null,
@@ -232,13 +232,13 @@ describe("itemFacts", () => {
     const old = item({ id: "v2", title: "Map prototype v2", state: "retired" });
     const it3 = item({
       replaces: "v2",
-      tasks: [{ id: "t1", title: "Draw the gallery panel" }, { id: "t2", title: null }],
+      tasks: [{ id: "t1", title: "Draw the harbour panel" }, { id: "t2", title: null }],
       versions: [{ at: "2026-10-01T12:00:00.000Z", url: null, title: "Map prototype v1" }],
       facts: [{ label: "Screens", value: "11 desktop, 6 phone" }],
     });
     expect(itemFacts(it3, [old, it3], "Photon")).toEqual([
       { label: "Approved", value: "2 Nov" },
-      { label: "Tasks", value: "Draw the gallery panel, task t2" },
+      { label: "Tasks", value: "Draw the harbour panel, task t2" },
       { label: "Replaces", value: "Map prototype v2" },
       { label: "Earlier versions", value: "Map prototype v1" },
       { label: "Screens", value: "11 desktop, 6 phone" },
@@ -255,7 +255,7 @@ describe("itemFacts", () => {
 
 describe("safeUrl", () => {
   it.each([
-    ["https://designs.example.com/x", "https://designs.example.com/x"],
+    ["https://claude.ai/artifact/x", "https://claude.ai/artifact/x"],
     ["http://example.com", null],
     ["javascript:alert(1)", null],
     ["not a url", null],
@@ -264,11 +264,14 @@ describe("safeUrl", () => {
 });
 
 describe("viewTabs", () => {
-  it("lists this view and the others the project has, as the design: Architecture · Design library", () => {
+  it("lists this view and the others the project has, as the design: Architecture · Design library · Boards", () => {
     expect(viewTabs(detail([]))).toEqual([
       { kind: "architecture", label: "Architecture", href: "/project.html?id=photon-map&view=architecture", current: false },
       { kind: "designs", label: "Design library", href: "/project.html?id=photon-map&view=designs", current: true },
+      { kind: "boards", label: "Boards", href: "/project.html?id=photon-map&view=boards", current: false },
     ]);
+    // On the Boards tab, Boards is the one marked.
+    expect(viewTabs(detail([]), true).filter((t) => t.current).map((t) => t.kind)).toEqual(["boards"]);
   });
 });
 

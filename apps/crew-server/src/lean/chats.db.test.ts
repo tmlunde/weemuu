@@ -32,6 +32,7 @@ process.stdin.on("end", () => {
     process.stdout.write('{"duration_api_ms":3287,"stop_reason":"end_turn","session_id":"' + sid + '","total_cost_usd":0.027116,"permission_denials":[],"terminal_reason":"completed","is_error":false,"num_turns":1,"subtype":"success","result":"I\'m not on any of your servers.","type":"result","duration_ms":3375}\n');
     return;
   }
+  if (/CRASH/.test(input)) { process.exitCode = 3; return; }
   if (/SIGNOUT/.test(input)) { out({ type: "result", subtype: "success", is_error: true, result: "Invalid API key · Please run /login", session_id: sid }); process.exitCode = 1; return; }
   out({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: "Look" } } });
   out({ type: "assistant", message: { content: [{ type: "tool_use", id: "t1", name: "mcp__crew__ssh", input: { server: "photon02", command: "uptime" } }] } });
@@ -125,6 +126,47 @@ describe.skipIf(!testDatabaseUrl)("chats (lean)", () => {
     expect((await chats.thread(thread.id)).thread.title).toBe("502 on map");
   });
 
+  it("a thread with no project joins the first project @-mentioned in it, says so, and its Weemuu reads it from then", async () => {
+    await db.pool.query(`INSERT INTO ${s}.project (name) VALUES ('Photon Scan 2')`);
+    const { thread } = await chats.create({ members: [duuni] });
+    await chats.post(thread.id, { text: "can you check if the api is in @Photon Scan, not @Photon Scan 2" });
+    const ms = await replyIn(thread.id, 3);
+    expect(ms.map((m) => [m.author, m.kind, m.text.slice(0, 40)])).toContainEqual(["weemuu", "note", "This conversation is now in Photon Scan,"]);
+    // The turn read the project, as a project thread's does.
+    expect(ms.find((m) => m.author === "agent")!.text).toContain("+project");
+    expect((await chats.thread(thread.id)).thread.project).toMatchObject({ id: project, name: "Photon Scan" });
+    // Once it has a project, a mention changes nothing.
+    await chats.post(thread.id, { text: "and @Photon Scan 2?" });
+    await replyIn(thread.id, 5);
+    expect((await chats.thread(thread.id)).thread.project).toMatchObject({ id: project });
+  });
+
+  it("a project's thread reads every repo it has: the first as its folder, the rest added; each turn says which and where", async () => {
+    const store = await runStore(db.pool, s);
+    const r = runner({ store, paused: async () => false, onSignedOut: () => undefined, authRefused: /x^/, bin, defaultModel: "fake", crewUrl: "http://127.0.0.1:1", mcpServer: { command: process.execPath, args: ["x.js"] }, env: { PATH: process.env.PATH }, tmpRoot: dir });
+    const specs: { prompt: string; cwd: string; args: readonly string[] }[] = [];
+    const a = await mkdtemp(join(dir, "forest-")), b = await mkdtemp(join(dir, "light-"));
+    const reading = createLeanChats({
+      pool: db.pool, schema: s, live, timeoutMs: 10_000, tools: [], runs: store,
+      runner: { start: (spec) => (specs.push({ prompt: spec.prompt, cwd: spec.cwd, args: spec.profile.args }), r.start(spec)) },
+      cwdFor: async () => ({ repos: [{ repo: "example-org/forest-api", dir: a }, { repo: "example-org/lumen-api", dir: b }, { repo: "example-org/solar-api", dir: null }], why: "Weemuu couldn't copy example-org/solar-api." }),
+    });
+    const { thread } = await reading.create({ members: [duuni], projectId: project });
+    await reading.post(thread.id, { text: "is the forest API in here?" });
+    await until(async () => specs.length === 1 && !(await reading.thread(thread.id)).replying);
+    expect(specs[0]!.cwd).toBe(a);
+    expect(specs[0]!.args.join(" ")).toContain(`--tools Read,Glob,Grep --add-dir ${b}`);
+    expect(specs[0]!.prompt).toContain(`- example-org/forest-api: ${a}\n- example-org/lumen-api: ${b}\n- example-org/solar-api: not readable here\nWeemuu couldn't copy example-org/solar-api.`);
+    expect(specs[0]!.prompt).toMatch(/is the forest API in here\?$/);
+  });
+
+  it("an e-mail address or a longer name is never a project mention", async () => {
+    const { thread } = await chats.create({ members: [duuni] });
+    await chats.post(thread.id, { text: "mail me at t@Photon Scan or @Photon Scans" });
+    await replyIn(thread.id, 2);
+    expect((await chats.thread(thread.id)).thread.project).toBeNull();
+  });
+
   it("@Duuni at the start makes Duuni answer; to host lets the thread's first Weemuu answer instead", async () => {
     const { thread } = await chats.create({ members: [olli, duuni] });
     await chats.post(thread.id, { text: "@Duuni what changed?" });
@@ -169,6 +211,22 @@ describe.skipIf(!testDatabaseUrl)("chats (lean)", () => {
     expect(run).toMatchObject({ status: "done" });
     // Nothing live is left beside the stored reply: no pencil or ink copy of it.
     expect(live.get(chats.liveKey(thread.id))).toBeNull();
+  });
+
+  it("a Weemuu whose run failed waits for the owner in Needs you: one question, whose answer resumes it", async () => {
+    const store = await runStore(db.pool, s);
+    const r = runner({ store, paused: async () => false, onSignedOut: () => undefined, authRefused: /x^/, bin, defaultModel: "fake", crewUrl: "http://127.0.0.1:1", mcpServer: { command: process.execPath, args: ["x.js"] }, env: { PATH: process.env.PATH }, tmpRoot: dir });
+    const items = createItems({ pool: db.pool, schema: s });
+    const told = createLeanChats({ pool: db.pool, schema: s, runner: r, runs: store, live, timeoutMs: 10_000, tools: [], items });
+    const { thread } = await told.create({ members: [duuni], projectId: project, text: "CRASH please" });
+    await until(async () => (await told.thread(thread.id)).messages.some((m) => m.kind === "stop"));
+    await until(async () => (await items.ofChat(thread.id)).length === 1);
+    const [q] = await items.ofChat(thread.id);
+    expect(q).toMatchObject({ kind: "question", state: "open", title: 'Duuni stopped on "CRASH please": its run failed. What should Duuni try?', payload: { options: ["Go on as you were", "Stop and tell me where you are"], recommended: 0, stopped: "failed" } });
+    // A second stop while it waits adds no second question.
+    await told.post(thread.id, { text: "CRASH again" });
+    await until(async () => (await told.thread(thread.id)).messages.filter((m) => m.kind === "stop").length === 2);
+    expect(await items.ofChat(thread.id)).toHaveLength(1);
   });
 
   it("a stop line is the thread's only word on the stop: nothing stays live beside it", async () => {

@@ -11,7 +11,7 @@
 // for that one call (connections/github.ts withGitAuth), never stored: before a new plan branch
 // starts, and after a merge. The clone has no checkout (Weemuu's work never touches its files);
 // its default branch follows GitHub's by update-ref, and plan branches are Weemuu's own refs.
-import { lstat, mkdir, mkdtemp, rename, rm } from "node:fs/promises";
+import { chmod, lstat, mkdir, mkdtemp, readdir, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { Secret } from "../secret.ts";
 import { parseRepo, withGitAuth } from "../connections/github.ts";
@@ -41,6 +41,19 @@ export interface WorkClonesDeps {
   remoteUrl?: (repo: string) => string;
 }
 
+/**
+ * At start-up: <data>/work/github and each owner folder in it 0750 (see make()). Folders made
+ * 0700 before shut the agent user out of clones it may read; this opens only what
+ * agent-user.sh's ACL already grants. Plain folders only; a link is left alone.
+ */
+export async function openWorkFolders(dataDir: string): Promise<void> {
+  const top = join(dataDir, "work", "github");
+  const st = await lstat(top).catch(() => null);
+  if (!st?.isDirectory()) return;
+  await chmod(top, 0o750).catch(() => undefined);
+  for (const e of await readdir(top, { withFileTypes: true }).catch(() => [])) if (e.isDirectory()) await chmod(join(top, e.name), 0o750).catch(() => undefined);
+}
+
 export function createWorkClones(d: WorkClonesDeps) {
   const remoteUrl = d.remoteUrl ?? workOrigin;
   /** One make or fetch per clone at a time in this process. */
@@ -61,7 +74,11 @@ export function createWorkClones(d: WorkClonesDeps) {
   const plain = (cwd: string, args: string[]) => runGit(["-C", cwd, ...args], { cwd, env: gitEnv() });
 
   async function make(repo: string, dir: string): Promise<void> {
-    await mkdir(dirname(dir), { recursive: true, mode: 0o700 });
+    // <data>/work/github/<owner>: 0750, not 0700. Under agent-user.sh's default ACL a folder's
+    // group bits are its ACL mask, and 0700 makes the mask ---, which shuts the agent user out of
+    // the clones it is meant to read (Nuvi on Oldbox: EACCES). chmod repairs folders made before.
+    await mkdir(dirname(dir), { recursive: true, mode: 0o750 });
+    for (const f of [dirname(dirname(dir)), dirname(dir)]) await chmod(f, 0o750).catch(() => undefined);
     const staging = await mkdtemp(`${dir}.cloning-`);
     try {
       const work = join(staging, "repo");

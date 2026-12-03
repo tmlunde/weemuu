@@ -134,7 +134,9 @@ function answer(route: Route, w: World) {
       return json(201, { connection: c, models: [{ id: "imagen-4", displayName: "Imagen 4", recommended: true }, { id: "imagen-4-fast", displayName: "Imagen 4 Fast", recommended: false }] });
     }
     if (w.tokenRejected) return json(400, { error: "github_expired", message: "GitHub says the token has run out or was revoked." });
-    const c = gh({ repos: [], roles: (body.roles ?? []).map((r: { role: string }) => r.role), roleLevels: {} });
+    // A token beside the app (repos on other accounts) is a connection of its own.
+    const beside = w.connections.some((x) => x.kind === "github") ? { id: "66666666-6666-4666-8666-666666666666", label: "GitHub token" } : {};
+    const c = gh({ ...beside, repos: [], roles: (body.roles ?? []).map((r: { role: string }) => r.role), roleLevels: {} });
     w.connections.push(c);
     return json(201, { connection: c });
   }
@@ -233,11 +235,11 @@ for (const [name, w, hash] of STATES) {
 }
 
 test("a shared repo in no project offers Make a project; one in a project names it", async ({ page }, info) => {
-  await open(page, world({ repoProjects: { "brightframe/reports-api": { id: "reports", name: "Reports" } } }), `#c/${GH_ID}`);
+  await open(page, world({ repoProjects: { "brightframe/reports-api": { id: "forecast", name: "Forecast" } } }), `#c/${GH_ID}`);
   const d = page.getByRole("dialog");
   const make = d.getByRole("link", { name: "Make a project from brightframe/web" });
   await expect(make).toHaveAttribute("href", "/new-project.html?repo=brightframe%2Fweb");
-  await expect(d.getByRole("link", { name: "In Reports" })).toHaveAttribute("href", "/conversations.html?id=reports");
+  await expect(d.getByRole("link", { name: "In Forecast" })).toHaveAttribute("href", "/conversations.html?id=forecast");
   // A repo Weemuu may not see yet has neither: share it first.
   await expect(d.getByRole("link", { name: /Make a project from brightframe\/old-site/ })).toHaveCount(0);
   await foundations(page);
@@ -245,11 +247,11 @@ test("a shared repo in no project offers Make a project; one in a project names 
 });
 
 test("each repo's project line sits under its own name, nearer it than the next repo; a repo just shared offers Make a project at once", async ({ page }, info) => {
-  await open(page, world({ repoProjects: { "brightframe/reports-api": { id: "reports", name: "Reports" } } }), `#c/${GH_ID}`);
+  await open(page, world({ repoProjects: { "brightframe/reports-api": { id: "forecast", name: "Forecast" } } }), `#c/${GH_ID}`);
   const d = page.getByRole("dialog");
   const own = d.locator(".conn-repo-row").filter({ hasText: "brightframe/reports-api" });
-  // The "In Reports" line is inside its own repo's unit.
-  const inX = own.getByRole("link", { name: "In Reports" });
+  // The "In Forecast" line is inside its own repo's unit.
+  const inX = own.getByRole("link", { name: "In Forecast" });
   await expect(inX).toBeVisible();
   // Its line is closer to its own name than to the next repo's.
   const next = own.locator("xpath=following-sibling::*[contains(@class,'conn-repo-row')][1]").locator(".conn-check");
@@ -565,6 +567,9 @@ test.describe("Connections", () => {
     await expect(d.getByLabel("Access for Duuni · Tech Lead")).toHaveValue("read");
     await expect(d.getByLabel("Access for Duuni · Tech Lead").locator("option")).toHaveText(["No access", "Read"]);
     await expect(d.getByLabel("Access for Feeni · Designer")).toHaveValue("read");
+    // A role no one on the team has is folded away, there for a hire to come.
+    await expect(d.getByLabel("Access for Writer")).toBeHidden();
+    await d.getByText(/^Roles with no one yet/).click();
     await expect(d.getByLabel("Access for Writer")).toHaveValue("none");
     await expect(d.getByText("A pasted token is only ever used to read")).toBeVisible();
     await expect(d.getByText("Nothing in Weemuu writes to GitHub yet")).toHaveCount(0);
@@ -600,9 +605,46 @@ test.describe("Connections", () => {
     await expect(d.getByText("Then accept the new permissions on the app's installation")).toBeVisible();
   });
 
+  test("repos on other accounts: a classic token with repo ticked, SSO for organisations, then its repos to tick", async ({ page }) => {
+    const w = world({ connections: [ghApp({ roles: ["tech_lead"], roleLevels: { tech_lead: "read" } })] });
+    await open(page, w, `#c/${GH_ID}`);
+    const d = page.locator("dialog[open]");
+    const sec = d.getByRole("region", { name: "Repos on other accounts" });
+    await expect(sec).toContainText("Weemuu's GitHub app sees only the repos on your own account.");
+    await expect(sec.getByRole("link", { name: "Make the token on GitHub" })).toHaveAttribute("href", "https://github.com/settings/tokens/new?scopes=repo&description=Weemuu%20-%20repos%20on%20other%20accounts");
+    await expect(sec).toContainText("Configure SSO");
+    await expectNoAxeViolations(page);
+    if (process.env.OTHER_SHOT) await sec.screenshot({ path: `${process.env.OTHER_SHOT}/other-accounts-${test.info().project.name}.png` });
+    await sec.getByLabel("Paste the token").fill("ghp_fake_token_for_the_test_0000");
+    await sec.getByRole("button", { name: "Connect the token" }).click();
+    await expect(page).toHaveURL(/#c\/66666666-6666-4666-8666-666666666666\/repos$/);
+    // The same people as the app, at Read.
+    expect(w.sent.find((x) => x.at === "POST /api/connections")!.body).toEqual({ kind: "github", secret: "ghp_fake_token_for_the_test_0000", roles: [{ role: "tech_lead", level: "read" }] });
+    // Back on the app: a link to the token's repos instead of the steps.
+    await page.goto(`/connections.html#c/${GH_ID}`);
+    await expect(page.locator("dialog[open]").getByRole("link", { name: /You've connected a token for repos on other accounts/ })).toHaveAttribute("href", "#c/66666666-6666-4666-8666-666666666666");
+  });
+
   test("a GitHub app that may write shows no fix", async ({ page }) => {
     await open(page, world({ connections: [ghApp({ config: { ...APP_CONFIG, canWrite: true } })] }), `#c/${GH_ID}`);
     await expect(page.locator("dialog[open]").getByRole("link", { name: "Let Weemuu open pull requests" })).toHaveCount(0);
+  });
+
+  // earnest.io's key (coffee C5) is Weemuu's own, so it isn't behind KEYS_ON: no roles, no Weemuu.
+  test("earnest.io light and weather: pasted, tested and saved, with no one who may use it", async ({ page }) => {
+    const w = world({ connections: [] });
+    await open(page, w);
+    await page.getByRole("link", { name: /earnest\.io light and weather/ }).first().click();
+    const d = page.locator("dialog[open]");
+    await expect(d.getByText(/Only your city's place goes to earnest\.io/)).toBeVisible();
+    await d.getByLabel("Paste the key").fill("fake-earnestio-key-for-tests-Zz90");
+    await d.getByRole("button", { name: "Test and save" }).click();
+    await expect(page.locator("dialog[open]").getByText("Works. Saved as …Zz90.")).toBeVisible();
+    await expect(page.locator("body")).not.toContainText("fake-earnestio-key-for-tests");
+    expect(w.sent[0]!.body).toMatchObject({ kind: "api_key", provider: "earnestio", label: "earnest.io" });
+    expect((w.sent[0]!.body as { roles?: unknown }).roles).toBeUndefined();
+    await expect(page.locator("dialog[open]").getByText("Weemuu reads your city's weather and light with it, for the coffee machine. No Weemuu uses it.")).toBeVisible();
+    await expect(page.locator("dialog[open]").getByRole("heading", { name: "Who may use it" })).toHaveCount(0);
   });
 
   // Adding API keys waits for the owner's go (KEYS_ON in connections.ts).
@@ -623,7 +665,7 @@ test.describe("Connections", () => {
     expect(w.sent.at(-1)).toEqual({ at: "PATCH /api/connections/55555555-5555-4555-8555-555555555555", body: { model: "imagen-4" } });
   });
 
-  test("a server: its own read-only user, one block to run as root, then Test says Connected, read-only", async ({ page }) => {
+  test("a server: its own read-only user, one block to run as root, then Test says the key only runs the checks", async ({ page }) => {
     const w = world({ connections: [], testResult: "failed" });
     await open(page, w, "#new-server");
     const d = page.locator("dialog[open]");
@@ -641,7 +683,7 @@ test.describe("Connections", () => {
     w.testResult = "ok";
     await page.locator("dialog[open]").getByRole("button", { name: "Test" }).click();
     const done = page.locator("dialog[open]");
-    await expect(done.getByText("Connected, read-only", { exact: true })).toBeVisible();
+    await expect(done.getByText("Connected; this key only runs Weemuu's checks", { exact: true })).toBeVisible();
     await expect(done.locator(".conn-flag")).toHaveCount(0);
     await expect(done.getByRole("link", { name: "See it in Servers" })).toHaveAttribute("href", "/servers.html#44444444-4444-4444-8444-444444444444");
     await foundations(page);

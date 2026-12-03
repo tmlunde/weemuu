@@ -1,5 +1,4 @@
--- Weemuu's own setup, changed from the chat (weemuu should be
--- as flexible as a coding agent at fixing its own setup). The Tech Lead moves a project under a
+-- Weemuu's own setup, changed from the chat. The Tech Lead moves a project under a
 -- main project, renames one, or starts a main project, when the owner asks for it; each change
 -- is kept here with what it was before, so the owner can undo it from the chat. A permission
 -- the Tech Lead asks for waits here ('waiting') until the owner gives it from the project chat.

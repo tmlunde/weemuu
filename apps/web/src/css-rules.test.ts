@@ -1,7 +1,7 @@
-// Design rule: no accent bars or bracket-like markers beside a row or card.
+// The owner's design rule (1 Dec): no accent bars or bracket-like markers beside a row or card.
 // Active and selected states use the soft --selected pill. So no stylesheet draws a left border
 // (or inline-start border) thicker than a 1 px hairline, no ::before/::after draws a bracket or a
-// bar, and no element's whole text is a bracket or a bar (chat's head once showed "Now  ]":
+// bar, and no element's whole text is a bracket or a bar (chat's head showed "Now  ]":
 // the key cap of its ] shortcut).
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -30,7 +30,7 @@ function stripes(css: string): string[] {
   return out;
 }
 
-describe("no accent stripes (design rule)", () => {
+describe("no accent stripes (owner's design rule)", () => {
   it("finds one in a sample, and none in apps/web, the UI kit or weemuu.com (apps/account)", () => {
     expect(stripes(".x { border-left: 3px solid var(--ink); }")).toHaveLength(1);
     expect(stripes(".x { border-inline-start: 4px solid red; }")).toHaveLength(1);
@@ -42,7 +42,7 @@ describe("no accent stripes (design rule)", () => {
   });
 });
 
-describe("no bracket-like markers (design rule)", () => {
+describe("no bracket-like markers (owner's design rule)", () => {
   it("finds one in a sample, and none drawn by a stylesheet or a page's script", () => {
     expect(marks('h("span", "ctx-toggle__key", ["]"])', TS_MARK)).toHaveLength(1);
     expect(marks('h("span", "x", ["|"])', TS_MARK)).toHaveLength(1);

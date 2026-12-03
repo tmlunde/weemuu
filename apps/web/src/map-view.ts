@@ -111,5 +111,5 @@ export const linkServersHref = (projectId: string) => `/new-project.html#servers
 export const runsHref = (projectId: string) => `/project.html?id=${encodeURIComponent(projectId)}&view=architecture#runs`;
 
 /** The words the map ends with. */
-export const RUNS_NOTE = "This map is read only. Every Weemuu may read these servers through the read-only checks; changing one needs the write grant you give it, and never happens in Plan mode. Every command is logged. pm2 apps aren't checked yet.";
+export const RUNS_NOTE = "Every Weemuu may read these servers; a change asks you once per task, and never happens in Plan mode. Every command is logged. pm2 apps aren't checked yet.";
 export const RUNS_EMPTY = { title: "Nothing to map yet.", text: "Link this project's servers with Check this server on, then check them. The map fills in from the repo and those checks." };

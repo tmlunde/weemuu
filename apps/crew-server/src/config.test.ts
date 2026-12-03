@@ -11,6 +11,7 @@ describe("loadConfig", () => {
       cookieSecure: false,
       allowedOrigins: ["http://127.0.0.1:5173", "http://localhost:5173"],
       lead: { model: "claude-opus-5-5", timeoutMs: 600000 },
+      coffeeModel: "claude-haiku-5-5",
       reposDir: null,
       webDir: null,
       publicUrl: null,

@@ -8,7 +8,7 @@ import "./base.css";
 import "./setup-steps.css";
 import "./first-run.css";
 import "./setup-done.css";
-import { fromBrand, isBrandLibrary, libraryError, libraryTitle, type Library } from "./library-view.ts";
+import { fromBrand, isBrandLibrary, libraryError, libraryProject, libraryTitle, type Library } from "./library-view.ts";
 import { hasLibrary, libraryNodes, newLibraryState, presentButton } from "./library-page.ts";
 import { mountNav } from "./nav.ts";
 import { request } from "./request.ts";
@@ -19,7 +19,16 @@ const main = document.getElementById("library")!;
 const brandId = new URLSearchParams(location.search).get("brand") ?? "";
 const st = newLibraryState();
 let lib: Library | null = null;
-const ctx = { redraw: draw, reload: load, ask: (text: string) => nav.tell(text), owner: false };
+// An ask starts a thread about the library's project, so whoever drafts can read its files.
+const ctx = {
+  redraw: draw,
+  reload: load,
+  ask: (text: string) => {
+    const project = lib ? libraryProject(lib) : null;
+    nav.tell(text, project ? { project } : undefined);
+  },
+  owner: false,
+};
 
 function draw(): void {
   if (!lib) return;

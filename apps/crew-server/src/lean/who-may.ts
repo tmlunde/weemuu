@@ -1,4 +1,4 @@
-// Who may reach which route (part 8b, owner 1 Dec), and which threads (threadWhere): app.ts asks this after the session check and
+// Who may reach which route (part 8b), and which threads (threadWhere): app.ts asks this after the session check and
 // before any route runs, so every route, lean or old, is the owner's unless it is named here.
 // A new route is owner only until someone adds it below (default deny; who-may.test.ts walks
 // every path the route files name).
@@ -8,6 +8,9 @@
 //   admin   what a member may, plus Members (invite, cancel, change a role, remove; never the
 //           owner's row, members.ts refuses that) and the people on a project they are on
 //   owner   everything, and alone: Company (the culture, their own way, each Weemuu's way)
+// Team's people: everyone
+// may read Team's people (GET /api/team/people, as peopleWhere allows) and set their OWN way of
+// thinking (PUT /api/team/you: the path names no one, so nobody sets another person's way).
 // The request's role is kept beside it (whoOf) for the few routes that answer a member with less.
 import type { IncomingMessage } from "node:http";
 
@@ -45,6 +48,9 @@ export const NOT_OWNER_ONLY: readonly Rule[] = [
   { method: "GET", path: new RegExp(`^/api/chats/${ID}(?:/live)?$`, "i"), min: "member" },
   { method: "PATCH", path: new RegExp(`^/api/chats/${ID}$`, "i"), min: "member" },
   { method: "POST", path: new RegExp(`^/api/chats/${ID}/messages$`, "i"), min: "member" },
+  // Attachments (134): whoever may post in a thread adds files to it, and whoever sees it opens them (chats.ts checks the thread).
+  { method: "POST", path: new RegExp(`^/api/chats/${ID}/files$`, "i"), min: "member" },
+  { method: "GET", path: new RegExp(`^/api/chats/${ID}/files/${ID}/[^/]{1,300}$`, "i"), min: "member" },
   // Work and a task's record, to look at.
   { method: "GET", path: /^\/api\/work$/, min: "member" },
   { method: "GET", path: new RegExp(`^/api/names/${REF}$`), min: "member" },
@@ -60,7 +66,9 @@ export const NOT_OWNER_ONLY: readonly Rule[] = [
   { method: "GET", path: /^\/api\/design-items\/[^/]{1,80}\/picture$/, min: "member" },
   // The team, to look at (Team, the nav, Chat); its settings stay the owner's.
   { method: "GET", path: /^\/api\/team$/, min: "member" },
-  { method: "GET", path: /^\/api\/team$/, min: "member" },
+  // Team's people (peopleWhere says who), and their own way of thinking, never anyone else's.
+  { method: "GET", path: /^\/api\/team\/people$/, min: "member" },
+  { method: "PUT", path: /^\/api\/team\/you$/, min: "member" },
   { method: "GET", path: /^\/api\/agents\/faces$/, min: "member" },
   // Members: owner and admins.
   { method: "GET", path: /^\/api\/members$/, min: "admin" },
@@ -114,6 +122,22 @@ export function threadWhere(who: Who, args: unknown[], o: { schema: string; alia
   const me = `$${args.length}::uuid`;
   const on = `(SELECT pp.project_id FROM ${o.schema}.project_person pp WHERE pp.member_id = ${me})`;
   return `(${c}.started_by = ${me} OR ${c}.project_id IN ${on} OR ${c}.task_ref IN (SELECT t.ref FROM ${o.schema}.task t WHERE t.project_id IN ${on}))`;
+}
+
+/**
+ * Which people someone sees on Team, as one SQL condition on lean.member (alias `m`):
+ *   owner, admin  everyone on the team
+ *   member        themselves, the owner (on every project), and whoever shares a project with
+ *                 them (lean.project_person); nobody else, not even by name
+ * Team never shows anyone's email (lean/people.ts team()). `args` gets the member's id pushed when needed.
+ */
+export function peopleWhere(who: Who, args: unknown[], o: { schema: string; alias?: string }): string {
+  const m = o.alias ?? "m";
+  if (who.role !== "member") return "true";
+  if (!who.memberId) return "false";
+  args.push(who.memberId);
+  const me = `$${args.length}::uuid`;
+  return `(${m}.id = ${me} OR ${m}.role = 'owner' OR ${m}.id IN (SELECT b.member_id FROM ${o.schema}.project_person a JOIN ${o.schema}.project_person b ON b.project_id = a.project_id WHERE a.member_id = ${me}))`;
 }
 
 /** The owner, for the service's own calls (a task's turn, a resumed ask) and its tests. */

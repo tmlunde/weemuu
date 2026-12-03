@@ -575,3 +575,27 @@
   background: var(--selected);
 }
 
+/* A type preview's sample and, under it, the line that says a font is a stand-in. */
+.lp-type .lp-st {
+  min-width: 0;
+}
+.lp-standin[hidden] {
+  display: none;
+}
+/* A wordmark read from a site's header: its own background, colour, font and letter-spacing. */
+.lp-logo--wordmark .lp-wordmark {
+  align-items: center;
+  max-width: 90%;
+  text-align: center;
+}
+.lp-logo__word--read {
+  font-size: 22px;
+  overflow-wrap: anywhere;
+}
+.lp-logo--big .lp-logo__word--read {
+  font-size: 30px;
+}
+/* In the panel (a flex column that scrolls) a big preview keeps its own height, never squeezed under its text. */
+.lp--big {
+  flex-shrink: 0;
+}

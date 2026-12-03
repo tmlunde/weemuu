@@ -22,6 +22,10 @@ import {
   rolesWords,
   type Access,
   type Connection,
+  OTHER_ACCOUNTS,
+  OTHER_ACCOUNTS_TOKEN,
+  splitRoles,
+  tokenConnection,
 } from "./connections-view.ts";
 import { h } from "./spaces-parts.ts";
 import { finishApp, forgetAppStart, startApp, takeAppStart } from "./github-app.ts";
@@ -54,7 +58,10 @@ export function pendingAccess(): HTMLElement {
   });
   const title = h("h3", "conn-step__title", ["Who can use GitHub"]);
   title.id = "who-before";
-  const section = h("section", "conn-step", [title, note("Nobody until you pick. Read lets a Weemuu read the repos you share next. Once GitHub is connected you can give a role Write, so Weemuu opens pull requests for its approved work. Change it any time."), h("ul", "conn-who", rows)]);
+  const all = roleRows(roles(), page.members);
+  const split = splitRoles(all.map((r, i) => ({ ...r, li: rows[i]! })), (role) => (pending[role] ?? "none") !== "none");
+  const later = split.later.length ? [h("details", "conn-more", [h("summary", "", [`Roles with no one yet (${split.later.length})`]), h("ul", "conn-who", split.later.map((x) => x.li))])] : [];
+  const section = h("section", "conn-step", [title, note("Nobody until you pick. Read lets a Weemuu read the repos you share next. Once GitHub is connected you can give a role Write, so Weemuu opens pull requests for its approved work. Change it any time."), h("ul", "conn-who", split.shown.map((x) => x.li)), ...later]);
   section.setAttribute("aria-labelledby", title.id);
   return section;
 }
@@ -179,6 +186,43 @@ export function tokenForm(existing: Connection | null, out: HTMLElement): HTMLFo
   });
 }
 
+/**
+ * Repos on other accounts, under the app's own repos: make a classic token (repo ticked), let an
+ * organisation's SSO allow it, paste it. It becomes a second GitHub connection, used by the same
+ * people as the app, and the next step is its repo picker. With one there, a link to it.
+ */
+export function otherAccounts(app: Connection): HTMLElement {
+  const title = h("h3", "conn-step__title", [OTHER_ACCOUNTS.title]);
+  title.id = "other-accounts";
+  const have = tokenConnection(page.list?.connections);
+  const parts: Node[] = [title];
+  if (have) {
+    const a = h("a", "conn-link-row", [h("span", "", [OTHER_ACCOUNTS.have]), h("span", "setup__muted", ["Its repos"])]);
+    a.href = `#c/${have.id}`;
+    parts.push(a);
+  } else {
+    const out = statusLine();
+    const f = secretInput(OTHER_ACCOUNTS.paste);
+    const make = outLink(OTHER_ACCOUNTS.make, OTHER_ACCOUNTS_TOKEN);
+    const steps = h("ol", "conn-steps", OTHER_ACCOUNTS.steps.map((t, i) => h("li", "", i === 0 ? [t, h("div", "conn-buttons", [make])] : [t])));
+    const save = form([steps, f.box], OTHER_ACCOUNTS.save, async () => {
+      f.error.textContent = "";
+      const secret = f.control.value.trim();
+      if (!secret) return void (f.error.textContent = "Paste the token.");
+      // The same people as the app, at Read: Write is the owner's to give again on the token.
+      const r = await api.addGitHubToken(secret, app.roles.map((role) => ({ role, level: "read" as const })));
+      f.control.value = "";
+      if (!r.ok) return say(out, tokenError(r.code, r.message), "needs");
+      await refresh();
+      location.hash = `#c/${r.value.id}/repos`;
+    });
+    parts.push(note(OTHER_ACCOUNTS.why), save, out);
+  }
+  const section = h("section", "conn-step", parts);
+  section.setAttribute("aria-labelledby", title.id);
+  return section;
+}
+
 export function repoPicker(c: Connection, first: boolean): HTMLElement {
   const out = statusLine();
   const box = h("div", "conn-repos", [note("Loading the repos this sign-in can see…")]);
@@ -193,8 +237,7 @@ export function repoPicker(c: Connection, first: boolean): HTMLElement {
       cb.value = repo.fullName;
       cb.checked = repo.allowed ?? shared.has(repo.fullName.toLowerCase());
       const label = h("label", "conn-check", [cb, h("span", "", [repo.fullName, ...(repo.private ? [h("span", "setup__muted", [" · private"])] : [])])]);
-      // A shared repo in no project yet: make it one (otherwise there
-      // is no way to make projects from it). One in a project says which, as a link to it. The line sits under its own repo's
+      // A shared repo in no project yet: make it one. One in a project says which, as a link to it. The line sits under its own repo's
       // name, and each repo is one unit with a rule between them, so "In X" can't read as the next
       // repo's.
       const end = h("div", "conn-repo-row__end");
@@ -266,13 +309,17 @@ export function whoCanUse(c: Connection, where: "aside" | "panel"): HTMLElement 
   });
   const title = h(where === "aside" ? "h2" : "h3", "conn-who__title", ["Who can use GitHub"]);
   title.id = `who-${where}`;
-  const ul = h("ul", "conn-who", selects.map((x) => x.li));
+  const split = splitRoles(selects.map((x) => ({ ...x, role: x.r.role, filled: x.r.filled })), (role) => accessOf(c, role) !== "none" && (c.roles ?? []).includes(role));
+  const ul = h("ul", "conn-who", split.shown.map((x) => x.li));
+  if (!split.shown.length) ul.append(h("li", "setup__muted", ["No one on the team yet."]));
+  const later = split.later.length ? [h("details", "conn-more", [h("summary", "", [`Roles with no one yet (${split.later.length})`]), h("ul", "conn-who", split.later.map((x) => x.li))])] : [];
   const f = form(
     [
       ...(write
         ? [note("Read: a Weemuu reads the repos you share. Agents never push; they hand their work to Weemuu."), note(WRITE_MEANS)]
         : [note("Read: a Weemuu reads the repos you share. A pasted token is only ever used to read; connect the GitHub app to let Weemuu open pull requests.")]),
       ul,
+      ...later,
       note(write ? "Weemuu pushes only after you approve the result, and only to a new weemuu/ branch." : "Agents never push."),
     ],
     "Save",
@@ -317,7 +364,7 @@ export function githubPanel(c: Connection, step: string | undefined): HTMLDialog
     children.push(
       h("section", "conn-step", [
         ...warnings.map((w) => h("p", "setup__alert", [w])),
-        note("Weemuu only uses the repos you pick, but the token itself allows more. A fine-grained token limited to those repos is safer."),
+        note("Weemuu only uses the repos you pick, but the token itself allows more. A fine-grained token limited to those repos is safer for your own repos. For repos on other accounts a classic token is the only kind GitHub allows: give it an expiry date."),
         h("details", "conn-more", [h("summary", "", ["Use a narrower token"]), tokenForm(c, out)]),
       ]),
     );
@@ -331,6 +378,7 @@ export function githubPanel(c: Connection, step: string | undefined): HTMLDialog
   if (merging) children.push(merging);
   const manage = isApp(c) ? appRemoveLinks(c).find((x) => x.href.includes("/installations/")) : undefined;
   if (manage) children.push(h("div", "conn-buttons", [outLink("Change the repos on GitHub", manage.href)]));
+  if (isApp(c) && appInstalled(c) && !needs) children.push(otherAccounts(c));
   const who = h("a", "conn-link-row", [h("span", "", ["Who can use GitHub"]), h("span", "setup__muted", [rolesWords(c.roles, roles(), mayWrite(c) ? c.roleLevels : undefined)])]);
   who.href = `#c/${c.id}/who`;
   children.push(h("div", "conn-phone-only", [who]), h("div", "conn-desk-only", [whoCanUse(c, "panel")]));

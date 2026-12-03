@@ -1,4 +1,4 @@
--- Off switches for exactly four watchdog rules (owner's yes 26 Nov), per company. Without a row
+-- Off switches for exactly four watchdog rules, per company. Without a row
 -- a rule is on. Each enforcer reads its own rule, and an off rule skips only its own stop:
 --   failed_tries  a task is stuck after its runs end badly 3 times (flow/flow.ts)
 --   plan_cap      a plan stops at its cost cap (plans/steps.ts)

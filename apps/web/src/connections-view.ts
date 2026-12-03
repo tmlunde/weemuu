@@ -376,12 +376,21 @@ export function appWriteFix(c: Pick<Connection, "kind" | "provider" | "config">)
 }
 
 /** Each role, with the Weemuus who have it: "Duuni · Tech Lead", or the role alone. */
-export function roleRows(roles: ConnectionsList["roles"], members: { name: string; role: string }[]): { role: string; label: string; who: string }[] {
+export function roleRows(roles: ConnectionsList["roles"], members: { name: string; role: string }[]): { role: string; label: string; who: string; filled: boolean }[] {
   const norm = (s: string) => s.trim().toLowerCase().replace(/[\s_-]+/g, " ");
   return roles.map((r) => {
     const names = members.filter((m) => norm(m.role) === norm(r.label) || norm(m.role) === norm(r.id)).map((m) => m.name);
-    return { role: r.id, label: r.label, who: names.length ? `${names.join(", ")} · ${r.label}` : r.label };
+    return { role: r.id, label: r.label, who: names.length ? `${names.join(", ")} · ${r.label}` : r.label, filled: names.length > 0 };
   });
+}
+
+/**
+ * Who can use a connection, as the owner sees it: the roles someone on the team has, and any role that has access now (so it can be
+ * taken away); the rest, for a hire to come, folded away.
+ */
+export function splitRoles<R extends { filled: boolean; role: string }>(rows: R[], hasAccess: (role: string) => boolean): { shown: R[]; later: R[] } {
+  const shown = rows.filter((r) => r.filled || hasAccess(r.role));
+  return { shown, later: rows.filter((r) => !shown.includes(r)) };
 }
 
 export type PillTone = "ok" | "testing" | "failed" | "expired" | "none";
@@ -410,12 +419,14 @@ const ACTION_LABELS: Record<RowAction, string> = {
 const act = (kind: RowAction) => ({ kind, label: ACTION_LABELS[kind] });
 
 const isGemini = (c: Pick<Connection, "kind" | "provider">) => c.kind === "api_key" && c.provider === "gemini";
+/** earnest.io's key (coffee C5): Weemuu itself reads the owner's weather and light with it; no Weemuu uses it. */
+export const isEarnestio = (c: Pick<Connection, "kind" | "provider">) => c.kind === "api_key" && c.provider === "earnestio";
 
 /** The name on a connection's row and panel. */
 export function connectionName(c: Pick<Connection, "kind" | "provider" | "label" | "config">): string {
   if (c.kind === "github") return "GitHub";
   if (c.kind === "server") return c.provider === "local" ? c.label : `Server · ${c.label}`;
-  return isGemini(c) ? "Gemini API key" : c.label;
+  return isGemini(c) ? "Gemini API key" : isEarnestio(c) ? "earnest.io light and weather" : c.label;
 }
 
 /** user@host, with the port when it isn't 22. */
@@ -500,6 +511,33 @@ function githubDetail(c: Pick<Connection, "repos" | "config" | "provider">): str
 }
 
 // ---- GitHub App (one click: GitHub makes Weemuu's own app, the owner installs it) ------
+
+// Repos on other accounts. Weemuu's GitHub app is private to the owner's account, so it sees only their own repos.
+// A classic token with the repo scope reaches every repo the owner can (collaborator and org
+// member too); a fine-grained one can't reach a repo on another person's account.
+
+/** GitHub's new classic token page, with repo ticked and a name filled in. */
+export const OTHER_ACCOUNTS_TOKEN = "https://github.com/settings/tokens/new?scopes=repo&description=Weemuu%20-%20repos%20on%20other%20accounts";
+
+export const OTHER_ACCOUNTS = {
+  title: "Repos on other accounts",
+  why: "Weemuu's GitHub app sees only the repos on your own account. For repos you were invited to, on someone else's account or in an organisation, connect a token too.",
+  make: "Make the token on GitHub",
+  steps: [
+    "Make the token on GitHub: repo is ticked already. Pick an expiry date, then Generate token.",
+    "For an organisation's repos: if GitHub shows Configure SSO next to the new token, authorise it for that organisation. Some organisations approve tokens first.",
+    "Paste the token here. Next you tick which of its repos Weemuu may see.",
+  ],
+  paste: "Paste the token",
+  save: "Connect the token",
+  have: "You've connected a token for repos on other accounts.",
+} as const;
+
+/** The owner's GitHub token connection, when there is one (the app is the other kind). */
+export function tokenConnection(list: Pick<Connection, "id" | "kind" | "provider" | "config" | "label">[] | null | undefined): { id: string; label: string } | null {
+  const t = (list ?? []).find((c) => c.kind === "github" && !isApp(c));
+  return t ? { id: t.id, label: t.label } : null;
+}
 
 /**
  * What a pasted GitHub token can do beyond what Weemuu needs. crew-server sets these on paste
@@ -590,6 +628,7 @@ export function claudeRow(c: ClaudeState): Row {
 export const ANOTHER_KEY_ROW: Row = { icon: "+", name: "Another API key", detail: "OpenAI, Mapbox, Stripe…", pill: { tone: "none", text: "Not connected" }, action: act("connect") };
 export const GITHUB_ROW: Row = { icon: "GH", name: "GitHub", detail: "Repos your Weemuus may read", pill: { tone: "none", text: "Not connected" }, action: act("connect") };
 export const SERVER_ROW: Row = { icon: "S", name: "A server", detail: "Weemuu makes the key; you add one line", pill: { tone: "none", text: "Not connected" }, action: act("connect") };
+export const EARNESTIO_ROW: Row = { icon: "E", name: "earnest.io light and weather", detail: "Your city's weather and light, for the coffee machine", pill: { tone: "none", text: "Not connected" }, action: act("connect") };
 export const GEMINI_ROW: Row = { icon: "G", name: "Gemini API key", detail: "Images for your Designer", pill: { tone: "none", text: "Not connected" }, action: act("connect") };
 
 /** A server's address without a user: "203.0.113.40", "host.example.org:2222", "[2001:db8::1]:22". */

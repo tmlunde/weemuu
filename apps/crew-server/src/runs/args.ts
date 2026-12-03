@@ -11,6 +11,8 @@ export type RunProfile = {
   args: readonly string[];
   env?: Readonly<Record<string, string>>;
   mcp?: Pick<RunConfig["mcp"], "mcpServers">;
+  /** The agent's kit programs (runconfig's bin folder of small scripts): first on the run's PATH. */
+  bin?: string | null;
 };
 
 export type McpServer = { command: string; args: string[] };

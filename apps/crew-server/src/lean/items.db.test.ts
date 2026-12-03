@@ -46,6 +46,16 @@ describe.skipIf(!testDatabaseUrl)("lean items (Needs you)", () => {
   const log = async () => (await db.pool.query<{ action: string; summary: string; details: Record<string, unknown> }>("SELECT action, summary, details FROM audit_event ORDER BY seq")).rows;
   const code = (p: Promise<unknown>) => p.then(() => "ok", (e: unknown) => (e instanceof ItemError ? e.code : String(e)));
 
+  it("a question carries the board made in its thread just before it, so its card shows what it asks about", async () => {
+    const board = (await one(`INSERT INTO ${s}.board (ref, project_id, n, kind, title, chat_id, label) VALUES ('PHS-41-B1', $1, NULL, 'prototype', 'Two looks', $2, 'PHS-41 · design') RETURNING id`, [project, chat])).id!;
+    await db.pool.query(`INSERT INTO ${s}.board_version (board_id, v, flow, files) VALUES ($1, 1, $2, '[]')`, [board, JSON.stringify({ screens: [{ title: "A · NOW" }, { title: "B · NOW" }], taps: [] })]);
+    const q = await items().raise({ kind: "question", agentId: olli, chatId: chat, projectId: project, title: "A or B?", payload: { options: ["A · Calm", "B · Bold"], recommended: 1 } });
+    expect(q.board).toEqual({ ref: "PHS-41-B1", label: "PHS-41 · design", kind: "prototype", version: 1, screens: ["A · NOW", "B · NOW"] });
+    // Not an access ask, and not a board from another thread.
+    const other = (await one(`INSERT INTO ${s}.chat (title, project_id) VALUES ('Elsewhere', $1) RETURNING id`, [project])).id!;
+    expect((await items().raise({ kind: "question", agentId: olli, chatId: other, projectId: project, title: "Which?", payload: { options: ["a", "b"] } })).board).toBeNull();
+  });
+
   it("the scope: the thread's task, else the thread, else the run", () => {
     expect(scopeOf({ taskRef: "PHS-41", chatId: "c", runId: "r" })).toBe("PHS-41");
     expect(scopeOf({ taskRef: null, chatId: "00000000-0000-4000-8000-000000000001", runId: "r" })).toBe("chat:00000000-0000-4000-8000-000000000001");

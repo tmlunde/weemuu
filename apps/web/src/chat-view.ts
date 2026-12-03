@@ -1,8 +1,9 @@
-// Chat (part 5, the owner's design of 1 Dec): one page, chat.html, for every thread. Pure: the
+// Chat (part 5): one page, chat.html, for every thread. Pure: the
 // shapes crew-server's lean/chats.ts answers (types mirror it, not imported), the Chats pane's
 // sections and filters, the words on rows, folds and ask cards, the ⌘K switcher's results, the
 // collapsed rail's faces and where ?thread= / ?agent= / ?project= / ?task= opens. Tested in
 // chat-view.test.ts; chat.ts and chat-pane.ts put it on the page.
+import type { BoardCard } from "./board-view.ts";
 import type { AgentMode } from "./team-view.ts";
 import { isItem, type Item } from "./item-card-view.ts";
 
@@ -27,6 +28,10 @@ export interface ThreadRow {
   working: { id: string; name: string; doing: string | null } | null;
   last: { who: string; text: string; at: string } | null;
   at: string;
+  /** A coffee chat (coffee C3), kept or not, rested or not; absent from an older server. */
+  kind?: "work" | "coffee";
+  kept?: boolean;
+  rested?: boolean;
 }
 export interface Pane {
   threads: ThreadRow[];
@@ -64,12 +69,17 @@ export interface Message {
   /** Who wrote an owner or member line (crew-server lean/chats.ts); absent from an older server. */
   person?: Person | null;
   /** "note": Weemuu's own quiet line ("Olli started fresh (sandbox switched)"). */
-  kind: "text" | "ask" | "stop" | "note";
+  /** "reaction": a face as a turn, no words (coffee C3); "pass": a Weemuu let the moment go. */
+  kind: "text" | "ask" | "stop" | "note" | "board" | "reaction" | "pass";
   text: string;
   stop: StopKind | null;
   at: string;
   tools: ToolFold | null;
   ask: Ask | null;
+  /** A board's card (kind "board"; board-view.ts); absent from an older server. */
+  board?: BoardCard | null;
+  /** The files a person sent with it (attach-view.ts attachmentsOf checks them); absent from most. */
+  attachments?: unknown;
 }
 export interface Thread {
   thread: ThreadRow & { mode: AgentMode | null; agentMode: AgentMode; readOnly: boolean; parent: { id: string; title: string } | null };
@@ -103,7 +113,7 @@ export function personLine(m: Message): { mine: boolean; name: string; initials:
   return { mine, name: mine ? "You" : name, initials: initialsOf(name), owner: m.author === "owner" };
 }
 
-/** The two-letter mark for a person without a face: "Ada Owner" → "AO" (as members-view.ts). */
+/** The two-letter mark for a person without a face: "Ada Owner" → "TL" (as members-view.ts). */
 export function initialsOf(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   const two = parts.length > 1 ? parts[0]![0]! + parts.at(-1)![0]! : (parts[0] ?? "?").slice(0, 2);
@@ -233,7 +243,7 @@ export interface Draft {
 export type Start = { thread: string } | { draft: Draft } | { none: true };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const TASK = /^[A-Z][A-Z0-9]{1,5}-[0-9]{1,6}$/;
+const TASK = /^[A-Z][A-Z0-9]{1,5}-[0-9]{1,6}(\.[0-9]{1,2})?$/;
 
 /**
  * ?thread= opens it. ?agent=, ?project=, ?task= open the newest open thread in exactly that
@@ -360,3 +370,89 @@ export function joinerOf(p: { names: { start: number; id: string }[]; to?: "host
 
 /** The "who answers" line for a Weemuu picked at the start: one already in the conversation answers; anyone else joins first. */
 export const whoAnswersText = (name: string, inIt: boolean) => (inIt ? `${name} answers this one` : `${name} joins and answers this one`);
+
+/** A coffee chat's face line (C3): "Duuni looks surprised", "Nuvi nods", "Kooti boings: happy", "Nuvi passes, and sips". */
+export function faceWords(m: Pick<Message, "kind" | "text" | "agent">): string | null {
+  const who = m.agent?.name ?? "Someone";
+  if (m.kind === "pass") return `${who} passes, and sips`;
+  if (m.kind !== "reaction") return null;
+  return m.text === "surprised" ? `${who} looks surprised` : m.text === "nod" ? `${who} nods` : `${who} boings: happy`;
+}
+
+/** The face state a coffee face line shows. */
+export const faceState = (m: Pick<Message, "kind" | "text">): "surprised" | "happy" | "idle" => (m.kind === "reaction" ? (m.text === "surprised" ? "surprised" : "happy") : "idle");
+
+export const JUST_CHATTING = "Just chatting. It fades tomorrow.";
+
+/**
+ * Keep it? on a coffee chat (C3): after its first reply to the owner, until the owner kept it or
+ * said just chatting. The words of each choice.
+ */
+export function keepBox(t: Pick<Thread, "thread" | "messages">): { show: boolean; ask: string; task: string; note: string; chat: string } | null {
+  if (t.thread.kind !== "coffee") return null;
+  const first = t.thread.members[0]?.name ?? "them";
+  const owner = t.messages.findIndex((m) => m.author === "owner" && m.kind === "text");
+  const answered = owner >= 0 && t.messages.slice(owner + 1).some((m) => m.author === "agent" && m.kind === "text");
+  const done = !!t.thread.kept || t.messages.some((m) => m.kind === "note" && m.text === JUST_CHATTING);
+  return { show: answered && !done, ask: "Anything worth keeping here?", task: t.thread.members.length === 1 ? `Make it a task for ${first}` : "Make it a task", note: "Keep as a note", chat: "Just chatting" };
+}
+
+/** What a coffee chat's header says under its title. */
+export const coffeeSub = (t: Pick<ThreadRow, "kind" | "kept">): string | null => (t.kind !== "coffee" ? null : t.kept ? "Kept" : "Gone tomorrow unless you keep it");
+
+/** What "Make it a task" puts in the composer: the owner names the project with @. */
+export const TASK_START = "Make this a task in @";
+
+// ---- A handoff in a task's thread (docs/plans/process.md; board Handoff): Weemuu's note line
+// "EAR-1: Brief → Design, Nuvi has it. "…"" drawn as a card, the baton passing from one face to the
+// next, with where the new holder is: working now (See their work), done (See what they made).
+
+export interface Handoff {
+  ref: string;
+  /** The step it left; null when it was given (the first holder, or a holder at the same step). */
+  from: string | null;
+  to: string;
+  holder: string;
+  note: string | null;
+}
+
+const HANDOFF = /^([A-Z][A-Z0-9]{1,5}-\d{1,6}(?:\.\d{1,2})?): (?:([A-Z][a-z]+) → )?([A-Z][a-z]+), (.{1,100}?) has it(?:\. "([\s\S]*)")?$/;
+const STEP_WORDS = ["Brief", "Design", "Plan", "Build", "Verify", "Ship"];
+
+/** A Weemuu note that is a handoff, read back; null for any other note. */
+export function handoffOf(m: Pick<Message, "author" | "kind" | "text">): Handoff | null {
+  if (m.author !== "weemuu" || m.kind !== "note") return null;
+  const x = HANDOFF.exec(m.text.trim());
+  if (!x || !STEP_WORDS.includes(x[3]!) || (x[2] && !STEP_WORDS.includes(x[2]))) return null;
+  return { ref: x[1]!, from: x[2] ?? null, to: x[3]!, holder: x[4]!, note: x[5] ?? null };
+}
+
+const DOING_AT: Record<string, string> = { Brief: "writing the brief", Design: "designing", Plan: "planning", Build: "building", Verify: "trying to break it", Ship: "looking it over" };
+
+/** Who handed it over: the holder of the handoff before it in the thread, for the same task. */
+export function giverOf(messages: readonly Message[], i: number): string | null {
+  const h = handoffOf(messages[i]!);
+  if (!h) return null;
+  for (let j = i - 1; j >= 0; j--) {
+    const p = handoffOf(messages[j]!);
+    if (p && p.ref === h.ref) return p.holder === h.holder ? null : p.holder;
+  }
+  return null;
+}
+
+/**
+ * Where the new holder is with it now: working (the live reply is theirs), done (their first word or
+ * board after the handoff), about to start (the latest handoff, nothing yet), or nothing to say.
+ */
+export function handoffStatus(t: Pick<Thread, "messages" | "replying">, i: number): { text: string; link: { label: string; to: "live" | string } | null } | null {
+  const h = handoffOf(t.messages[i]!);
+  if (!h) return null;
+  const later = t.messages.slice(i + 1);
+  const next = later.findIndex((m) => handoffOf(m)?.ref === h.ref);
+  const mine = (next < 0 ? later : later.slice(0, next)).filter((m) => m.author === "agent" && m.agent?.name === h.holder && (m.kind === "text" || m.kind === "board"));
+  const made = mine.find((m) => m.kind === "board") ?? mine.at(-1);
+  if (t.replying?.name === h.holder && next < 0) return { text: `${h.holder} is ${DOING_AT[h.to] ?? "on it"} now`, link: { label: `See ${h.holder} work`, to: "live" } };
+  if (made) return { text: `${h.holder} ${made.kind === "board" ? "made a board" : "answered"}`, link: { label: `See what ${h.holder} made`, to: made.id } };
+  if (next < 0) return { text: `${h.holder} starts in a moment`, link: null };
+  return null;
+}

@@ -138,8 +138,7 @@ export function picksNote(decisions: OwnerDecision[], picks: number[], note: str
 }
 
 /**
- * What one press of the yellow pill can approve on the spot (the owner's yes of 26 Nov, inline
- * Approve): a task an agent proposed with propose_task, a plan's proposal, and an access request.
+ * What one press of the yellow pill can approve on the spot: a task an agent proposed with propose_task, a plan's proposal, and an access request.
  * Everything else (a result to review, a stuck task, a question) opens its page, where the owner
  * reads it first. Only while it waits.
  */

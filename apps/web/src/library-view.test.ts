@@ -76,8 +76,8 @@ const item = (o: Partial<LibItem> & { title: string }): LibItem => {
 const BR = "photon-scan:design/brand/";
 const colour = (id: string, title: string, hex: string, o: Partial<LibItem> = {}) => item({ id, title, section: "colour", facts: [{ label: "Value", value: hex }, { label: "Lives in", value: `${BR}colours.json` }], ...o });
 
-const deep = colour("deep", "Darkroom", "#0B3D5C", { about: "Headers and primary buttons." });
-const film = colour("film", "Film", "#1F6E8C");
+const deep = colour("deep", "Deep sea", "#0B3D5C", { about: "Headers and primary buttons." });
+const fjord = colour("fjord", "Fjord", "#1F6E8C");
 const coral = colour("coral", "Coral", "#E8735A", { about: "Accent and charts. Never for text." });
 const ink = colour("ink", "Ink", "#10212B");
 const logo = item({ id: "logo", title: "Logo", kind: "logo", section: "logo", picture: true, facts: [{ label: "Value", value: "SVG" }, { label: "File", value: "design/brand/logo.svg" }, { label: "Lives in", value: `${BR}logo.svg` }], preview: { kind: "logo", picture: true } });
@@ -92,9 +92,9 @@ const BRAND: BrandLibrary = {
   refreshing: false,
   draftFrom: "photon-map",
   pictureProject: null,
-  items: [deep, film, coral, ink, logo, display, button, plain],
+  items: [deep, fjord, coral, ink, logo, display, button, plain],
   projects: [
-    { id: "photon-map", name: "Photon Map", adds: 2, overrides: [{ itemId: "deep", by: "night", title: "Night print" }] },
+    { id: "photon-map", name: "Photon Map", adds: 2, overrides: [{ itemId: "deep", by: "night", title: "Sea at night" }] },
     { id: "photon-scan", name: "Photon Scan", adds: 0, overrides: [] },
   ],
   synced: { at: "2026-11-28T09:00:00.000Z", after: "PR #41" },
@@ -103,9 +103,9 @@ const BRAND: BrandLibrary = {
 };
 const brand = () => fromBrand(BRAND);
 
-const night = colour("night", "Night print", "#082A3F", { from: "project", overrides: "deep", about: "Replaces Darkroom when the map is in night mode.", tasks: [{ id: "PMAP-4", title: "Night mode for the map" }], facts: [{ label: "Value", value: "#082A3F" }, { label: "Lives in", value: "photon-map:map/theme/night.json" }] });
-const gallery = colour("gallery", "Gallery", "#6B4E16", { from: "project" });
-const album = item({ id: "album", title: "Album marker", section: "components", kind: "component", from: "project", facts: [{ label: "States", value: "moving, still, stale, selected" }] });
+const night = colour("night", "Sea at night", "#082A3F", { from: "project", overrides: "deep", about: "Replaces Deep sea when the map is in night mode.", tasks: [{ id: "PMAP-4", title: "Night mode for the map" }], facts: [{ label: "Value", value: "#082A3F" }, { label: "Lives in", value: "photon-map:map/theme/night.json" }] });
+const harbour = colour("harbour", "Harbour", "#6B4E16", { from: "project" });
+const vessel = item({ id: "vessel", title: "Vessel marker", section: "components", kind: "component", from: "project", facts: [{ label: "States", value: "moving, still, stale, selected" }] });
 const MAP: ViewDetail & { synced: { at: string; after: string | null } } = {
   project: { id: "photon-map", name: "Photon Map", brand: { id: "photon", name: "Photon" } },
   kind: "designs",
@@ -113,7 +113,7 @@ const MAP: ViewDetail & { synced: { at: string; after: string | null } } = {
   checkedAt: null,
   refreshing: false,
   otherViews: ["architecture"],
-  items: [...BRAND.items, gallery, night, album],
+  items: [...BRAND.items, harbour, night, vessel],
   differs: [],
   synced: { at: "2026-11-28T09:00:00.000Z", after: "PR #12" },
 };
@@ -163,15 +163,15 @@ describe("the library's shape and order", () => {
   });
 
   it("puts a project's override right after the brand item it replaces, and its own additions last", () => {
-    expect(ordered(map(), { tab: "colour", own: false }).map((i) => i.title)).toEqual(["Darkroom", "Night print", "Film", "Coral", "Ink", "Gallery"]);
-    expect(ordered(map(), { tab: "colour", own: true }).map((i) => i.title)).toEqual(["Night print", "Gallery"]);
+    expect(ordered(map(), { tab: "colour", own: false }).map((i) => i.title)).toEqual(["Deep sea", "Sea at night", "Fjord", "Coral", "Ink", "Harbour"]);
+    expect(ordered(map(), { tab: "colour", own: true }).map((i) => i.title)).toEqual(["Sea at night", "Harbour"]);
     // A brand's library never lists a project's items.
-    expect(ordered(fromBrand({ ...BRAND, items: [...BRAND.items, gallery] }), { tab: "colour", own: false }).map((i) => i.title)).not.toContain("Gallery");
+    expect(ordered(fromBrand({ ...BRAND, items: [...BRAND.items, harbour] }), { tab: "colour", own: false }).map((i) => i.title)).not.toContain("Harbour");
     expect(ownCounts(map())).toEqual({ adds: 2, overrides: 1 });
   });
 
   it("sorts items into sections by their own section, else their kind; a brand has no screens", () => {
-    expect(sectionOf(item({ title: "x", kind: "colour-darkroom" }))).toBe("colour");
+    expect(sectionOf(item({ title: "x", kind: "colour-deep-sea" }))).toBe("colour");
     expect(sectionOf(item({ title: "x", kind: "screen", from: "brand" }))).toBe("components");
     expect(sectionOf(item({ title: "x", kind: "screen", from: "project" }))).toBe("screens");
   });
@@ -194,21 +194,21 @@ describe("words in the artboard's terms", () => {
 
   it("chips: from the brand, the project's only, its override; on a brand, where it is overridden", () => {
     expect(chipOf(map(), deep)).toEqual({ text: "from Photon", tone: "brand" });
-    expect(chipOf(map(), gallery)).toEqual({ text: "Map only", tone: "own" });
-    expect(chipOf(map(), night)).toEqual({ text: "Map overrides Darkroom", tone: "over" });
+    expect(chipOf(map(), harbour)).toEqual({ text: "Map only", tone: "own" });
+    expect(chipOf(map(), night)).toEqual({ text: "Map overrides Deep sea", tone: "over" });
     expect(chipOf(brand(), deep)).toEqual({ text: "Overridden in Map", tone: "over" });
-    expect(chipOf(brand(), film)).toBeNull();
+    expect(chipOf(brand(), fjord)).toBeNull();
     expect(shortName("Photon Map", "Photon")).toBe("Map");
   });
 
   it("a card: value, note, contrast in the artboard's words, chip, in flight, path", () => {
     expect(cardOf(map(), night, "night")).toEqual({
       id: "night",
-      name: "Night print",
+      name: "Sea at night",
       value: "#082A3F",
-      note: "Replaces Darkroom when the map is in night mode.",
+      note: "Replaces Deep sea when the map is in night mode.",
       contrast: "On white 14.8:1, AAA text · on Ink 1.1:1",
-      chip: { text: "Map overrides Darkroom", tone: "over" },
+      chip: { text: "Map overrides Deep sea", tone: "over" },
       inFlight: { id: "PMAP-4", label: "PMAP-4", title: "Night mode for the map", state: "Feeni is working on it" },
       path: "photon-map:map/theme/night.json",
       picked: true,
@@ -226,7 +226,7 @@ describe("words in the artboard's terms", () => {
     const o = overview(brand());
     expect([o.kicker, o.title, o.lead]).toEqual(["Photon · brand", "Photon", "Calm, plain and site first: the look of every Photon product."]);
     expect(o.logo?.id).toBe("logo");
-    expect(o.palette.map((i) => i.title)).toEqual(["Darkroom", "Film", "Coral", "Ink"]);
+    expect(o.palette.map((i) => i.title)).toEqual(["Deep sea", "Fjord", "Coral", "Ink"]);
     expect(o.type.map((i) => i.title)).toEqual(["Display"]);
     expect(o.components.map((i) => i.title)).toEqual(["Button"]);
     expect(o.facts).toEqual([
@@ -240,14 +240,14 @@ describe("words in the artboard's terms", () => {
     ]);
     const m = overview(map());
     expect([m.kicker, m.title, m.lead]).toEqual(["Map · builds on Photon", "Photon Map", "Map uses Photon's look and adds what it needs."]);
-    expect(m.palette.map((i) => i.title)).toEqual(["Night print", "Gallery", "Film", "Coral", "Ink"]);
+    expect(m.palette.map((i) => i.title)).toEqual(["Sea at night", "Harbour", "Fjord", "Coral", "Ink"]);
     expect(m.facts).toEqual([
       { k: "From Photon", v: "8 items" },
       { k: "Map adds", v: "2 items" },
       { k: "Map overrides", v: "1 item" },
     ]);
     expect(m.inFlight.map((f) => f.label)).toEqual(["PMAP-4"]);
-    expect(commonHome([deep, film])).toBe("photon-scan:design/brand/");
+    expect(commonHome([deep, fjord])).toBe("photon-scan:design/brand/");
   });
 
   it("Weemuu's own library is read only: no approve, no Read again or Start from; read and copy go to the brand", () => {
@@ -291,7 +291,7 @@ describe("words in the artboard's terms", () => {
     expect(JSON.stringify(emptyOf(scan))).not.toMatch(/Feeni/);
     expect(sectionEmpty(fromBrand({ ...BRAND, ...none }), "voice", false)).toBe("No voice rules yet. A designer can write them from the app's own words.");
     expect(changeAsk(fromBrand({ ...BRAND, ...none }), "colour")).toBe("Add colour to the Photon library: ");
-    expect(panelOf(fromBrand({ ...BRAND, ...none }), deep).ask).toBe("Change Darkroom in the Photon library: ");
+    expect(panelOf(fromBrand({ ...BRAND, ...none }), deep).ask).toBe("Change Deep sea in the Photon library: ");
     // A designer on the team who doesn't keep this library yet: the one named.
     const tryi = { id: "a-tryi", name: "Tryi", role: "Designer" };
     expect(emptyOf(fromProject({ ...scanView, designer: tryi }))).toMatchObject({ primary: "Ask Tryi to draft it", ask: "Ask Tryi to draft a design library for Photon Scan from the repo." });
@@ -321,9 +321,9 @@ describe("words in the artboard's terms", () => {
 describe("one item's panel", () => {
   it("a colour: value with contrast, where it lives, the change in flight, Copy #hex first", () => {
     const p = panelOf(map(), night, { pictureHref: null });
-    expect(p).toMatchObject({ name: "Night print", chip: { text: "Map overrides Darkroom" }, why: "Replaces Darkroom when the map is in night mode.", value: "#082A3F", contrast: "On white 14.8:1, AAA text · on Ink 1.1:1", path: "photon-map:map/theme/night.json", keeper: "Feeni", inFlight: { label: "PMAP-4" }, approve: false, draftNote: null });
+    expect(p).toMatchObject({ name: "Sea at night", chip: { text: "Map overrides Deep sea" }, why: "Replaces Deep sea when the map is in night mode.", value: "#082A3F", contrast: "On white 14.8:1, AAA text · on Ink 1.1:1", path: "photon-map:map/theme/night.json", keeper: "Feeni", inFlight: { label: "PMAP-4" }, approve: false, draftNote: null });
     expect(p.actions).toEqual([{ label: "Copy #082A3F", primary: true, copy: "#082A3F" }]);
-    expect(panelOf(brand(), film, { pictureHref: null }).ask).toBe("Ask Feeni to change Film in the Photon library: ");
+    expect(panelOf(brand(), fjord, { pictureHref: null }).ask).toBe("Ask Feeni to change Fjord in the Photon library: ");
   });
 
   it("the action row by kind: SVG for a logo, Copy the import for a component, Copy for type and voice", () => {
@@ -349,7 +349,7 @@ describe("Download all", () => {
     const j = JSON.parse(d.json) as { library: string; items: { name: string; hex?: string; path: string | null }[] };
     expect(j.library).toBe("Photon design library");
     expect(j.items[0]).toMatchObject({ name: "Logo", path: `${BR}logo.svg` });
-    expect(j.items.find((i) => i.name === "Darkroom")?.hex).toBe("#0B3D5C");
+    expect(j.items.find((i) => i.name === "Deep sea")?.hex).toBe("#0B3D5C");
     const taken = new Set<string>();
     expect([zipName(logo, taken, "svg"), zipName(logo, taken, "svg")]).toEqual(["logo/logo.svg", "logo/logo-2.svg"]);
   });
@@ -379,5 +379,15 @@ describe("small readers", () => {
   it("comments: what happened, and what can still be done", () => {
     expect(commentDoneLine({ told: ["Feeni", "Duuni"], proposed: "Duuni" })).toBe("Sent to Feeni and Duuni in chat · Asked Duuni to make it a task.");
     expect(commentActions({ sendBack: { taskName: "PMAP-4", title: "x" }, lead: { id: "l", name: "Duuni" } }, { done: { sentBack: "q1" } })).toEqual([{ action: "task", label: "Make it a task for Duuni" }]);
+  });
+});
+
+describe("a library's asks are about its project", () => {
+  it("a project's own; a main project's only one; none of several", async () => {
+    const { libraryProject } = await import("./library-view.ts");
+    const p = (id: string) => ({ id, name: id, adds: 0, overrides: [] });
+    expect(libraryProject({ project: { id: "h", name: "Oldbox" }, projects: [] })).toEqual({ id: "h", name: "Oldbox" });
+    expect(libraryProject({ project: null, projects: [p("oldbox")] })).toEqual({ id: "oldbox", name: "oldbox" });
+    expect(libraryProject({ project: null, projects: [p("a"), p("b")] })).toBeNull();
   });
 });

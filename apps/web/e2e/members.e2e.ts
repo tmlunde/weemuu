@@ -9,7 +9,7 @@ import { expectNoAxeViolations, expectNoSidewaysScroll, expectTextSizes, expectT
 type Role = "owner" | "admin" | "member";
 const OWNER = { id: "00000000-0000-4000-8000-000000000001", name: "Ada Owner", email: "ada@photon.example", role: "owner", methods: ["google", "passkey"], createdAt: "2026-11-01T10:00:00Z", lastSeenAt: "2026-12-01T09:00:00Z", linked: true };
 const MARTE = { id: "00000000-0000-4000-8000-000000000002", name: "Marte Solheim", email: "marte@photon.example", role: "admin", methods: ["google"], createdAt: "2026-11-20T10:00:00Z", lastSeenAt: new Date().toISOString(), linked: true };
-const JONAS = { id: "00000000-0000-4000-8000-000000000003", name: "Jonas Berg", email: "jonas.berg@example.com", role: "member", methods: ["passkey"], createdAt: "2026-11-20T10:00:00Z", lastSeenAt: new Date(Date.now() - 2 * 86_400_000).toISOString(), linked: true };
+const JONAS = { id: "00000000-0000-4000-8000-000000000003", name: "Jonas Berg", email: "jonas.berg@gmail.com", role: "member", methods: ["passkey"], createdAt: "2026-11-20T10:00:00Z", lastSeenAt: new Date(Date.now() - 2 * 86_400_000).toISOString(), linked: true };
 const KARI = { id: "abcdefghijklmnopqrstuv", role: "member", email: "kari@photon.example", createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 7 * 86_400_000 - 60_000).toISOString(), by: "Ada Owner" };
 
 type Fake = { members: Record<string, unknown>[]; invites: Record<string, unknown>[]; calls: [string, unknown][] };

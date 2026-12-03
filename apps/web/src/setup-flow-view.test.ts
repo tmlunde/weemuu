@@ -66,7 +66,7 @@ describe("GitHub", () => {
   it("lists the repos Weemuu may read, and what a project holds", () => {
     const repos = [
       { fullName: "example-org/photon-map", private: true, defaultBranch: "main", description: null, allowed: true, project: null },
-      { fullName: "example-org/earnest.io", private: false, defaultBranch: "main", description: null, allowed: true, project: { id: "ledger", name: "earnest.io web" } },
+      { fullName: "example-org/earnest.io", private: false, defaultBranch: "main", description: null, allowed: true, project: { id: "earth", name: "earnest.io web" } },
       { fullName: "example-org/hidden", private: true, defaultBranch: "main", description: null, allowed: false },
     ];
     expect(repoList(repos, "example-org")).toEqual({
@@ -118,7 +118,7 @@ describe("Servers", () => {
     expect(isScanEntries([{ id: 1 }])).toBe(false);
   });
   it("names the main projects for the map: the ones there are, shared repo names, then the company", () => {
-    const repos = ["example-org/photon-receiver", "example-org/photon-map", "example-org/earnest.io", "example-org/earnestio-tiles", "example-org/grid-tiles", "example-org/hub-api"];
+    const repos = ["example-org/photon-receiver", "example-org/photon-map", "example-org/earnest.io", "example-org/earnestio-tiles", "example-org/gfs-tiles", "example-org/bok-api"];
     expect(brandsFor(repos, ["earnest.io"], "Unheard")).toEqual(["earnest.io", "Photon", "Unheard"]);
     expect(brandsFor([], [], null)).toEqual(["Main"]);
     expect(brandsFor(repos, [], "Photon")).toEqual(["Photon"]);

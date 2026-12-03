@@ -147,6 +147,8 @@ interface Entry {
   shows: string | null;
   born: number;
   connected: boolean;
+  /** What the eyes look at (lookAt): an element on the page, held until it is cleared. */
+  target: Element | null;
 }
 
 const entries = new Set<Entry>();
@@ -260,7 +262,13 @@ function tick(now: number): void {
     if (e.live) e.node.dataset.live = "true";
     else delete e.node.dataset.live;
     if (e.live) {
-      if (pointer && t - pointerAt < 2.5) {
+      // A look target (the coffee room: whoever speaks) wins over the pointer while it is set.
+      const tr = e.target?.isConnected ? e.target.getBoundingClientRect() : null;
+      if (tr) {
+        const r = e.node.getBoundingClientRect();
+        e.creature.pointer = [(tr.left + tr.width / 2 - (r.left + r.width / 2)) / (r.height * 1.1), -(tr.top + tr.height / 2 - (r.top + r.height * 0.42)) / (r.height * 1.1)];
+        e.creature.pointerT = t;
+      } else if (pointer && t - pointerAt < 2.5) {
         const r = e.node.getBoundingClientRect();
         e.creature.pointer = [(pointer[0] - (r.left + r.width / 2)) / (r.height * 1.1), -(pointer[1] - (r.top + r.height * 0.42)) / (r.height * 1.1)];
         e.creature.pointerT = pointerAt;
@@ -305,7 +313,15 @@ export interface CreatureFace {
  * Puts the creature on a face; returns how to change its state, or null when faces stay stills
  * here. The still stays underneath until the creature has drawn, and stays the fallback.
  */
-export function attachCreature(node: HTMLElement, o: CreatureFace): ((s: FaceState) => void) | null {
+export interface CreatureControls {
+  setState(s: FaceState): void;
+  /** Where the eyes look: an element (held while it is on the page), or null for their own way. */
+  lookAt(target: Element | null): void;
+  /** A sip from the mug: a squash, a glance down, a blink (live faces only). */
+  sip(): void;
+}
+
+export function attachCreature(node: HTMLElement, o: CreatureFace): CreatureControls | null {
   if (!context()) return null;
   wire();
   const canvas = document.createElement("canvas");
@@ -330,6 +346,7 @@ export function attachCreature(node: HTMLElement, o: CreatureFace): ((s: FaceSta
     shows: null,
     born: typeof performance === "object" ? performance.now() : 0,
     connected: false,
+    target: null,
   };
   entries.add(e);
   node.append(canvas);
@@ -342,10 +359,21 @@ export function attachCreature(node: HTMLElement, o: CreatureFace): ((s: FaceSta
     schedule();
   });
   schedule();
-  return (s) => {
-    e.state = s;
-    e.creature.setState(CREATURE_STATE[s]);
-    schedule();
+  return {
+    setState: (s) => {
+      e.state = s;
+      e.creature.setState(CREATURE_STATE[s]);
+      schedule();
+    },
+    lookAt: (target) => {
+      e.target = target;
+      schedule();
+    },
+    sip: () => {
+      if (!e.live) return;
+      e.creature.sip();
+      schedule();
+    },
   };
 }
 

@@ -1,6 +1,5 @@
 // Real stream-json lines whose keys are not in the order older Claude Code wrote them. Claude
-// Code 2.1.333 writes `type` in the middle of the result object (seen live:
-// a finished run's reply was saved as "failed"). Every parser reads `.type`, never key order.
+// Code 2.1.333 writes `type` in the middle of the result object. Every parser reads `.type`, never key order.
 
 /** The result line as Claude Code 2.1.333 wrote it, trimmed. */
 export const REORDERED_RESULT =

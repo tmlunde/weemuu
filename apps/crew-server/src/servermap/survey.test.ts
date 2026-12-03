@@ -8,7 +8,7 @@ import { cleanRemote, parseCaddy, parseGitConfig, parseLabels, parseNginx, parse
 describe("the survey's parsers", () => {
   it("reads a unit's folder, or the paths it starts with when it has none", () => {
     expect(parseUnitShow("Id=lumen-api.service\nWorkingDirectory=/home/admin/lumen-api\nExecStart={ path=/usr/bin/node ; argv[]=/usr/bin/node dist/server.js ; ignore_errors=no }\n")).toEqual({ workingDir: "/home/admin/lumen-api", paths: [] });
-    expect(parseUnitShow("Id=grid.service\nWorkingDirectory=\nExecStart={ path=/usr/bin/python3 ; argv[]=/usr/bin/python3 /srv/grid/fetch.py --all ; }\n")).toEqual({ workingDir: null, paths: ["/srv/grid/fetch.py"] });
+    expect(parseUnitShow("Id=gfs.service\nWorkingDirectory=\nExecStart={ path=/usr/bin/python3 ; argv[]=/usr/bin/python3 /srv/gfs/fetch.py --all ; }\n")).toEqual({ workingDir: null, paths: ["/srv/gfs/fetch.py"] });
     expect(parseUnitShow("WorkingDirectory=-/opt/x/../y\n").workingDir).toBeNull();
   });
 
@@ -20,7 +20,7 @@ describe("the survey's parsers", () => {
 
   it("keeps a remote without any user, password or token, and names GitHub repos", () => {
     expect(cleanRemote("git@github.com:example-org/photon-scan.git")).toEqual({ remote: "github.com/example-org/photon-scan", repo: "example-org/photon-scan" });
-    expect(cleanRemote("https://x-access-token:ghs_SECRET123@github.com/example-org/ledger.git")).toEqual({ remote: "github.com/example-org/ledger", repo: "example-org/ledger" });
+    expect(cleanRemote("https://x-access-token:ghs_SECRET123@github.com/example-org/earth.git")).toEqual({ remote: "github.com/example-org/earth", repo: "example-org/earth" });
     expect(cleanRemote("https://deploy:hunter2@gitlab.example.com/a/b")).toEqual({ remote: "gitlab.example.com/a/b", repo: null });
     expect(cleanRemote("ssh://git@github.com/example-org/x.git")?.repo).toBe("example-org/x");
     expect(cleanRemote("file:///srv/x")).toBeNull();

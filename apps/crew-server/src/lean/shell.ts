@@ -3,9 +3,12 @@
 // project and item). Thin SQL; the words stay in the web app (nav-view.ts, all-view.ts).
 // No Paperclip, no old tables: what isn't lean yet (watchdog rules, setup's state, readiness)
 // comes in as functions from main.ts, and is left out when they aren't given.
+import { isBob } from "./bob.ts";
 import type pg from "pg";
 import { checkLook } from "../look/look.ts";
 import { roleById } from "../roles.ts";
+import type { CoffeeToday } from "./coffee.ts";
+import type { HomeWeather } from "./coffee-weather.ts";
 
 export type ProjectState = "needs" | "moving" | "resting";
 export type MemberStatus = "waiting" | "working" | "asleep";
@@ -70,13 +73,18 @@ export interface HomeStatus {
 /** GET /api/home: Home in one request. */
 export interface Home {
   needs: HomeItem[];
-  team: { id: string; name: string; role: string; status: MemberStatus }[];
+  /** way: how each thinks (culture.ts), for the coffee machine's mugs on Home; null for none. */
+  team: { id: string; name: string; role: string; status: MemberStatus; way: string | null }[];
   /** example: Weemuu's example project (lean/example.ts), not one of the owner's own. */
   projects: { id: string; name: string; brandId: string | null; example: boolean; status: HomeStatus }[];
   /** Setup's state (GET /api/setup/state's body), for the Claude banner and "Setup isn't finished". */
   setup: unknown;
   /** What hiring still needs on this server (GET /api/setup/readiness's body), for Prepare this server. */
   readiness: unknown;
+  /** The coffee machine (lean/coffee.ts): today's one or two lines; null on a quiet day. */
+  coffee: CoffeeToday | null;
+  /** The owner's weather and light from earnest.io (lean/coffee-weather.ts); null without it. */
+  weather: HomeWeather | null;
 }
 
 /** GET /api/names: what Find and the @ list match (web names-data.ts; @workforce/shared names-find). */
@@ -94,6 +102,10 @@ export interface ShellDeps {
   /** Setup's state for a signed-in owner (setup/, not lean yet); null without it. */
   setupState?: (() => Promise<unknown>) | null;
   readiness?: (() => Promise<unknown>) | null;
+  /** Today's coffee-machine lines (lean/coffee.ts readCoffee); null without it. */
+  coffee?: (() => Promise<CoffeeToday | null>) | null;
+  /** The owner's weather for the date line (lean/coffee-weather.ts forHome); null without it. */
+  weather?: (() => Promise<HomeWeather | null>) | null;
 }
 
 const roleText = (role: string) => roleById(role)?.label ?? role;
@@ -114,14 +126,14 @@ export function createShell(d: ShellDeps) {
   const q = <R extends pg.QueryResultRow>(sql: string, args: unknown[] = []) => d.pool.query<R>(sql, args).then((r) => r.rows);
 
   /** The nav's team: live Weemuus only. A hire shows on Team and Hire until it goes live. */
-  async function team(): Promise<ShellMember[]> {
-    const rows = await q<{ id: string; name: string; role: string; face: unknown; working: boolean; waiting: boolean; paused: boolean }>(
-      `SELECT a.id, a.name, a.role, a.face, a.paused_at IS NOT NULL AS paused,
+  async function team(): Promise<(ShellMember & { way: string | null })[]> {
+    const rows = await q<{ id: string; name: string; role: string; face: unknown; way: string | null; working: boolean; waiting: boolean; paused: boolean }>(
+      `SELECT a.id, a.name, a.role, a.face, a.way, a.paused_at IS NOT NULL AS paused,
               EXISTS (SELECT 1 FROM ${s}.run r WHERE r.agent_id = a.id AND r.status = 'running') AS working,
               EXISTS (SELECT 1 FROM ${s}.item i WHERE i.agent_id = a.id AND i.state IN ('open', 'undone')) AS waiting
          FROM ${s}.agent a WHERE a.stage = 'live' ORDER BY a.created_at, a.id`,
     );
-    return rows.map((r) => ({ id: r.id, name: r.name, role: roleText(r.role), status: r.paused ? "asleep" : r.working ? "working" : r.waiting ? "waiting" : "asleep", face: asFace(r.face) }));
+    return rows.map((r) => ({ id: r.id, name: r.name, role: roleText(r.role), status: r.paused || isBob(r.name) ? "asleep" : r.working ? "working" : r.waiting ? "waiting" : "asleep", face: asFace(r.face), way: r.way }));
   }
 
   async function projectRows() {
@@ -161,7 +173,7 @@ export function createShell(d: ShellDeps) {
         projects: projects.filter((p) => p.brand_id === null).map(row),
         waiting: counts[0]?.n ?? 0,
         lessonWaits: counts[0]?.lesson ?? false,
-        team: members,
+        team: members.map(({ id, name, role, status, face }) => ({ id, name, role, status, face })),
         leadId: members.find((m) => isLead(m.role))?.id ?? null,
         mapWaiting: null,
         rulesOff: rulesOff ?? 0,
@@ -169,7 +181,7 @@ export function createShell(d: ShellDeps) {
     },
 
     async home(): Promise<Home> {
-      const [items, members, projects, setup, readiness] = await Promise.all([waitingItems(), team(), projectRows(), orNull(d.setupState), orNull(d.readiness)]);
+      const [items, members, projects, setup, readiness, coffee, weather] = await Promise.all([waitingItems(), team(), projectRows(), orNull(d.setupState), orNull(d.readiness), orNull(d.coffee), orNull(d.weather)]);
       const needs = items.map((i): HomeItem => {
         const options = Array.isArray(i.ask.options) && i.ask.options.every((o) => typeof o === "string") ? (i.ask.options as string[]) : null;
         const rec = i.ask.recommended;
@@ -191,7 +203,7 @@ export function createShell(d: ShellDeps) {
       });
       return {
         needs,
-        team: members.map(({ id, name, role, status }) => ({ id, name, role, status })),
+        team: members.map(({ id, name, role, status, way }) => ({ id, name, role, status, way: way ?? null })),
         projects: projects.map((p) => ({
           id: p.id,
           name: p.name,
@@ -207,6 +219,8 @@ export function createShell(d: ShellDeps) {
         })),
         setup,
         readiness,
+        coffee,
+        weather,
       };
     },
 

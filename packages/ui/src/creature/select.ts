@@ -1,5 +1,4 @@
-// Which faces the creature draws live, and how the rest are drawn (owner's yes 26 Nov, the WebGL
-// creature as the default face): one shared renderer; live only at 48 px or more, at most three
+// Which faces the creature draws live, and how the rest are drawn: one shared renderer; live only at 48 px or more, at most three
 // at a time, and only on screen; everything else is a baked sprite of its state's pose. Pure, so
 // it is unit-tested.
 

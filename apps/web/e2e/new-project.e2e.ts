@@ -12,7 +12,7 @@ const GH = "11111111-1111-4111-8111-111111111111";
 const SRV = "22222222-2222-4222-8222-222222222222";
 const base = { statusReason: null, readable: true, testedAt: AT, lastUsedAt: null, createdAt: AT, updatedAt: AT, secretHint: null, roleLevels: {} };
 const gh = { ...base, id: GH, kind: "github", provider: "github", label: "GitHub (brightframe-bot)", config: { login: "brightframe-bot" }, roles: ["tech_lead", "designer"], status: "ok", repos: ["brightframe/reports-api", "brightframe/web"] };
-const srv = { ...base, id: SRV, kind: "server", provider: "ssh", label: "reports-01", config: { host: "203.0.113.40", user: "deploy", port: 22 }, roles: [], status: "ok", repos: [] };
+const srv = { ...base, id: SRV, kind: "server", provider: "ssh", label: "forecast-01", config: { host: "203.0.113.40", user: "deploy", port: 22 }, roles: [], status: "ok", repos: [] };
 const ROLES = [
   { id: "tech_lead", label: "Tech Lead" },
   { id: "designer", label: "Designer" },
@@ -20,7 +20,7 @@ const ROLES = [
 const REPOS = [
   { fullName: "brightframe/reports-api", private: true, defaultBranch: "main", description: null, allowed: true },
   { fullName: "brightframe/web", private: false, defaultBranch: "main", description: null, allowed: true },
-  { fullName: "brightframe/reports-maps", private: false, defaultBranch: "main", description: null, allowed: false },
+  { fullName: "brightframe/forecast-maps", private: false, defaultBranch: "main", description: null, allowed: false },
 ];
 /** GET /api/shell's team: roles in words, nobody who has left. */
 const TEAM = [
@@ -183,11 +183,11 @@ test("who keeps the main project's design system is suggested for its designs; t
 });
 
 test("a repo already in a project can't be picked again; it opens that project", async ({ page }) => {
-  await open(page, world({ projects: GROUPS, repos: [{ ...REPOS[0], project: { id: "reports", name: "Reports" } }, REPOS[1]] }));
+  await open(page, world({ projects: GROUPS, repos: [{ ...REPOS[0], project: { id: "forecast", name: "Forecast" } }, REPOS[1]] }));
   const row = page.getByRole("listitem").filter({ hasText: "brightframe/reports-api" });
-  await expect(row).toContainText("In Reports already");
+  await expect(row).toContainText("In Forecast already");
   await expect(row.getByRole("checkbox")).toHaveCount(0);
-  await expect(row.getByRole("link", { name: "Open Reports" })).toHaveAttribute("href", "/conversations.html?id=reports");
+  await expect(row.getByRole("link", { name: "Open Forecast" })).toHaveAttribute("href", "/conversations.html?id=forecast");
   // Without ?brand= it goes under none until the owner picks one.
   await expect(page.getByLabel("Main project")).toHaveValue("");
 });
@@ -197,7 +197,7 @@ test.describe("New project", () => {
     const w = world();
     await open(page, w);
     // A repo that isn't shared can't be picked; it says where to share it.
-    const off = page.getByRole("listitem").filter({ hasText: "brightframe/reports-maps" });
+    const off = page.getByRole("listitem").filter({ hasText: "brightframe/forecast-maps" });
     await expect(off).toContainText("Not shared with Weemuu yet");
     await expect(off.getByRole("link", { name: "Share it in Connections" })).toHaveAttribute("href", `/connections.html#c/${GH}`);
     await expect(off.getByRole("checkbox")).toHaveCount(0);
@@ -221,16 +221,16 @@ test.describe("New project", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Which servers does it run on?");
     expect(w.sent[0]).toEqual({ at: "POST /api/projects", body: { connectionId: GH, repos: ["brightframe/reports-api"], name: "Reports api", keepers: { architecture: "a1", designs: "a2" }, access: "read" } });
     // The server the repo names is ticked; one it names that isn't connected is listed.
-    await expect(page.getByRole("checkbox", { name: /reports-01/ })).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: /forecast-01/ })).toBeChecked();
     await expect(page.getByRole("checkbox", { name: /Check this server/ })).toBeChecked();
     await expect(page.getByText("tiles.example.org")).toBeVisible();
     // No per-role levels: who may do what on a server is per Weemuu, in Connections.
     await expect(page.locator("main select")).toHaveCount(0);
     await expect(page.getByText("Who may do what on a server is set per Weemuu, in Connections.")).toBeVisible();
     // A deploy folder that isn't a path is caught before anything is sent.
-    await page.getByLabel("Deploy folders (optional)").fill("srv/reports");
+    await page.getByLabel("Deploy folders (optional)").fill("srv/forecast");
     await page.getByRole("button", { name: "Save and continue" }).click();
-    await expect(page.getByRole("alert")).toContainText("reports-01: \"srv/reports\" isn't a folder path");
+    await expect(page.getByRole("alert")).toContainText("forecast-01: \"srv/forecast\" isn't a folder path");
     await page.getByLabel("Deploy folders (optional)").fill("/srv/reports-api");
     await page.getByRole("button", { name: "Save and continue" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Under way");
@@ -319,10 +319,10 @@ test.describe("New project", () => {
     const w = made();
     w.connections = [gh, { ...srv, status: "failed", statusReason: "Permission denied (publickey)." }];
     await open(page, w, "#servers/reports-api");
-    const card = page.getByRole("listitem").filter({ hasText: "reports-01" });
+    const card = page.getByRole("listitem").filter({ hasText: "forecast-01" });
     await expect(card).toContainText("Failed");
     await expect(card.getByText("Weemuu can't check this server yet. Press Test in Connections.")).toBeVisible();
-    await card.getByRole("checkbox", { name: /reports-01/ }).uncheck();
+    await card.getByRole("checkbox", { name: /forecast-01/ }).uncheck();
     await expect(card.getByText("Weemuu can't check this server yet. Press Test in Connections.")).toBeHidden();
   });
 

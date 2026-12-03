@@ -254,7 +254,7 @@ export function createCompanyNumbers(d: { pool: pg.Pool; schema: string; now?: (
     one(`SELECT (SELECT count(*) FROM ${s}.task WHERE NOT trial AND created_at >= $1 AND created_at < $2) + (SELECT count(*) FROM ${s}.item WHERE kind = 'proposal' AND created_at >= $1 AND created_at < $2) AS n`, [at(a), at(b)]);
 
   async function team(): Promise<TeamFace[]> {
-    const rows = await q<{ id: string; name: string; role: string; way: string | null }>(`SELECT id, name, role, way FROM ${s}.agent WHERE stage <> 'gone' ORDER BY created_at, id`, []);
+    const rows = await q<{ id: string; name: string; role: string; way: string | null }>(`SELECT id, name, role, way FROM ${s}.agent WHERE stage <> 'gone' AND lower(trim(name)) <> 'bob' ORDER BY created_at, id`, []);
     return rows.map((r) => ({ ...person(r)!, way: isWay(r.way) ? r.way : null }));
   }
 

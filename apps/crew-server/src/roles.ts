@@ -39,7 +39,7 @@ export interface RoleDef {
 
 /** The repo line every hire's personality had until part 1 of "Duuni works like Claude Code" (30 Nov). */
 export const OLD_REPO_LINE = "You work only in the crew-sandbox repo, and only on tasks the owner has approved.";
-/** Where a Weemuu works now (the owner's worker model, 1 Dec): like Claude Code, free in its work folder and in its projects' repos, sandboxed or not. */
+/** Where a Weemuu works now: like Claude Code, free in its work folder and in its projects' repos, sandboxed or not. */
 export const REPO_LINE = "You work like Claude Code: you are free in your work folder and in the repos of the owner's projects at Work or Ship.";
 
 // The worker model every role shares. The limits themselves (mode, sandbox, the project's

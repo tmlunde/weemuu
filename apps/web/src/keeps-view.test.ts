@@ -42,7 +42,7 @@ describe("keeps", () => {
   });
 
   it("suggests New project's keepers from the brand and the first repo", () => {
-    expect(suggestKeepers(KEEPS, "weemuu-brand", ["ada/weemuu", "ada/scan"])).toEqual({ designs: "n1", architecture: "d1" });
+    expect(suggestKeepers(KEEPS, "weemuu-brand", ["ada/Weemuu", "ada/scan"])).toEqual({ designs: "n1", architecture: "d1" });
     expect(suggestKeepers(KEEPS, "b2", ["other/repo"])).toEqual({ designs: null, architecture: null });
     expect(suggestKeepers(null, "b2", [])).toEqual({ designs: null, architecture: null });
   });

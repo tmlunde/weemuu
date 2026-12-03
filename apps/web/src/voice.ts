@@ -1,5 +1,4 @@
-// Talk instead of type (as Claude, ChatGPT and Gemini do: each has a mic in the
-// composer). Uses the browser's own speech recognition where there is one (Chrome, Edge,
+// Talk instead of type. Uses the browser's own speech recognition where there is one (Chrome, Edge,
 // Safari); elsewhere there is no button. Chrome sends the audio to Google to recognise it, as
 // the phone's keyboard mic does; nothing goes to Weemuu but the words, once sent. Tap to talk,
 // tap again (or pause) to stop; the words land in the message box to read before sending.

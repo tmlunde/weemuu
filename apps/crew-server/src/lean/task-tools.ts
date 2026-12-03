@@ -12,6 +12,12 @@
 //                  designSystem), never one the agent names; a thread's run gets it too
 //   propose_lesson a lesson item for the owner's yes (part 8), only from a run whose Weemuu the
 //                  owner granted it on Tools: checked here again, whatever the run was offered
+//   request_tool   a tool item in Needs you for one of Weemuu's kits (lean/kits.ts request): it
+//                  installs and gives nothing itself; only the owner's Install there does
+//   server_fine    one problem a check found is fine (or not) on a server named by its label: it
+//                  changes nothing on the server, only Weemuu's count (lean/servers.ts settle)
+//   show_board     a board in the run's own project and thread (lean/boards.ts); files only from
+//                  a task run, read here from its own folder (inside it, plain files, no links)
 // The answer is words for the Weemuu (what happened, and to end its turn when it waits), and
 // `shown`: the step's "⎿ result" line for the owner (lean/trail.ts). The rest is never shown.
 import { LEAN_CHAT_TOOLS, LEAN_GRANTABLE_TOOLS, LEAN_TASK_TOOLS } from "@workforce/agent-tools/names";
@@ -20,7 +26,12 @@ import { LessonError, type LeanLessons } from "./lessons.ts";
 import { handled, HttpError, NEXT, objectBody, sendJson, type PlainRoute } from "../http-core.ts";
 import type { LeanItems } from "./items.ts";
 import type { Ship } from "./ship.ts";
-import { WorkError, type LeanWork } from "./work.ts";
+import { WorkError, type LeanWork, type TaskView } from "./work.ts";
+import { lstat, readFile, realpath } from "node:fs/promises";
+import { resolve, sep } from "node:path";
+import { BoardError, type Boards } from "./boards.ts";
+import { BOARD_STATUS } from "./board-routes.ts";
+import { BOARD_LIMITS } from "./board-shape.ts";
 
 const TOOL = /^\/api\/agent\/tools\/([a-z_]{1,40})$/;
 /** The task run's tools answered here; ssh and ask_agent have their own routes (broker, chats). */
@@ -30,7 +41,7 @@ const WAIT = "End your turn now: Weemuu brings you back here with the owner's an
 
 export interface TaskToolDeps {
   identify: (bearer: string | null | undefined) => Promise<{ runId: string; agentId: string } | null>;
-  work: Pick<LeanWork, "ofRun" | "submitPlan">;
+  work: Pick<LeanWork, "ofRun" | "submitPlan" | "get">;
   ship: Pick<Ship, "handIn" | "close">;
   items: Pick<LeanItems, "raise">;
   /** The run's thread, its project and task (the asks' context). */
@@ -40,8 +51,54 @@ export interface TaskToolDeps {
   lessons?: Pick<LeanLessons, "propose"> | null;
   /** What the owner granted the agent on Tools (lean/tools.ts granted): a grantable tool needs it. */
   granted?: (agentId: string) => Promise<{ tools: readonly string[] }>;
+  /** request_tool's ask (lean/kits.ts request); without it the tool is refused. */
+  requestTool?: (caller: { runId: string; agentId: string }, body: Record<string, unknown>, ctx: { chatId: string | null; taskRef: string | null; projectId: string | null }) => Promise<{ itemId: string | null; shown: string; message: string }>;
   /** A project's design system (lean/library.ts designSystem); read_design_system reads the run's own project's only. */
   designSystem?: (projectId: string) => Promise<DesignSystem | null>;
+  /** Boards (lean/boards.ts); without them show_board is refused. */
+  boards?: Pick<Boards, "create" | "addVersion"> | null;
+  /** server_fine: a server by its label, and the owner's same say (lean/servers.ts settle); without it the tool is refused. */
+  serverFine?: (label: string, keys: string[], fine: boolean) => Promise<{ label: string; keys: string[] } | null>;
+  /** The process (lean/gate.ts): hand_over and split_task; without it both are refused. */
+  steps?: {
+    handOver(t: TaskView, body: Record<string, unknown>): Promise<{ message: string }>;
+    split(t: TaskView, body: Record<string, unknown>): Promise<{ message: string; parts: string[] }>;
+    handedIn(ref: string): Promise<void>;
+    addPart?(t: TaskView, body: Record<string, unknown>, by: { agentId: string; name: string }): Promise<{ message: string; part: string }>;
+    move?(ref: string, to: unknown, by: { agentId: string; name: string; why: string }): Promise<{ moved: string[]; left: { ref: string; why: string }[] }>;
+  } | null;
+  /** request_repo: asks the owner for a repo the task can't use, with where it's set. */
+  requestRepo?: (t: TaskView, caller: { runId: string; agentId: string }, body: Record<string, unknown>) => Promise<{ message: string }>;
+  /** A Weemuu's role (add_part and move_task are the Tech Lead's). */
+  roleOf?: (agentId: string) => Promise<string | null>;
+  /** A task run's own folder (its task copy); null for a thread's run, which has no files to give. */
+  runFolder?: (runId: string) => Promise<string | null>;
+}
+
+/** The most a tool's body may be: show_board carries prototype screens. */
+const BODY_MAX: Record<string, number> = { show_board: 3 * 1024 * 1024 };
+
+/** Files named by a task run, read from its own folder only: inside it, plain files, no links. */
+async function runFiles(folder: string | null, raw: unknown): Promise<{ path: string; bytes: Buffer; tool: string | null }[]> {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw) || raw.length > BOARD_LIMITS.files) throw new BoardError("bad_input", "files", `files: at most ${BOARD_LIMITS.files}.`);
+  if (!raw.length) return [];
+  if (!folder) throw new BoardError("bad_input", "files", "Files come from a task's own folder. In a conversation, show frames or prototype screens instead.");
+  const root = await realpath(folder);
+  const out = [];
+  for (const f of raw) {
+    const path = f && typeof f === "object" && typeof (f as { path?: unknown }).path === "string" ? (f as { path: string }).path : null;
+    if (!path || path.length > 400) throw new BoardError("bad_input", "files", "Each file needs its path in your task's folder.");
+    const abs = resolve(root, path);
+    const st = await lstat(abs).catch(() => null);
+    if (!st || !st.isFile() || st.isSymbolicLink()) throw new BoardError("bad_input", "files", `${path} isn't a file in your task's folder.`);
+    const real = await realpath(abs);
+    if (real !== root && !real.startsWith(root + sep)) throw new BoardError("bad_input", "files", `${path} is outside your task's folder.`);
+    if (st.size > BOARD_LIMITS.fileBytes) throw new BoardError("bad_input", "files", `${path} is over 10 MB.`);
+    const tool = (f as { tool?: unknown }).tool;
+    out.push({ path, bytes: await readFile(real), tool: typeof tool === "string" && tool.trim() ? tool.trim().slice(0, 60) : null });
+  }
+  return out;
 }
 
 /** The most read_design_system answers with, in characters of JSON. */
@@ -63,12 +120,55 @@ export function taskToolRoutes(d: TaskToolDeps): PlainRoute[] {
         const got = await d.work.submitPlan(caller, body);
         return { itemId: got.item.id, shown: "Plan sent to you", message: `Plan ${got.task.plan?.revision ?? 1} for ${got.task.ref} is with the owner. ${WAIT}` };
       }
+      case "hand_over": {
+        if (!d.steps) throw new WorkError("bad_state", null, "hand_over isn't on here.");
+        const t = await d.work.ofRun(caller);
+        const got = await d.steps.handOver(t, body);
+        return { shown: "Handed over", message: got.message };
+      }
+      case "request_repo": {
+        if (!d.requestRepo) throw new WorkError("bad_state", null, "request_repo isn't on here.");
+        const t = await d.work.ofRun(caller);
+        const got = await d.requestRepo(t, caller, body);
+        return { shown: `Asked for ${typeof body.repo === "string" ? body.repo.trim().slice(0, 120) : "a repo"}`, message: got.message };
+      }
+      case "add_part":
+      case "move_task": {
+        // The Tech Lead's: a design follow-up as a part, and the owner's drag.
+        if (!d.steps?.addPart || !d.steps.move || !d.roleOf) throw new WorkError("bad_state", null, `${name} isn't on here.`);
+        if ((await d.roleOf(caller.agentId)) !== "tech_lead") throw new WorkError("not_yours", null, `${name} is the Tech Lead's.`);
+        const t = await d.work.ofRun(caller);
+        const me = { agentId: caller.agentId, name: t.agent?.name ?? "The Tech Lead" };
+        if (name === "add_part") {
+          const got = await d.steps.addPart(t, body, me);
+          return { shown: `Added ${got.part}`, part: got.part, message: got.message };
+        }
+        const ref = typeof body.task === "string" ? body.task.trim().toUpperCase() : "";
+        const target = await d.work.get(ref);
+        if (target.project?.id !== t.project?.id) throw new WorkError("not_yours", "task", `${ref} isn't in this project.`);
+        const why = typeof body.why === "string" ? body.why.trim().slice(0, 600) : "";
+        if (!why) throw new WorkError("bad_input", "why", "Send why, in a line: the thread shows it.");
+        const got = await d.steps.move(ref, body.step, { ...me, why });
+        return { shown: `Moved ${got.moved.join(", ") || ref}`, ...got, message: got.left.length ? `Moved ${got.moved.join(", ")}. Left: ${got.left.map((l) => l.why).join(" ")}` : `Moved ${got.moved.join(", ")}.` };
+      }
+      case "split_task": {
+        if (!d.steps) throw new WorkError("bad_state", null, "split_task isn't on here.");
+        const t = await d.work.ofRun(caller);
+        const got = await d.steps.split(t, body);
+        return { shown: `Split into ${got.parts.join(", ")}`, parts: got.parts, message: got.message };
+      }
       case "hand_in": {
+        const mine = await d.work.ofRun(caller);
+        if (mine.parent) throw new WorkError("bad_state", null, `${mine.ref} is a part: when it holds, hand_over, and ${mine.parent.ref} ships once.`);
         const got = await d.ship.handIn(caller, body);
+        await d.steps?.handedIn(got.task.ref);
         return { itemId: got.item?.id ?? null, pr: got.task.handIn?.pr ?? null, shown: got.task.handIn?.pr ? `Handed in · pull request #${got.task.handIn.pr.number}` : "Handed in to you", message: got.message };
       }
       case "close_task": {
+        const mine = await d.work.ofRun(caller);
+        if (mine.parent) throw new WorkError("bad_state", null, `${mine.ref} is a part: when it's done, hand_over, and ${mine.parent.ref} ships once.`);
         const got = await d.ship.close(caller, body);
+        await d.steps?.handedIn(got.task.ref);
         return { itemId: got.item.id, shown: "Handed in to you", message: got.message };
       }
       case "ask_owner": {
@@ -103,6 +203,34 @@ export function taskToolRoutes(d: TaskToolDeps): PlainRoute[] {
         const more = ds.items.length - items.length;
         return { designSystem: { brand: ds.brand, shared: ds.shared, items }, shown: `Read the design system · ${items.length} items`, message: `${ds.brand}'s design system: use it as it is.${more ? ` ${more} more items were left out for length.` : ""}` };
       }
+      case "server_fine": {
+        if (!d.serverFine) throw new WorkError("bad_state", null, "This Weemuu can't mark server problems here. Tell the owner instead.");
+        const server = text(body.server, "server", 120)!;
+        const why = text(body.why, "why", 500)!;
+        const what = body.what === undefined ? "service" : body.what;
+        if (what !== "service" && what !== "disk" && what !== "memory") throw new WorkError("bad_input", "what", "what: service, disk or memory.");
+        const service = what === "service" ? text(body.service, "service", 200)!.replace(/\.service$/, "") : null;
+        const fine = body.fine === undefined ? true : body.fine;
+        if (typeof fine !== "boolean") throw new WorkError("bad_input", "fine", "fine: true or false.");
+        const keys = service ? ["stopped", "restarting", "restarts"].map((k) => `${k}:${service}`) : [what];
+        const got = await d.serverFine(server, keys, fine);
+        if (!got) throw new WorkError("not_found", "server", `No server is called ${server}. Use its name as the Servers page shows it.`);
+        const thing = service ?? what;
+        return { shown: fine ? `${thing} on ${got.label}: fine` : `${thing} on ${got.label}: counts again`, message: fine ? `Marked. Weemuu won't count ${thing} on ${got.label} or hand it to you again (${why}). The owner can undo it on the Servers page.` : `${thing} on ${got.label} counts again from the next check.` };
+      }
+      case "show_board": {
+        if (!d.boards) throw new WorkError("bad_state", null, "Boards aren't on here. Describe it in words instead.");
+        const ctx = await d.runContext(caller.runId);
+        const files = await runFiles(d.runFolder ? await d.runFolder(caller.runId) : null, body.files);
+        const input = { kind: body.kind, title: body.title, about: body.about, note: body.note, frames: body.frames, screens: body.screens, taps: body.taps, asks: body.asks, files };
+        const where = { projectId: ctx.projectId, chatId: ctx.chatId, agentId: caller.agentId, runId: caller.runId };
+        const got = typeof body.board === "string" && body.board.trim() ? await d.boards.addVersion(body.board.trim(), input, where) : await d.boards.create(input, where);
+        return { ref: got.ref, version: got.version, shown: `Showed ${got.ref} · ${got.title}${got.version > 1 ? ` · v${got.version}` : ""}`, message: `Here it is: ${got.ref}${got.version > 1 ? `, version ${got.version}` : ""}. The owner sees it as a card in this thread. Say what it is in one line; don't repeat what the card shows.${got.asks.length ? " Their answers to your questions come back here." : ""}` };
+      }
+      case "request_tool": {
+        if (!d.requestTool) throw new WorkError("bad_state", null, "Weemuu can't install programs here. Go on without it.");
+        return { ...(await d.requestTool(caller, body, await d.runContext(caller.runId))) };
+      }
       case "propose_lesson": {
         const ctx = await d.runContext(caller.runId);
         const got = await d.lessons!.propose(caller, body, { ...ctx, agentName: await d.agentName(caller.agentId) });
@@ -128,10 +256,12 @@ export function taskToolRoutes(d: TaskToolDeps): PlainRoute[] {
           if (!has) return sendJson(res, 403, { error: "not_granted", message: "The owner hasn't given you this tool." });
         }
         try {
-          return sendJson(res, 200, await call(m[1]!, caller, await objectBody(req, 16 * 1024)));
+          return sendJson(res, 200, await call(m[1]!, caller, await objectBody(req, BODY_MAX[m[1]!] ?? 16 * 1024)));
         } catch (e) {
           if (e instanceof LessonError) return sendJson(res, e.code === "bad_input" ? 400 : 409, { error: e.code, message: e.message !== e.code ? e.message : "Weemuu refused it." });
-          if (e instanceof WorkError) return sendJson(res, STATUS[e.code], { error: e.code, message: e.message !== e.code ? e.message : "Weemuu refused it." });
+          // Never a bare refusal: at least which field.
+          if (e instanceof WorkError) return sendJson(res, STATUS[e.code], { error: e.code, ...(e.field ? { field: e.field } : {}), message: e.message !== e.code ? e.message : e.field ? `Weemuu refused it: check ${e.field}.` : "Weemuu refused it." });
+          if (e instanceof BoardError) return sendJson(res, BOARD_STATUS[e.code], { error: e.code, message: e.message !== e.code ? e.message : "Weemuu refused the board." });
           throw e;
         }
       }),

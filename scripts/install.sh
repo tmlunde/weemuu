@@ -8,7 +8,7 @@
 #                                                       downloads a release and runs this with --from-tarball
 #   bash scripts/install.sh --ref main                 from a clone
 #   bash scripts/install.sh --uninstall [--drop-databases]
-#   bash install.sh --repo ~/crew.bundle --ref main     from a git bundle
+#   bash install.sh --repo ~/crew.bundle --ref main     while the repo is private: a git bundle
 #                                                       made with `git bundle create crew.bundle HEAD main`
 #   bash scripts/install.sh --domain team.example.com  the link is https://team.example.com/…
 #

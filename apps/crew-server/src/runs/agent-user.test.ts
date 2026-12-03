@@ -1,5 +1,4 @@
-// An unsandboxed run's own OS user and clean env (not in a sandbox by default; the sandbox
-// is an option): the env holds no vault, database or GitHub secret in either mode, sudo keeps only its
+// An unsandboxed run's own OS user and clean env: the env holds no vault, database or GitHub secret in either mode, sudo keeps only its
 // names, the start-up self-check refuses a user that can read Weemuu's keys, and an added MCP
 // server of a sandboxed run is boxed.
 import { describe, expect, it } from "vitest";

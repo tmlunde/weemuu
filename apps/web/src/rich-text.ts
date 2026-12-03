@@ -1,5 +1,4 @@
-// A Weemuu's reply as the leaders show one (compared with Claude, Gemini and ChatGPT
-// side by side): the markdown the models write, **bold**, `code`, lists, short headings, is
+// A Weemuu's reply as the leaders show one: the markdown the models write, **bold**, `code`, lists, short headings, is
 // drawn, not printed as asterisks. Safe by construction: it parses to a small tree and builds
 // elements with textContent, never HTML; links only to https. Names (PHO-12) link as everywhere.
 

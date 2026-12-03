@@ -1,4 +1,4 @@
-// Weemuus keep things (docs/plans/keepers.md, migration 118): one keeper per design
+// Weemuus keep things: one keeper per design
 // system (a brand's library, brand.keeper_id) and per codebase (a repo, repo.keeper_id), a live
 // Weemuu or none.
 //   of        what a Weemuu keeps, in the words its prompt and its page use

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { connectionsApi, type Send } from "./connections-api.ts";
-import { testFailedWords, tokenWords, ACCESS_CHOICES, accessOf, claudeRow, claudeState, connectionRow, isServerSetup, parseAddress, roleRows, rolesBody, savedWords, serverAddress, KEY_OPTIONS, grantsBody, MERGE_PER_PROJECT } from "./connections-view.ts";
+import { testFailedWords, tokenWords, ACCESS_CHOICES, accessOf, claudeRow, claudeState, connectionRow, isServerSetup, parseAddress, roleRows, splitRoles, rolesBody, savedWords, serverAddress, KEY_OPTIONS, grantsBody, MERGE_PER_PROJECT } from "./connections-view.ts";
 import { asTested, connectionError, isConnection, isConnectionsList, isNewServer, isProjectServers, rolesWords, spendWords, statusWords, type Connection } from "./connections-view.ts";
 import { appInstalled, appRemoveLinks, canReadWords, isApp, readAppReturn } from "./connections-view.ts";
 import { accessChoices, appWriteFix, mayWrite, tokenWarnings, WRITE_MEANS } from "./connections-view.ts";
@@ -27,7 +27,7 @@ const list = { connections: [conn()], roles: ROLES, kinds: ["github", "api_key",
 
 describe("this server (provider local)", () => {
   const local = conn({ id: "l1", kind: "server", provider: "local", label: "This server · web-1", config: {}, roles: [] });
-  const ssh = conn({ id: "s1", kind: "server", provider: "ssh", label: "ledger", config: { host: "example.org", port: 22, user: "deploy" } });
+  const ssh = conn({ id: "s1", kind: "server", provider: "ssh", label: "earth", config: { host: "example.org", port: 22, user: "deploy" } });
 
   it("is a server Weemuu checks here, with no address, key or key weaknesses", () => {
     expect(isConnection(local)).toBe(true);
@@ -68,7 +68,7 @@ describe("API keys and servers", () => {
     expect(asTested({ connection: gemini, models: [{ id: 1 }] })).toBeNull();
   });
   it("shows only a real public key line for a new server", () => {
-    const server = conn({ id: "s1", kind: "server", provider: "ssh", label: "ledger", config: { host: "example.org", port: 22, user: "deploy" } });
+    const server = conn({ id: "s1", kind: "server", provider: "ssh", label: "earth", config: { host: "example.org", port: 22, user: "deploy" } });
     const key = `ssh-ed25519 ${"A".repeat(68)}`;
     const line = `no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty ${key} weemuu-example.org`;
     expect(isNewServer({ connection: server, authorizedKeysLine: line })).toBe(true);
@@ -252,10 +252,18 @@ describe("the Connections page", () => {
 
   it("names the Weemuus who have each role", () => {
     expect(roleRows(ROLES, [{ name: "Duuni", role: "Tech Lead" }, { name: "Feeni", role: "designer" }])).toEqual([
-      { role: "designer", label: "Designer", who: "Feeni · Designer" },
-      { role: "tech_lead", label: "Tech Lead", who: "Duuni · Tech Lead" },
+      { role: "designer", label: "Designer", who: "Feeni · Designer", filled: true },
+      { role: "tech_lead", label: "Tech Lead", who: "Duuni · Tech Lead", filled: true },
     ]);
     expect(roleRows(ROLES, [])[0]!.who).toBe("Designer");
+  });
+
+  it("shows the roles someone has, and any with access; folds the rest away", () => {
+    const rows = roleRows(ROLES, [{ name: "Duuni", role: "Tech Lead" }]);
+    const got = splitRoles(rows, (role) => role === "designer");
+    expect(got.shown.map((r) => r.role)).toEqual(["designer", "tech_lead"]);
+    expect(splitRoles(rows, () => false).shown.map((r) => r.role)).toEqual(["tech_lead"]);
+    expect(splitRoles(rows, () => false).later.map((r) => r.role)).toEqual(["designer"]);
   });
 
   it("reads a server address as user@host[:port]", () => {

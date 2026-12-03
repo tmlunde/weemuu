@@ -31,6 +31,18 @@ describe("agent-user.sh", () => {
     expect(out).toContain("CREW_AGENT_USER=weemuu-agent");
   });
 
+  it("lets the agent user read and run the kits Weemuu installs (<data>/kits), never write them", () => {
+    const r = dry("--service-user", "deploy");
+    expect(r.status, r.stderr).toBe(0);
+    const kits = "/home/deploy/.local/share/crew/kits";
+    expect(r.stdout).toContain(`would run: mkdir -p /home/deploy/.local/share/crew/tasks /home/deploy/.local/share/crew/runs /home/deploy/.local/share/crew/work ${kits}\n`);
+    expect(r.stdout).toContain(`would run: chown deploy /home/deploy/.local/share/crew/tasks /home/deploy/.local/share/crew/runs /home/deploy/.local/share/crew/work ${kits}\n`);
+    // r-X now and by default for what a later install adds; the service user keeps rwX by default.
+    const line = r.stdout.split("\n").find((l) => l.includes("setfacl") && l.endsWith(` ${kits}`));
+    expect(line).toBe(`  would run: setfacl -R -m u:weemuu-agent:rX -m d:u:weemuu-agent:rX,d:u:deploy:rwX /home/deploy/.local/share/crew/runs /home/deploy/.local/share/crew/work ${kits}`);
+    expect(r.stdout).not.toMatch(new RegExp(`u:weemuu-agent:rw\\S* [^\\n]*${kits}`));
+  });
+
   it("writes each agent user's sudoers line to its own file, so a second install on the same machine never replaces the first's", () => {
     const a = dry("--service-user", "deploy");
     const b = dry("--service-user", "teamsvc", "--agent-user", "weemuu-agent-nova", "--service-home", "/home/teamsvc");

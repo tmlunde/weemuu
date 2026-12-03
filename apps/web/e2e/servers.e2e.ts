@@ -169,6 +169,12 @@ function answer(route: Route, w: World) {
       s.connection.config = { ...(s.connection.config as object), agentsMayUse: body.agentsMayUse };
       return json(200, s);
     }
+    if ("settle" in body) {
+      const cfg = s.connection.config as { settled?: string[] };
+      const rest = (cfg.settled ?? []).filter((k) => k !== body.settle);
+      s.connection.config = { ...(s.connection.config as object), settled: body.fine ? [...rest, body.settle] : rest };
+      return json(200, s);
+    }
     s.schedule = { everyHours: body.everyHours };
     return json(200, s);
   }
@@ -220,24 +226,22 @@ for (const [name, w, path] of STATES) {
 }
 
 test.describe("Servers", () => {
-  test("each card says how the server is, worst first, and its weaknesses", async ({ page }, info) => {
+  test("each row is a name, a dot and a few words; the key's powers are never things to fix", async ({ page }, info) => {
     await open(page, world(), "/servers.html");
     const list = page.getByRole("list", { name: "Servers" });
     const p1 = list.getByRole("link", { name: /photon01/ });
-    // event restarting, a deploy behind main, and three access weaknesses: the rows of Worth fixing.
-    await expect(p1.locator(".srv-card__status")).toHaveText("5 to fix");
-    await expect(p1).toContainText("This key can run any command.");
-    await expect(p1).toContainText("This user has sudo.");
-    // A healthy server says nothing.
-    await expect(list.getByRole("link", { name: /photon02/ }).locator(".srv-card__status")).toHaveCount(0);
+    // event restarting and a deploy behind main; the key's sudo is said once, under What Weemuus may do here.
+    await expect(p1.locator(".srv-card__status-line")).toHaveText("2 need a look");
+    await expect(p1).not.toContainText("sudo");
+    await expect(list.getByRole("link", { name: /photon02/ }).locator(".srv-card__status-line")).toHaveText("All running");
     // Never "OK" for what wasn't checked.
-    await expect(list.getByRole("link", { name: /earnest01/ })).toContainText("Not checked");
+    await expect(list.getByRole("link", { name: /earnest01/ })).toContainText("Not checked yet");
     if (info.project.name === "desktop") {
-      await expect(page.getByRole("region", { name: "photon01" })).toBeVisible();
-      // One source: the card's count is the number of rows under Worth fixing, and each weakness
-      // is said once, there, not again in a box above it.
-      await expect(page.getByRole("region", { name: "Worth fixing" }).locator(".srv-worth__text")).toHaveCount(5);
-      await expect(page.getByRole("region", { name: "photon01" }).getByText("This user has sudo.")).toHaveCount(1);
+      const d = page.getByRole("region", { name: "photon01" });
+      // One source: the row's count is the number of rows under Needs a look.
+      await expect(d.getByRole("region", { name: "Needs a look" }).locator(".srv-worth__text")).toHaveCount(2);
+      await expect(d.getByRole("region", { name: "2 things need a look" }).getByRole("button", { name: /Ask Duuni to look at all 2/ })).toBeVisible();
+      await expect(d.getByRole("region", { name: "What Weemuus may do here" })).toContainText("which has sudo, so the limit is Weemuu's asking, not the server");
     }
   });
 
@@ -258,8 +262,7 @@ test.describe("Servers", () => {
   test("one server: what runs, the system's own services hidden until asked, deploys behind main", async ({ page }) => {
     await open(page, world(), `/servers.html#${S1}`);
     const d = page.getByRole("region", { name: "photon01" });
-    await expect(d.getByText("Connected, and this key can do more than read")).toBeVisible();
-    await expect(d.getByText("Unknown whether password login is on.")).toBeVisible();
+    await expect(d.getByRole("region", { name: "What Weemuus may do here" })).toContainText("A change asks you once per task, with the exact commands");
     await expect(d.getByRole("img", { name: "Memory: 78% used, 2.9 GB of 3.7 GB" })).toBeVisible();
     const runs = d.getByRole("region", { name: "What runs here" });
     await expect(runs.getByText("event", { exact: true })).toBeVisible();
@@ -274,17 +277,16 @@ test.describe("Servers", () => {
     const d = page.getByRole("region", { name: "photon02" });
     await expect(d.getByText("Containers aren't shown: Docker isn't installed.")).toBeVisible();
     await expect(d.getByText("5 min 0.20 · 15 min 0.18")).toBeVisible();
-    await expect(d.getByText("Connected, read-only", { exact: true })).toBeVisible();
+    await expect(d.getByRole("region", { name: "What Weemuus may do here" })).toContainText("This key only runs Weemuu's checks, so the server refuses any change");
   });
 
   test("a failed check says its reason, never Not checked yet beside Check failed", async ({ page }) => {
     await open(page, world(), "/servers.html");
     const card = page.getByRole("list", { name: "Servers" }).getByRole("link", { name: /tiles-02/ });
-    await expect(card).toContainText("Weemuu couldn't reach the server on that address and port.");
+    await expect(card).toContainText("Check failed");
     await expect(card).not.toContainText("Not checked yet");
     await card.click();
     const d = page.getByRole("region", { name: "tiles-02" });
-    await expect(d.getByText("Check failed")).toBeVisible();
     await expect(d.getByText("Weemuu couldn't reach the server on that address and port.")).toBeVisible();
     await expect(d.getByText("Not checked yet")).toHaveCount(0);
   });
@@ -293,12 +295,12 @@ test.describe("Servers", () => {
     await open(page, world(), "/servers.html");
     const card = page.getByRole("list", { name: "Servers" }).getByRole("link", { name: /earnest01/ });
     await expect(card).not.toContainText("no deploy found");
-    await expect(card).toContainText("Unknown until checked:");
     await card.click();
     const d = page.getByRole("region", { name: "earnest01" });
     await expect(d.getByRole("region", { name: "Deploys" })).toContainText("Not checked yet.");
     await expect(d.getByText("No git deploy found")).toHaveCount(0);
-    await expect(d.getByText("Unknown whether this user has sudo.")).toBeVisible();
+    // Nothing needs a look before a check: no Next step, no Needs a look.
+    await expect(d.locator(".srv-next, #srv-worth")).toHaveCount(0);
   });
 
   test("Check now runs a read-only check and shows when it's done; the schedule saves", async ({ page }) => {
@@ -351,8 +353,8 @@ test.describe("Servers", () => {
     expect(w.sent.map((x) => x.at)).toEqual(["POST /api/servers/this"]);
     await expect(page).toHaveURL(new RegExp(`#${LOCAL}$`));
     const one = page.locator(".srv-detail");
-    await expect(one.getByText("This server · web-1")).toBeVisible();
-    await expect(one.getByText("Checked here, as Weemuu's own user. No key, no ssh.")).toBeVisible();
+    if (info.project.name === "desktop") await expect(page.getByRole("list", { name: "Servers" }).getByText("This server · web-1")).toBeVisible();
+    await expect(one.getByText("Checked here, with no key")).toBeVisible();
     // Nothing about a key: no access line, no flags, no unknowns.
     await expect(page.locator(".conn-access, .conn-flags")).toHaveCount(0);
     await expect(page.getByText(/Unknown until checked/)).toHaveCount(0);
@@ -435,20 +437,59 @@ test.describe("A server's projects, Worth fixing and Fix (step 14)", () => {
     const w = world();
     w.servers[0]!.projects = PROJECTS;
     await open(page, w, `/servers.html#${S1}`);
-    const worth = page.getByRole("region", { name: "Worth fixing" });
+    const worth = page.getByRole("region", { name: "Needs a look" });
     await expect(worth).toContainText("event keeps restarting.");
     await expect(worth).toContainText("/srv/photon-receiver is 2 commits behind main.");
-    await worth.getByRole("button", { name: "Fix: event keeps restarting." }).click();
+    await worth.getByRole("button", { name: "Ask: event keeps restarting." }).click();
     const sent = w.sent.find((x) => x.at === "POST /api/chats");
     expect((sent?.body as { projectId: string }).projectId).toBe("scan");
     expect((sent?.body as { text: string }).text).toBe(
-      "Fix on photon01 (203.0.113.11): event keeps restarting. Project: Photon Scan. Please make a plan for it, for my yes. Weemuu only reads this server, so say what changes in the repo and what I run on the server.",
+      "Fix on photon01 (203.0.113.11): event keeps restarting. Project: Photon Scan. Please look at why, and make a plan for my yes: what changes in the repo, and the exact commands for the server. Read what you need; a change there asks me once.",
     );
     await expect(page.locator(".toast")).toContainText("Asked Duuni in a conversation about Photon Scan to plan the fix.");
     await expect(page.locator(".toast").getByRole("link", { name: "Open the chat" })).toHaveAttribute("href", "/chat.html?thread=t-fix");
-    await expect(worth).toContainText("Asked in a conversation about Photon Scan");
+    await expect(page.getByRole("region", { name: "Needs a look" }).locator(".srv-worth__asked")).toHaveText("Asked");
     // Nothing ran on the server: only the conversation was started.
     expect(w.sent.map((x) => x.at)).toEqual(["POST /api/chats"]);
+  });
+
+  test("when Duuni already has a check's problems, the one step is to see what he found; a newer one can still be asked", async ({ page }, info) => {
+    const w = world();
+    w.servers[0]!.connection.config = { ...(w.servers[0]!.connection.config as object), lookChat: "t-look", looked: ["restarting:event"] };
+    await open(page, w, `/servers.html#${S1}`);
+    const next = page.locator(".srv-next");
+    await expect(next.getByRole("link", { name: "See what Duuni found" })).toHaveAttribute("href", "/chat.html?thread=t-look");
+    await expect(next).toContainText("New since Duuni looked: 1 deploy behind.");
+    const worth = page.getByRole("region", { name: "Needs a look" });
+    await expect(worth.getByRole("link", { name: "Duuni is on it" })).toHaveAttribute("href", "/chat.html?thread=t-look");
+    await expect(worth.getByRole("button", { name: "Ask: /srv/photon-receiver is 2 commits behind main." })).toBeVisible();
+    if (process.env.SERVER_SHOTS) await page.screenshot({ path: `${process.env.SERVER_SHOTS}/${info.project.name}-duuni-looked.png`, fullPage: true });
+    await expectNoAxeViolations(page);
+    await expectTouchTargets(page);
+  });
+
+  test("It's fine takes a problem out of the count, says so under Checked and fine, and Undo puts it back", async ({ page }, info) => {
+    const w = world();
+    await open(page, w, `/servers.html#${S1}`);
+    const worth = page.getByRole("region", { name: "Needs a look" });
+    await worth.getByRole("button", { name: "It's fine: event keeps restarting." }).click();
+    expect(w.sent.at(-1)).toEqual({ at: `PATCH /api/servers/${S1}`, body: { settle: "restarting:event", fine: true } });
+    await expect(page.locator(".toast")).toContainText("Noted: event restarting is fine.");
+    await expect(page.getByRole("region", { name: "Needs a look" }).locator(".srv-worth__text")).toHaveCount(1);
+    if (info.project.name === "desktop") await expect(page.getByRole("list", { name: "Servers" }).getByRole("link", { name: /photon01/ }).locator(".srv-card__status-line")).toHaveText("1 needs a look");
+    const fine = page.locator("details.srv-fine__box");
+    await fine.locator("summary").click();
+    await expect(fine).toContainText("event keeps restarting.You said it's fine.");
+    if (process.env.SERVER_SHOTS) await page.screenshot({ path: `${process.env.SERVER_SHOTS}/${info.project.name}-said-fine.png`, fullPage: true });
+    await expectTouchTargets(page);
+    await fine.getByRole("button", { name: "Count it again: event keeps restarting." }).click();
+    expect(w.sent.at(-1)).toEqual({ at: `PATCH /api/servers/${S1}`, body: { settle: "restarting:event", fine: false } });
+    await expect(page.getByRole("region", { name: "Needs a look" }).locator(".srv-worth__text")).toHaveCount(2);
+  });
+
+  test("This server is named once", async ({ page }) => {
+    await open(page, world(), "/servers.html");
+    await expect(page.getByRole("list", { name: "Servers" }).getByText(/This server · This server/)).toHaveCount(0);
   });
 
   test("the plan and the work about a server show under Fixes, with their records", async ({ page }) => {

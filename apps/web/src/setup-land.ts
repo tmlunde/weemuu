@@ -3,8 +3,7 @@
 // under main projects, dragged between them, onto a main project's New project, or to "Couldn't
 // place" (the board, project-board.ts, shared with Map my servers); the yellow Create N projects is
 // the owner's turn. He writes in pen (his hand, as live-reply does) that settles into type.
-// There is one chat page and one thread with Duuni (the end of onboarding
-// must land in the same chat that Chat opens, not a different one): with no map to make, or once it
+// There is one chat page and one thread with Duuni: with no map to make, or once it
 // is made, onboarding ends in chat.html, at Chat → Duuni; Ask Duuni writes in that same thread.
 import { actionPill, face, kbd } from "@workforce/ui";
 import { boardView, resetBoard } from "./project-board.ts";

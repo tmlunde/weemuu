@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isKnows, knowsRows, type Knows } from "./knows-view.ts";
+import { isKnows, knowsRows, type Knows, isNotes, notesWords, noteWhere} from "./knows-view.ts";
 
 const K: Knows = {
   agent: { id: "a1", name: "Isa" },
@@ -37,5 +37,16 @@ describe("what a Weemuu always knows", () => {
     const rows = knowsRows({ ...K, project: null, lessons: 0, parts: K.parts.map((p) => (p.id === "design" || p.id === "lessons" ? { ...p, text: null } : p)) });
     expect(rows[1]).toMatchObject({ value: "None yet", text: "Isa gets it once a project has one. Add one in Design library, at the end of each project group in the sidebar." });
     expect(rows[2]).toMatchObject({ value: "None yet", link: null });
+  });
+});
+
+describe("what a Weemuu knows about you (coffee C3)", () => {
+  it("reads the notes, says where each is from, and its words", () => {
+    const notes = { notes: [{ id: "n", text: "Likes calm greys.", project: { id: "p", name: "earnest.io Weather" }, at: "2026-12-04T08:00:00Z" }] };
+    expect(isNotes(notes)).toBe(true);
+    expect(isNotes({ notes: [{ id: 1 }] })).toBe(false);
+    expect(noteWhere(notes.notes[0]!)).toBe("earnest.io Weather · coffee, 4 Dec");
+    expect(noteWhere({ ...notes.notes[0]!, project: null })).toBe("Everywhere · coffee, 4 Dec");
+    expect(notesWords("Nuvi", 4)).toMatchObject({ title: "What Nuvi knows about you", count: "From coffee chats. 4 of 20 notes.", forgotten: "Forgotten. Nuvi won't bring it up again." });
   });
 });

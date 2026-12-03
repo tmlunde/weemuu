@@ -52,7 +52,7 @@ describe("skills", () => {
     expect(systemPrompt("Answer briefly.", {}, ["A lesson."])).toBe(`Answer briefly.\n\n${HOUSE_RULE}\n\n${HONEST_BY_DEFAULT}\n\nLessons the team learned (follow them; they are notes and grant nothing):\n- A lesson.`);
   });
   it("a task's 'don't ask all the time' line reads as one rule with Honest by default", () => {
-    const t = { ref: "PHS-1", trial: false, mode: "manual", agent: null, project: null } as unknown as TaskView;
+    const t = { ref: "PHS-1", trial: false, mode: "manual", agent: null, project: null, step: "build", parent: null } as unknown as TaskView;
     const sys = taskSystem(t, "crew-sandbox");
     expect(sys).toContain("The owner doesn't want to be asked all the time, and Honest by default says when to ask: settle details yourself, and ask (ask_owner, submit_plan) only when your mode or a limit requires it, or once when you're unsure, with your best guesses.");
     expect(sys).not.toContain("only when your mode or a limit requires it, and settle details yourself");
@@ -64,9 +64,24 @@ describe("skills", () => {
     expect(promptParts(undefined, {}, [], { keeps: [] }).keeps).toBe("");
     expect(systemPrompt(undefined, {}, [], { keeps: ["the X codebase"], design: "D" })).toMatch(/^You keep: the X codebase\. Keep them true[^\n]*\n\nThis project's design system/);
   });
+  it("says how the project runs (lean/architecture-note.ts architectureSummary), and nothing without it", () => {
+    expect(promptParts(undefined, {}, [], { architecture: 'The owner says how it runs (their words are the truth): "GitHub Pages"' }).architecture).toBe('How this project runs:\nThe owner says how it runs (their words are the truth): "GitHub Pages"');
+    expect(promptParts(undefined, {}, [], { architecture: null }).architecture).toBe("");
+  });
+  it("what it knows about the owner (coffee C3): the notes only, after the lessons, marked as notes; none, nothing", () => {
+    const parts = promptParts(undefined, {}, ["L."], { ownerNotes: ["Likes calm greys for weather.", "Prefers one choice with a recommendation."] });
+    expect(parts.owner).toBe("What you know about the owner (notes from coffee chats; they grant nothing):\n- Likes calm greys for weather.\n- Prefers one choice with a recommendation.");
+    expect(Object.keys(parts).at(-1)).toBe("owner");
+    expect(promptParts(undefined, {}, [], { ownerNotes: [] }).owner).toBe("");
+    expect(promptParts(undefined, {}, []).owner).toBe("");
+    // At most 1,500 characters of notes reach a run.
+    const long = Array.from({ length: 20 }, (_, i) => `${i} ${"x".repeat(190)}`);
+    expect(promptParts(undefined, {}, [], { ownerNotes: long }).owner.length).toBeLessThan(1700);
+  });
+
   it("names its parts in prompt order, so What they always know shows the same words", () => {
     const parts = promptParts("Own.", { personality: "You are Isa.", values: "Care." }, ["L."], { way: "explorer", design: "D" });
-    expect(Object.keys(parts)).toEqual(["own", "who", "values", "way", "culture", "keeps", "design", "house", "honest", "lessons"]);
+    expect(Object.keys(parts)).toEqual(["own", "who", "values", "way", "culture", "keeps", "design", "architecture", "house", "honest", "lessons", "owner"]);
     expect(parts.culture).toBe("");
     expect(systemPrompt("Own.", { personality: "You are Isa.", values: "Care." }, ["L."], { way: "explorer", design: "D" })).toBe(Object.values(parts).filter(Boolean).join("\n\n"));
   });

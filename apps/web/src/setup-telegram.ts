@@ -28,7 +28,7 @@ function phone(): HTMLElement {
   btns.setAttribute("aria-hidden", "true");
   return h("div", "onb-phone onb-rise", [
     h("span", "onb-phone__top", ["Telegram · Weemuu"]),
-    h("div", "onb-phone__msg", [who, h("span", "", [mono("PHO-15"), " Stream aperture uploads to disk · cap ", mono("$6")]), h("span", "onb-muted", ["Two steps. Nothing starts until you approve."])]),
+    h("div", "onb-phone__msg", [who, h("span", "", [mono("PHO-15"), " Stream sonar uploads to disk · cap ", mono("$6")]), h("span", "onb-muted", ["Two steps. Nothing starts until you approve."])]),
     btns,
   ]);
 }

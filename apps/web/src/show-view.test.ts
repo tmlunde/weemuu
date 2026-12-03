@@ -4,9 +4,9 @@ import type { Project } from "./projects-view.ts";
 import type { ProjectStatus } from "./status-line.ts";
 
 const project = (over: Partial<Project> = {}): Project => ({
-  id: "ledger",
+  id: "earth",
   name: "earnest.io",
-  about: "Bookkeeping on one page.",
+  about: "Weather on a globe.",
   brandId: null,
   paperclipProjectId: null,
   team: [
@@ -22,7 +22,7 @@ const at = "2026-11-24T08:00:00Z";
 const status: ProjectStatus = {
   doing: [],
   waiting: { count: 0, first: null },
-  lastDone: { taskId: "t", title: "Tax legend", at },
+  lastDone: { taskId: "t", title: "Tide legend", at },
   month: { runs: 52, limit: 120 },
   events: [
     { at, kind: "started", text: "x", taskId: "t" },
@@ -41,11 +41,11 @@ describe("Show's slides", () => {
       ["How it fits together", "1 view"],
       ["The last 7 days", "4 things happened"],
     ]);
-    expect(s[0]!.text).toBe("Bookkeeping on one page.");
+    expect(s[0]!.text).toBe("Weather on a globe.");
     expect(s[1]!.lines).toEqual(["Duuni, Tech Lead", "Feeni"]);
     expect(s[2]!.lines).toEqual(["Design library: 2 real ones, 1 in progress"]);
     expect(s[3]!.lines).toEqual(["2 tasks started", "1 task handed in", "1 plan done", "52 of 120 runs this month, across the team"]);
-    expect(s[3]!.text).toBe("Last done: Tax legend.");
+    expect(s[3]!.text).toBe("Last done: Tide legend.");
   });
 
   it("says plainly when there is nothing yet, and never makes numbers up", () => {
@@ -64,7 +64,7 @@ describe("Show's page: the gap as a question, and Present", () => {
       asker: { id: "a1", name: "Duuni", role: "Tech Lead" },
       title: "One thing before the review",
       text: "What is earnest.io, in a sentence or two? Slide 1 needs it.",
-      placeholder: "For example: scans old prints and turns them into albums a family can share",
+      placeholder: "For example: listens to fish farms and turns the sound into signals a farmer can act on",
       slide: 0,
     });
     expect(gapQuestion(project(), slides(project(), null))).toBeNull();
@@ -86,17 +86,17 @@ describe("Show's page: the gap as a question, and Present", () => {
 // Cashbook as nova's records have it (30 Nov): one repo, one server, one web address, a FastAPI.
 const DESCRIPTION: Description = {
   text: {
-    what: "Cashbook tells you how much money a shop has.",
+    what: "Cashbook tells you how cloudy the sky will be.",
     who: "It helps photographers.",
-    how: ["It fetches bank data.", "It sorts the payments.", "It answers for any account."],
-    parts: { r1: "All of its code.", a1: "Answers questions about money.", s1: "The computer it runs on." },
+    how: ["It fetches weather data.", "It sorts the clouds.", "It answers for any place."],
+    parts: { r1: "All of its code.", a1: "Answers questions about clouds.", s1: "The computer it runs on." },
     words: [{ word: "API", means: "A door other programs knock on." }],
   },
   facts: {
     repos: [{ id: "r1", repo: "example-org/cashbook", url: "https://github.com/example-org/cashbook" }],
-    servers: [{ id: "s1", label: "203.0.113.174", runs: ["grid-balance-api", "grid-fetcher"] }],
+    servers: [{ id: "s1", label: "203.0.113.174", runs: ["gfs-cloud-api", "gfs-fetcher"] }],
     sites: [{ id: "w1", url: "https://cashbook.earnest.io" }],
-    apis: [{ id: "a1", title: "GRID Balance API", docs: { url: "https://cashbook.earnest.io/docs", from: "code" }, docsPath: "/docs" }],
+    apis: [{ id: "a1", title: "GFS Cloud Profile API", docs: { url: "https://cashbook.earnest.io/docs", from: "code" }, docsPath: "/docs" }],
     databases: [],
   },
   writtenAt: "2026-11-30T10:05:00Z",
@@ -120,14 +120,14 @@ describe("the description", () => {
   it("fills the template: fixed headings, the model's words, Weemuu's links", () => {
     const s = descriptionSections(DESCRIPTION);
     expect(s.map((x) => x.heading)).toEqual(["What it is", "Who it helps", "How it works", "Where it lives", "Its parts", "Words to know"]);
-    expect(s[2]).toMatchObject({ steps: true, text: ["It fetches bank data.", "It sorts the payments.", "It answers for any account."] });
+    expect(s[2]).toMatchObject({ steps: true, text: ["It fetches weather data.", "It sorts the clouds.", "It answers for any place."] });
     expect(s[3]!.lines).toEqual([
-      { label: "Server 203.0.113.174", href: null, note: "The computer it runs on. Runs grid-balance-api, grid-fetcher.", extra: null, list: [] },
+      { label: "Server 203.0.113.174", href: null, note: "The computer it runs on. Runs gfs-cloud-api, gfs-fetcher.", extra: null, list: [] },
       { label: "cashbook.earnest.io", href: "https://cashbook.earnest.io", note: "Its web address.", extra: null, list: [] },
     ]);
     expect(s[4]!.lines).toEqual([
       { label: "Code: example-org/cashbook", href: "https://github.com/example-org/cashbook", note: "All of its code.", extra: null, list: [] },
-      { label: "API: GRID Balance API", href: null, note: "Answers questions about money.", extra: { text: "API docs", href: "https://cashbook.earnest.io/docs" }, list: [] },
+      { label: "API: GFS Cloud Profile API", href: null, note: "Answers questions about clouds.", extra: { text: "API docs", href: "https://cashbook.earnest.io/docs" }, list: [] },
       { label: "Database", href: null, note: null, extra: { text: "No database found.", href: null }, list: [] },
     ]);
     expect(s[5]!.text).toEqual(["API: A door other programs knock on."]);
@@ -175,10 +175,10 @@ describe("the description", () => {
     const p = project({ about: null });
     expect(gapQuestion(p, slides(p, status))).not.toBeNull();
     const deck = slides(p, status, DESCRIPTION.text.what);
-    expect(deck[0]).toEqual({ kicker: "What it is", big: "earnest.io", text: "Cashbook tells you how much money a shop has.", lines: [] });
+    expect(deck[0]).toEqual({ kicker: "What it is", big: "earnest.io", text: "Cashbook tells you how cloudy the sky will be.", lines: [] });
     expect(gapQuestion(p, deck)).toBeNull();
     // The owner's own words come first.
-    expect(slides(project(), status, "x")[0]!.text).toBe("Bookkeeping on one page.");
+    expect(slides(project(), status, "x")[0]!.text).toBe("Weather on a globe.");
   });
 });
 

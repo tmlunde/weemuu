@@ -21,7 +21,7 @@ const snap = (o: Partial<Snapshot> = {}): Snapshot => ({
   deploys: [],
   ...o,
 });
-const server = (o: Partial<MapServer> = {}): MapServer => ({ id: "s1", label: "ledger web", snapshot: snap(), deploys: [], othersDeclare: [], ...o });
+const server = (o: Partial<MapServer> = {}): MapServer => ({ id: "s1", label: "earth web", snapshot: snap(), deploys: [], othersDeclare: [], ...o });
 
 describe("what a repo declares", () => {
   it("reads compose services, unit files, and the deploy folders they and the deploy scripts name", async () => {
@@ -53,7 +53,7 @@ describe("the map", () => {
   it("puts each part on the server that runs it, and flags what's missing and what no repo knows", () => {
     const m = buildMap("shop", declared, [server({ deploys: [{ path: "/srv/app", commit: "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d", behindMain: 0 }] })]);
     const by = Object.fromEntries(m.parts.map((p) => [p.name, p]));
-    expect(by["api"]).toMatchObject({ fromRepo: true, server: { id: "s1", label: "ledger web" }, service: "shop-api-1", state: "running", issue: null, deploy: { path: "/srv/app", behindMain: 0 } });
+    expect(by["api"]).toMatchObject({ fromRepo: true, server: { id: "s1", label: "earth web" }, service: "shop-api-1", state: "running", issue: null, deploy: { path: "/srv/app", behindMain: 0 } });
     expect(by["app-api"]).toMatchObject({ fromRepo: true, service: "app-api", state: "running", issue: null });
     expect(by["worker"]).toMatchObject({ fromRepo: true, server: null, issue: "missing", state: "stopped" });
     // Running, but no repo of this project declares them; the OS's own units never show.

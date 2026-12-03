@@ -3,6 +3,7 @@
 import { teamNames, type QueueItem } from "./queue-view.ts";
 import { isProjectStatus, type ProjectStatus } from "./status-line.ts";
 import { sitePath } from "@workforce/shared/site-path";
+import { coffeeOf, weatherOf, type Coffee, type HomeWeather } from "./coffee-view.ts";
 
 const codeOf = (body: unknown): unknown => (typeof body === "object" && body !== null ? (body as { error?: unknown }).error : undefined);
 /** GET /api/home (crew-server lean/shell.ts): Home in one answer. */
@@ -17,6 +18,12 @@ export interface HomeData {
   setup: unknown;
   /** GET /api/setup/readiness's body, for the Prepare card; null when it couldn't be read. */
   readiness: unknown;
+  /** The team as Home has it, with each one's way (the coffee machine's mugs). */
+  team: HomeMember[];
+  /** The coffee machine (coffee-view.ts): today's one or two lines; null on a quiet day. */
+  coffee: Coffee | null;
+  /** The owner's weather from earnest.io (coffee-view.ts weatherOf); null without it. */
+  weather: HomeWeather | null;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -32,7 +39,22 @@ export function homeOf(status: number, body: unknown): HomeData | null {
     projects.push(p.example === true ? { id: p.id, name: p.name, example: true } : { id: p.id, name: p.name });
     statuses[p.id] = isProjectStatus(p.status) ? p.status : null;
   }
-  return { needs, names: teamNames({ members: body.team }), projects, statuses, setup: body.setup ?? null, readiness: body.readiness ?? null };
+  return { needs, names: teamNames({ members: body.team }), projects, statuses, setup: body.setup ?? null, readiness: body.readiness ?? null, coffee: coffeeOf(body.coffee), weather: weatherOf(body.weather), team: teamOf(body.team) };
+}
+
+export interface HomeMember {
+  id: string;
+  name: string;
+  role: string;
+  way: "explorer" | "maker" | "finisher" | "skeptic" | null;
+}
+
+const WAYS: readonly string[] = ["explorer", "maker", "finisher", "skeptic"];
+
+/** GET /api/home's team, those that fit. */
+export function teamOf(v: unknown): HomeMember[] {
+  if (!Array.isArray(v)) return [];
+  return v.flatMap((m) => (isObj(m) && typeof m.id === "string" && typeof m.name === "string" && m.name.trim() ? [{ id: m.id, name: m.name.trim(), role: typeof m.role === "string" ? m.role : "", way: WAYS.includes(m.way as string) ? (m.way as HomeMember["way"]) : null }] : []));
 }
 
 /** The line under the summary when Home couldn't be read. */

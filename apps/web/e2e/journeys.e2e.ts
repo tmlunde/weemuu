@@ -451,7 +451,7 @@ test("12. Needs you grouped by chat, each ask answered on its own, no approve-al
   const brief = { ...groupItem(b, 0, ago(60)), kind: "plan", chat: SCAN_CHAT, project: { id: "scan", name: "Photon Scan" } };
   const designItem = { ...DESIGN_ITEM_BODY, createdAt: ago(55), chat: SCAN_CHAT, project: { id: "scan", name: "Photon Scan" } };
   const map = { id: "33333333-3333-4333-8333-333333333333", kind: "proposal", agentId: "lead", taskId: null, name: "PMAP-4", title: "Proposal: Night mode for the map", why: "Night mode for the map.", status: "waiting", createdAt: ago(50), chat: MAP_CHAT };
-  const access = { id: "55555555-5555-4555-8555-555555555500", kind: "access", agentId: "lead", taskId: null, title: "Read access to photon-lensmodel", why: "Read only, for the LENS-6 brief.", status: "waiting", createdAt: ago(30) };
+  const access = { id: "55555555-5555-4555-8555-555555555500", kind: "access", agentId: "lead", taskId: null, title: "Read access to photon-licemodel", why: "Read only, for the LENS-6 brief.", status: "waiting", createdAt: ago(30) };
   const w = world({ items: [brief, designItem, map, access] });
   await fake(page, w);
   await go(page, w, "/queue.html");
@@ -470,14 +470,17 @@ test("12. Needs you grouped by chat, each ask answered on its own, no approve-al
 
 test("13. Work: Now per Weemuu, and a stuck task holding Duuni", async ({ page }) => {
   await leanWork(page, [], NEXT_UP);
-  await go(page, world(), "/work.html");
+  // Work opens on the Pipeline; Now per Weemuu is on the List tab.
+  await go(page, world(), "/work.html#active");
   const now = page.getByRole("list", { name: /^Now/ }).getByRole("listitem");
   await expect(now.first()).toContainText("Duuni · PHO-11 Scan API: retry on 502");
   await expect(page.getByRole("heading", { name: /^Next up for/ })).toHaveCount(0);
   await shot(page, "13-work");
   await page.unrouteAll();
   await leanWork(page, [], NEXT_UP_STUCK);
-  await go(page, world(), "/work.html");
+  // The same address again: only its hash differs, so a blank page first makes it a real load.
+  await page.goto("about:blank");
+  await go(page, world(), "/work.html#active");
   await expect(page.getByText("LENS-5 is stuck, and its work lives in Duuni's copy.")).toBeVisible();
   await expect(now.first()).toContainText("Held by LENS-5, which is stuck");
   await page.getByRole("link", { name: "Answer LENS-5" }).click();

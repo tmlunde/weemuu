@@ -1,7 +1,11 @@
 // Team (H1, the design canvas's Team boards): the faces in four columns by way of thinking, the
 // owner as the yellow mark, a dashed circle where a way is empty, one line on the mix, a row per
 // Weemuu (what it is on now; Review in yellow when it waits for you) and one Who's next row.
-// Day one (no Weemuus) is Who's next itself: Weemuu's suggestion with Meet and Hire.
+// Day one (no Weemuus, nobody invited) is Who's next itself: Weemuu's suggestion with Meet and Hire.
+// The people stand in the columns too, as round initials (the
+// owner's yellow), count in the mix, and have their own rows: role, projects, way. Your way, not set
+// yet, is one quiet "How do you think?" here; your own row changes it (PUT /api/company/you for the
+// owner, /api/team/you for anyone else, only their own). A member sees whom who-may.ts lets her.
 // Agent and server text is written with textContent only, never as HTML.
 import "@workforce/ui/styles.css";
 import "./base.css";
@@ -13,7 +17,7 @@ import "./team.css";
 import { loadPrepareCard } from "./prepare-card.ts";
 import { actionPill, avatar, button, LINE_ICONS, lineIcon } from "@workforce/ui";
 import { isItem, type Item } from "./item-card-view.ts";
-import { isTeamView, mixLine, nowText, teamError, waitingFirst, wayColumns, youInitial, type Member, type TeamView, type Way } from "./team-view.ts";
+import { isTeamPeople, isTeamView, mixLine, notSetLine, nowText, ownerOnly, personLine, ROLE_WORD, teamError, waitingFirst, wayColumns, youInitial, type Member, type Person, type TeamPeople, type TeamView, type Way } from "./team-view.ts";
 import { checkHire, drawnFace, hireFailedText, isHire, isHiringView, personalityFor, roleChoices, roleLine, WAY_NAMES, WAY_ORDER, type HiringView } from "./hire-view.ts";
 import { mountNav } from "./nav.ts";
 import { weemuuHref } from "./weemuu-view.ts";
@@ -45,12 +49,27 @@ function youMark(initial: string): HTMLElement {
   return m;
 }
 
-/** The four ways, the faces standing in them. */
-function columns(members: Member[], you: Way | null, initial: string): HTMLElement {
+/** A person's mark: a round initial, the owner's yellow, anyone else's neutral; never a creature face. */
+function personMark(p: Person, decorative = false): HTMLElement {
+  const m = h("span", p.role === "owner" ? "team-you" : "team-you team-you--person", [youInitial(p.name)]);
+  m.dataset.person = p.id;
+  if (decorative) m.setAttribute("aria-hidden", "true");
+  else {
+    m.setAttribute("role", "img");
+    m.setAttribute("aria-label", p.you ? "You" : p.name);
+  }
+  return m;
+}
+
+/** The people on Team: GET /api/team/people, else the owner alone from Who's next (an older server). */
+let people: TeamPeople | null = null;
+
+/** The four ways, the people and faces standing in them. */
+function columns(members: Member[], folks: readonly Person[]): HTMLElement {
   const size = wide() ? 72 : 50;
-  const cols = wayColumns(members, you).map((c) => {
+  const cols = wayColumns(members, folks).map((c) => {
     const faces: Child[] = [];
-    if (c.you) faces.push(youMark(initial));
+    for (const p of c.people) faces.push(personMark(p));
     for (const m of c.members) {
       const f = avatar({ name: m.name, role: m.role, id: m.id, size });
       f.dataset.member = m.id;
@@ -63,7 +82,7 @@ function columns(members: Member[], you: Way | null, initial: string): HTMLEleme
       faces.push(gap);
     }
     const col = h("li", `team-way${c.empty ? " team-way--empty" : ""}`, [h("div", "team-way__faces", faces), h("span", "team-way__name", [c.name])]);
-    col.setAttribute("aria-label", `${c.name}: ${[...(c.you ? ["you"] : []), ...c.members.map((m) => m.name)].join(", ") || "nobody yet"}`);
+    col.setAttribute("aria-label", `${c.name}: ${[...c.people.map((p) => (p.you ? "you" : p.name)), ...c.members.map((m) => m.name)].join(", ") || "nobody yet"}`);
     return col;
   });
   const list = h("ul", "team-ways", cols);
@@ -104,6 +123,25 @@ function youRow(v: HiringView, initial: string): HTMLElement[] {
   open.type = "button";
   open.setAttribute("aria-expanded", "false");
   open.setAttribute("aria-controls", "team-me-ways");
+  const ways = wayChips(you, "team-me-ways");
+  ways.hidden = true;
+  open.addEventListener("click", () => {
+    ways.hidden = !ways.hidden;
+    open.setAttribute("aria-expanded", String(!ways.hidden));
+  });
+  return [open, ways];
+}
+
+/** Your own way: the owner's through Company's route, anyone else's through Team's (only their own). */
+function saveWay(way: Way | null): Promise<void> {
+  const url = (people?.me.role ?? "owner") === "owner" ? "/api/company/you" : "/api/team/you";
+  return fetch(url, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ way }) })
+    .catch(() => null)
+    .then(() => load());
+}
+
+/** The four ways as chips; the one you think like is pressed. */
+function wayChips(you: Way | null, id: string): HTMLElement {
   const ways = h(
     "div",
     "team-me__ways",
@@ -113,22 +151,51 @@ function youRow(v: HiringView, initial: string): HTMLElement[] {
       b.setAttribute("aria-pressed", String(you === w));
       b.addEventListener("click", () => {
         b.disabled = true;
-        void fetch("/api/company/you", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ way: you === w ? null : w }) })
-          .catch(() => null)
-          .then(() => load());
+        void saveWay(you === w ? null : w);
       });
       return b;
     }),
   );
-  ways.id = "team-me-ways";
+  ways.id = id;
   ways.setAttribute("role", "group");
   ways.setAttribute("aria-label", "You think like");
+  return ways;
+}
+
+/** Not set yet: "How do you think?" on Team itself, the four ways open under it. Quiet, never a nag. */
+function askWay(me: Person): HTMLElement {
+  const title = h("h2", "team-ask__title", ["How do you think?"]);
+  title.id = "team-ask-title";
+  const s = h("section", "team-ask", [h("div", "team-ask__head", [personMark(me, true), title]), wayChips(null, "team-ask-ways")]);
+  s.setAttribute("aria-labelledby", title.id);
+  return s;
+}
+
+/** One person: their mark, name and role, where they are and how they think. Your own row opens your four ways. */
+function personRow(p: Person): HTMLElement {
+  const text = h("span", "team-row__text", [h("span", "team-row__head", [h("span", "team-row__name", [p.you ? `${p.name} (you)` : p.name]), h("span", "team-row__role", [ROLE_WORD[p.role]])]), h("span", "team-row__now", [personLine(p)])]);
+  if (!p.you) return h("li", "team-row team-person", [h("div", "team-row__link team-row__plain", [personMark(p, true), text])]);
+  const open = h("button", "team-row__link team-me__open", [personMark(p, true), text, h("span", "sr-only", ["Change how you think"]), lineIcon(["M6 9l6 6 6-6"], 16)]) as HTMLButtonElement;
+  open.type = "button";
+  open.setAttribute("aria-expanded", "false");
+  open.setAttribute("aria-controls", "team-you-ways");
+  const ways = wayChips(p.way, "team-you-ways");
   ways.hidden = true;
   open.addEventListener("click", () => {
     ways.hidden = !ways.hidden;
     open.setAttribute("aria-expanded", String(!ways.hidden));
   });
-  return [open, ways];
+  return h("li", "team-row team-person team-person--you", [h("div", "team-person__you", [open, ways])]);
+}
+
+/** The people: the owner first, then everyone the viewer may see; Invite someone for the owner and admins. */
+function peopleList(folks: readonly Person[], role: Person["role"]): HTMLElement {
+  const title = h("h2", "team-people__title", ["People"]);
+  title.id = "team-people-title";
+  const list = h("ul", "team-rows", folks.map(personRow));
+  list.setAttribute("aria-labelledby", title.id);
+  const invite = role !== "member" ? [Object.assign(h("a", "team-invite", ["Invite someone"]), { href: "/members.html" })] : [];
+  return h("section", "team-people", [title, list, ...invite]);
 }
 
 /** Day one: only you. Weemuu's suggestion is the page, with Meet and Hire (the design's Team-day-one board). */
@@ -181,20 +248,31 @@ function dayOne(v: HiringView, initial: string): Child[] {
 
 function show(view: TeamView, prepare: HTMLElement | null, hiring: HiringView | null): void {
   const initial = youInitial(hiring?.youName);
-  const you = hiring?.you ?? null;
+  const folks = people?.people ?? (hiring ? ownerOnly(hiring.you ?? null, hiring.youName) : []);
+  const role = people?.me.role ?? (hiring ? "owner" : "member");
+  const me = folks.find((p) => p.you) ?? null;
   main.classList.add("team-page");
-  if (!view.members.length && hiring) {
+  // Day one: the owner alone, no Weemuus and nobody invited yet.
+  if (!view.members.length && hiring && folks.length <= 1) {
     main.classList.add("team-page--day-one");
     main.replaceChildren(...dayOne(hiring, initial), ...(prepare ? [prepare] : []));
     return;
   }
   main.classList.remove("team-page--day-one");
   const hireIds = new Map((hiring?.hires ?? []).flatMap((x) => (x.agentId ? [[x.agentId, x.id] as const] : [])));
-  const line = mixLine(view.members, you);
-  const mix = h("section", "team-mix", [h("h1", "team-mix__title", ["Team"]), columns(view.members, you, initial), ...(line ? [h("p", "team-mix__line", [line])] : [])]);
-  const rows = h("ul", "team-rows", [...waitingFirst(view.members).map((m) => row(m, hireIds.get(m.id) ?? null)), ...(hiring === null || roleChoices(hiring).length ? [nextRow(hiring)] : [])]);
-  rows.setAttribute("aria-label", "Your Weemuus");
-  main.replaceChildren(mix, rows, ...(prepare ? [prepare] : []));
+  const line = mixLine(view.members, folks);
+  const unset = notSetLine(folks);
+  const mix = h("section", "team-mix", [
+    h("h1", "team-mix__title", ["Team"]),
+    columns(view.members, folks),
+    ...(line ? [h("p", "team-mix__line", [line])] : []),
+    ...(unset ? [h("p", "team-mix__unset", [unset])] : []),
+  ]);
+  // Who's next is the owner's (GET /api/hires); a member doesn't hire.
+  const next = hiring && roleChoices(hiring).length ? [nextRow(hiring)] : [];
+  const weemuus = view.members.length || next.length ? [h("ul", "team-rows", [...waitingFirst(view.members).map((m) => row(m, hireIds.get(m.id) ?? null)), ...next])] : [];
+  weemuus[0]?.setAttribute("aria-label", "Your Weemuus");
+  main.replaceChildren(mix, ...(me && !me.way ? [askWay(me)] : []), ...weemuus, ...(folks.length ? [peopleList(folks, role)] : []), ...(prepare ? [prepare] : []));
 }
 
 function failed(status: number): void {
@@ -207,6 +285,10 @@ function failed(status: number): void {
 
 async function load(): Promise<void> {
   const prepare = loadPrepareCard().catch(() => null);
+  const team = fetch("/api/team/people")
+    .then(async (r) => (r.ok ? ((await r.json()) as unknown) : null))
+    .then((b) => (isTeamPeople(b) ? b : null))
+    .catch(() => null);
   const hiring = fetch("/api/hires")
     .then(async (r) => (r.ok ? ((await r.json()) as unknown) : null))
     .then((b) => (isHiringView(b) ? b : null))
@@ -221,6 +303,7 @@ async function load(): Promise<void> {
   if (!res || !res.ok) return failed(res?.status ?? 0);
   const body: unknown = await res.json().catch(() => null);
   if (!isTeamView(body)) return failed(502);
+  people = await team;
   const open = await items;
   if (open) nav.setWaiting(open.length);
   asks = new Map();

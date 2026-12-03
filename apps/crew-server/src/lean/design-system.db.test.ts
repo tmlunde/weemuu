@@ -83,7 +83,7 @@ describe.skipIf(!testDatabaseUrl)("read_design_system", () => {
     const brand = (await one(`INSERT INTO ${s}.brand (name, shared) VALUES ('Photon', 'Calm and clear.') RETURNING id`)).id!;
     const otherBrand = (await one(`INSERT INTO ${s}.brand (name) VALUES ('Earth') RETURNING id`)).id!;
     mine = (await one(`INSERT INTO ${s}.project (name, key, brand_id) VALUES ('Scan', 'PHS', $1) RETURNING id`, [brand])).id!;
-    other = (await one(`INSERT INTO ${s}.project (name, key, brand_id) VALUES ('Ledger', 'EGL', $1) RETURNING id`, [otherBrand])).id!;
+    other = (await one(`INSERT INTO ${s}.project (name, key, brand_id) VALUES ('Globe', 'EGL', $1) RETURNING id`, [otherBrand])).id!;
     const ink = (await one(`INSERT INTO ${s}.design_item (brand_id, section, kind, title, facts, state, origin) VALUES ($1, 'colour', 'colour', 'Ink', '[{"label":"Value","value":"#151A16"}]', 'real', 'owner') RETURNING id`, [brand])).id!;
     await one(`INSERT INTO ${s}.design_item (brand_id, section, kind, title, state, origin) VALUES ($1, 'colour', 'colour', 'Old red', 'retired', 'owner') RETURNING id`, [brand]);
     await one(`INSERT INTO ${s}.design_item (project_id, section, kind, title, facts, state, overrides, origin) VALUES ($1, 'colour', 'colour', 'Scan ink', '[{"label":"Value","value":"#000000"}]', 'real', $2, 'owner') RETURNING id`, [mine, ink]);

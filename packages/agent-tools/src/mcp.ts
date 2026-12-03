@@ -3,7 +3,7 @@
 // crew-server's /api/agent/tools/<name> with the agent's own Paperclip API key; crew-server
 // decides. This file is the protocol only, with no I/O of its own; main.ts wires stdio.
 
-import type { ToolName } from "./names.ts";
+import { PLAN_SAFE_TOOLS, type ToolName } from "./names.ts";
 
 export const PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"] as const;
 
@@ -11,6 +11,21 @@ type Schema = { type: "object"; properties: Record<string, unknown>; required: s
 export type ToolDef = { name: ToolName; description: string; inputSchema: Schema };
 
 const text = (description: string, maxLength: number) => ({ type: "string", minLength: 1, maxLength, description });
+
+/** One part of a split from the picked design. */
+const PART = {
+  type: "object",
+  properties: {
+    title: text("The part, as the owner would say it: the screen or flow it builds", 200),
+    story: text("Its user story: \"As a …, I want …, so that …\"", 600),
+    design: text("The design it builds: the board and its screens, such as \"EAR-1-B1 screens 1–3\"", 300),
+    api: text("The APIs and data it needs: which endpoints exist, what is missing", 1500),
+    tests: { type: "array", minItems: 1, maxItems: 10, items: text("One test criterion: a check the tester can try", 300), description: "Its test criteria, one check each" },
+    who: text("Who builds it, by name (or leave it to Weemuu)", 100),
+  },
+  required: ["title", "story", "tests"],
+  additionalProperties: false,
+} as const;
 
 export const TOOLS: ToolDef[] = [
   {
@@ -335,6 +350,84 @@ export const TOOLS: ToolDef[] = [
     },
   },
   {
+    name: "hand_over",
+    description:
+      "End your step of your task and hand it to whoever does the next one (the process: brief, design, plan, build, verify, ship). Weemuu picks the next step and its owner, who gets its turn in this thread. Say in the note what you leave them. At the brief, path small skips design and plan. At verify, back: true sends it back to build with what failed; when it holds, use hand_in (a part: hand_over, and it's done). Then end your turn.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        note: text("One or two lines for whoever has it next: what you leave them", 600),
+        path: { type: "string", enum: ["full", "small"], description: "At the brief only: small skips design and plan" },
+        back: { type: "boolean", description: "At verify only: send it back to build" },
+      },
+      required: ["note"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "split_task",
+    description:
+      "At your task's plan, when the owner has OK'd the plan already: split it into parts from the picked design, one per screen or flow, each with its user story, the design it builds, its APIs and its test criteria. (Without that OK, send the parts with submit_plan instead: the owner's OK makes them.) 2 to 10 parts; each gets its own number (EAR-1.1), thread and builder, and works in this task's folder. The task goes to verify when they're all in, and ships once. Then end your turn.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        parts: {
+          type: "array",
+          minItems: 2,
+          maxItems: 10,
+          description: "The parts, in order",
+          items: PART,
+        },
+      },
+      required: ["parts"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "request_repo",
+    description:
+      "Ask for a repo you need and can't use from your task: one your repos list shows read only (another project's), or one not listed at all. Name it and say why, in a line. The owner gets the ask in Needs you with a link to where it's set (the project's page): a repo in no project is added there, a project that is Off is given Read there, and another project's repo is allowed for your task here; from your next turn you have a copy of it to work in. Then end your turn, or go on with what you can do.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        repo: text("The repo, as owner/name (such as example-org/forest-api)", 120),
+        why: text("Why you need to change it, in a line", 600),
+      },
+      required: ["repo", "why"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "add_part",
+    description:
+      "Tech Lead only, while a task is built in parts: add a part to it, such as a design follow-up for the designer when a decision changed what the designs show (a dropped feature still in the sketches and the docs). Give it like a part of a split (its title, user story, the design it changes, its test criteria), the step it starts at (design for the designer, else build or verify) and why: the decision behind it, in a line. It starts by itself with its holder; the owner sees it on the task's card.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...PART.properties,
+        step: { type: "string", enum: ["design", "build", "verify"], description: "Where it starts: design (the default, the designer), build or verify" },
+        why: text("The decision that makes it needed, in a line", 600),
+      },
+      required: ["title", "story", "tests", "why"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "move_task",
+    description:
+      "Tech Lead only: move a task of this project to another step, as the owner can by dragging it on Work: brief, design, plan, build or verify (never ship: that is a hand-in and the owner's Ship yes). A task with parts moves its open parts (design, build or verify). The step's owner gets it and starts by itself; a task whose Weemuu is working now stays. Say why, in a line: the thread shows it.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        task: text("The task, by its name, such as EAR-1.2", 20),
+        step: { type: "string", enum: ["brief", "design", "plan", "build", "verify"], description: "Where it goes" },
+        why: text("Why it moves, in a line", 600),
+      },
+      required: ["task", "step", "why"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "close_task",
     description:
       "Finish your task when it has nothing to push: an answer, an investigation, a change made on a server through ssh. Say what you found or did and how the owner can check it. The task goes to the owner for review, and they close it; with code to hand in, use hand_in instead.",
@@ -351,12 +444,13 @@ export const TOOLS: ToolDef[] = [
   {
     name: "submit_plan",
     description:
-      "Submit your plan for your task and wait for the owner's OK, once. Do it when your mode is plan, or when the task is big or hard to undo (a data change, many files, something outward). In any other mode, a small clear task needs no plan: just do it. Give a short summary and the steps in order. Then end your turn: Weemuu brings you back when the owner answers; on OK, go on with the plan, and don't ask again for what it covers.",
+      "Submit your plan for your task and wait for the owner's OK, once. Do it when your mode is plan, or when the task is big or hard to undo (a data change, many files, something outward). In any other mode, a small clear task needs no plan: just do it. Give a short summary and the steps in order. At a task's plan, when the work is more than one piece, add its parts, split from the design the owner picked: one per screen or flow, each with its user story, the design it builds, the APIs it needs and its test criteria. The owner's OK makes the parts and your step is done. Then end your turn: Weemuu brings you back when the owner answers; on OK, go on with the plan (unless it made parts), and don't ask again for what it covers.",
     inputSchema: {
       type: "object",
       properties: {
         summary: text("What you'll do and the decisions already taken", 3000),
         steps: { type: "array", minItems: 1, maxItems: 12, items: text("One step, in a line", 300), description: "The steps, in the order you'll do them" },
+        parts: { type: "array", minItems: 2, maxItems: 10, items: PART, description: "At a task's plan: its parts, split from the picked design (the owner's OK makes them)" },
       },
       required: ["summary", "steps"],
       additionalProperties: false,
@@ -370,6 +464,7 @@ export const TOOLS: ToolDef[] = [
       type: "object",
       properties: {
         branch: text("The branch your work is on, in your folder", 100),
+        repo: text("Which of your repos, when it isn't your folder's (such as example-org/earnestio-userbackend): one hand-in is one repo", 120),
         commit: text("The full commit id from git rev-parse HEAD, with that branch checked out", 64),
         changed: text("What changed, in plain words", 1500),
         howToCheck: text("How the owner can check it", 1500),
@@ -384,6 +479,69 @@ export const TOOLS: ToolDef[] = [
     description:
       "Read the design system of your project: its brand's colours, type, icons, voice and components, with each one's value and the file it lives in. Read only. Use it before you change how anything looks, and use what it holds instead of inventing new colours, type or components. A run with no project has none.",
     inputSchema: { type: "object", properties: {}, required: [], additionalProperties: false },
+  },
+  {
+    name: "server_fine",
+    description:
+      "Mark one problem a server check found as fine (or, with fine false, as a problem again), once you and the owner agree, or once you've read the server and it's plainly meant to be so. It changes nothing on the server: Weemuu stops counting it on the Servers page and won't hand it to you again. server: the server's name as Weemuu shows it. Name the service (for a stopped or restarting one), or what: disk or memory. Say why in a sentence.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        server: text("The server's name, as on the Servers page", 120),
+        service: text("The service or container's name", 200),
+        what: { type: "string", enum: ["service", "disk", "memory"] },
+        fine: { type: "boolean" },
+        why: text("Why it's fine, in a sentence", 500),
+      },
+      required: ["server", "why"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "show_board",
+    description:
+      "Show the owner what you made, as a board in this conversation: in a task's thread it is named under the task (such as HAR-7-B1, shown as \"HAR-7 · design v1\"), elsewhere it gets an ID in the project's numbers (such as HAR-9); it shows as a card with small previews, and lives on the project. kind: library (a design library: sections of colours with value and file:line, typefaces with role, lists, or words), prototype (1 to 12 HTML screens, each a whole small page with inline CSS, and the taps between them; the owner clicks through it), images, pdf, or file (one file a tool made: csv, xlsx, pptx, docx, md, txt, json, zip, mp4). images, pdf and file take files: paths in your task's own folder, from a task run only. Add questions (2 to 4 options each) when the owner must choose; their answers come back to you in this thread. To change a board you made, send it again with board set to its ID: it becomes the next version. Then say in one line what it is; don't repeat what the card shows.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        kind: { type: "string", enum: ["library", "prototype", "images", "pdf", "file"] },
+        title: text("What it is, in a few words", 120),
+        about: text("A sentence or two for the owner", 2000),
+        note: text("What changed in this version, when it is one", 1000),
+        board: text("The ID of a board you made, to send its next version", 20),
+        frames: {
+          type: "object",
+          description: "library only: { sections: [ { title, kind: colours|type|list|text, items | text } ] }. A colour item: {name, value (#hex or rgb()), where (file:line)}. A type item: {family, role, where}. A list: short strings. Only what is really in the code.",
+          properties: { sections: { type: "array", maxItems: 12, items: { type: "object" } } },
+          required: ["sections"],
+        },
+        screens: {
+          type: "array",
+          maxItems: 12,
+          description: "prototype only: each screen's title, its whole HTML (inline CSS, no outside scripts) and a note for the owner",
+          items: { type: "object", properties: { title: text("The screen's name", 60), html: { type: "string", minLength: 1, maxLength: 204800 }, note: text("What to look at here", 400) }, required: ["title", "html"] },
+        },
+        taps: {
+          type: "array",
+          maxItems: 60,
+          description: "prototype only: what moves the owner from screen to screen, by screen number from 0",
+          items: { type: "object", properties: { from: { type: "integer", minimum: 0 }, label: text("What is tapped, as it reads on the screen", 60), to: { type: "integer", minimum: 0 } }, required: ["from", "label", "to"] },
+        },
+        asks: {
+          type: "array",
+          maxItems: 6,
+          items: { type: "object", properties: { text: text("The question", 400), options: { type: "array", minItems: 2, maxItems: 4, items: text("An option", 80) } }, required: ["text", "options"] },
+        },
+        files: {
+          type: "array",
+          maxItems: 24,
+          description: "images, pdf, file (and extra files on any board): files you made in your task's own folder",
+          items: { type: "object", properties: { path: text("The file's path in your task's folder", 400), tool: text("The tool that made it, when one did (such as pandoc)", 60) }, required: ["path"] },
+        },
+      },
+      required: ["kind", "title"],
+      additionalProperties: false,
+    },
   },
   {
     name: "report_view",
@@ -502,15 +660,15 @@ export const TOOLS: ToolDef[] = [
   {
     name: "request_tool",
     description:
-      "Ask for a Python package you need in your CAD kit (your runs have no internet and can't install anything). Give its PyPI name and one exact version. Weemuu works out what it would add and asks the owner; on a yes it is installed for your next run. Ask only for what the task really needs, and keep working without it meanwhile.",
+      "Ask the owner for a program you need for this task and don't have (your runs can't install anything). Name one of Weemuu's kits (cad, see, blender, freecad, gmsh, ffmpeg, imagemagick, pandoc, tectonic, jq) or a program one of them has (magick, ffmpeg, pandoc, jq…). The owner sees it in Needs you with Install or Not now; on Install it is installed and yours from a later run, on your PATH. It doesn't wait: keep working without it meanwhile, and ask only for what the task really needs.",
     inputSchema: {
       type: "object",
       properties: {
-        package: text("The package's name on PyPI, such as trimesh", 100),
-        version: text("One exact version, such as 4.5.3", 40),
+        kit: text("One of Weemuu's kits by its id, such as imagemagick", 40),
+        program: text("Or a program by the name you'd run, such as magick", 60),
         why: text("What it lets you do for the task, in a sentence or two for the owner", 1000),
       },
-      required: ["package", "version", "why"],
+      required: ["why"],
       additionalProperties: false,
     },
   },
@@ -618,7 +776,8 @@ export async function handle(msg: JsonRpcMessage, callCrew: CallCrew, tools: Too
     case "ping":
       return reply(msg.id, {});
     case "tools/list":
-      return reply(msg.id, { tools });
+      // Plan mode runs only the tools that say they change nothing (names.ts PLAN_SAFE_TOOLS).
+      return reply(msg.id, { tools: tools.map((x) => ((PLAN_SAFE_TOOLS as readonly string[]).includes(x.name) ? { ...x, annotations: { readOnlyHint: true } } : x)) });
     case "tools/call": {
       const name = String(msg.params?.name ?? "");
       if (!tools.some((t) => t.name === name)) return fail(msg.id, -32602, `Unknown tool: ${name}`);

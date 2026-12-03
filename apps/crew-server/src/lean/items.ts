@@ -13,6 +13,10 @@
 //                undone (taken back) and never waits
 //   lesson       a Weemuu's proposed lesson (part 8, lean/lessons.ts): yes puts it in use, no
 //                declines it (a note sends it back to the Weemuu), Undo proposes it again
+//   tool         a Weemuu asks for one of Weemuu's kits (request_tool, lean/kits.ts request): yes
+//                (Install) gives that Weemuu the kit (lean.kit_grant, this item's) in the answer's
+//                transaction, and the install starts after it commits (lean/kits.ts approved); Undo
+//                takes the kit back (an install made stays: Remove is on Tools)
 //   the old kinds the pages still show (proposal, result_to_review, …): yes or no
 // Rules: the owner answers, once (a second press changes nothing). An Undo makes the ask open
 // again (state undone) and takes back what the answer did. Every raise, answer, grant and undo
@@ -23,14 +27,14 @@ import { appendInTransaction, type NewEntry } from "../tasklog/store.ts";
 import { roleById } from "../roles.ts";
 import type { Access } from "./access.ts";
 
-export const ITEM_KINDS = ["access", "plan", "design_pick", "question", "comment", "proposal", "result_to_review", "ship", "lesson", "stuck", "hire", "always_ask", "change", "design_plan", "view"] as const;
+export const ITEM_KINDS = ["access", "plan", "design_pick", "question", "comment", "proposal", "result_to_review", "ship", "lesson", "stuck", "hire", "always_ask", "change", "design_plan", "view", "tool"] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 export type ItemState = "open" | "yes" | "no" | "undone";
 export type Via = "web" | "telegram";
 /** Commands one access ask lists at most; later ones join the Weemuu's next ask. */
 export const MAX_COMMANDS = 20;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const TASK_REF = /^[A-Z][A-Z0-9]{1,5}-[0-9]{1,6}$/;
+const TASK_REF = /^[A-Z][A-Z0-9]{1,5}-[0-9]{1,6}(\.[0-9]{1,2})?$/;
 const LIST_LIMIT = 200;
 /** Lessons in use at most (lean/lessons.ts MAX_LESSONS). */
 const MAX_ACTIVE_LESSONS = 25;
@@ -64,6 +68,19 @@ export interface ItemView {
   createdAt: string;
   /** Its task is done or dropped: the answer stands, with no Undo. */
   closed: boolean;
+  /**
+   * A question's board: the last one made in its thread before it was asked (lean/boards.ts), so the
+   * card shows what it asks about.
+   */
+  board: ItemBoard | null;
+}
+export interface ItemBoard {
+  ref: string;
+  label: string | null;
+  kind: string;
+  version: number;
+  /** A prototype's screens' titles, in order: screen n is the file screen-<n>.html. */
+  screens: string[];
 }
 
 /** The scope a write is remembered for: the thread's task, else the thread, else the run. */
@@ -93,6 +110,7 @@ type Row = {
   id: string; kind: ItemKind; state: ItemState; title: string; why: string; agent_id: string | null; agent_name: string | null; agent_role: string | null; agent_face: Face;
   chat_id: string | null; chat_title: string | null; task_ref: string | null; project_id: string | null; project_name: string | null; payload: ItemView["payload"]; answer: ItemView["answer"];
   answered_at: Date | null; answered_by: "owner" | "lead" | null; created_at: Date; closed: boolean;
+  b_ref: string | null; b_label: string | null; b_kind: string | null; b_version: number | null; b_screens: unknown;
 };
 
 const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() && v.length <= max ? v.trim() : null);
@@ -104,8 +122,13 @@ export function createItems(d: ItemDeps) {
 
   const SELECT = `SELECT i.id, i.kind, i.state, i.title, i.why, i.agent_id, a.name AS agent_name, a.role AS agent_role, a.face AS agent_face, i.chat_id, c.title AS chat_title,
             i.task_ref, i.project_id, p.name AS project_name, i.payload, i.answer, i.answered_at, i.answered_by, i.created_at,
-            EXISTS (SELECT 1 FROM ${s}.task t WHERE t.ref = i.task_ref AND t.state IN ('done', 'dropped')) AS closed
-       FROM ${s}.item i LEFT JOIN ${s}.agent a ON a.id = i.agent_id LEFT JOIN ${s}.chat c ON c.id = i.chat_id LEFT JOIN ${s}.project p ON p.id = i.project_id`;
+            EXISTS (SELECT 1 FROM ${s}.task t WHERE t.ref = i.task_ref AND t.state IN ('done', 'dropped')) AS closed,
+            bd.ref AS b_ref, bd.label AS b_label, bd.kind AS b_kind, bd.version AS b_version, bd.screens AS b_screens
+       FROM ${s}.item i LEFT JOIN ${s}.agent a ON a.id = i.agent_id LEFT JOIN ${s}.chat c ON c.id = i.chat_id LEFT JOIN ${s}.project p ON p.id = i.project_id
+            LEFT JOIN LATERAL (SELECT b.ref, b.label, b.kind, b.version, jsonb_path_query_array(coalesce(bv.flow, '{}'), '$.screens[*].title') AS screens
+                                 FROM ${s}.board b JOIN ${s}.board_version bv ON bv.board_id = b.id AND bv.v = b.version
+                                WHERE i.kind = 'question' AND b.chat_id = i.chat_id AND b.created_at <= i.created_at + interval '1 minute'
+                                ORDER BY b.created_at DESC LIMIT 1) bd ON true`;
 
   const view = (r: Row): ItemView => ({
     id: r.id,
@@ -124,6 +147,7 @@ export function createItems(d: ItemDeps) {
     answeredBy: r.answered_by,
     createdAt: r.created_at.toISOString(),
     closed: r.closed,
+    board: r.b_ref ? { ref: r.b_ref, label: r.b_label, kind: r.b_kind ?? "file", version: r.b_version ?? 1, screens: (Array.isArray(r.b_screens) ? r.b_screens : []).filter((x): x is string => typeof x === "string").slice(0, 12) } : null,
   });
 
   async function rows(where: string, args: unknown[], c: Pick<pg.Pool, "query"> = d.pool, lock = false): Promise<ItemView[]> {
@@ -306,6 +330,16 @@ export function createItems(d: ItemDeps) {
           const moved = await c.query(`UPDATE ${s}.lesson SET state = $2, activated_at = $3 WHERE id = $1 AND state = 'proposed'`, [lessonId, state === "yes" ? "active" : "declined", state === "yes" ? new Date(now()) : null]);
           if (!moved.rowCount) throw new ItemError("stale", "This lesson isn't waiting any more.");
         }
+        if (it.kind === "tool" && state === "yes") {
+          const kit = String(it.payload.kit ?? "");
+          if (!/^[a-z][a-z0-9-]{0,39}$/.test(kit) || !it.agent) throw new ItemError("stale", "This ask lost its kit or Weemuu.");
+          await c.query(
+            `INSERT INTO ${s}.kit_grant (kit, agent_id, given, item_id, changed_at) VALUES ($1, $2, true, $3, $4)
+             ON CONFLICT (kit, agent_id) DO UPDATE SET given = true, item_id = EXCLUDED.item_id, changed_at = EXCLUDED.changed_at`,
+            [kit, it.agent.id, id, new Date(now())],
+          );
+          log.push(entry("kit.granted", "kit", kit, `The owner gave ${it.agent.name} ${String(it.payload.label ?? kit)}, from a run after it's installed`, { kit, agentId: it.agent.id, itemId: id, via }, { actorType: "owner", agentId: it.agent.id }));
+        }
         await appendInTransaction(c, log);
         return get(id, c);
       });
@@ -333,6 +367,10 @@ export function createItems(d: ItemDeps) {
           const lessonId = String(it.payload.lessonId ?? "");
           const back = UUID.test(lessonId) ? await c.query(`UPDATE ${s}.lesson SET state = 'proposed', activated_at = NULL WHERE id = $1 AND state IN ('active', 'declined')`, [lessonId]) : { rowCount: 0 };
           if (!back.rowCount) throw new ItemError("stale", "That lesson was retired since, so this answer stands.");
+        }
+        if (it.kind === "tool") {
+          const back = await c.query(`DELETE FROM ${s}.kit_grant WHERE item_id = $1 RETURNING kit, agent_id`, [id]);
+          for (const g of back.rows as { kit: string; agent_id: string }[]) log.push(entry("kit.taken", "kit", g.kit, `${it.agent?.name ?? "A Weemuu"} no longer has ${String(it.payload.label ?? g.kit)}: the owner undid the Install`, { kit: g.kit, agentId: g.agent_id, itemId: id, why: "undo" }, { actorType: "owner", agentId: g.agent_id }));
         }
         if (it.kind === "comment") await c.query(`UPDATE ${s}.item SET state = 'no', answer = '{"choice":"no"}', answered_at = $2, undone_at = $2 WHERE id = $1`, [id, new Date(now())]);
         else await c.query(`UPDATE ${s}.item SET state = 'undone', answer = NULL, answered_at = NULL, answered_by = NULL, undone_at = $2 WHERE id = $1`, [id, new Date(now())]);

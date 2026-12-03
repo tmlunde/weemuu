@@ -58,6 +58,10 @@ export interface FaceElement extends HTMLSpanElement {
   readonly faceState: FaceState;
   /** A click or tap: the prototype's laugh (happy, one boing), once, then back to its state. */
   laugh(): void;
+  /** Where the eyes look (the coffee room: whoever speaks); null gives them back their own way. */
+  lookAt(target: Element | null): void;
+  /** A sip from its mug (the coffee room's idle beat); nothing with reduced motion or as a still. */
+  sip(): void;
 }
 
 /** How long a laugh shows: the 560 ms boing, then the open smile a moment, then back. */
@@ -196,21 +200,26 @@ export function face(opts: FaceOptions): FaceElement {
   node.setState = (s: FaceState) => {
     if (!FACE_STATES.includes(s) || s === current) return;
     apply(s, true);
-    if (!laughing) creature?.(s);
+    if (!laughing) creature?.setState(s);
   };
   node.laugh = () => {
     // Reduced motion: no laugh (the boing is motion, and the pose alone would only flash).
     if (reducedMotion()) return;
     if (laughing) clearTimeout(laughing);
     paint("happy", true);
-    creature?.("happy");
+    creature?.setState("happy");
     node.classList.add("wf-laugh");
     laughing = setTimeout(() => {
       laughing = null;
       node.classList.remove("wf-laugh");
       paint(current, false);
-      creature?.(current);
+      creature?.setState(current);
     }, LAUGH_MS);
+  };
+  node.lookAt = (target: Element | null) => creature?.lookAt(target);
+  // A sip: never with reduced motion (the room keeps still).
+  node.sip = () => {
+    if (!reducedMotion()) creature?.sip();
   };
   // A click or tap on the face. The click goes on: in a button or a link, its own action still
   // happens. No tabindex, so the face is no extra keyboard stop.

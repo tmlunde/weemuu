@@ -1,0 +1,310 @@
+/* The coffee room (coffee-room.ts; the canvas's Room board): the same app, warmer. The ground is a
+   little warmer than the app's and follows the light (body[data-light]); the window band shows the
+   real sky's colour (--cr-sky, from earnest.io) or the light's own tint, and the weather in it: fine
+   slow streaks, a few flakes, a haze or a warm wash. The Weemuus stand at a counter with their mugs.
+   Tokens only (colours mixed from them); reduced motion: nothing drifts, falls or walks in. */
+/* The room's ground: a little warmer than the app's, following the light. On this page only it
+   takes the panel's place (nav.css .app-panel) and, on a phone, the page's. */
+body {
+  --cr-ground: color-mix(in oklab, var(--color-your-turn) 9%, var(--color-ground));
+}
+body[data-light="dark"] {
+  --cr-ground: color-mix(in oklab, var(--color-ink) 8%, color-mix(in oklab, var(--color-your-turn) 7%, var(--color-ground)));
+}
+body[data-light="golden"],
+body[data-light="dusk"] {
+  --cr-ground: color-mix(in oklab, var(--color-broken-bg) 60%, var(--color-ground));
+}
+/* nav.css loads after this file: these selectors are one step more specific than its own. */
+html body,
+html body.has-app-nav,
+html body .app-panel {
+  background: var(--cr-ground);
+}
+.cr {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 12px 16px 80px;
+}
+.cr p {
+  margin: 0;
+}
+.cr-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.cr-back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-width: 48px;
+  min-height: 48px;
+  color: var(--color-ink);
+  font-size: var(--size-ui);
+  text-decoration: none;
+}
+.cr-back:hover {
+  text-decoration: underline;
+}
+.cr-title {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.15;
+}
+
+/* The window */
+.cr-window {
+  --cr-tint: color-mix(in oklab, var(--color-ok) 22%, var(--color-surface));
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  height: 150px;
+  padding: 14px 16px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--cr-sky, var(--cr-tint));
+}
+.cr-window[data-light="dawn"] {
+  --cr-tint: color-mix(in oklab, var(--color-your-turn) 22%, var(--color-ok-bg));
+}
+.cr-window[data-light="golden"] {
+  --cr-tint: color-mix(in oklab, var(--color-your-turn) 45%, var(--color-broken-bg));
+}
+.cr-window[data-light="dusk"] {
+  --cr-tint: color-mix(in oklab, var(--color-broken-ink) 30%, var(--color-ok-bg));
+}
+.cr-window[data-light="dark"] {
+  --cr-tint: color-mix(in oklab, var(--color-ink) 82%, var(--color-ok));
+}
+.cr-window__weather {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.cr-window[data-weather="rain"] .cr-window__weather {
+  background-image: repeating-linear-gradient(105deg, transparent 0 14px, color-mix(in srgb, var(--color-surface) 50%, transparent) 14px 15px, transparent 15px 31px);
+  background-size: 62px 150px;
+  animation: cr-rain 6s linear infinite;
+}
+.cr-window[data-weather="snow"] .cr-window__weather {
+  background-image:
+    radial-gradient(circle, var(--color-surface) 1.6px, transparent 2.2px),
+    radial-gradient(circle, color-mix(in srgb, var(--color-surface) 80%, transparent) 1.2px, transparent 1.8px);
+  background-size: 70px 70px, 110px 110px;
+  background-position: 10px 0, 40px 30px;
+  animation: cr-snow 14s linear infinite;
+}
+.cr-window[data-weather="fog"] .cr-window__weather {
+  background: linear-gradient(to top, color-mix(in srgb, var(--color-surface) 65%, transparent), color-mix(in srgb, var(--color-surface) 25%, transparent));
+}
+.cr-window[data-weather="sun"] .cr-window__weather {
+  background: radial-gradient(circle at 80% 10%, color-mix(in srgb, var(--color-your-turn) 45%, transparent), transparent 60%);
+  /* The yellow rule: the sun's glow has no words, and any it had would be ink. */
+  color: var(--color-ink);
+}
+@keyframes cr-rain {
+  from { background-position: 0 0; }
+  to { background-position: -40px 150px; }
+}
+@keyframes cr-snow {
+  from { background-position: 10px 0, 40px 30px; }
+  to { background-position: 30px 70px, 20px 140px; }
+}
+.cr-window__pill {
+  position: relative;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-surface) 90%, transparent);
+  color: var(--color-ink);
+  font-size: var(--size-small);
+}
+
+/* The counter */
+.cr-counter {
+  padding: 8px 0 0;
+  border-bottom: 6px solid color-mix(in oklab, var(--color-your-turn) 16%, var(--color-line));
+}
+.cr-counter__list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-end;
+  gap: var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cr-who {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding-bottom: 10px;
+  transition: opacity 0.9s ease, transform 1.1s ease;
+}
+.cr-who--out {
+  opacity: 0;
+  transform: translateX(24px);
+}
+.cr-who__figure {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+}
+.cr-who__name {
+  font-size: var(--size-ui);
+  font-weight: 700;
+}
+.cr-who__doing {
+  min-height: 1.3em;
+  font-size: var(--size-meta);
+  color: var(--color-ink2);
+}
+.cr-corner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--size-small);
+  color: var(--color-ink2);
+}
+
+/* What's said */
+.cr-said {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 120px;
+}
+.cr-line {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  animation: cr-line-in 0.4s ease-out;
+}
+.cr-line__who {
+  font-size: var(--size-meta);
+  color: var(--color-ink2);
+}
+.cr-line__text {
+  max-width: 85%;
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: var(--color-surface);
+  font-size: 16px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+@keyframes cr-line-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.cr-typing,
+.cr-quiet {
+  min-height: 1.4em;
+  font-size: var(--size-small);
+  color: var(--color-ink2);
+}
+.cr-more a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  color: var(--color-ink);
+  font-size: var(--size-ui);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cr-window__weather,
+  .cr-who,
+  .cr-line {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Saying something here (the composer, C3 in the room): the owner's lines on the right, the faces'
+   and passes' words quiet, and one rounded box at the bottom like the thread's. */
+.cr-line--you {
+  align-items: flex-end;
+}
+.cr-line--you .cr-line__text {
+  background: var(--color-sunken);
+}
+.cr-note {
+  margin: 0;
+  font-size: var(--size-small);
+  color: var(--color-ink2);
+}
+.cr-talk {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cr-say {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.cr-say:focus-within {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.cr-say__input {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 16px;
+  color: var(--color-ink);
+}
+.cr-say__input:focus {
+  outline: none;
+}
+.cr-say__send {
+  flex: none;
+  min-height: 48px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-action);
+  color: var(--color-on-action);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cr-say__send[disabled] {
+  opacity: 0.6;
+}
+.cr-say__more {
+  margin: 0;
+}
+.cr-say__open {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  color: var(--color-ink);
+}
+
+/* A palette a Weemuu made for fun (coffee C6): its colours as swatches under the line. */
+.cm-swatches {
+  display: inline-flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.cm-swatch {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px rgba(21, 26, 22, 0.12);
+}

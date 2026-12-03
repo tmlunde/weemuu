@@ -3,13 +3,13 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { applySql, readApiCode, readPrisma, readRepo } from "./repo-read.ts";
+import { applySql, homePageWords, readApiCode, readPrisma, readRepo } from "./repo-read.ts";
 
 const FASTAPI = `from fastapi import FastAPI, Query
 
 app = FastAPI(
-    title="GRID Balance API",
-    description="Account balance profiles",
+    title="GFS Cloud Profile API",
+    description="Vertical cloud coverage profiles",
     version="2.0.0",
 )
 `;
@@ -26,7 +26,7 @@ const put = async (rel: string, text: string) => {
 
 describe("readApiCode", () => {
   it("finds a FastAPI app, its title and its docs path", () => {
-    expect(readApiCode("api/service.py", FASTAPI)).toEqual({ title: "GRID Balance API", file: "api/service.py", spec: null, docsPath: "/docs" });
+    expect(readApiCode("api/service.py", FASTAPI)).toEqual({ title: "GFS Cloud Profile API", file: "api/service.py", spec: null, docsPath: "/docs" });
     expect(readApiCode("a.py", 'app = FastAPI(title="X", docs_url="/help")')?.docsPath).toBe("/help");
     expect(readApiCode("a.py", 'app = FastAPI(title="X", docs_url=None)')?.docsPath).toBeNull();
     expect(readApiCode("a.py", "from fastapi import FastAPI\n")).toBeNull();
@@ -62,16 +62,35 @@ describe("readRepo", () => {
     await put("migrations/002_b.sql", "ALTER TABLE clip ADD COLUMN post text;");
     await put("package.json", JSON.stringify({ dependencies: { pg: "8.0.0" } }));
     await put("node_modules/x/openapi.json", "{}");
-    await put("README.md", "# Cashbook\nBookkeeping for small shops.");
+    await put("README.md", "# Cashbook\nClouds for photographers.");
     const r = await readRepo(root, { readme: false });
     expect(r.apis).toEqual([
-      { title: "GRID Balance API", file: "api/service.py", spec: null, docsPath: "/docs" },
+      { title: "GFS Cloud Profile API", file: "api/service.py", spec: null, docsPath: "/docs" },
       { title: "Clips API", file: "docs/openapi.yaml", spec: "docs/openapi.yaml", docsPath: null },
     ]);
     expect(r.dbs).toEqual([{ kind: "PostgreSQL", file: "migrations", tables: [{ name: "clip", columns: ["id", "at", "post"] }] }]);
     // The README's words only with the read yes.
     expect(r.readme).toBeNull();
-    expect((await readRepo(root, { readme: true })).readme).toBe("# Cashbook\nBookkeeping for small shops.");
+    expect((await readRepo(root, { readme: true })).readme).toBe("# Cashbook\nClouds for photographers.");
+  });
+
+  it("no README: a plain site's home page says what it is (title, description, headings, first words; no links, no scripts)", async () => {
+    await put(
+      "index.html",
+      `<html><head><title>OLDBOX · Sushi · Bergen</title><meta name="description" content="Sushi and izakaya in Bergen."><script>var x = "secret";</script></head>
+       <body><h1>Oldbox</h1><h2>Book a table</h2><p>Fresh fish every day. <a href="https://order.example.no">Order online</a> at https://order.example.no</p></body></html>`,
+    );
+    expect((await readRepo(root, { readme: false })).readme).toBeNull();
+    const words = (await readRepo(root, { readme: true })).readme!;
+    expect(words).toContain("Home page title: OLDBOX · Sushi · Bergen");
+    expect(words).toContain("Description: Sushi and izakaya in Bergen.");
+    expect(words).toContain("Headings: Oldbox · Book a table");
+    expect(words).toContain("Fresh fish every day.");
+    expect(words).not.toMatch(/secret|https?:/);
+    // A README still wins.
+    await put("README.md", "# Oldbox\nThe restaurant's site.");
+    expect((await readRepo(root, { readme: true })).readme).toBe("# Oldbox\nThe restaurant's site.");
+    expect(homePageWords("<html><body></body></html>")).toBeNull();
   });
 
   it("follows no link out of the repo", async () => {

@@ -75,8 +75,12 @@ export type FakeThread = {
   working?: { id: string; name: string; doing: string | null } | null;
   last?: { who: string; text: string; at: string } | null;
   at?: string;
+  /** A coffee chat (coffee C3). */
+  kind?: "work" | "coffee";
+  kept?: boolean;
+  rested?: boolean;
 };
-export type FakeMessage = { id: string; author: "owner" | "member" | "agent" | "weemuu"; agent?: Who | null; person?: { id: string | null; name: string; you: boolean } | null; kind?: "text" | "ask" | "stop"; text: string; stop?: string | null; at: string; tools?: unknown; ask?: unknown };
+export type FakeMessage = { id: string; author: "owner" | "member" | "agent" | "weemuu"; agent?: Who | null; person?: { id: string | null; name: string; you: boolean } | null; kind?: "text" | "ask" | "stop" | "board" | "note" | "reaction" | "pass"; text: string; stop?: string | null; at: string; tools?: unknown; ask?: unknown; board?: unknown };
 
 const who = (w: Who) => ({ id: w.id, name: w.name, role: w.role, face: w.face ?? null });
 export function threadRowBody(t: FakeThread) {
@@ -122,6 +126,8 @@ export type FakeItem = {
   createdAt?: string;
   /** Its task is done or dropped (no Undo). */
   closed?: boolean;
+  /** A question's board (crew-server items.ts). */
+  board?: unknown;
 };
 export function itemBody(i: FakeItem) {
   const state = i.state ?? "open";

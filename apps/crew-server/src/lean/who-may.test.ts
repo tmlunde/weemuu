@@ -17,7 +17,7 @@ import { freshSchema, testDatabaseUrl } from "../db/testdb.ts";
 import { leanSchema } from "../runs/schema.ts";
 import { ChatError, createLeanChats, type LeanChats } from "./chats.ts";
 import { createLibrary, LibraryError } from "./library.ts";
-import { mayReach, OWNER, projectWhere, threadWhere, type Role, type Who } from "./who-may.ts";
+import { mayReach, OWNER, peopleWhere, projectWhere, threadWhere, type Role, type Who } from "./who-may.ts";
 
 const U = "0b6d3a8e-1f2c-4c3d-9e8f-123456789abc";
 const INV = "abcdefghijklmnopqrstuvwx";
@@ -25,22 +25,23 @@ const INV = "abcdefghijklmnopqrstuvwx";
 /** One sample path for every route the lean route files name (and the old ones they put out of use). */
 const SAMPLES = [
   "/api/shell", "/api/home", "/api/names", "/api/names/PHO-12", "/api/names/records", "/api/session",
-  "/api/chats", `/api/chats/${U}`, `/api/chats/${U}/messages`, `/api/chats/${U}/live`, `/api/projects/${U}/chat`, `/api/projects/${U}/chat/messages`,
+  "/api/chats", `/api/chats/${U}`, `/api/chats/${U}/messages`, `/api/chats/${U}/live`, `/api/chats/${U}/files`, `/api/chats/${U}/files/${U}/shot.png`, `/api/projects/${U}/chat`, `/api/projects/${U}/chat/messages`,
   "/api/agent/tools/ask_agent", "/api/agent/tools/ssh", "/api/agent/tools/submit_plan",
   "/api/connections", `/api/connections/${U}`, `/api/connections/${U}/test`, "/api/connections/github/app/start", "/api/connections/github/app/created", "/api/connections/github/app/installed",
   "/api/servers", "/api/servers/this", `/api/servers/${U}`, `/api/servers/${U}/check`, "/api/map-servers", "/api/map-servers/create",
   "/api/items", `/api/items/${U}`, `/api/items/${U}/answer`, `/api/items/${U}/undo`, "/api/queue", "/api/queue/x", "/api/questions", `/api/lessons/${U}/answer`,
   "/api/lessons", `/api/lessons/${U}/retire`,
-  "/api/projects", `/api/projects/${U}`, `/api/projects/${U}/access`, `/api/projects/${U}/onboarding`, `/api/projects/${U}/onboarding/retry`, `/api/projects/${U}/servers`, `/api/projects/${U}/made-of`, `/api/projects/${U}/scan`, `/api/projects/${U}/show`, `/api/projects/${U}/description`, `/api/projects/${U}/people`, `/api/projects/${U}/people/${U}`,
+  "/api/projects", `/api/projects/${U}`, `/api/projects/${U}/architecture-note`, `/api/projects/${U}/access`, `/api/projects/${U}/onboarding`, `/api/projects/${U}/onboarding/retry`, `/api/projects/${U}/servers`, `/api/projects/${U}/made-of`, `/api/projects/${U}/scan`, `/api/projects/${U}/show`, `/api/projects/${U}/description`, `/api/projects/${U}/people`, `/api/projects/${U}/people/${U}`,
   "/api/projects/from-github", "/api/projects/onboard", `/api/projects/${U}/pull`, `/api/projects/${U}/autonomy`, `/api/brands/${U}/views/x`,
+  "/api/boards/HAR-1", "/api/boards/HAR-1/answers", "/api/boards/HAR-1/v/1/screen-1.html", `/api/projects/${U}/boards`,
   "/api/organise", "/api/keeps", `/api/brands/${U}/keeper`, `/api/repos/${U}/keeper`, `/api/brands/${U}/library`, `/api/brands/${U}/library/read`, `/api/brands/${U}/library/copy-template`,
   "/api/design-items/d1/picture", "/api/design-items/d1/real", "/api/design-items/d1/comments", `/api/comments/${U}/send-back`, `/api/comments/${U}/task`,
   "/api/setup/company", "/api/setup/plan", "/api/setup/profile", "/api/setup/progress", "/api/setup/lead", "/api/setup/state", "/api/setup/claude",
   "/api/telegram", "/api/telegram/pair", "/api/telegram/test",
-  "/api/team", "/api/agents/faces", `/api/agents/${U}`, `/api/agents/${U}/pause`, `/api/agents/${U}/face`, `/api/agents/${U}/knows`, "/api/hires", "/api/hires/draft", "/api/hires/sample", "/api/hires/try", `/api/hires/${U}/trial`, "/api/memory", `/api/memory/${U}/remove`, "/api/usage", "/api/budgets", "/api/watchdog/rules",
-  "/api/tools", `/api/tools/${U}/grants`, `/api/tools/${U}/remove`, "/api/tools/search",
+  "/api/team", "/api/team/people", "/api/team/you", "/api/agents/faces", `/api/agents/${U}`, `/api/agents/${U}/pause`, `/api/agents/${U}/face`, `/api/agents/${U}/knows`, "/api/hires", "/api/hires/draft", "/api/hires/sample", "/api/hires/try", `/api/hires/${U}/trial`, "/api/memory", `/api/memory/${U}/remove`, "/api/usage", "/api/budgets", "/api/watchdog/rules",
+  "/api/tools", `/api/tools/${U}/grants`, `/api/tools/${U}/remove`, "/api/tools/search", "/api/kits", "/api/kits/jq/install", "/api/kits/jq/cancel", "/api/kits/jq/remove", "/api/kits/jq/agents",
   "/api/work", "/api/tasks", "/api/tasks/PHO-12/start", "/api/tasks/PHO-12/merge", "/api/next-up", "/api/work-items", "/api/plans",
-  "/api/company/culture", "/api/company/you", "/api/company", "/api/company/noticed", "/api/company/settings", "/api/company/acts", "/api/company/week", `/api/company/weemuus/${U}`,
+  "/api/company/culture", "/api/company/you", "/api/company", "/api/company/noticed", "/api/company/settings", "/api/company/acts", "/api/company/week", `/api/company/weemuus/${U}`, "/api/coffee/settings", "/api/coffee/room", "/api/coffee/chats", `/api/chats/${U}/keep`, `/api/agents/${U}/notes`, `/api/agents/${U}/notes/${U}`,
   "/api/members", "/api/members/invites", `/api/members/invites/${INV}`, `/api/members/invites/${INV}/link`, `/api/members/${U}`,
 ];
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
@@ -51,8 +52,9 @@ const BEFORE_SESSION = (p: string) => ["/api/session", "/api/setup/state", "/api
 const MEMBER_MAY = new Set([
   "GET /api/shell", "GET /api/home", "GET /api/names", "GET /api/names/PHO-12", "GET /api/session",
   "GET /api/chats", "POST /api/chats", `GET /api/chats/${U}`, `PATCH /api/chats/${U}`, `POST /api/chats/${U}/messages`, `GET /api/chats/${U}/live`,
+  `POST /api/chats/${U}/files`, `GET /api/chats/${U}/files/${U}/shot.png`,
   "GET /api/work", "GET /api/projects", `GET /api/projects/${U}`, `GET /api/projects/${U}/made-of`, `GET /api/projects/${U}/show`, `GET /api/projects/${U}/description`, `GET /api/projects/${U}/people`,
-  `GET /api/brands/${U}/library`, "GET /api/design-items/d1/picture", "GET /api/team", "GET /api/agents/faces",
+  `GET /api/brands/${U}/library`, "GET /api/design-items/d1/picture", "GET /api/team", "GET /api/team/people", "PUT /api/team/you", "GET /api/agents/faces",
 ]);
 const ADMIN_MAY = new Set([
   ...MEMBER_MAY,
@@ -129,7 +131,7 @@ describe("who may reach which route", () => {
 
   it("the Company page is the owner's only: a member or admin may neither read nor set the culture or the owner's way, nor read what a Weemuu always knows, the numbers or the owner's hours, nor who keeps what", () => {
     for (const role of ["member", "admin"] as const)
-      for (const [method, path] of [["GET", "/api/company/culture"], ["PUT", "/api/company/culture"], ["PUT", "/api/company/you"], ["GET", "/api/company"], ["PUT", "/api/company/noticed"], ["GET", "/api/company/settings"], ["PUT", "/api/company/settings"], ["GET", "/api/company/acts"], ["GET", "/api/company/week"], ["GET", `/api/company/weemuus/${U}`], ["PATCH", `/api/agents/${U}`], ["GET", `/api/agents/${U}/knows`], ["GET", "/api/keeps"], ["PUT", `/api/brands/${U}/keeper`], ["PUT", "/api/brands/weemuu/keeper"], ["PUT", `/api/repos/${U}/keeper`]] as const) expect(mayReach(role, method, path), `${role} ${method} ${path}`).toBe(false);
+      for (const [method, path] of [["GET", "/api/company/culture"], ["PUT", "/api/company/culture"], ["PUT", "/api/company/you"], ["GET", "/api/company"], ["PUT", "/api/company/noticed"], ["GET", "/api/company/settings"], ["PUT", "/api/company/settings"], ["GET", "/api/coffee/settings"], ["PUT", "/api/coffee/settings"], ["GET", "/api/coffee/room"], ["POST", "/api/coffee/chats"], ["POST", `/api/chats/${U}/keep`], ["GET", `/api/agents/${U}/notes`], ["DELETE", `/api/agents/${U}/notes/${U}`], ["GET", "/api/company/acts"], ["GET", "/api/company/week"], ["GET", `/api/company/weemuus/${U}`], ["PATCH", `/api/agents/${U}`], ["GET", `/api/agents/${U}/knows`], ["GET", "/api/keeps"], ["PUT", `/api/brands/${U}/keeper`], ["PUT", "/api/brands/weemuu/keeper"], ["PUT", `/api/repos/${U}/keeper`]] as const) expect(mayReach(role, method, path), `${role} ${method} ${path}`).toBe(false);
     expect(mayReach("owner", "PUT", "/api/company/culture")).toBe(true);
   });
 
@@ -221,6 +223,27 @@ describe("who sees which thread and project", () => {
   it("never a thread by having no starter or no project: no IS NULL in it", () => {
     expect(where("member", U).sql).not.toMatch(/IS NULL/);
   });
+  // Team's people: the owner and admins see everyone; a member herself, the owner
+  // and whoever shares a project with her; without a member row, nobody.
+  it("Team's people: everyone for the owner and an admin; for a member herself, the owner and who shares a project", () => {
+    expect(peopleWhere(OWNER, [], { schema: "l" })).toBe("true");
+    expect(peopleWhere({ role: "admin", memberId: U }, [], { schema: "l" })).toBe("true");
+    const args: unknown[] = ["first"];
+    expect(peopleWhere({ role: "member", memberId: U }, args, { schema: "l", alias: "x" })).toBe(
+      "(x.id = $2::uuid OR x.role = 'owner' OR x.id IN (SELECT b.member_id FROM l.project_person a JOIN l.project_person b ON b.project_id = a.project_id WHERE a.member_id = $2::uuid))",
+    );
+    expect(args).toEqual(["first", U]);
+    expect(peopleWhere({ role: "member", memberId: null }, [], { schema: "l" })).toBe("false");
+  });
+  it("a member sets only her own way: the path names nobody, and a way by id is nobody's but the owner's", () => {
+    expect(mayReach("member", "PUT", "/api/team/you")).toBe(true);
+    for (const role of ["member", "admin"] as const) {
+      expect(mayReach(role, "PUT", `/api/team/you/${U}`)).toBe(false);
+      expect(mayReach(role, "PATCH", `/api/members/${U}`)).toBe(role === "admin");
+      expect(mayReach(role, "PUT", "/api/company/you")).toBe(false);
+      expect(mayReach(role, "PUT", "/api/team/people")).toBe(false);
+    }
+  });
 });
 
 describe.skipIf(!testDatabaseUrl)("who sees which thread and project, in the database", () => {
@@ -302,6 +325,21 @@ describe.skipIf(!testDatabaseUrl)("who sees which thread and project, in the dat
     expect(left).not.toContain(ids.pTask);
     expect(await code(chats.thread(ids.pThread!, people.meri))).toBe("not_found");
     await db.pool.query(`INSERT INTO ${s}.project_person (project_id, member_id) VALUES ($1, $2)`, [ids.p, people.meri.memberId]);
+  });
+
+  it("Team's people in the database: Meri on P sees herself, the owner and Kai (on P), not Aino (on Q); Aino and the owner see everyone", async () => {
+    const kai = (await db.pool.query<{ id: string }>(`INSERT INTO ${s}.member (role, name) VALUES ('member', 'Kai') RETURNING id`)).rows[0]!.id;
+    await db.pool.query(`INSERT INTO ${s}.member (role, name) VALUES ('member', 'Lone')`);
+    await db.pool.query(`INSERT INTO ${s}.project_person (project_id, member_id) VALUES ($1, $2)`, [ids.p, kai]);
+    const seen = async (who: Who) => {
+      const args: unknown[] = [];
+      return (await db.pool.query<{ name: string }>(`SELECT m.name FROM ${s}.member m WHERE m.removed_at IS NULL AND ${peopleWhere(who, args, { schema: s })} ORDER BY m.name`, args)).rows.map((r) => r.name);
+    };
+    expect(await seen(people.meri)).toEqual(["Ada", "Kai", "Meri"]);
+    expect(await seen(people.aino)).toEqual(["Ada", "Aino", "Kai", "Lone", "Meri"]);
+    expect(await seen(people.owner)).toEqual(await seen(people.aino));
+    expect(await seen({ role: "member", memberId: kai })).toEqual(["Ada", "Kai", "Meri"]);
+    expect(await seen({ role: "member", memberId: null })).toEqual([]);
   });
 
   // Rename, pin and Add a Weemuu: whoever sees a thread may rename it and add a

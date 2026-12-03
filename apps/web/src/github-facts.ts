@@ -42,7 +42,7 @@ export type ShipMerge = "on" | "off" | "not_pushed";
 export const shipMergeOf = (g: GitHubFacts | null): ShipMerge => (!g?.repo ? "not_pushed" : g.mergeOn ? "on" : "off");
 
 /**
- * The Ship card's line about GitHub (board section 8; S11, the owner's decision of 28 Nov): the
+ * The Ship card's line about GitHub (board section 8; S11): the
  * yes pushes the commit Verify checked and opens the pull request; with the switch on Weemuu then
  * merges it once CI passes, with it off the owner merges on GitHub. Before the yes nothing is on
  * GitHub, so the line promises no pull request link and no CI result.

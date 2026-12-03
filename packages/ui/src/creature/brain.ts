@@ -230,6 +230,8 @@ export class Creature {
   /** The pointer, in -1..1 of the creature's box, and when it last moved. */
   pointer: [number, number] | null = null;
   pointerT = -99;
+  /** Until when a sip holds the eyes down (the coffee room): the pointer and a look target wait. */
+  private sipUntil = -1;
   private time = 0;
 
   constructor(def: CreatureDef, rand: Rand = Math.random) {
@@ -257,6 +259,16 @@ export class Creature {
     this.nextGlance = 0;
     this.hop = s === "needs-you" ? { phase: "antic", t: 0 } : null;
     this.sy.v -= 1.6;
+  }
+
+  /** A sip (the coffee room, C4): a small squash, a glance down at the mug, a slow blink. */
+  sip(): void {
+    this.sy.v -= 0.9;
+    this.shz.v -= 0.4;
+    this.sipUntil = this.time + 1.1;
+    this.lookT = [0.9, -0.6, 4];
+    this.nextGlance = this.time + 1.1;
+    this.blinkT = Math.min(this.blinkT, 0.35);
   }
 
   /** A poke: a squash, the tufts flick, and a giggle. */
@@ -438,7 +450,7 @@ export class Creature {
       }
     }
     // The pointer draws the eyes (never while asleep or asking).
-    const pointerActive = this.pointer && t - this.pointerT < 2.5 && st !== "needs-you" && st !== "asleep";
+    const pointerActive = this.pointer && t - this.pointerT < 2.5 && t >= this.sipUntil && st !== "needs-you" && st !== "asleep";
     if (pointerActive && this.pointer) {
       this.lookT = [this.pointer[0] * 3.2, 1.0 + this.pointer[1] * 3.2, 4];
       this.saccadeRate = 16;

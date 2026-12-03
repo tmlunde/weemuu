@@ -2,13 +2,13 @@
 // the real https origin only, no checkout; fetched before a new plan branch, its default branch
 // following GitHub's; plan branches untouched. Without a token (the yes taken back) it isn't made.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Secret } from "../secret.ts";
 import { shortTempDir } from "../test-helpers.ts";
 import { startStepCopy } from "./integrate.ts";
-import { createWorkClones, workClonePath } from "./work-clone.ts";
+import { createWorkClones, openWorkFolders, workClonePath } from "./work-clone.ts";
 
 const git = (dir: string, ...args: string[]) => execFileSync("git", ["-C", dir, "-c", "user.name=T", "-c", "user.email=t@crew.invalid", ...args], { encoding: "utf8" }).trim();
 
@@ -50,6 +50,20 @@ describe("Weemuu's work clone of an opened repo", () => {
     expect(tokens).toEqual(["Example-Org/CashBook"]);
     // Nothing of the token is left in the clone's settings.
     expect(execFileSync("cat", [join(dir, ".git", "config")], { encoding: "utf8" })).not.toContain("ghs_test");
+  });
+
+  it("makes <data>/work/github and its owner folder 0750, and repairs a 0700 one: under the agent user's ACL, 0700 shuts it out", async () => {
+    const owner = join(root, "data", "work", "github", "example-org");
+    mkdirSync(owner, { recursive: true, mode: 0o700 });
+    chmodSync(owner, 0o700);
+    chmodSync(join(root, "data", "work", "github"), 0o700);
+    expect((await make().ready("example-org/cashbook")).ok).toBe(true);
+    expect(statSync(owner).mode & 0o777).toBe(0o750);
+    expect(statSync(join(root, "data", "work", "github")).mode & 0o777).toBe(0o750);
+    // Clones made before: opened at start-up, without a fetch.
+    chmodSync(owner, 0o700);
+    await openWorkFolders(join(root, "data"));
+    expect(statSync(owner).mode & 0o777).toBe(0o750);
   });
 
   it("fetches before a new plan branch: main follows GitHub's, plan branches stay", async () => {

@@ -155,8 +155,9 @@ async function makeReal(lib: Library, i: LibItem, ctx: LibraryContext): Promise<
 function head(lib: Library, st: LibraryState, ctx: LibraryContext): HTMLElement[] {
   const hd = headOf(lib);
   const kept = h("p", "lib-kept", [face({ name: hd.keeper, id: lib.keeper?.id, size: 16, decorative: true }), h("span", "", [hd.kept])]);
-  // The owner reads the brand's repos again, free (plan section 4); not Weemuu's own, nor a project with no brand.
-  if (lib.synced && lib.brandOf && !lib.readOnly) {
+  // The owner reads the repos again, free (plan section 4): the brand's (each of its projects), or a
+  // project's own when it has no brand; not Weemuu's own library.
+  if (!lib.readOnly && ((lib.synced && lib.brandOf) || (lib.scope === "project" && lib.project))) {
     const again = h("button", "lib-kept__again", ["Read the repo again"]);
     again.type = "button";
     again.addEventListener("click", () => void readAgain(lib, ctx, again));
@@ -200,8 +201,9 @@ function head(lib: Library, st: LibraryState, ctx: LibraryContext): HTMLElement[
 async function readAgain(lib: Library, ctx: LibraryContext, b: HTMLButtonElement): Promise<void> {
   b.disabled = true;
   b.textContent = "Reading the repo…";
-  if (!lib.brandOf) return;
-  const r = await request(`/api/brands/${encodeURIComponent(lib.brandOf)}/library/read`, { method: "POST" });
+  const path = lib.brandOf ? `/api/brands/${encodeURIComponent(lib.brandOf)}/library/read` : lib.project ? `/api/projects/${encodeURIComponent(lib.project.id)}/library/read` : null;
+  if (!path) return;
+  const r = await request(path, { method: "POST" });
   const body = r.body as { items?: unknown; skipped?: unknown } | null;
   const skipped = Array.isArray(body?.skipped) ? body.skipped.filter((x): x is string => typeof x === "string") : [];
   if (r.status === 200) toast(`Read the repo: ${typeof body?.items === "number" ? body.items : 0} items.${skipped.length ? ` Not read: ${skipped.join(", ")} (Off, or no copy yet).` : ""}`);

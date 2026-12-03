@@ -2,6 +2,7 @@
 // Projects page and a project's views. Pure, so it is unit-tested; projects.ts and
 // project.ts put it on the page with textContent only. Everything agent-written (titles,
 // about, facts, sentences, urls) is data to show, never markup.
+import { isArchNote, isSite, type ArchNote, type Site } from "./arch-note-view.ts";
 import { isAccessState, isLevel, type AccessState, type Level } from "./access-view.ts";
 import { isRuns, type Runs } from "./map-view.ts";
 
@@ -127,6 +128,10 @@ export interface ViewDetail {
   runs?: Runs;
   /** Architecture only: the codebases, main first, each with who keeps it (docs/plans/keepers.md). */
   repos?: { id: string; fullName: string; keeper: { id: string; name: string } | null }[];
+  /** Architecture only: how the repo is published, as its files say (arch-note-view.ts). */
+  site?: Site | null;
+  /** Architecture only: the owner's words on how it runs and the keeper's explanation (arch-note-view.ts). */
+  note?: ArchNote;
 }
 
 /** GET /api/projects/:id (and PATCH): one project, with its level, repos, servers, team and view counts. */
@@ -166,6 +171,8 @@ export function isViewDetail(v: unknown): v is ViewDetail {
     Array.isArray(v.otherViews) &&
     (v.access === undefined || isLevel(v.access)) &&
     (v.runs === undefined || isRuns(v.runs)) &&
+    (v.site === undefined || v.site === null || isSite(v.site)) &&
+    (v.note === undefined || isArchNote(v.note)) &&
     (v.repos === undefined || (Array.isArray(v.repos) && v.repos.every((r) => isObj(r) && typeof r.id === "string" && typeof r.fullName === "string" && (r.keeper === null || (isObj(r.keeper) && typeof r.keeper.id === "string" && typeof r.keeper.name === "string")))))
   );
 }
@@ -290,14 +297,14 @@ export function viewError(status: number, code: string | null): { text: string; 
 
 // ---- A project's view ----
 
-export function viewTabs(d: ViewDetail): { kind: string; label: string; href: string; current: boolean }[] {
+export function viewTabs(d: ViewDetail, boards = false): { kind: string; label: string; href: string; current: boolean }[] {
   const kinds = [d.kind, ...d.otherViews.filter((k) => k !== d.kind)];
   // The design's tab row: Architecture · Design library, then the views still to come.
   const order = ["architecture", "designs", "data", "docs"];
   const rank = (k: string) => (order.includes(k) ? order.indexOf(k) : order.length);
-  return kinds
-    .sort((a, b) => rank(a) - rank(b))
-    .map((kind) => ({ kind, label: viewName(kind), href: viewHref(d.project.id, kind), current: kind === d.kind }));
+  const tabs = kinds.sort((a, b) => rank(a) - rank(b)).map((kind) => ({ kind, label: viewName(kind), href: viewHref(d.project.id, kind), current: kind === d.kind && !boards }));
+  // Boards (docs/plans/boards.md §6): what the team made for this project, after the views.
+  return [...tabs, { kind: "boards", label: "Boards", href: `/project.html?id=${encodeURIComponent(d.project.id)}&view=boards`, current: boards }];
 }
 
 const KIND_NAMES: Record<string, [string, string]> = {

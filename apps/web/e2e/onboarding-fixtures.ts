@@ -40,7 +40,7 @@ export const ghApp = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-const REPOS = ["weemuu", "photon-receiver", "photon-map", "photon-insight", "photon-camera", "earnest.io", "lumen-api", "solar-api", "grid-tiles", "hub-api", "oldbox"].map((n) => ({
+const REPOS = ["weemuu", "photon-receiver", "photon-map", "photon-insight", "photon-camera", "earnest.io", "lumen-api", "solar-api", "gfs-tiles", "bok-api", "oldbox"].map((n) => ({
   fullName: `example-org/${n}`,
   private: true,
   defaultBranch: "main",

@@ -26,20 +26,67 @@
 .spaces-head__title h1 {
   overflow-wrap: anywhere;
 }
-.spaces-keeper {
+/* Who keeps the view and when it was read: one quiet line under the title (the redesign). */
+.spaces-meta {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2);
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  font-size: 15px;
+  color: var(--color-ink3);
+}
+.spaces-meta strong {
+  color: var(--color-ink);
+}
+/* "Access Ship ▾": the level, and for the owner the way to change it (a small window). */
+.spaces-access-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  margin: 0;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
   background: var(--color-surface);
-  font-size: var(--size-small);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
 }
-/* The views of a project, and nothing else, as chips; the one shown is filled (review 2, arch-noise). */
+@media (pointer: coarse) {
+  .spaces-access-btn {
+    min-height: var(--space-touch);
+  }
+}
+.spaces-access-btn--still {
+  cursor: default;
+}
+.spaces-access-btn__label {
+  color: var(--color-ink3);
+}
+.spaces-access-btn__chev {
+  font-size: 13px;
+}
+.spaces-access__said:empty {
+  display: none;
+}
+.spaces-head__tabsrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+/* The views of a project as plain tabs on a rule; the one shown is underlined. */
 .spaces-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: 0 var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-bottom: 1px solid var(--color-line);
 }
 .spaces-tab {
   display: inline-flex;
@@ -47,22 +94,224 @@
   justify-content: center;
   min-height: var(--space-touch);
   min-width: var(--space-touch);
-  padding: 0 var(--space-4);
-  border-radius: var(--radius-pill);
-  box-shadow: 0 0 0 1px var(--hairline);
-  font-weight: 500;
-  color: var(--spruce);
+  margin-bottom: -1px;
+  border-bottom: 3px solid transparent;
+  font-size: 16px;
+  color: var(--color-ink2);
   text-decoration: none;
 }
 .spaces-tab:hover {
-  background: rgb(21 26 22 / 5%);
-  color: var(--spruce);
+  color: var(--color-ink);
 }
 .spaces-tab[aria-current="page"] {
-  background: var(--spruce);
-  color: var(--white);
-  box-shadow: none;
+  border-bottom-color: var(--color-ink);
+  color: var(--color-ink);
+  font-weight: 600;
 }
+
+/* The one next step: a card with one your-turn button; mapped, a quiet row. */
+.spaces-next {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 28px 32px;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  background: var(--color-surface);
+}
+.spaces-next__label {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-ink3);
+}
+.spaces-next .spaces-next__title {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.2;
+}
+.spaces-next__body {
+  max-width: 62ch;
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--color-ink2);
+}
+.spaces-next__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-1);
+}
+.spaces-next__link {
+  min-height: var(--space-touch);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 16px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.spaces-next--work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  padding: 20px 24px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--color-sunken);
+}
+.spaces-next--work .spaces-next__label {
+  display: none;
+}
+.spaces-next.spaces-next--work .spaces-next__title {
+  font-size: 18px;
+}
+.spaces-next--work .spaces-next__body {
+  font-size: 15px;
+}
+.spaces-next--work .spaces-next__actions {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  margin: 0;
+}
+@media (max-width: 759px) {
+  .spaces-next {
+    padding: 22px 20px;
+  }
+  .spaces-next .spaces-next__title {
+    font-size: 22px;
+  }
+  .spaces-next--work {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .spaces-next--work .spaces-next__actions {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}
+.spaces-how__field--card {
+  margin: 0;
+}
+
+/* Made of's sections: What it is, Its parts, Where it runs, Codebase. */
+.spaces-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.spaces-section + .spaces-section {
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--color-line);
+}
+.spaces-section .spaces-section__title {
+  margin: 0;
+  font-size: 20px;
+}
+
+/* The access window: the four levels as a list, the warning when lowering, then Set it to … */
+.spaces-sheet {
+  width: min(520px, calc(100% - 32px));
+  box-sizing: border-box;
+  padding: 28px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+.spaces-sheet::backdrop {
+  background: rgb(21 26 22 / 32%);
+}
+.spaces-sheet__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.spaces-sheet__title {
+  margin: 0;
+  font-size: 22px;
+}
+.spaces-sheet__close {
+  flex: 0 0 auto;
+  width: var(--space-touch);
+  height: var(--space-touch);
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-sunken);
+  color: var(--color-ink);
+  font-size: 22px;
+  cursor: pointer;
+}
+.spaces-levels {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.spaces-level {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  width: 100%;
+  min-height: var(--space-touch);
+  padding: 14px 16px;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.spaces-level[aria-checked="true"] {
+  border: 2px solid var(--color-ink);
+  background: var(--color-sunken);
+}
+.spaces-level__dot {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  border: 2px solid var(--color-control);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+.spaces-level[aria-checked="true"] .spaces-level__dot {
+  border: 6px solid var(--color-ink);
+}
+.spaces-level__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+  color: var(--color-ink2);
+}
+.spaces-level__text b {
+  font-size: 16px;
+  color: var(--color-ink);
+}
+.spaces-sheet__foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+.spaces-sheet__warn {
+  margin: 0;
+  font-size: 15px;
+  color: var(--color-broken-ink);
+}
+
 .spaces-elsewhere {
   display: flex;
   flex-wrap: wrap;
@@ -70,6 +319,21 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+.spaces-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.spaces-elsewhere__button {
+  min-height: var(--space-touch);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--lichen);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }
 .spaces-elsewhere a {
   display: inline-flex;

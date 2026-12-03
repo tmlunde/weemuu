@@ -61,13 +61,13 @@ export function unknownWords(flags: Flags): string | null {
   return `Unknown until checked: ${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]}.`;
 }
 
-/** "Connected, read-only" only when the key can't do more than Weemuu's checks. */
+/** How Weemuu reaches the server, in plain words. */
 export function accessWords(c: Pick<Connection, "status" | "config">): { tone: "ok" | "warn" | "none"; text: string } | null {
   if (c.status !== "ok") return null;
   const access = c.config.access;
   const flags = readFlags(c.config.flags);
-  if (access === "read_only") return FLAG_IDS.some((id) => flags[id] === true) ? { tone: "warn", text: "Connected, read-only, with a weakness" } : { tone: "ok", text: "Connected, read-only" };
-  if (access === "full") return { tone: "warn", text: "Connected, and this key can do more than read" };
+  if (access === "read_only") return FLAG_IDS.some((id) => flags[id] === true) ? { tone: "warn", text: "Connected; this key only runs Weemuu's checks, with a weakness" } : { tone: "ok", text: "Connected; this key only runs Weemuu's checks" };
+  if (access === "full") return { tone: "ok", text: "Connected; changes ask you once per task" };
   return { tone: "none", text: "Connected" };
 }
 
@@ -88,6 +88,8 @@ export interface Service {
   state: ServiceState;
   detail: string | null;
   restarts24h: number | null;
+  /** Stopped by design, and why (crew-server servermap/service.ts fineWhy); never something to fix. */
+  fine?: string | null;
 }
 export interface Deploy {
   path: string;
@@ -227,10 +229,25 @@ const MEMORY_AT = 90;
  */
 export type Health = Pick<Server, "checkedAt" | "checking" | "error" | "services" | "disk" | "memory" | "deploys" | "flags" | "connection">;
 
+/** The problems the owner, or a Weemuu with them, said are fine (config.settled; crew-server servers.ts settle). */
+export const settledKeys = (s: Pick<Server, "connection">): string[] => (Array.isArray(s.connection.config.settled) ? (s.connection.config.settled as unknown[]).filter((k): k is string => typeof k === "string") : []);
+
+/** What needs a look: every problem the check found, less the ones said to be fine. */
 export function worthFixing(s: Pick<Server, "checkedAt" | "services" | "disk" | "memory" | "deploys" | "flags" | "connection">): Problem[] {
+  const settled = settledKeys(s);
+  return allProblems(s).filter((p) => !settled.includes(p.key));
+}
+
+/** Problems the check still sees but someone said are fine: Checked and fine, with Undo. */
+export function settledProblems(s: Pick<Server, "checkedAt" | "services" | "disk" | "memory" | "deploys" | "flags" | "connection">): Problem[] {
+  const settled = settledKeys(s);
+  return allProblems(s).filter((p) => settled.includes(p.key));
+}
+
+function allProblems(s: Pick<Server, "checkedAt" | "services" | "disk" | "memory" | "deploys" | "flags" | "connection">): Problem[] {
   if (!s.checkedAt) return [];
   const out: Problem[] = [];
-  for (const x of s.services) if (x.group !== "system" && x.state === "stopped") out.push({ key: `stopped:${x.name}`, text: `${x.name} is stopped${x.detail ? ` (${x.detail})` : ""}.`, short: `${x.name} stopped`, tone: "failed" });
+  for (const x of s.services) if (x.group !== "system" && x.state === "stopped" && !x.fine) out.push({ key: `stopped:${x.name}`, text: `${x.name} is stopped${x.detail ? ` (${x.detail})` : ""}.`, short: `${x.name} stopped`, tone: "failed" });
   if (s.disk && s.disk.usedPct >= DISK_AT) out.push({ key: "disk", text: `The disk is ${Math.round(s.disk.usedPct)}% full (${bytesWords(s.disk.used)} of ${bytesWords(s.disk.total)}).`, short: `Disk ${Math.round(s.disk.usedPct)}% full`, tone: "warn" });
   if (s.memory && s.memory.usedPct >= MEMORY_AT) out.push({ key: "memory", text: `Memory is ${Math.round(s.memory.usedPct)}% used (${bytesWords(s.memory.used)} of ${bytesWords(s.memory.total)}).`, short: `Memory ${Math.round(s.memory.usedPct)}% used`, tone: "warn" });
   for (const x of s.services) {
@@ -239,10 +256,50 @@ export function worthFixing(s: Pick<Server, "checkedAt" | "services" | "disk" | 
     else if (x.state === "running" && (x.restarts24h ?? 0) > 0) out.push({ key: `restarts:${x.name}`, text: `${x.name} restarted ${x.restarts24h}× in the last day.`, short: `${x.name} restarting`, tone: "warn" });
   }
   for (const d of s.deploys) if ((d.behindMain ?? 0) > 0) out.push({ key: `behind:${d.path}`, text: `${d.path} is ${d.behindMain} commit${d.behindMain === 1 ? "" : "s"} behind main.`, short: "1 deploy behind", tone: "warn" });
-  const flags = allFlags(s.flags, s.connection.config.flags);
-  for (const id of FLAG_IDS) if (flags[id] === true) out.push({ key: `flag:${id}`, text: `${FLAG_WORDS[id]}.`, short: "1 to fix", tone: "warn" });
+  // What the key may do is said once, in What Weemuus may do here, never as something to fix
+  //.
   return out;
 }
+
+/**
+ * What Weemuus may do on a server, honestly (docs/plans/servers.md §1; ): they read freely; a change asks once per task; and what the key itself
+ * would allow, said once.
+ */
+export function mayDoWords(s: Pick<Server, "connection" | "flags">, local: boolean): string {
+  if (local) return "This is the server Weemuu runs on. Weemuus read it; they change things on it only if you let them, below.";
+  const user = typeof s.connection.config.user === "string" ? s.connection.config.user : "its user";
+  const flags = allFlags(s.flags, s.connection.config.flags);
+  const access = s.connection.config.access;
+  const read = "They read freely: services, logs, disk and configs, each read logged.";
+  if (access === "read_only") return `${read} This key only runs Weemuu's checks, so the server refuses any change; to let Weemuus fix things here, connect with a key that can.`;
+  const sudo = flags.userSudo === true ? `, which has sudo,` : "";
+  const shared = flags.sharedUser === true ? " It's the same user you use." : "";
+  return `${read} A change asks you once per task, with the exact commands, and is logged before and after. They log in as ${user}${sudo} so the limit is Weemuu's asking, not the server.${shared}`;
+}
+
+/**
+ * Duuni's own look (docs/plans/servers.md §3): the thread a check handed its problems over in, and
+ * which of today's problems it holds. Null when there is none, or none of today's problems is in it.
+ */
+export function lookOf(s: Pick<Server, "connection">, problems: Problem[]): { chat: string; held: Set<string> } | null {
+  const chat = s.connection.config.lookChat;
+  const looked = s.connection.config.looked;
+  if (typeof chat !== "string" || !chat || !Array.isArray(looked)) return null;
+  const held = new Set(problems.map((p) => p.key).filter((k) => (looked as unknown[]).includes(k)));
+  return held.size ? { chat, held } : null;
+}
+
+/** A server's one status for the list: a dot and a few words. */
+export function listStatus(s: Pick<Server, "checkedAt" | "checking" | "error" | "services" | "disk" | "memory" | "deploys" | "flags" | "connection">): { tone: "failed" | "warn" | "ok" | "none"; text: string } {
+  if (s.checking) return { tone: "none", text: "Checking…" };
+  if (s.error) return { tone: "failed", text: "Check failed" };
+  if (!s.checkedAt) return { tone: "none", text: "Not checked yet" };
+  const n = worthFixing(s).length;
+  return n ? { tone: "warn", text: `${n} need${n === 1 ? "s" : ""} a look` } : { tone: "ok", text: "All running" };
+}
+
+/** The stopped ones that are fine by design, with why (docs/plans/servers.md §2): Checked and fine. */
+export const fineOnes = (s: Pick<Server, "checkedAt" | "services">): Service[] => (s.checkedAt ? s.services.filter((x) => x.group !== "system" && x.state === "stopped" && !!x.fine) : []);
 
 /**
  * Who Fix asks: the project chat it was opened from when that project runs here, else the
@@ -262,7 +319,7 @@ export function fixText(server: { label: string; host: string | null }, problem:
   return [
     `Fix on ${server.label}${server.host ? ` (${server.host})` : ""}: ${problem.text}`,
     project ? `Project: ${project.name}.` : null,
-    "Please make a plan for it, for my yes. Weemuu only reads this server, so say what changes in the repo and what I run on the server.",
+    "Please look at why, and make a plan for my yes: what changes in the repo, and the exact commands for the server. Read what you need; a change there asks me once.",
   ]
     .filter(Boolean)
     .join(" ");

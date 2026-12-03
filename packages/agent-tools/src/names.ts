@@ -27,10 +27,27 @@ export const TOOL_NAMES = [
   "submit_plan",
   "hand_in",
   "read_design_system",
+  "show_board",
+  "server_fine",
+  "hand_over",
+  "split_task",
+  "add_part",
+  "move_task",
+  "request_repo",
 ] as const;
 export type ToolName = (typeof TOOL_NAMES)[number];
 
 export const isToolName = (v: string): v is ToolName => (TOOL_NAMES as readonly string[]).includes(v);
+
+/**
+ * The tools a Weemuu may use in Plan mode. Claude Code's plan
+ * mode runs an MCP tool only when it says it changes nothing (readOnlyHint, mcp.ts tools/list).
+ * These change nothing without the owner: each one reads, or asks the owner or a teammate, or
+ * proposes for the owner's yes. ssh is here because the broker runs only the read-only checks for
+ * a plan run (crew-server broker/ssh.ts planOnly). Anything that moves a task, hands in, saves a
+ * note or changes a view stays out: Plan mode refuses it, as before.
+ */
+export const PLAN_SAFE_TOOLS = ["propose_task", "propose_plan", "propose_brief", "propose_lesson", "ask_owner", "submit_plan", "ask_agent", "read_design_system", "show_board", "look", "progress", "ssh"] as const satisfies readonly ToolName[];
 
 /**
  * A Weemuu's task run (crew-server hire/runconfig.ts). ssh goes to the
@@ -51,22 +68,42 @@ export const LEAD_TOOLS = ["propose_task", "ask_owner", "propose_brief", "propos
  * A lean thread's reply (crew-server lean/chats.ts): it may ask a teammate, use servers, and
  * propose a task (part 7: a proposal item; the owner's yes makes it a task).
  * ask_agent runs the teammate in a child thread the owner can read, two levels deep at most,
- * never back up the chain, with a time limit (lean/chats.ts ask). ssh goes to the broker (part 6): reads never ask; a write in manual waits for the owner's Allow for this
+ * never back up the chain, with a time limit (lean/chats.ts ask). ssh goes to the broker (part 6,
+ * ): reads never ask; a write in manual waits for the owner's Allow for this
  * task (the Allow card in the thread); plan mode reads only; auto runs on a write grant.
  * read_design_system reads the design system of the run's own project, read only;
  * a run with no project gets nothing from it.
+ * show_board
+ * shows what the Weemuu made as a board with an ID in the run's own project, its card in the run's
+ * own thread: inline frames or prototype screens here; never a file (a thread's run has none).
+ * server_fine: marks one problem a check found on a server as fine, or not fine any more, with why.
+ * It changes nothing on the server, only whether Weemuu counts it (crew-server lean/servers.ts settle).
  */
-export const LEAN_CHAT_TOOLS = ["ask_agent", "ssh", "propose_task", "read_design_system"] as const satisfies readonly ToolName[];
+export const LEAN_CHAT_TOOLS = ["ask_agent", "ssh", "propose_task", "read_design_system", "show_board", "server_fine"] as const satisfies readonly ToolName[];
 
 /**
  * A lean task run (part 7: crew-server lean/gate.ts, a turn in the task's thread): the thread's
- * tools, and what a Weemuu raises on its own task (weemuus raise these
- * themselves, asking only when the mode or a limit requires it): submit_plan (a plan item, one
+ * tools, and what a Weemuu raises on its own task: submit_plan (a plan item, one
  * OK), ask_owner (a question item), hand_in (Weemuu pushes a weemuu/ branch and opens the pull
  * request at Work or Ship), close_task (nothing to push). Each acts only on the run's own task
  * (run.task_id), never on one it names.
+ * request_tool: asks for one of Weemuu's
+ * kits, or a program one of them has, as a tool item in Needs you. It installs nothing and gives
+ * nothing itself: only the owner's Install there does (crew-server lean/kits.ts). Task runs only:
+ * a thread's run has no shell to run a program in.
+ * show_board here may also take files the run made, read by crew-server from the task's own folder
+ * only (a path inside it, a plain file, no link).
+ * hand_over and split_task (the process; docs/plans/process.md W2): the step's holder ends its
+ * step and Weemuu's gate picks the next step and its owner; at plan, the holder splits the work
+ * into parts. Neither reaches past Weemuu: no push, no server, nothing the owner hasn't said yes to.
  */
-export const LEAN_TASK_TOOLS = ["ask_agent", "ssh", "propose_task", "submit_plan", "ask_owner", "hand_in", "close_task", "read_design_system"] as const satisfies readonly ToolName[];
+export const LEAN_TASK_TOOLS = ["ask_agent", "ssh", "propose_task", "submit_plan", "ask_owner", "hand_in", "close_task", "read_design_system", "request_tool", "show_board", "server_fine", "hand_over", "split_task", "add_part", "move_task", "request_repo"] as const satisfies readonly ToolName[];
+
+/**
+ * A coffee chat's reply (coffee C3): small talk, so nothing that reads, runs, asks a teammate or touches a
+ * server; only a proposal, which waits for the owner's yes in Needs you like every other.
+ */
+export const LEAN_COFFEE_TOOLS = ["propose_task"] as const satisfies readonly ToolName[];
 
 /** A guest's answer in a chat (chat/turns.ts): it reads records and raises nothing. */
 export const GUEST_TOOLS = ["look"] as const satisfies readonly ToolName[];

@@ -1,5 +1,4 @@
-// How a Weemuu with its sandbox off runs (weemuus work the way Claude Code
-// does: not in a sandbox by default; the sandbox is an option). Keys never reach a Weemuu: sandboxed
+// How a Weemuu with its sandbox off runs. Keys never reach a Weemuu: sandboxed
 // runs by the box, unsandboxed runs by their own OS user.
 //   - CREW_AGENT_USER set (a server, scripts/agent-user.sh made it): claude (CREW_AGENT_CLAUDE, its
 //     own install) starts as that user,

@@ -11,6 +11,7 @@
 // The model's answer is strict JSON, checked field by field; a bad answer is asked for once more,
 // then the role's defaults stand in (`fallback`), so Meet never fails. The owner's words go in
 // as text inside the prompt; the run has no tools, so they can't reach anything.
+import { bobSays, isBob } from "./bob.ts";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -88,6 +89,23 @@ export const lines = (t: string) =>
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 const NAME_RE = /^[\p{L}][\p{L}' -]{0,39}$/u;
+
+/**
+ * The owner asked for Bob by name (lean/bob.ts, the easter egg): "I want to hire Bob", "hire bob",
+ * "Bob please"; not "Bob's idea", "Bob Dylan" or "Bobby". Decided here, not by the model, because
+ * checkProfile renames any name the owner wrote (a real person's, it assumes).
+ */
+export function asksForBob(t: string): boolean {
+  for (const m of t.matchAll(/(?:^|[^\p{L}])(bob)(?![\p{L}])/giu)) {
+    const after = t.slice((m.index ?? 0) + m[0].length);
+    // Not a possessive ("Bob's idea") and not a full name ("Bob Dylan": a capital, case-strict).
+    if (!/^['’]s\b/i.test(after) && !/^[ \t]+\p{Lu}/u.test(after)) return true;
+  }
+  return false;
+}
+
+/** The same profile, as Bob. */
+export const asBob = (p: Profile): Profile => ({ ...p, name: "Bob", personality: p.name && p.name !== "Bob" ? p.personality.replaceAll(p.name, "Bob") : p.personality });
 
 /** The line that keeps an inspiration an inspiration. */
 export const inspiredLine = (who: string) => `Inspired by ${who}; you are your own Weemuu, never pretend to be ${who}.`;
@@ -322,7 +340,9 @@ export function createHireDraft(d: HireDraftDeps) {
         // From a role, the name Who's next? showed stays.
         return sentence ? c.profile : { ...c.profile, name: base.name };
       });
-      return "value" in got ? { profile: got.value, fallback: null } : { profile: base, fallback: got.fallback };
+      const out: Drafted = "value" in got ? { profile: got.value, fallback: null } : { profile: base, fallback: got.fallback };
+      // Bob, when the owner asks for him by name and there is no Bob yet (even without a run).
+      return sentence && asksForBob(sentence) && !taken.some(isBob) ? { ...out, profile: asBob(out.profile) } : out;
     },
 
     /** The same profile, with only what `change` asks for changed. On a failure, the profile as it was. */
@@ -334,12 +354,16 @@ export function createHireDraft(d: HireDraftDeps) {
         // A renamed answer (a taken or real name) keeps the name it had.
         return c.renamed ? { ...c.profile, name: from.name } : c.profile;
       });
-      return "value" in got ? { profile: got.value, fallback: null } : { profile: from, fallback: got.fallback };
+      const out: Drafted = "value" in got ? { profile: got.value, fallback: null } : { profile: from, fallback: got.fallback };
+      // "Call him Bob": Bob, when there is no Bob on the team yet.
+      return asksForBob(change) && !taken.some((t) => isBob(t) && !isBob(from.name)) ? { ...out, profile: asBob(out.profile) } : out;
     },
 
     /** One reply in their voice to the role's question (or the owner's own, kept short). */
     async sample(p: Profile, question?: string | null): Promise<Sampled> {
       const q = question ? clean(question).slice(0, MAX_QUESTION) : (QUESTIONS[p.role] ?? "What would you do first here?");
+      // Bob answers every question the same way: with an excuse (lean/bob.ts).
+      if (isBob(p.name)) return { question: q, reply: bobSays(q), fallback: null };
       const got = await twice(samplePrompt(p, q), checkReply);
       return "value" in got ? { question: q, reply: got.value, fallback: null } : { question: q, reply: null, fallback: got.fallback };
     },

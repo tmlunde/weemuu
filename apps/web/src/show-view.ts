@@ -78,7 +78,7 @@ export function gapQuestion(p: ShowProject, deck: Slide[]): { asker: { id: strin
     asker,
     title: "One thing before the review",
     text: `What is ${p.name}, in a sentence or two? Slide ${at + 1} needs it.`,
-    placeholder: "For example: scans old prints and turns them into albums a family can share",
+    placeholder: "For example: listens to fish farms and turns the sound into signals a farmer can act on",
     slide: at,
   };
 }
@@ -235,7 +235,7 @@ export function descriptionStatus(s: DescriptionState): { text: string | null; b
   return { text: s.description ? null : `No description yet. ${who} writes one after Weemuu reads the project, or now if you ask.`, button };
 }
 
-// The people on the project (project members, owner 1 Dec): GET /api/projects/:id/people. ------
+// The people on the project (project members): GET /api/projects/:id/people. ------
 
 export interface ProjectPerson {
   id: string;

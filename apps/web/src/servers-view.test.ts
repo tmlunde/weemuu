@@ -56,10 +56,10 @@ const server = (over: Partial<Server> = {}): Server => ({
 });
 
 describe("a server's access", () => {
-  it("is read-only only when nothing is flagged", () => {
-    expect(accessWords(conn({ config: { access: "read_only", flags: {} } }))).toEqual({ tone: "ok", text: "Connected, read-only" });
+  it("says plainly what the key does, never \"read only\" where a change can happen", () => {
+    expect(accessWords(conn({ config: { access: "read_only", flags: {} } }))).toEqual({ tone: "ok", text: "Connected; this key only runs Weemuu's checks" });
     expect(accessWords(conn({ config: { access: "read_only", flags: { rootLogin: true } as never } }))?.tone).toBe("warn");
-    expect(accessWords(conn({ config: { access: "full" } }))?.text).toMatch(/can do more than read/);
+    expect(accessWords(conn({ config: { access: "full" } }))).toEqual({ tone: "ok", text: "Connected; changes ask you once per task" });
     expect(accessWords(conn({ status: "untested" }))).toBeNull();
   });
 
@@ -170,37 +170,37 @@ describe("Servers in review 2's words", () => {
 
 describe("Worth fixing and Fix (step 14, change 3)", () => {
   const conn = { id: "c1", kind: "server", label: "eu-a-earnest01", config: { host: "203.0.113.174", flags: { userSudo: true } } } as never;
-  const base = { connection: conn, checkedAt: "2026-11-26T10:00:00Z", disk: { usedPct: 81.4, used: 122 * 2 ** 30, total: 150 * 2 ** 30 }, memory: { usedPct: 40, used: 1, total: 2 }, flags: null, deploys: [{ path: "/srv/grid", repo: null, branch: "main", commit: "abc", behindMain: 3, at: null }], services: [
-    { name: "grid-fetch", kind: "systemd", group: "app", state: "stopped", detail: "failed", restarts24h: null },
+  const base = { connection: conn, checkedAt: "2026-11-26T10:00:00Z", disk: { usedPct: 81.4, used: 122 * 2 ** 30, total: 150 * 2 ** 30 }, memory: { usedPct: 40, used: 1, total: 2 }, flags: null, deploys: [{ path: "/srv/gfs", repo: null, branch: "main", commit: "abc", behindMain: 3, at: null }], services: [
+    { name: "gfs-fetch", kind: "systemd", group: "app", state: "stopped", detail: "failed", restarts24h: null },
     { name: "tiles", kind: "systemd", group: "app", state: "running", detail: null, restarts24h: 4 },
     { name: "cron", kind: "systemd", group: "system", state: "stopped", detail: null, restarts24h: null },
   ] } as never;
   it("says what is worth fixing, worst first, and nothing before the first check", async () => {
     const { worthFixing } = await import("./servers-view.ts");
     expect(worthFixing(base).map((p) => p.text)).toEqual([
-      "grid-fetch is stopped (failed).",
+      "gfs-fetch is stopped (failed).",
       "The disk is 81% full (122 GB of 150 GB).",
       "tiles restarted 4× in the last day.",
-      "/srv/grid is 3 commits behind main.",
-      "This user has sudo.",
+      "/srv/gfs is 3 commits behind main.",
     ]);
     expect(worthFixing({ ...(base as object), checkedAt: null } as never)).toEqual([]);
   });
-  it("counts exactly the Worth fixing rows in the list's \"N to fix\" and on the pill", async () => {
-    const { worthFixing, statusWords, serverPill } = await import("./servers-view.ts");
+  it("counts exactly the Needs a look rows, in the list's status and on the pill", async () => {
+    const { worthFixing, statusWords, serverPill, listStatus } = await import("./servers-view.ts");
     const full = { ...(base as object), checking: false, error: null } as never;
     expect(statusWords(full)).toBe(`${worthFixing(full).length} to fix`);
-    expect(statusWords(full)).toBe("5 to fix");
-    expect(serverPill(full)).toEqual({ tone: "failed", text: "5 to fix" });
+    expect(statusWords(full)).toBe("4 to fix");
+    expect(listStatus(full)).toEqual({ tone: "warn", text: "4 need a look" });
+    expect(serverPill(full)).toEqual({ tone: "failed", text: "4 to fix" });
     // A nearly full disk alone is never OK: one row, one to fix, and the pill says what.
     const quiet = { connection: { id: "c2", kind: "server", label: "x", config: { host: "h", flags: {} } }, checkedAt: "2026-11-26T10:00:00Z", checking: false, error: null, disk: { usedPct: 95, used: 95, total: 100 }, memory: null, flags: null, deploys: [], services: [] } as never;
     expect(worthFixing(quiet)).toHaveLength(1);
     expect(statusWords(quiet)).toBe("1 to fix");
     expect(serverPill(quiet)).toEqual({ tone: "warn", text: "Disk 95% full" });
-    // An access weakness alone is one to fix too.
-    const weak = { ...(quiet as object), disk: null, connection: { id: "c3", kind: "server", label: "y", config: { host: "h", flags: { rootLogin: true } } } } as never;
-    expect(statusWords(weak)).toBe("1 to fix");
-    expect(serverPill(weak).tone).toBe("warn");
+    // What the key may do is never a thing to fix: it's said once, under What Weemuus may do here.
+    const weak = { ...(quiet as object), disk: null, connection: { id: "c3", kind: "server", label: "y", config: { host: "h", flags: { rootLogin: true, userSudo: true } } } } as never;
+    expect(worthFixing(weak)).toEqual([]);
+    expect(listStatus(weak)).toEqual({ tone: "ok", text: "All running" });
   });
   it("asks the project chat it came from, else the server's one project", async () => {
     const { fixProject } = await import("./servers-view.ts");
@@ -214,13 +214,13 @@ describe("Worth fixing and Fix (step 14, change 3)", () => {
   it("writes the server, the problem and the project, for a plan the owner says yes to", async () => {
     const { fixText } = await import("./servers-view.ts");
     expect(fixText({ label: "eu-a-earnest01", host: "203.0.113.174" }, { key: "disk", text: "The disk is 81% full.", short: "Disk 81% full", tone: "warn" }, { name: "earnest.io" })).toBe(
-      "Fix on eu-a-earnest01 (203.0.113.174): The disk is 81% full. Project: earnest.io. Please make a plan for it, for my yes. Weemuu only reads this server, so say what changes in the repo and what I run on the server.",
+      "Fix on eu-a-earnest01 (203.0.113.174): The disk is 81% full. Project: earnest.io. Please look at why, and make a plan for my yes: what changes in the repo, and the exact commands for the server. Read what you need; a change there asks me once.",
     );
   });
   it("finds the work that names the server, and not a longer name", async () => {
     const { fixesFor } = await import("./servers-view.ts");
     const asks = [{ id: "1", title: "Plan: free disk on eu-a-earnest01" }, { id: "2", title: "Plan: eu-a-earnest012 tidy" }];
-    const tasks = [{ id: "t", title: "Clean logs", goal: "On eu-a-EARNEST01, rotate logs.", stage: "working" }];
+    const tasks = [{ id: "t", title: "Clean logs", goal: "On EU-A-EARNEST01, rotate logs.", stage: "working" }];
     const f = fixesFor("eu-a-earnest01", asks, tasks);
     expect(f.asks.map((a) => a.id)).toEqual(["1"]);
     expect(f.tasks.map((t) => t.id)).toEqual(["t"]);
@@ -252,5 +252,23 @@ describe("Let Weemuus use this server", () => {
     expect(localAgentsLine({ mayUse: false, name: "weemuu-agent", ready: true })).toBe(localAgentsLine(null));
     expect(localAgentsLine({ mayUse: true, name: "weemuu-agent", ready: true })).toBe("Your Weemuus may use this server, as weemuu-agent. Reads run freely; a change asks you first.");
     expect(LOCAL_AGENTS_NO_USER).toMatch(/^Set up the agent user first \(scripts\/agent-user\.sh\)/);
+  });
+});
+
+describe("stopped by design, and what Weemuus may do (docs/plans/servers.md §1–2)", () => {
+  const at = "2026-12-02T10:00:00Z";
+  const svc = (name: string, fine: string | null) => ({ name, kind: "systemd", group: "app", state: "stopped", detail: null, restarts24h: null, ...(fine ? { fine } : {}) });
+  it("a service stopped by design is fine, with why, and never counts", async () => {
+    const { worthFixing, fineOnes } = await import("./servers-view.ts");
+    const s = { connection: { id: "c", kind: "server", label: "x", config: { host: "h", flags: {} } }, checkedAt: at, disk: null, memory: null, flags: null, deploys: [], services: [svc("ufw", "It ran once and finished, as it should."), svc("fleet-watchdog", null)] } as never;
+    expect(worthFixing(s).map((p) => p.key)).toEqual(["stopped:fleet-watchdog"]);
+    expect(fineOnes(s).map((x) => x.name)).toEqual(["ufw"]);
+  });
+  it("says the key's power once, honestly", async () => {
+    const { mayDoWords } = await import("./servers-view.ts");
+    const s = (access: string, flags: object) => ({ connection: { id: "c", kind: "server", label: "x", config: { host: "h", user: "deploy", access, flags } }, flags: null }) as never;
+    expect(mayDoWords(s("full", { userSudo: true }), false)).toContain("They log in as deploy, which has sudo, so the limit is Weemuu's asking, not the server.");
+    expect(mayDoWords(s("read_only", {}), false)).toContain("This key only runs Weemuu's checks, so the server refuses any change");
+    expect(mayDoWords(s("full", {}), true)).toMatch(/^This is the server Weemuu runs on/);
   });
 });

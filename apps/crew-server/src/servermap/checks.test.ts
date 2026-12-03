@@ -15,6 +15,8 @@ describe("the checks list", () => {
       meminfo: "cat /proc/meminfo",
       df: "df -P -B1",
       loadavg: "cat /proc/loadavg",
+      // which services a timer starts, so they aren't false alarms (read only).
+      timers: "systemctl list-timers --all --no-pager --plain --no-legend",
     });
     expect(Object.values(FIXED).some((l) => l.includes("pm2"))).toBe(false);
     for (const l of Object.values(FIXED)) expect(isAllowed(l)).toBe(true);

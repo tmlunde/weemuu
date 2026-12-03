@@ -14,6 +14,8 @@ import { jsonOf, promptInput, readDescription, SYSTEM, type DescriptionText, typ
 import { PAUSED, type RunResult, type RunSpec } from "../runs/runner.ts";
 import type { RunStore } from "../runs/store.ts";
 import { atLeast, type Access } from "./access.ts";
+import { architectureSummary, type Explained } from "./architecture-note.ts";
+import type { SiteRow } from "./made-of.ts";
 import type { LeanProjects, ProjectDetail } from "./projects.ts";
 import { withRepoFiles } from "./repo-files.ts";
 
@@ -96,13 +98,13 @@ export function createShow(d: ShowDeps) {
 
   /** The facts for one project: from the lean tables, and the clones when it is at Read or more. */
   async function facts(projectId: string): Promise<Facts> {
-    const p = (await pool.query<{ name: string; about: string | null; brand: string | null; access: string; checked: Date | null; sources: unknown[] | null }>(
-      `SELECT p.name, p.about, b.name AS brand, p.access, v.checked_at AS checked, v.sources FROM ${s}.project p LEFT JOIN ${s}.brand b ON b.id = p.brand_id
+    const p = (await pool.query<{ name: string; about: string | null; brand: string | null; access: string; checked: Date | null; sources: unknown[] | null; site: SiteRow | null; owner_note: string | null; explained: Explained | null }>(
+      `SELECT p.name, p.about, b.name AS brand, p.access, v.checked_at AS checked, v.sources, v.site, v.owner_note, v.explained FROM ${s}.project p LEFT JOIN ${s}.brand b ON b.id = p.brand_id
          LEFT JOIN ${s}.view v ON v.project_id = p.id AND v.kind = 'architecture' WHERE p.id = $1`,
       [projectId],
     )).rows[0];
     if (!p) throw new ShowError("not_found");
-    const key = `${p.checked?.toISOString() ?? "-"}:${p.access}:${p.name}:${p.about ?? ""}`;
+    const key = `${p.checked?.toISOString() ?? "-"}:${p.access}:${p.name}:${p.about ?? ""}:${p.owner_note ?? ""}:${p.explained?.at ?? ""}`;
     const cached = factsCache.get(projectId);
     if (cached?.key === key) return cached.facts;
     const [repos, parts, servers] = await Promise.all([
@@ -127,9 +129,11 @@ export function createShow(d: ShowDeps) {
     const f: Facts = {
       project: { id: projectId, name: p.name, about: p.about, brand: p.brand },
       readme,
+      howItRuns: atLeast(p.access as never, "read") ? architectureSummary({ site: p.site, owner_note: p.owner_note, explained: p.explained, branch: repos.rows[0]?.default_branch ?? null }) : null,
       repos: repos.rows.map((r, i) => ({ id: `r${i + 1}`, repo: r.full_name, url: `https://github.com/${r.full_name}`, branch: r.default_branch })),
       servers: servers.rows.map((x, i) => ({ id: `s${i + 1}`, label: x.label, runs: [] })),
-      sites: [],
+      // The address the read found (a CNAME, say): the only web address Weemuu saw itself.
+      sites: p.site?.hosting?.domain ? [{ id: "w1", url: `https://${p.site.hosting.domain}` }] : [],
       parts: parts.rows.map((x) => ({ kind: x.kind, title: clip(x.title, 80), about: x.about ? clip(x.about, 120) : null })),
       apis,
       databases,
@@ -154,41 +158,49 @@ export function createShow(d: ShowDeps) {
     let why: string | null = null;
     let runId: string | null = null;
     try {
-      const r = await d.runClaude!({
-        agent: { id: l.id, mode: "plan", model: d.model },
-        kind: "describe",
-        prompt: promptInput(f),
-        system: SYSTEM,
-        cwd: dir,
-        tools: [],
-        profile: { args: ["--tools", "", "--setting-sources", ""] },
-        limits: { timeoutMs: d.timeoutMs },
-        mode: "plan",
-      });
-      runId = r.runId;
-      if (r.status !== "done") {
-        why = r.exitReason === PAUSED ? `${l.name} is paused. Resume them on their page.` : r.signedOut ? (r.signedOutAs === "team" ? "The team's Claude sign-in has run out. Sign in for the team in Setup." : "Claude is signed out. Sign in again in Setup.") : `It didn't finish (${r.exitReason}).`;
+      // One more try when the answer leaves the template (three sentences where two fit, say):
+      // the Tech Lead is told what was wrong, and the answer is still read strictly, never trimmed.
+      let refused: string | null = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const r = await d.runClaude!({
+          agent: { id: l.id, mode: "plan", model: d.model },
+          kind: "describe",
+          prompt: refused ? `${promptInput(f)}\n\nYour last answer was refused: ${refused}. Answer again, within the template.` : promptInput(f),
+          system: SYSTEM,
+          cwd: dir,
+          tools: [],
+          profile: { args: ["--tools", "", "--setting-sources", ""] },
+          limits: { timeoutMs: d.timeoutMs },
+          mode: "plan",
+        });
+        runId = r.runId;
+        if (r.status !== "done") {
+          why = r.exitReason === PAUSED ? `${l.name} is paused. Resume them on their page.` : r.signedOut ? (r.signedOutAs === "team" ? "The team's Claude sign-in has run out. Sign in for the team in Setup." : "Claude is signed out. Sign in again in Setup.") : `It didn't finish (${r.exitReason}).`;
+          return;
+        }
+        let out = "";
+        for (let after = -1; ; ) {
+          const chunks = await d.runs!.log(r.runId, after, 5000);
+          if (!chunks.length) break;
+          out += chunks.map((c) => c.chunk).join("");
+          after = chunks.at(-1)!.seq;
+        }
+        const got = readDescription(jsonOf(resultText(out) ?? ""), f);
+        if (!got.ok) {
+          refused = got.why;
+          if (attempt === 0) continue;
+          why = `${l.name} couldn't write it in the short form twice (${got.why}). Try Write it again.`;
+          return;
+        }
+        await pool.query(
+          `INSERT INTO ${s}.project_description (project_id, text, fingerprint, written_at, read_at, writer_id, model, trigger, run_id, error)
+           VALUES ($1, $2, $3, now(), $4, $5, $6, 'owner', $7, NULL)
+           ON CONFLICT (project_id) DO UPDATE SET text = EXCLUDED.text, fingerprint = EXCLUDED.fingerprint, written_at = EXCLUDED.written_at, read_at = EXCLUDED.read_at,
+             writer_id = EXCLUDED.writer_id, model = EXCLUDED.model, trigger = EXCLUDED.trigger, run_id = EXCLUDED.run_id, error = NULL`,
+          [projectId, JSON.stringify(got.text), fingerprint(f), f.read.at, l.id, d.model, r.runId],
+        );
         return;
       }
-      let out = "";
-      for (let after = -1; ; ) {
-        const chunks = await d.runs!.log(r.runId, after, 5000);
-        if (!chunks.length) break;
-        out += chunks.map((c) => c.chunk).join("");
-        after = chunks.at(-1)!.seq;
-      }
-      const got = readDescription(jsonOf(resultText(out) ?? ""), f);
-      if (!got.ok) {
-        why = `The answer didn't fit the template: ${got.why}`;
-        return;
-      }
-      await pool.query(
-        `INSERT INTO ${s}.project_description (project_id, text, fingerprint, written_at, read_at, writer_id, model, trigger, run_id, error)
-         VALUES ($1, $2, $3, now(), $4, $5, $6, 'owner', $7, NULL)
-         ON CONFLICT (project_id) DO UPDATE SET text = EXCLUDED.text, fingerprint = EXCLUDED.fingerprint, written_at = EXCLUDED.written_at, read_at = EXCLUDED.read_at,
-           writer_id = EXCLUDED.writer_id, model = EXCLUDED.model, trigger = EXCLUDED.trigger, run_id = EXCLUDED.run_id, error = NULL`,
-        [projectId, JSON.stringify(got.text), fingerprint(f), f.read.at, l.id, d.model, r.runId],
-      );
     } finally {
       await rm(dir, { recursive: true, force: true });
       if (why) {

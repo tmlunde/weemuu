@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 import { at, FEENI, freshItems, openThread, THREAD_ID } from "./items-fixtures.ts";
 import type { FakeItem } from "./shell-fixtures.ts";
 
-const PICK: FakeItem = { id: "e4000000-0000-4000-8000-000000000001", kind: "design_pick", title: "Pick the map legend", why: "Two takes on the legend for the tax layer.", agent: FEENI, chatId: THREAD_ID, payload: { options: [{ id: "ink", title: "Ink legend" }, { id: "spruce", title: "Spruce legend" }] }, createdAt: at(2) };
+const PICK: FakeItem = { id: "e4000000-0000-4000-8000-000000000001", kind: "design_pick", title: "Pick the map legend", why: "Two takes on the legend for the tide layer.", agent: FEENI, chatId: THREAD_ID, payload: { options: [{ id: "ink", title: "Ink legend" }, { id: "spruce", title: "Spruce legend" }] }, createdAt: at(2) };
 
 test("the pick: one button per design, the first in yellow; the pick goes to the one answer route", async ({ page }) => {
   const fake = await openThread(page, freshItems([{ ...PICK }]));
