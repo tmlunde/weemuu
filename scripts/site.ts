@@ -1,0 +1,47 @@
+// pnpm site: weemuu.com from apps/site/public. "footer" writes the footer (scripts/lib/site.ts)
+// into every page; "serve" serves the folder on SITE_PORT (4331) to look at it locally.
+import { createReadStream, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { extname, join } from "node:path";
+import { ROOT } from "./lib/run.ts";
+import { SITE_DIR, sitePages, withFooter } from "./lib/site.ts";
+
+const TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".webp": "image/webp",
+  ".png": "image/png", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8", ".svg": "image/svg+xml", ".json": "application/json",
+};
+
+export function writeFooters(): string[] {
+  const changed: string[] = [];
+  for (const f of sitePages(ROOT)) {
+    const file = join(ROOT, SITE_DIR, f);
+    const html = readFileSync(file, "utf8");
+    const next = withFooter(f, html);
+    if (next !== html) {
+      writeFileSync(file, next);
+      changed.push(f);
+    }
+  }
+  return changed;
+}
+
+if (import.meta.main) {
+  const mode = process.argv[2] ?? "serve";
+  if (mode === "footer") {
+    const changed = writeFooters();
+    console.log(changed.length ? `site: footer written into ${changed.join(", ")}` : "site: every footer is current");
+  } else {
+    const port = Number(process.env.SITE_PORT ?? 4331);
+    createServer((req, res) => {
+      const p = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname);
+      let f = join(ROOT, SITE_DIR, p);
+      if (existsSync(f) && statSync(f).isDirectory()) f = join(f, "index.html");
+      if (!f.startsWith(join(ROOT, SITE_DIR)) || !existsSync(f)) {
+        res.writeHead(404).end("no page");
+        return;
+      }
+      res.writeHead(200, { "content-type": TYPES[extname(f)] ?? "application/octet-stream" });
+      createReadStream(f).pipe(res);
+    }).listen(port, "127.0.0.1", () => console.log(`site: http://127.0.0.1:${port}/`));
+  }
+}

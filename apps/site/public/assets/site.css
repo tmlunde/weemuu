@@ -1,0 +1,139 @@
+/* weemuu.com's quiet pages (privacy, terms, security, about, changelog).
+   The same tokens, type and header as the home page (index.html keeps its own copy inline, for first paint).
+   Fonts, self-hosted under the SIL Open Font License 1.1 (licences in fonts/). */
+@font-face{font-family:"Fraunces";src:url(../fonts/fraunces.woff2) format("woff2");font-weight:500;font-style:normal;font-display:swap}
+@font-face{font-family:"Atkinson Hyperlegible Next";src:url(../fonts/atkinson-hyperlegible-next.woff2) format("woff2");font-weight:200 800;font-style:normal;font-display:swap}
+@font-face{font-family:"Atkinson Hyperlegible Mono";src:url(../fonts/atkinson-hyperlegible-mono.woff2) format("woff2");font-weight:200 800;font-style:normal;font-display:swap}
+
+:root{
+  /* Weemuu's own tokens (packages/ui/src/tokens.ts). Yellow means "your turn"; it isn't used on these pages. */
+  --ground:#FBFCFA; --stage:#EEF1ED; --surface:#FFFFFF; --sunken:#F3F5F2;
+  --ink:#151A16; --ink2:#37403A; --ink3:#59635C; --line:#E6EAE6; --border:#BFC8C1; --decor:#8A938C;
+  --display:"Fraunces",Georgia,serif; --sans:"Atkinson Hyperlegible Next",system-ui,sans-serif; --mono:"Atkinson Hyperlegible Mono",ui-monospace,Menlo,monospace;
+  --side:40px; --head:72px;
+  --t-s:.24s; --e-s:cubic-bezier(.2,.8,.2,1);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--ground);color:var(--ink);font:19px/1.6 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3,p,ul,ol,figure,dl,dd{margin:0;padding:0}
+ul,ol{list-style:none}
+a{color:var(--ink);text-underline-offset:4px}
+img{max-width:100%;display:block}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:8px}
+.skip{position:absolute;left:16px;top:-80px;z-index:10;display:inline-flex;align-items:center;padding:0 18px;min-height:48px;background:var(--ink);color:#fff;border-radius:999px;font-weight:700;text-decoration:none}
+.skip:focus{top:12px}
+.wrap{max-width:1200px;margin:0 auto;padding:0 var(--side)}
+code,.mono{font-family:var(--mono);font-size:.9em}
+
+/* Buttons and header: as on the home page. */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:0 28px;border-radius:999px;font:700 18px var(--sans);text-decoration:none;border:1px solid transparent;cursor:pointer;transition:transform var(--t-s) var(--e-s),background-color var(--t-s) var(--e-s)}
+.btn:active{transform:scale(.97)}
+.btn:focus-visible{border-radius:999px}
+.btn-ink{background:var(--ink);color:#fff}
+.btn-ink:hover{background:#2A332C}
+.btn-quiet{background:transparent;color:var(--ink);border-color:var(--border)}
+.btn-quiet:hover{background:var(--sunken)}
+.nav{display:flex;align-items:center;justify-content:space-between;height:var(--head)}
+.brand{display:inline-flex;align-items:center;gap:5px;text-decoration:none;min-height:48px}
+.brand img{width:34px;height:34px;flex:none}
+/* The wordmark by the lockup rule: the mark's creature is 90 of its 96 px, so x = 31.9 / 1.75 = 18.2 px; word 19.1 px tall, 0.45 x from the creature, baseline 0.03 x above its feet. */
+.brand__word{display:block;flex:none;width:151.7px;height:19.06px;margin-top:14.7px}
+.navl{display:flex;align-items:center;gap:4px}
+.navl a{display:inline-flex;align-items:center;min-height:48px;padding:0 14px;font-size:17px;text-decoration:none;border-radius:999px}
+.navl a:hover{background:var(--sunken)}
+.navl .btn{min-height:48px;padding:0 22px;font-size:16px;margin-left:8px;color:#fff}
+.navl .btn:hover{background:#2A332C}
+
+/* A placeholder the owner still has to fill in: obvious on purpose. */
+.ph{display:inline-block;padding:0 8px;border:1.5px dashed var(--ink3);border-radius:8px;background:var(--sunken);color:var(--ink);font-family:var(--mono);font-size:.88em;line-height:1.6;white-space:nowrap}
+.ph-block{display:block;white-space:normal;padding:24px 28px;border-radius:20px;font-size:17px;line-height:1.6}
+
+/* The document */
+.doc{max-width:760px;padding-top:72px;padding-bottom:40px}
+.eyebrow{font-size:16px;font-weight:700;color:var(--ink3);letter-spacing:.01em}
+h1,h2{font-family:var(--display);font-weight:500;letter-spacing:-.025em;font-optical-sizing:auto;text-wrap:balance}
+h1{margin-top:14px;font-size:64px;line-height:1.04}
+.lead{margin-top:28px;font-size:22px;line-height:1.55;color:var(--ink2);text-wrap:pretty}
+.updated{margin-top:24px;font-size:15px;color:var(--ink3)}
+.doc section{margin-top:80px}
+.doc h2{font-size:34px;line-height:1.15}
+.doc h3{margin-top:32px;font-size:20px;font-weight:800;letter-spacing:-.01em}
+.doc p,.doc li{color:var(--ink2);text-wrap:pretty}
+.doc h2+p,.doc h2+ul,.doc h3+p,.doc h3+ul{margin-top:16px}
+.doc p+p,.doc ul+p,.doc p+ul,.doc dl+p{margin-top:16px}
+.doc strong{color:var(--ink)}
+.dots li{position:relative;padding-left:26px}
+.dots li+li{margin-top:12px}
+.dots li::before{content:"";position:absolute;left:4px;top:.66em;width:7px;height:7px;border-radius:50%;background:var(--decor)}
+
+/* The short version: a soft card, as on the home page. */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:0 1px 2px rgba(21,26,22,.04),0 18px 40px -28px rgba(21,26,22,.18)}
+.short{margin-top:48px;padding:32px}
+.short .lab{font-size:14px;font-weight:700;color:var(--ink3);letter-spacing:.01em}
+.short ul{margin-top:16px}
+
+/* Facts: label and value rows, as in the home page's lists. */
+.facts{margin-top:20px;border-top:1px solid var(--line)}
+.facts>div{display:grid;grid-template-columns:200px minmax(0,1fr);gap:4px 24px;padding:16px 0;border-bottom:1px solid var(--line)}
+.facts dt{font-size:16px;font-weight:700;color:var(--ink3)}
+.facts dd{color:var(--ink)}
+
+/* A row of links, each a 48 px target. */
+.links{margin-top:20px;display:flex;flex-wrap:wrap;gap:10px}
+.links a{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border:1px solid var(--border);border-radius:999px;text-decoration:none;font-weight:700;font-size:17px}
+.links a:hover{background:var(--sunken)}
+
+/* A plain-text file, shown as it is. */
+.file{margin-top:20px;padding:20px 22px;border-radius:16px;background:var(--sunken);font:15px/1.6 var(--mono);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* About */
+.big{margin-top:56px;font-family:var(--display);font-weight:500;font-size:48px;line-height:1.08;letter-spacing:-.025em;text-wrap:balance}
+.big span{display:block}
+.big .q{color:var(--ink3)}
+.face{width:160px;height:160px;margin-bottom:8px}
+
+/* Changelog */
+.rel{margin-top:56px;border-top:1px solid var(--line)}
+.rel>li{display:grid;grid-template-columns:200px minmax(0,1fr);gap:8px 32px;padding:32px 0;border-bottom:1px solid var(--line)}
+.rel h2{font-family:var(--mono);font-size:19px;font-weight:700;letter-spacing:0;line-height:1.4}
+.rel time{display:block;margin-top:4px;font-size:15px;color:var(--ink3)}
+.rel .latest{display:inline-flex;align-items:center;margin-top:10px;min-height:32px;padding:0 12px;border-radius:999px;background:var(--stage);color:var(--ink);font-size:14px;font-weight:700}
+.rel ul li+li{margin-top:10px}
+
+/* Footer: shared with the home page (index.html carries the same rules inline). */
+.foot{margin-top:160px;border-top:1px solid var(--line);padding-top:48px;padding-bottom:56px}
+.foot-top{display:flex;justify-content:space-between;align-items:flex-start;gap:32px 48px;flex-wrap:wrap}
+.foot .brand{gap:4.4px}
+.foot .brand img{width:30px;height:30px}
+.foot .brand__word{width:133.8px;height:16.82px;margin-top:13px}
+.foot-tag{margin-top:6px;font-size:16px;color:var(--ink2)}
+.foot .foot-nav{flex:1 1 640px;max-width:880px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:32px}
+.foot .foot-h{font:700 16px/1.3 var(--sans);letter-spacing:0;color:var(--ink);margin:0 0 8px}
+.foot .foot-col ul{list-style:none;margin:0;padding:0}
+.foot .foot-col a{display:flex;align-items:center;min-height:40px;padding:4px 0;font-size:15px;line-height:1.3;color:var(--ink2);text-decoration:none}
+.foot .foot-col a:hover,.foot .foot-col a[aria-current]{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+@media (pointer:coarse){.foot .foot-col a{min-height:48px}}
+@media (max-width:900px){.foot .foot-nav{flex-basis:100%;grid-template-columns:repeat(2,minmax(0,1fr))}}
+.foot-legal{margin-top:40px;display:flex;flex-direction:column;gap:12px;font-size:15px;line-height:1.6;color:var(--ink3);max-width:860px}
+.foot-legal .ph{font-size:14px}
+.foot-fonts a{color:var(--ink2);padding:12px 0}
+
+@media (max-width:760px){
+  :root{--side:24px;--head:64px}
+  body{font-size:18px}
+  .navl a.nl{display:none}
+  .navl .btn{margin-left:0}
+  .doc{padding-top:40px}
+  h1{font-size:44px}
+  .lead{font-size:19px;line-height:1.7}
+  .doc section{margin-top:64px}
+  .doc h2{font-size:28px}
+  .short{padding:26px 22px}
+  .facts>div{grid-template-columns:minmax(0,1fr)}
+  .big{font-size:36px}
+  .rel>li{grid-template-columns:minmax(0,1fr)}
+  .foot{margin-top:128px}
+}
+@media print{.nav .navl,.skip{display:none}.foot{margin-top:48px}}

@@ -30,6 +30,8 @@
     "docs:build": "node scripts/docs.ts build",
     "docs:reference": "node scripts/docs-reference.ts",
     "docs:stale": "node scripts/docs-stale.ts",
+    "site": "node scripts/site.ts serve",
+    "site:footer": "node scripts/site.ts footer",
     "docs:shots": "pnpm --filter @workforce/web exec playwright test -c playwright.docs.config.ts",
     "start": "node scripts/serve.ts",
     "smoke": "bash scripts/smoke.sh",

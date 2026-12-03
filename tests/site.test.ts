@@ -1,0 +1,39 @@
+// weemuu.com (apps/site/public): every footer is the one in scripts/lib/site.ts, and every link
+// goes somewhere real: a file of the site, a docs.weemuu.com page, or a file in this repo.
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { loadPages } from "../scripts/lib/docs.ts";
+import { ROOT } from "../scripts/lib/run.ts";
+import { brokenSiteLinks, FOOTER, SITE_DIR, sitePages, withFooter } from "../scripts/lib/site.ts";
+
+describe("weemuu.com", () => {
+  const pages = sitePages(ROOT);
+
+  it("has its pages", () => {
+    expect(pages).toEqual(expect.arrayContaining(["index.html", "about/index.html", "terms/index.html", "privacy/index.html"]));
+  });
+
+  it("has the current footer on every page: after changing FOOTER, run pnpm site:footer", () => {
+    for (const f of pages) {
+      const html = readFileSync(join(ROOT, SITE_DIR, f), "utf8");
+      expect(withFooter(f, html), f).toBe(html);
+    }
+  });
+
+  it("links only to files the site has", () => {
+    for (const f of pages) expect(brokenSiteLinks(ROOT, f), f).toEqual([]);
+  });
+
+  it("links only to docs pages and repo files that exist", () => {
+    const docs = new Set(loadPages(ROOT).flatMap((p) => [p.url, p.mdUrl]));
+    docs.add("/llms.txt");
+    const hrefs = pages.flatMap((f) => [...readFileSync(join(ROOT, SITE_DIR, f), "utf8").matchAll(/href="([^"]+)"/g)].map((m) => m[1]!));
+    for (const c of FOOTER) for (const l of c.links) if (l.href) hrefs.push(l.href);
+    const missing = [
+      ...hrefs.filter((h) => h.startsWith("https://docs.weemuu.com")).map((h) => h.replace("https://docs.weemuu.com", "").replace(/#.*$/, "")).filter((p) => !docs.has(p)),
+      ...hrefs.filter((h) => h.startsWith("https://github.com/tmlunde/weemuu/blob/main/")).map((h) => h.replace("https://github.com/tmlunde/weemuu/blob/main/", "")).filter((p) => !existsSync(join(ROOT, p))),
+    ];
+    expect([...new Set(missing)]).toEqual([]);
+  });
+});

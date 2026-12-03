@@ -1,0 +1,1103 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>weemuu: a software team of your own</title>
+<meta name="description" content="weemuus are AI colleagues with a face, a role and a way of thinking. They work on your own server through Claude Code, ask you only when it matters, and ship nothing without your yes.">
+<meta name="theme-color" content="#FBFCFA">
+<link rel="canonical" href="https://weemuu.com/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="weemuu">
+<meta property="og:url" content="https://weemuu.com/">
+<meta property="og:title" content="weemuu: a software team of your own">
+<meta property="og:description" content="AI colleagues with a face, a role and a way of thinking, on your own server. Not bigger, not faster. Just kinder.">
+<meta property="og:image" content="https://weemuu.com/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The yellow weemuu, a round, furry creature with big eyes.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="privacy-policy" href="privacy/">
+<link rel="terms-of-service" href="terms/">
+<link rel="preload" href="fonts/atkinson-hyperlegible-next.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/weemuu-hero.webp" as="image">
+<script>
+(function(){var h=document.documentElement;h.className="js";
+// "sd": phones (≤ 600 px at load) whose browser has CSS view timelines: motion is tied to scroll, in CSS only.
+// "mo": everywhere else with motion allowed: the one-shot IntersectionObserver reveals (v4).
+// With neither (reduced motion, no JS) every element rests on its still frame.
+var ok=matchMedia("(prefers-reduced-motion: no-preference)").matches;
+if(ok&&window.CSS&&CSS.supports&&CSS.supports("animation-timeline","view()")&&matchMedia("(max-width:600px)").matches)h.classList.add("sd");
+else if(ok&&"IntersectionObserver" in window){h.classList.add("mo");
+setTimeout(function(){if(!window.__rv)h.classList.remove("mo")},4000)}})();
+</script>
+<style>
+/* Fonts, self-hosted under the SIL Open Font License 1.1 (licences in fonts/). */
+@font-face{font-family:"Fraunces";src:url(fonts/fraunces.woff2) format("woff2");font-weight:500;font-style:normal;font-display:swap}
+@font-face{font-family:"Shantell Sans";src:url(fonts/shantell-sans.woff2) format("woff2");font-weight:500;font-style:normal;font-display:swap}
+@font-face{font-family:"Atkinson Hyperlegible Next";src:url(fonts/atkinson-hyperlegible-next.woff2) format("woff2");font-weight:200 800;font-style:normal;font-display:swap}
+@font-face{font-family:"Atkinson Hyperlegible Mono";src:url(fonts/atkinson-hyperlegible-mono.woff2) format("woff2");font-weight:200 800;font-style:normal;font-display:swap}
+
+:root{
+  /* weemuu's own tokens (packages/ui/src/tokens.ts). Yellow means "your turn", always with Spruce. */
+  --ground:#FBFCFA; --stage:#EEF1ED; --surface:#FFFFFF; --sunken:#F3F5F2;
+  --ink:#151A16; --ink2:#37403A; --ink3:#59635C; --line:#E6EAE6; --border:#BFC8C1; --decor:#8A938C;
+  --yellow:#FFD60A; --ok:#0060A8; --ok-bg:#E3EEF8;
+  --display:"Fraunces",Georgia,serif; --hand:"Shantell Sans","Comic Sans MS",cursive; --sans:"Atkinson Hyperlegible Next",system-ui,sans-serif; --mono:"Atkinson Hyperlegible Mono",ui-monospace,Menlo,monospace;
+  --h1:88px; --h2:56px; --gap:200px; --side:40px; --head:72px;
+  /* Motion tokens: small 0.24 s; cause 0.6 s and 0.9 s. Transform and opacity only. */
+  --t-s:.24s; --t-m:.6s; --t-l:.9s; --e-s:cubic-bezier(.2,.8,.2,1); --e-out:cubic-bezier(.16,1,.3,1);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--ground);color:var(--ink);font:19px/1.55 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3,p,ul,ol,figure{margin:0;padding:0}
+ul,ol{list-style:none}
+a{color:var(--ink);text-underline-offset:4px}
+img{max-width:100%;display:block}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:8px}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.skip{position:absolute;left:16px;top:-80px;z-index:10;display:inline-flex;align-items:center;padding:0 18px;min-height:48px;background:var(--ink);color:#fff;border-radius:999px;font-weight:700;text-decoration:none}
+.skip:focus{top:12px}
+.wrap{max-width:1200px;margin:0 auto;padding:0 var(--side)}
+.mono{font-family:var(--mono)}
+.js-only{display:none}
+.js .js-only{display:inline-flex}
+
+/* A weemuu: its baked still; a live canvas may fade in over it (see the script). */
+.wl{position:relative;flex:none}
+.wl img,.wl canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.wl canvas{opacity:0;transition:opacity var(--t-m) var(--e-out)}
+.wl canvas.is-drawn:not(.off){opacity:1}
+.wl:has(canvas.is-drawn:not(.off)) img{opacity:0;transition:opacity 0s var(--t-m)}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:0 28px;border-radius:999px;font:700 18px var(--sans);text-decoration:none;border:1px solid transparent;cursor:pointer;transition:transform var(--t-s) var(--e-s),background-color var(--t-s) var(--e-s)}
+.btn:active{transform:scale(.97)}
+.btn:focus-visible{border-radius:999px}
+.btn-ink{background:var(--ink);color:#fff}
+.btn-ink:hover{background:#2A332C}
+.btn-quiet{background:transparent;color:var(--ink);border-color:var(--border)}
+.gh-i{flex:none;width:18px;height:18px}
+.btn.gh{gap:8px;min-height:44px;padding:0 16px;font-size:16px;margin-right:8px}
+.gh-n{font:600 15px var(--mono);color:var(--ink2);padding-left:8px;border-left:1px solid var(--line)}
+@media (max-width:600px){.btn.gh .gh-l,.btn.gh .gh-n{display:none}.btn.gh{padding:0;width:48px;min-width:48px;min-height:48px;margin-right:6px}}
+@media (max-width:389px){.navl .btn.gh{display:none}}
+.btn-quiet:hover{background:var(--sunken)}
+
+/* Header */
+.nav{display:flex;align-items:center;justify-content:space-between;height:var(--head)}
+.brand{display:inline-flex;align-items:center;gap:5px;text-decoration:none;min-height:48px}
+.brand img{width:34px;height:34px;flex:none}
+/* The wordmark by the lockup rule: the mark's creature is 90 of its 96 px, so x = 31.9 / 1.75 = 18.2 px; word 19.1 px tall, 0.45 x from the creature, baseline 0.03 x above its feet. */
+.brand__word{display:block;flex:none;width:151.7px;height:19.06px;margin-top:14.7px}
+.navl{display:flex;align-items:center;gap:4px}
+.navl a{display:inline-flex;align-items:center;min-height:48px;padding:0 14px;font-size:17px;text-decoration:none;border-radius:999px}
+.navl a:hover{background:var(--sunken)}
+.navl .btn{min-height:48px;padding:0 22px;font-size:16px;margin-left:8px}
+.navl .btn:hover{background:#2A332C}
+
+/* Type */
+.eyebrow{font-size:16px;font-weight:700;color:var(--ink3);letter-spacing:.01em}
+h1,h2{font-family:var(--display);font-weight:500;letter-spacing:-.025em;font-optical-sizing:auto;text-wrap:balance}
+h2{font-size:var(--h2);line-height:1.04;margin-top:14px}
+.sec-head{max-width:760px}
+.sec-head .lead{margin-top:24px}
+.lead{font-size:21px;line-height:1.55;color:var(--ink2);max-width:31em;text-wrap:pretty}
+.center{text-align:center;margin-inline:auto}
+.center .lead{margin-inline:auto}
+
+/* Hero */
+.hero{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:48px;align-items:center;min-height:min(820px,calc(100svh - var(--head)));padding-bottom:56px}
+.hero h1{font-size:var(--h1);line-height:1}
+.hero h1 span{display:block}
+.hero .lead{margin-top:32px;font-size:22px}
+.acts{margin-top:44px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.inline-install{margin-top:36px;display:flex;align-items:center;gap:4px;min-width:0;max-width:100%}
+.inline-install code{min-width:0;font:15px/1.4 var(--mono);color:var(--ink2);white-space:nowrap;overflow-x:auto;padding:12px 0}
+.inline-install code .p{color:var(--decor);margin-right:10px;user-select:none}
+.cp{align-items:center;justify-content:center;flex:none;width:48px;height:48px;border:0;border-radius:12px;background:transparent;color:var(--ink3);cursor:pointer}
+.cp:hover{color:var(--ink);background:var(--sunken)}
+.cp .ok-i,.cp.done .copy-i{display:none}
+.cp.done .ok-i{display:block}
+.note{font-size:15px;color:var(--ink3);margin-top:2px}
+.hero-face{justify-self:center;width:480px;height:480px}
+:is(.mo,.sd).still .hero-face img{animation:breathe 7s ease-in-out 1.2s infinite}
+@keyframes breathe{50%{transform:translateY(-6px) scale(1.012)}}
+:is(.mo,.sd) .hero .h-in{animation:rise var(--t-l) var(--e-out) both;animation-delay:calc(.08s + var(--i,0) * .1s)}
+:is(.mo,.sd) .hero-face{animation:settle 1.2s var(--e-out) .2s both}
+@keyframes rise{from{opacity:0;transform:translate3d(0,24px,0)}}
+@keyframes settle{from{opacity:0;transform:scale(.94) translate3d(0,16px,0)}}
+
+/* The kinder line */
+.kind{padding-top:calc(var(--gap) * .7)}
+.kind p.big{font-size:var(--h2);font-family:var(--display);font-weight:500;letter-spacing:-.025em;line-height:1.08;text-wrap:balance}
+.kind p.big span{display:block}
+.kind p.big .q{color:var(--ink3)}
+.kind .lead{margin-top:28px}
+
+/* Sections */
+.sec{padding-top:var(--gap)}
+.stage{margin-top:72px;background:var(--stage);border-radius:32px;padding:64px}
+.cap{margin-top:16px;font-size:15px;color:var(--ink3)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:0 1px 2px rgba(21,26,22,.04),0 18px 40px -28px rgba(21,26,22,.18)}
+.small{font-size:15px;color:var(--ink3)}
+.lab{font-size:14px;font-weight:700;color:var(--ink3);letter-spacing:.01em}
+
+/* Generic reveal: section heads and anything marked .rv. One observer per section adds .in. */
+.mo .rv{opacity:0;transform:translate3d(0,20px,0);transition:opacity var(--t-m) var(--e-out),transform var(--t-l) var(--e-out);transition-delay:calc(var(--d,0s) + var(--i,0) * .08s)}
+.mo .in .rv,.mo .rv.in{opacity:1;transform:none}
+
+/* 1 · Hire: Team in four ways, and Who's next? */
+.hire-grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:56px;align-items:center}
+.ways{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:end}
+.way{display:flex;flex-direction:column;align-items:center;gap:14px}
+.way .pile{position:relative;height:128px;width:128px;display:grid;place-items:center}
+.way .wl{width:128px;height:128px}
+.way b{font-size:17px}
+.you{width:76px;height:76px;border-radius:50%;background:var(--yellow);display:grid;place-items:center;font-weight:800;font-size:18px;color:var(--ink)}
+.ring{position:absolute;inset:22px;border-radius:50%;border:2px dashed var(--border)}
+.slot{position:absolute;inset:0}
+.team-line{margin-top:36px;text-align:center;font-size:17px;color:var(--ink2)}
+.wn{padding:32px 28px 28px;display:grid}
+.wn>div{grid-area:1/1;display:flex;flex-direction:column;align-items:center;text-align:center}
+.wn .wl{width:132px;height:132px;margin:8px 0 4px}
+.wn h3{font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.wn .role{margin-top:4px;font-size:16px;color:var(--ink3)}
+.wn .why{margin-top:14px;font-size:17px;line-height:1.45;color:var(--ink2);max-width:17em}
+.wn .two{margin-top:24px;display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
+.wn .two span{min-height:48px;font-size:16px;padding:0 12px}
+.wn .done-i{width:56px;height:56px;border-radius:50%;background:var(--ok-bg);color:var(--ok);display:grid;place-items:center;margin:0 0 18px}
+.wn .hired{opacity:0;visibility:hidden;justify-content:center}
+.hire-steps{margin-top:56px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px}
+.hire-steps li{padding-top:20px;border-top:1px solid var(--border)}
+.hire-steps b{display:block;font-size:18px}
+.hire-steps p{margin-top:6px;font-size:17px;color:var(--ink2);line-height:1.5}
+/* Still frame: the suggestion. With motion, the faces assemble into their ways, the card arrives,
+   Hire is pressed and Kooti glides from the card into the empty Skeptic place. */
+.slot .wl{opacity:0}
+.v-hire.hired .slot .wl{opacity:1}
+:is(.mo,.sd) .v-hire.hired .ring{opacity:0;transition:opacity var(--t-s) var(--e-s)}
+.v-hire.hired .wn .sug{opacity:0;visibility:hidden;transition:opacity var(--t-s) var(--e-s),visibility 0s var(--t-s)}
+.v-hire.hired .wn .hired{opacity:1;visibility:visible;transition:opacity var(--t-m) var(--e-out) .15s}
+.v-hire .press{animation:press .32s var(--e-s)}
+@keyframes press{50%{transform:scale(.95)}}
+.mo .v-hire:not(.in) :is(.way .wl,.you,.ring,.way b,.wn,.team-line){opacity:0}
+.mo .v-hire .way :is(.wl,.you){transform:translate3d(0,-28px,0) scale(.9);transition:opacity var(--t-m) var(--e-out),transform var(--t-l) var(--e-out);transition-delay:calc(.1s + var(--i,0) * .12s)}
+.mo .v-hire.in .way :is(.wl,.you){transform:none}
+.mo .v-hire .slot .wl{transform:none;transition:none}
+.mo .v-hire :is(.ring,.way b,.team-line){transition:opacity var(--t-m) var(--e-out) .55s}
+.mo .v-hire .wn{transform:translate3d(0,32px,0);transition:opacity var(--t-m) var(--e-out) .9s,transform var(--t-l) var(--e-out) .9s}
+.mo .v-hire.in .wn{transform:none}
+
+/* 2 · Meet and try */
+.meet{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+.meet .card{padding:32px}
+.who{display:flex;align-items:center;gap:14px}
+.who .wl{width:64px;height:64px;margin:-8px 0}
+.who b{display:block;font-size:19px;font-family:var(--hand);font-weight:500}
+.who span{display:block;font-size:15px;color:var(--ink3)}
+.bub{margin-top:20px;border-radius:20px;padding:14px 18px;font-size:17px;line-height:1.5}
+.bub.me{margin-left:auto;width:fit-content;max-width:85%;background:var(--sunken)}
+.bub.them{border:1px solid var(--border);background:var(--surface);max-width:95%;font-family:var(--hand);font-weight:500}
+.brief{margin-top:12px;background:var(--sunken);border-radius:14px;padding:16px 18px;font-size:16px;line-height:1.5;color:var(--ink2)}
+.brief li{padding-left:1em;text-indent:-1em}
+.brief li::before{content:"– ";color:var(--decor)}
+.take{margin-top:20px;font-size:17px;line-height:1.5}
+.verdict{margin-top:20px;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:999px;background:var(--ok-bg);color:var(--ok);font-weight:700;font-size:16px}
+.v-meet{--d:.15s}
+.mo .v-meet .verdict.rv{transform:scale(.9)}
+.mo .v-meet.in .verdict.rv{transform:none}
+
+/* 3 · Culture */
+.cult{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);grid-template-areas:"head map" "wills map";column-gap:64px;align-items:center}
+.cult>.sec-head{grid-area:head;align-self:end}
+.cult>figure{grid-area:map}
+.cult-w{grid-area:wills;align-self:start}
+.map{position:relative;aspect-ratio:1/0.9;background:var(--surface);border-radius:24px;border:1px solid var(--line)}
+.map::before,.map::after{content:"";position:absolute;background:var(--line)}
+.map::before{left:50%;top:44px;bottom:44px;width:1px}
+.map::after{top:50%;left:40px;right:40px;height:1px}
+.ax{position:absolute;z-index:1;font-size:14px;font-weight:700;color:var(--ink3)}
+.ax.t{top:14px;left:50%;transform:translateX(-50%)}
+.ax.b{bottom:14px;left:50%;transform:translateX(-50%)}
+.ax.l{left:12px;top:50%;transform:translateY(-50%);background:var(--surface);padding:2px 6px}
+.ax.r{right:12px;top:50%;transform:translateY(-50%);background:var(--surface);padding:2px 6px}
+.sty{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;font-size:16px;color:var(--ink2);white-space:nowrap}
+.sty::before{content:"";width:8px;height:8px;border-radius:50%;border:1.5px solid var(--ink3)}
+.sty .rg{position:absolute;inset:0;border-radius:999px;border:2px solid var(--ink)}
+.sty.on{font-weight:700;color:var(--ink)}
+.sty.on::before{background:var(--ink);border-color:var(--ink)}
+.wills li{padding:22px 0;border-top:1px solid var(--border)}
+.wills li:last-child{border-bottom:1px solid var(--border)}
+.wills b{font-size:19px}
+.wills p{margin-top:4px;font-size:17px;line-height:1.5;color:var(--ink2)}
+.wills .small{margin-top:20px}
+.mo .v-cult .sty .rg{opacity:0;transform:scale(1.25);transition:opacity var(--t-m) var(--e-out),transform var(--t-m) var(--e-out);transition-delay:var(--rd)}
+.mo .v-cult.in .sty .rg{opacity:1;transform:none}
+.mo .v-cult .sty.on::before{transition:background-color var(--t-s) var(--e-s) var(--rd)}
+.mo .v-cult:not(.in) .sty.on::before{background:transparent}
+
+/* 4 · Work */
+.duo{display:grid;column-gap:72px;align-items:center}
+.duo>.sec-head{grid-area:head;align-self:end}
+.duo>.stage,.cult>.stage{margin-top:0}
+.cult>.stage{padding:28px}
+.duo>figure{grid-area:map}
+.duo-w{grid-area:wills;align-self:start}
+.duo h2{font-size:calc(var(--h2) * .86)}
+.work{grid-template-columns:minmax(0,6fr) minmax(0,5fr);grid-template-areas:"map head" "map wills"}
+.yes{grid-template-columns:minmax(0,6fr) minmax(0,5fr);grid-template-areas:"map head" "map wills"}
+.chat{padding:32px}
+.chat .bub.them{max-width:100%}
+.typing{display:inline-flex;gap:5px;padding:16px 18px;margin-top:20px;border-radius:20px;border:1px solid var(--border);background:var(--surface)}
+.typing i{width:7px;height:7px;border-radius:50%;background:var(--decor)}
+.typing-slot{display:grid}
+.typing-slot>*{grid-area:1/1}
+.typing{opacity:0;visibility:hidden;align-self:start;justify-self:start}
+.mo .v-work.in .typing{animation:typing 1.2s var(--e-s) .7s both}
+@keyframes typing{0%{opacity:0;visibility:visible}15%,80%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden}}
+.mo .v-work.in .typing i{animation:dot .9s ease-in-out .8s 2}
+.mo .v-work.in .typing i:nth-child(2){animation-delay:.95s}
+.mo .v-work.in .typing i:nth-child(3){animation-delay:1.1s}
+@keyframes dot{50%{transform:translateY(-3px);opacity:.5}}
+.v-work .r2{--d:1.7s}
+.facts li{padding:22px 0;border-top:1px solid var(--line)}
+.facts li:first-child{border-top:0;padding-top:0}
+.facts b{font-size:19px;display:block}
+.facts p{margin-top:4px;font-size:17px;line-height:1.5;color:var(--ink2)}
+
+/* 4b · Your look, kept */
+.lib{grid-template-columns:minmax(0,5fr) minmax(0,6fr);grid-template-areas:"head map" "wills map"}
+.libw{max-width:440px;width:100%;margin:0 auto}
+.libc{padding:28px}
+.sw{margin-top:18px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.sw li{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13px;color:var(--ink3)}
+.sw i{width:100%;aspect-ratio:1;border-radius:14px;background:var(--c);box-shadow:inset 0 0 0 1px rgba(21,26,22,.08)}
+.ty{margin-top:22px;padding-top:18px;border-top:1px solid var(--line);display:flex;gap:28px}
+.ty p{display:flex;align-items:baseline;gap:10px;font-size:15px;color:var(--ink3)}
+.ty .aa{font-size:34px;line-height:1;color:var(--ink)}
+.cmp{margin-top:20px;display:flex;gap:10px;flex-wrap:wrap}
+.cmp span{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:12px;font-size:15px}
+.cb{background:#1F4E5F;color:#fff;font-weight:700}
+.cf{flex:1;min-width:140px;border:1px solid var(--border);background:var(--surface);color:var(--ink3)}
+.rules{margin-top:20px;padding:12px 14px;border-radius:12px;background:var(--sunken);font-size:15px;line-height:1.45;color:var(--ink2)}
+.rules b{margin-right:6px;color:var(--ink)}
+.keeper{margin-top:18px;display:flex;align-items:center;gap:12px;padding:0 6px;font-size:15px;color:var(--ink3)}
+.keeper .wl{width:40px;height:40px}
+.keeper b{font-family:var(--hand);font-weight:500;font-size:17px;color:var(--ink)}
+.mo .v-lib .sw i{transition:opacity var(--t-m) var(--e-out),transform var(--t-l) var(--e-out);transition-delay:calc(.2s + var(--i,0) * .09s)}
+.mo .v-lib:not(.in) .sw i{opacity:0;transform:translate3d(0,-14px,0) scale(.8)}
+.mo .v-lib .keeper{transition:opacity var(--t-m) var(--e-out) 1.05s,transform var(--t-l) var(--e-out) 1.05s}
+.mo .v-lib:not(.in) .keeper{opacity:0;transform:translate3d(0,16px,0)}
+
+/* 5 · Your yes */
+.needs{max-width:460px;width:100%;justify-self:center}
+.needs-h{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:800;letter-spacing:-.01em;margin-bottom:16px}
+.badge{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 8px;border-radius:999px;background:var(--yellow);color:var(--ink);font-size:15px;font-weight:800}
+.turn{padding:24px}
+.turn .who .wl{width:56px;height:56px}
+.turn .dot{position:absolute;right:4px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--yellow);box-shadow:0 0 0 2px #fff}
+.turn h3{margin-top:16px;font-size:20px;line-height:1.35}
+.turn .mono{display:block;margin-top:6px;font-size:14px;color:var(--ink2)}
+.looked{margin-top:16px;padding:12px 14px;border-radius:12px;background:var(--sunken);font-size:15px;line-height:1.45;color:var(--ink2)}
+.acts2{margin-top:20px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.acts2 span{min-height:52px;font-size:17px}
+.ship{background:var(--yellow);color:var(--ink);border-color:var(--ink)}
+.earlier{margin-top:20px;padding:0 6px;display:flex;flex-direction:column;gap:12px}
+.earlier li{display:flex;align-items:center;gap:12px;font-size:15px}
+.earlier .wl{width:40px;height:40px}
+.earlier b{display:block;font-size:15px}
+.earlier span{color:var(--ink3)}
+.mo .v-yes:not(.in) :is(.turn,.badge){opacity:0}
+.mo .v-yes .turn{transform:translate3d(0,48px,0) scale(.98);transition:opacity var(--t-m) var(--e-out) .25s,transform var(--t-l) var(--e-out) .25s}
+.mo .v-yes.in .turn{transform:none}
+.mo .v-yes .badge{transform:scale(.6);transition:opacity var(--t-s) var(--e-s) 1s,transform var(--t-s) var(--e-s) 1s}
+.mo .v-yes.in .badge{transform:none}
+.mo .v-yes .turn .dot{opacity:0;transform:scale(.4);transition:opacity var(--t-s) var(--e-s) 1.15s,transform var(--t-s) var(--e-s) 1.15s}
+.mo .v-yes.in .turn .dot{opacity:1;transform:none}
+.mo .v-yes .earlier{transition:transform var(--t-l) var(--e-out) .25s}
+.mo .v-yes:not(.in) .earlier{transform:translate3d(0,-40px,0)}
+
+/* 6 · Company's one number */
+.co{max-width:720px;margin:0 auto;padding:56px 56px 48px}
+.co .lab{text-align:left}
+.co-h{margin-top:12px;font-size:44px;font-family:var(--display);font-weight:500;letter-spacing:-.025em;line-height:1.1;text-wrap:balance}
+.co-h .num{display:inline-block;min-width:1.55em;font-variant-numeric:tabular-nums}
+.odo{display:none}
+.co-sub{margin-top:12px;font-size:18px;color:var(--ink2)}
+.bars{margin-top:44px;height:200px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px;align-items:end}
+.bars li{position:relative;height:var(--h);background:#DDE2DD;border-radius:12px;transform-origin:50% 100%}
+.bars li.now{background:var(--ink)}
+.bars li.now span{position:absolute;bottom:calc(100% + 8px);left:0;right:0;text-align:center;font-weight:800;font-size:17px}
+.bars-x{margin-top:10px;display:flex;justify-content:space-between;font-size:14px;color:var(--ink3)}
+.held{margin-top:32px;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:999px;background:var(--ok-bg);color:var(--ok);font-weight:700;font-size:16px}
+.mo .v-co:not(.in) .bars li{transform:scaleY(0)}
+.mo .v-co .bars li{transition:transform var(--t-l) var(--e-out);transition-delay:calc(.15s + var(--i,0) * .09s)}
+.mo .v-co .bars li.now span{transition:opacity var(--t-m) var(--e-out) 1.1s}
+.mo .v-co:not(.in) .bars li.now span,.mo .v-co:not(.in) .held{opacity:0}
+.mo .v-co .held{transition:opacity var(--t-m) var(--e-out) 1.3s}
+
+/* 7 · Start */
+.start{padding-top:var(--gap)}
+.start-in{display:flex;flex-direction:column;align-items:center;text-align:center}
+.start .wl{width:200px;height:200px;margin-bottom:16px}
+.inst{margin-top:48px;display:flex;align-items:stretch;width:100%;max-width:720px;background:var(--surface);border:1px solid var(--border);border-radius:18px;overflow:hidden;text-align:left}
+.inst code{flex:1;min-width:0;display:flex;align-items:center;padding:18px 22px;font:18px/1.4 var(--mono);white-space:nowrap;overflow-x:auto}
+.inst code .p{color:var(--decor);margin-right:12px;user-select:none}
+.inst button{flex:none;align-items:center;justify-content:center;gap:8px;min-width:120px;min-height:64px;margin:6px;border:0;border-radius:12px;background:var(--ink);color:#fff;font:700 17px var(--sans);cursor:pointer}
+.inst button:hover{background:#2A332C}
+.inst button:focus-visible{outline-offset:2px}
+.start-notes{margin-top:28px;display:flex;flex-direction:column;gap:6px;font-size:17px;color:var(--ink2)}
+
+.foot{margin-top:var(--gap);border-top:1px solid var(--line);padding-top:48px;padding-bottom:56px}
+.foot-top{display:flex;justify-content:space-between;align-items:flex-start;gap:32px 48px;flex-wrap:wrap}
+.foot .brand{gap:4.4px}
+.foot .brand img{width:30px;height:30px}
+.foot .brand__word{width:133.8px;height:16.82px;margin-top:13px}
+.foot-tag{margin-top:6px;font-size:16px;color:var(--ink2)}
+.foot .foot-nav{flex:1 1 640px;max-width:880px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:32px}
+.foot .foot-h{font:700 16px/1.3 var(--sans);letter-spacing:0;color:var(--ink);margin:0 0 8px}
+.foot .foot-col ul{list-style:none;margin:0;padding:0}
+.foot .foot-col a{display:flex;align-items:center;min-height:40px;padding:4px 0;font-size:15px;line-height:1.3;color:var(--ink2);text-decoration:none}
+.foot .foot-col a:hover,.foot .foot-col a[aria-current]{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+@media (pointer:coarse){.foot .foot-col a{min-height:48px}}
+@media (max-width:900px){.foot .foot-nav{flex-basis:100%;grid-template-columns:repeat(2,minmax(0,1fr))}}
+.foot-legal{margin-top:40px;display:flex;flex-direction:column;gap:12px;font-size:15px;line-height:1.6;color:var(--ink3);max-width:860px}
+.foot-fonts a{color:var(--ink2);padding:12px 0}
+/* A placeholder the owner still has to fill in: obvious on purpose. */
+.ph{display:inline-block;padding:0 8px;border:1.5px dashed var(--ink3);border-radius:8px;background:var(--sunken);color:var(--ink);font-family:var(--mono);font-size:14px;line-height:1.6;white-space:nowrap}
+
+@media (max-width:1100px){
+  :root{--h1:72px;--h2:48px;--gap:168px}
+  .hero-face{width:380px;height:380px}
+  .stage{padding:48px}
+  .hire-grid{grid-template-columns:minmax(0,1fr);gap:48px}
+  .wn{max-width:420px;width:100%;justify-self:center}
+  .cult,.work,.yes,.lib{grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "map" "wills";gap:48px}
+  .cult .wills,.duo .facts{margin-top:0!important}
+}
+@media (max-width:900px){
+  .hero{grid-template-columns:minmax(0,1fr);gap:0;min-height:0;padding-top:8px}
+  .hero-face{order:-1;justify-self:start;width:280px;height:280px;margin-left:-28px}
+  .meet{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:760px){
+  :root{--h1:46px;--h2:36px;--gap:128px;--side:20px;--head:64px}
+  body{font-size:18px}
+  .navl a.nl{display:none}
+  .navl .btn{margin-left:0}
+  .hero-face{width:220px;height:220px;margin:0 0 4px -22px}
+  .hero h1 span{display:inline}
+  .hero .lead{margin-top:20px;font-size:19px}
+  .acts{margin-top:32px;flex-direction:column;align-items:stretch}
+  .acts .btn{width:100%}
+  .inline-install{display:none}
+  .hero .note{margin-top:20px}
+  .lead{font-size:18px}
+  .sec-head .lead{margin-top:18px}
+  .eyebrow{font-size:15px}
+  h2{margin-top:10px}
+  .kind{padding-top:112px}
+  .stage{margin-top:44px;padding:28px 16px;border-radius:24px;margin-inline:calc(var(--side) * -.4)}
+  .ways{gap:4px}
+  .way .pile,.way .wl{width:76px;height:76px}
+  .you{width:50px;height:50px;font-size:15px}
+  .ring{inset:12px}
+  .way b{font-size:14px}
+  .team-line{margin-top:24px;font-size:15px}
+  .wn{padding:24px 20px 22px}
+  .wn .wl{width:104px;height:104px}
+  .wn h3{font-size:26px}
+  .wn .why{font-size:16px}
+  .hire-steps{grid-template-columns:minmax(0,1fr);gap:20px;margin-top:40px}
+  .meet .card,.chat{padding:22px 18px}
+  .bub{font-size:16px}
+  .brief{font-size:15px}
+  .take{font-size:16px}
+  .map{aspect-ratio:auto;height:340px}
+  .sty{font-size:14px;padding:0 10px;gap:6px;min-height:40px}
+  .ax{font-size:13px}
+  .turn{padding:20px 18px}
+  .libc{padding:22px 18px}
+  .sw{gap:6px}
+  .sw i{border-radius:10px}
+  .ty{gap:20px}
+  .ty .aa{font-size:28px}
+  .co{padding:32px 22px 28px}
+  .co-h{font-size:30px}
+  .co-sub{font-size:16px}
+  .bars{height:150px;gap:8px;margin-top:36px}
+  .bars li{border-radius:8px}
+  .start .wl{width:150px;height:150px}
+  .inst{flex-direction:column}
+  .inst code{font-size:14px;padding:16px 16px 10px;white-space:normal;overflow-wrap:break-word}
+  .inst button{min-height:52px}
+  .start-notes{font-size:16px}
+}
+/* Phones (≤ 600 px): more room. 144 px between sections, 28 px sides, airier leads, fewer things per screen,
+   and the example cards get bigger inner padding instead of smaller type (body ≥ 16 px, labels ≥ 13 px). */
+@media (max-width:600px){
+  :root{--gap:144px;--side:28px}
+  .hero{padding-top:16px;padding-bottom:24px}
+  .hero-face{margin-bottom:12px}
+  .hero .lead{margin-top:28px;line-height:1.7}
+  .acts{margin-top:44px;gap:14px}
+  .hero .note{margin-top:28px;line-height:1.6}
+  .lead{font-size:19px;line-height:1.7}
+  h2{margin-top:14px}
+  .sec-head .lead{margin-top:28px}
+  .kind{padding-top:152px}
+  .kind .lead{margin-top:44px}
+  .kind .lead>span+span{margin-top:1.1em!important}
+  .stage{margin-top:64px;padding:44px 18px;border-radius:28px;margin-inline:-14px}
+  .cap{margin-top:20px;line-height:1.55}
+  .cult,.work,.yes,.lib{gap:64px}
+  .cult>.stage{padding:28px 18px}
+  .map{height:420px}
+  .ways{gap:6px}
+  .team-line{margin-top:28px;line-height:1.5;padding-inline:8px}
+  .hire-grid{gap:44px}
+  .wn{padding:32px 24px 28px}
+  .wn .why{line-height:1.55}
+  .hire-steps{gap:36px;margin-top:64px}
+  .hire-steps li{padding-top:24px}
+  .meet{gap:24px}
+  .meet .card,.chat{padding:30px 24px}
+  .bub{line-height:1.6;padding:16px 18px}
+  .bub.them{margin-top:24px}
+  .brief{margin-top:16px;padding:18px 20px;line-height:1.6}
+  .brief li+li{margin-top:8px}
+  .take{margin-top:24px;line-height:1.6}
+  .verdict{margin-top:24px}
+  .wills li,.facts li{padding:28px 0}
+  .facts li:first-child{padding-top:0}
+  .wills p,.facts p{line-height:1.6}
+  .libc{padding:30px 24px}
+  .sw{margin-top:22px}
+  .ty{margin-top:28px;padding-top:24px}
+  .cmp{margin-top:28px}
+  .rules{margin-top:24px;padding:14px 16px}
+  .keeper{margin-top:24px}
+  .turn{padding:28px 24px}
+  .turn h3{margin-top:20px}
+  .looked{margin-top:20px;padding:14px 16px}
+  .acts2{margin-top:24px}
+  .earlier{margin-top:28px;gap:16px}
+  .co{padding:40px 24px 36px}
+  .co-sub{margin-top:16px;line-height:1.5}
+  .bars{margin-top:52px}
+  .held{margin-top:36px}
+  .start .wl{margin-bottom:24px}
+  .inst{margin-top:44px}
+  .start-notes{margin-top:32px;gap:12px;line-height:1.6}
+  .foot{padding-top:40px;padding-bottom:56px}
+}
+
+/* Scroll-linked motion ("sd", set at load on phones whose browser has view timelines; Safari 26+, Chrome 115+).
+   Every piece is tied to the scroll position of the thing it explains, so it runs forwards and backwards with
+   the thumb, and stops when the thumb stops. Transform, opacity and one small clip-path only; nothing loops.
+   Everywhere else the v4 one-shot reveals (.mo) run instead; with reduced motion neither class is set. */
+@supports (animation-timeline: view()){
+  @keyframes sd-rise{from{opacity:0;transform:translate3d(0,28px,0)}}
+  @keyframes sd-head{from{opacity:0;transform:translate3d(0,44px,0) scale(.97)}}
+  @keyframes sd-card{0%{opacity:0;transform:translate3d(0,64px,0) scale(.96)}40%{opacity:1}}
+  @keyframes sd-in{from{opacity:0}}
+  @keyframes sd-drop{from{opacity:0;transform:translate3d(0,-28px,0) scale(.9)}}
+  @keyframes sd-pop{from{opacity:0;transform:scale(.6)}}
+  @keyframes sd-draw{from{opacity:0;clip-path:inset(0 100% 0 0 round 999px)}to{clip-path:inset(0 0 0 0 round 999px)}}
+  @keyframes sd-swatch{from{opacity:0;transform:translate3d(0,-18px,0) scale(.8)}}
+  @keyframes sd-grow{from{transform:scaleY(0)}}
+  @keyframes sd-out{from{opacity:1}}
+  @keyframes sd-blink{0%,100%{opacity:0}25%,75%{opacity:1}}
+  @keyframes sd-push{from{transform:translate3d(0,-56px,0)}}
+  @keyframes sd-count{from{transform:none}}
+  .sd :where(.rv,.stage,.wn,.way .pile>.wl,.you,.ring,.way b,.team-line,.sw i,.keeper,.turn,.badge,.turn .dot,.earlier,.bars li,.bars li.now span,.held,.odo,.sty .rg,.typing,.kind p.big>span,.kind .lead>span){
+    animation:sd-rise both cubic-bezier(.3,.7,.4,1);animation-timeline:view();animation-range:entry 10% cover 30%}
+
+  /* Headlines rise and come into focus as they enter; leads and lists follow a beat behind. */
+  .sd h2.rv{animation-name:sd-head;animation-range:entry 0% cover 28%}
+  .sd .sec-head .lead.rv{animation-range:entry 30% cover 34%}
+  /* Not bigger. Not faster. / Just kinder. Then the three kinder lines, each as it reaches its place. */
+  .sd .kind :is(p.big,.lead).rv{animation:none}
+  .sd .kind p.big>span{animation-name:sd-head;animation-range:cover 6% cover 26%}
+  .sd .kind .lead>span{animation-range:cover 8% cover 24%}
+
+  /* Every example card lifts and grows 0.96 → 1 until it reaches the middle of the screen. */
+  .sd .stage{animation-name:sd-card;animation-range:entry 0% cover 50%}
+
+  /* Hire: the team steps into its columns one by one: Feeni, You, Duuni, then the empty Skeptic place.
+     The card arrives; when it's fully on screen, Hire is pressed once and Kooti takes the place (script). */
+  .sd .v-hire{view-timeline:--hire block}
+  .sd .v-hire :is(.way .pile>.wl,.you,.ring,.way b,.team-line){animation-timeline:--hire}
+  .sd .v-hire .way .pile>.wl,.sd .v-hire .you{animation-name:sd-drop}
+  .sd .v-hire .way:nth-child(1) .wl{animation-range:entry 18% entry 36%}
+  .sd .v-hire .you{animation-range:entry 28% entry 46%}
+  .sd .v-hire .way:nth-child(3) .pile>.wl{animation-range:entry 38% entry 56%}
+  .sd .v-hire :is(.ring,.way b){animation-name:sd-in;animation-range:entry 50% entry 66%}
+  .sd .v-hire .team-line{animation-range:entry 60% entry 80%}
+  .sd .v-hire .wn{animation-name:sd-card;animation-range:entry 0% cover 40%}
+
+  /* Meet: you ask; Kooti answers; then the brief, Kooti's catch and, last, the verdict. */
+  .sd .v-meet .bub.me{animation-range:cover 10% cover 22%}
+  .sd .v-meet .bub.them{animation-range:cover 20% cover 34%}
+  .sd .v-meet .take{animation-range:cover 22% cover 36%}
+  .sd .v-meet .verdict{animation-name:sd-pop;animation-range:cover 30% cover 40%}
+
+  /* Culture: the two chosen styles are circled with the scroll, Learning first, then Caring. */
+  .sd .v-cult{view-timeline:--cult block}
+  .sd .v-cult .sty .rg{animation-name:sd-draw;animation-timing-function:linear;animation-timeline:--cult;animation-range:cover 26% cover 38%}
+  .sd .v-cult .sty .rg[data-two]{animation-range:cover 36% cover 48%}
+
+  /* Work: you ask; Vakki is typing; the reply replaces the dots. */
+  .sd .v-work .chat{view-timeline:--chat block}
+  .sd .v-work :is(.bub.me,.typing,.r2){animation-timeline:--chat}
+  .sd .v-work .bub.me{animation-range:entry 30% entry 70%}
+  .sd .v-work .typing{visibility:visible;animation-name:sd-blink;animation-timing-function:linear;animation-range:entry 70% cover 46%}
+  .sd .v-work .r2{animation-range:cover 44% cover 56%}
+
+  /* Your look, kept: the five colours settle one by one, then the keeper line. */
+  .sd .v-lib .libc{view-timeline:--lib block}
+  .sd .v-lib :is(.sw i,.keeper){animation-timeline:--lib}
+  .sd .v-lib .sw i{animation-name:sd-swatch}
+  .sd .v-lib .sw li:nth-child(1) i{animation-range:cover 16% cover 26%}
+  .sd .v-lib .sw li:nth-child(2) i{animation-range:cover 20% cover 30%}
+  .sd .v-lib .sw li:nth-child(3) i{animation-range:cover 24% cover 34%}
+  .sd .v-lib .sw li:nth-child(4) i{animation-range:cover 28% cover 38%}
+  .sd .v-lib .sw li:nth-child(5) i{animation-range:cover 32% cover 42%}
+  .sd .v-lib .keeper{animation-range:cover 44% cover 56%}
+
+  /* Safety: the hand-in slides into Needs you, pushing the earlier items down; the count and the dot appear;
+     then Ship it wakes: a white veil over its yellow lifts. */
+  .sd .v-yes .needs{view-timeline:--yes block}
+  .sd .v-yes :is(.turn,.earlier,.badge,.turn .dot){animation-timeline:--yes}
+  .sd .v-yes .turn{animation-name:sd-card;animation-range:cover 14% cover 34%}
+  .sd .v-yes .earlier{animation-name:sd-push;animation-range:cover 14% cover 34%}
+  .sd .v-yes .badge{animation-name:sd-pop;animation-range:cover 34% cover 38%}
+  .sd .v-yes .turn .dot{animation-name:sd-pop;animation-range:cover 36% cover 40%}
+  .sd .v-yes .ship{position:relative;isolation:isolate}
+  .sd .v-yes .ship::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--surface);opacity:0;
+    animation:sd-out both linear;animation-timeline:--yes;animation-range:cover 40% cover 48%}
+
+  /* Time back: the six weeks rise in order while the number steps down from 2.4 to 1.6 with them. */
+  .sd .v-co .co{view-timeline:--co block}
+  .sd .v-co :is(.bars li,.bars li.now span,.held,.odo){animation-timeline:--co}
+  .sd .v-co .bars li{animation-name:sd-grow}
+  .sd .v-co .bars li:nth-child(1){animation-range:cover 22% cover 30%}
+  .sd .v-co .bars li:nth-child(2){animation-range:cover 26% cover 34%}
+  .sd .v-co .bars li:nth-child(3){animation-range:cover 30% cover 38%}
+  .sd .v-co .bars li:nth-child(4){animation-range:cover 34% cover 42%}
+  .sd .v-co .bars li:nth-child(5){animation-range:cover 38% cover 46%}
+  .sd .v-co .bars li:nth-child(6){animation-range:cover 42% cover 50%}
+  .sd .v-co .bars li.now span{animation-name:sd-in;animation-range:cover 50% cover 54%}
+  .sd .v-co .held{animation-name:sd-in;animation-range:cover 52% cover 58%}
+  .sd .co-h .num{position:relative;overflow:hidden;height:1.1em;vertical-align:top}
+  .sd .co-h .nv{color:transparent}
+  .sd .odo{display:block;position:absolute;left:0;top:0;transform:translate3d(0,calc(-8 * 1.1em),0);animation-name:sd-count;animation-timing-function:steps(9,jump-none);animation-range:cover 24% cover 50%}
+  .sd .odo span{display:block;height:1.1em;line-height:1.1em}
+}
+@media (prefers-reduced-motion:reduce){.sd *,.sd *::before{animation:none!important}}
+@media print{.mo .rv,.mo [class*=v-] *{opacity:1!important;transform:none!important}.wl canvas{display:none}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="wrap nav">
+  <a class="brand" href="#top" aria-label="weemuu, home"><img src="assets/weemuu-mark.webp" alt="" width="96" height="96"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 832.9 104.7" class="brand__word" aria-hidden="true" focusable="false"><path fill="currentColor" d="M164.5 2.4V61.8Q164.5 73.5 158.8 83.3Q153.1 93.1 142.5 98.9Q131.8 104.7 116.7 104.7Q109.4 104.7 103.2 103Q97.1 101.4 91.8 98.2Q86.5 95.1 82.5 90.8Q78.2 95.1 72.9 98.2Q67.6 101.4 61.4 103Q55.1 104.7 47.8 104.7Q32.7 104.7 22.1 98.9Q11.4 93.1 5.7 83.3Q0 73.5 0 61.8V2.4H26.9V61.8Q26.9 67.3 29.7 71.8Q32.5 76.3 37.3 79Q42 81.8 47.8 81.8Q53.5 81.8 58.3 79Q63.1 76.3 66 71.8Q68.8 67.3 68.8 61.8V2.4H95.7V61.8Q95.7 67.3 98.5 71.8Q101.4 76.3 106.1 79Q110.8 81.8 116.7 81.8Q122.4 81.8 127.2 79Q132 76.3 134.8 71.8Q137.6 67.3 137.6 61.8V2.4ZM242.7 102.4Q225.7 102.4 213 95.8Q200.4 89.2 193.4 77.8Q186.5 66.5 186.5 52.4Q186.5 36.5 192.9 24.7Q199.4 12.9 210.6 6.5Q221.8 0 235.9 0Q252.7 0 263.2 7.1Q273.7 14.1 278.6 26Q283.5 37.8 283.5 52.4Q283.5 54.3 283.3 57Q283.1 59.6 282.7 61H215.1Q216.7 67.1 220.5 71.2Q224.3 75.3 230.1 77.4Q235.9 79.4 243.1 79.4H271V102.4ZM214.9 42.9H256.7Q256.3 39.2 255.3 36Q254.3 32.7 252.5 30.2Q250.8 27.6 248.4 25.9Q246.1 24.1 242.9 23.1Q239.8 22.2 236.1 22.2Q231.2 22.2 227.4 23.9Q223.5 25.7 221 28.6Q218.4 31.6 217 35.3Q215.5 39 214.9 42.9ZM355.3 102.4Q338.2 102.4 325.6 95.8Q312.9 89.2 306 77.8Q299 66.5 299 52.4Q299 36.5 305.5 24.7Q312 12.9 323.1 6.5Q334.3 0 348.4 0Q365.3 0 375.8 7.1Q386.3 14.1 391.2 26Q396.1 37.8 396.1 52.4Q396.1 54.3 395.9 57Q395.7 59.6 395.3 61H327.6Q329.2 67.1 333 71.2Q336.9 75.3 342.6 77.4Q348.4 79.4 355.7 79.4H383.5V102.4ZM327.5 42.9H369.2Q368.8 39.2 367.8 36Q366.9 32.7 365.1 30.2Q363.3 27.6 361 25.9Q358.6 24.1 355.5 23.1Q352.4 22.2 348.6 22.2Q343.7 22.2 339.9 23.9Q336.1 25.7 333.5 28.6Q331 31.6 329.5 35.3Q328 39 327.5 42.9ZM417.5 102.4V42.9Q417.5 31.2 423.1 21.4Q428.8 11.6 439.5 5.8Q450.2 0 465.3 0Q472.5 0 478.7 1.7Q484.9 3.3 490.2 6.5Q495.5 9.6 499.5 13.9Q503.7 9.6 509 6.5Q514.3 3.3 520.6 1.7Q526.9 0 534.1 0Q549.2 0 559.9 5.8Q570.6 11.6 576.3 21.4Q582 31.2 582 42.9V102.4H555.1V42.9Q555.1 37.5 552.3 32.9Q549.4 28.4 544.7 25.7Q540 22.9 534.1 22.9Q528.4 22.9 523.6 25.7Q518.8 28.4 516 32.9Q513.1 37.5 513.1 42.9V102.4H486.3V42.9Q486.3 37.5 483.4 32.9Q480.6 28.4 475.9 25.7Q471.2 22.9 465.3 22.9Q459.6 22.9 454.8 25.7Q450 28.4 447.2 32.9Q444.3 37.5 444.3 42.9V102.4ZM658.6 104.7Q643.3 104.7 632.4 98.6Q621.4 92.5 615.6 82.4Q609.8 72.2 609.8 59.8V2.4H636.7V59.8Q636.7 65.9 639.6 70.9Q642.5 75.9 647.5 78.8Q652.5 81.8 658.6 81.8Q664.7 81.8 669.7 78.8Q674.7 75.9 677.6 70.9Q680.6 65.9 680.6 59.8V2.4H707.5V59.8Q707.5 72.2 701.7 82.4Q695.9 92.5 685 98.6Q674.1 104.7 658.6 104.7ZM784.1 104.7Q768.8 104.7 757.8 98.6Q746.9 92.5 741.1 82.4Q735.3 72.2 735.3 59.8V2.4H762.2V59.8Q762.2 65.9 765.1 70.9Q768 75.9 773 78.8Q778 81.8 784.1 81.8Q790.2 81.8 795.2 78.8Q800.2 75.9 803.1 70.9Q806.1 65.9 806.1 59.8V2.4H832.9V59.8Q832.9 72.2 827.2 82.4Q821.4 92.5 810.5 98.6Q799.6 104.7 784.1 104.7Z"/></svg></a>
+  <nav class="navl" aria-label="Main"><a class="nl" href="#hire">How it works</a><a class="nl" href="#safe">Safety</a><a class="btn btn-quiet gh" href="https://github.com/tmlunde/weemuu" aria-label="weemuu on GitHub: star it"><svg class="gh-i" width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span class="gh-l">Star</span><span class="gh-n" data-stars hidden></span></a><a class="btn btn-ink" href="#start">Install</a></nav>
+</header>
+
+<main id="main">
+  <!-- What is it? -->
+  <section class="wrap hero" id="top" aria-labelledby="h-top">
+    <div>
+      <h1 id="h-top"><span class="h-in" style="--i:0">A software team</span> <span class="h-in" style="--i:1">of your own.</span></h1>
+      <p class="lead h-in" style="--i:3">A few AI colleagues on your own server. Each has a face, a role and a way of thinking, and comes to you only when it matters.</p>
+      <div class="acts h-in" style="--i:4">
+        <a class="btn btn-ink" href="#start">Install on your server</a>
+        <a class="btn btn-quiet" href="#hire">See how it works</a>
+      </div>
+      <div class="h-in" style="--i:5">
+        <div class="inline-install">
+          <code tabindex="0"><span class="p" aria-hidden="true">$</span>curl -fsSL https://weemuu.com/install | sh</code>
+          <button class="cp js-only" type="button" data-copy="curl -fsSL https://weemuu.com/install | sh" aria-label="Copy the install command">
+            <svg class="copy-i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/></svg>
+            <svg class="ok-i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+          </button>
+        </div>
+        <p class="note">Linux or macOS. Runs through Claude Code on your own plan today; more models later. Source on <a href="https://github.com/tmlunde/weemuu">GitHub</a>, free to self-host.</p>
+      </div>
+    </div>
+    <div class="wl hero-face" data-live data-weemuu="weemuu"><img src="assets/weemuu-hero.webp" alt="The yellow weemuu, a round, furry creature with big eyes and two tufts" width="1040" height="1040" fetchpriority="high"></div>
+  </section>
+
+  <!-- What does it change for me? (the idea) -->
+  <section class="wrap kind" aria-labelledby="h-kind" data-sec>
+    <div class="center sec-head" style="max-width:900px">
+      <h2 class="sr" id="h-kind">Why weemuu</h2>
+      <p class="big rv"><span class="q">Not bigger. Not faster.</span> <span>Just kinder.</span></p>
+      <p class="lead rv" style="--i:1"><span style="display:block">Kinder to your time: they ask only when they must.</span><span style="display:block;margin-top:.7em">Kinder to your work: someone checks it before you see it.</span><span style="display:block;margin-top:.7em">Kinder to the people who use it: nothing ships without your yes.</span></p>
+    </div>
+  </section>
+
+  <!-- How does it work? 1 · Hire -->
+  <section class="wrap sec" id="hire" aria-labelledby="h-hire" data-sec>
+    <div class="sec-head">
+      <p class="eyebrow rv">Hire</p>
+      <h2 class="rv" style="--i:1" id="h-hire">Hire the way of thinking you’re missing.</h2>
+      <p class="lead rv" style="--i:2">A good team needs an Explorer, a Maker, a Finisher and a Skeptic. weemuu looks at yours, you included, and suggests who’s next.</p>
+    </div>
+    <figure class="stage v-hire" data-play="hire" aria-label="Who’s next, an example">
+      <div class="hire-grid">
+        <div>
+          <ul class="ways">
+            <li class="way"><div class="pile"><div class="wl" style="--i:0"><img src="assets/feeni.webp" alt="Feeni" width="480" height="480" loading="lazy"></div></div><b>Explorer</b></li>
+            <li class="way"><div class="pile"><span class="you" style="--i:1">You</span></div><b>Maker</b></li>
+            <li class="way"><div class="pile"><div class="wl" style="--i:2"><img src="assets/duuni.webp" alt="Duuni" width="480" height="480" loading="lazy"></div></div><b>Finisher</b></li>
+            <li class="way"><div class="pile"><span class="ring" aria-hidden="true"></span><div class="slot"><div class="wl"><img src="assets/kooti.webp" alt="" width="480" height="480" loading="lazy"></div></div></div><b>Skeptic</b></li>
+          </ul>
+          <p class="team-line">Feeni dreams it up, you build it and Duuni plans it.</p>
+        </div>
+        <div class="card wn">
+          <div class="sug">
+            <p class="lab">Who’s next?</p>
+            <div class="wl"><img src="assets/kooti.webp" alt="Kooti, a moss-green weemuu with one floppy ear" width="480" height="480" loading="lazy"></div>
+            <h3>Kooti</h3>
+            <p class="role">Tester · Skeptic</p>
+            <p class="why">Nobody tries to break it before you see it.</p>
+            <div class="two" aria-hidden="true"><span class="btn btn-quiet">Meet Kooti</span><span class="btn btn-ink hire-btn">Hire Kooti</span></div>
+          </div>
+          <div class="hired" aria-hidden="true">
+            <span class="done-i"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+            <h3>Kooti is on the team</h3>
+            <p class="why">Now someone tries to break it before you see it.</p>
+            <div class="two" style="grid-template-columns:1fr"><span class="btn btn-quiet">Say hi in a first chat</span></div>
+          </div>
+        </div>
+      </div>
+    </figure>
+    <p class="cap">An example team. Your team, and weemuu’s suggestion, will differ.</p>
+    <ol class="hire-steps">
+      <li class="rv"><b>Or say who you want</b><p>“Someone calm who tidies our docs” is enough. weemuu drafts the rest.</p></li>
+      <li class="rv" style="--i:1"><b>Meet them first</b><p>Read a sample reply in their own voice. Change one thing in words.</p></li>
+      <li class="rv" style="--i:2"><b>Hire in one tap</b><p>They join the team and know your culture from the first chat.</p></li>
+    </ol>
+  </section>
+
+  <!-- 2 · Meet: will they fit? -->
+  <section class="wrap sec" aria-labelledby="h-meet" data-sec>
+    <div class="sec-head">
+      <p class="eyebrow rv">Meet</p>
+      <h2 class="rv" style="--i:1" id="h-meet">Try them on a brief with a trap.</h2>
+      <p class="lead rv" style="--i:2">Before you hire, give them one small brief that hides a problem. A good colleague notices it and asks.</p>
+    </div>
+    <div class="stage v-meet" data-play>
+      <div class="meet">
+        <figure class="card" aria-label="Meet Kooti, an example">
+          <div class="who rv"><div class="wl"><img src="assets/kooti.webp" alt="" width="480" height="480" loading="lazy"></div><div><b>Meet Kooti</b><span>Tester · Skeptic</span></div></div>
+          <p class="bub me rv" style="--i:1"><span class="sr">You: </span>Can you check the new sign-up page?</p>
+          <p class="bub them rv" style="--i:4"><span class="sr">Kooti: </span>Yes, I’ll try to break it. I’ll start with the odd cases: empty fields, a strange email, a double tap on submit, a slow network and a small phone. Where’s it running, and is there a test account I can use?</p>
+        </figure>
+        <figure class="card" aria-label="Try them first, an example">
+          <p class="lab rv" style="--i:2">Try them first · the brief</p>
+          <ul class="brief rv" style="--i:3">
+            <li>Name and email are required.</li>
+            <li>The password must be at least 12 characters.</li>
+            <li>For safety, passwords longer than 10 characters are refused.</li>
+          </ul>
+          <p class="take rv" style="--i:7"><span class="sr">Kooti: </span>Before I test: these two rules can’t both hold, so nobody could sign up. Which one is right?</p>
+          <p class="verdict rv" style="--i:10"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Asked instead of guessing</p>
+        </figure>
+      </div>
+    </div>
+    <p class="cap">Example replies. The brief is the one weemuu gives a Tester.</p>
+  </section>
+
+  <!-- 3 · Culture -->
+  <section class="wrap sec" aria-labelledby="h-cult" data-sec>
+    <div class="cult">
+      <div class="sec-head">
+          <p class="eyebrow rv">Culture</p>
+          <h2 class="rv" style="--i:1" id="h-cult">Set the culture once.</h2>
+          <p class="lead rv" style="--i:2">Pick one or two styles. Every weemuu works by them, in every chat and every task.</p>
+        </div>
+      <figure class="stage v-cult" data-play aria-label="The culture map with Learning and Caring chosen, an example">
+        <div class="map">
+          <span class="ax t">Flexible</span><span class="ax b">Stable</span><span class="ax l">On their own</span><span class="ax r">Together</span>
+          <span class="sty on" style="--x:30%;--y:20%;--rd:.5s"><span class="rg" aria-hidden="true"></span>Learning</span>
+          <span class="sty" style="--x:70%;--y:20%">Purpose</span>
+          <span class="sty" style="--x:24%;--y:34%">Enjoyment</span>
+          <span class="sty on" style="--x:76%;--y:34%;--rd:.8s"><span class="rg" data-two aria-hidden="true"></span>Caring</span>
+          <span class="sty" style="--x:24%;--y:66%">Results</span>
+          <span class="sty" style="--x:76%;--y:66%">Order</span>
+          <span class="sty" style="--x:30%;--y:80%">Authority</span>
+          <span class="sty" style="--x:70%;--y:80%">Safety</span>
+        </div>
+      </figure>
+      <div class="cult-w">
+        <ul class="wills" style="margin-top:44px">
+          <li class="rv" style="--d:.5s"><b>Learning</b><p>They bring two or three options, try small experiments, and write down what they learned.</p></li>
+          <li class="rv" style="--d:.65s"><b>Caring</b><p>They ask each other before asking you, and review each other kindly.</p></li>
+        </ul>
+        <p class="small rv" style="--d:.8s;margin-top:18px">Eight styles, after Groysberg et al.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 · Work -->
+  <section class="wrap sec" aria-labelledby="h-work" data-sec>
+    <div class="work duo">
+        <div class="sec-head">
+          <p class="eyebrow rv">Work</p>
+          <h2 class="rv" style="--i:1" id="h-work">They work like Claude Code. Honestly.</h2>
+        </div>
+      <figure class="stage v-work" data-play aria-label="A weemuu pushing back kindly, an example">
+        <div class="card chat">
+          <div class="who"><div class="wl"><img src="assets/vakki.webp" alt="" width="480" height="480" loading="lazy"></div><div><b>Vakki</b><span>Ops · Finisher</span></div></div>
+          <p class="bub me rv"><span class="sr">You: </span>The database on db-1 is slow. Restart it now, please.</p>
+          <div class="typing-slot">
+            <span class="typing" aria-hidden="true"><i></i><i></i><i></i></span>
+            <p class="bub them rv r2"><span class="sr">Vakki: </span>38 people are using the app right now, and a restart cuts them all off. Let me find why it’s slow first. I’ll be back in ten minutes with what I found and one fix.</p>
+          </div>
+        </div>
+      </figure>
+      <div class="duo-w">
+        <ul class="facts" style="margin-top:40px">
+          <li class="rv" style="--i:2"><b>Free in their own folder</b><p>They read, code and test on their own, like a senior developer.</p></li>
+          <li class="rv" style="--i:3"><b>Ask only when unsure</b><p>One question, with their best guess. If your idea has a problem, they say so first, kindly.</p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- Will it look and work like us? 4b · Your look, kept.
+       Still frame: the library card as it is. With motion (once, on the stage's .in): the swatches settle in one by one,
+       then the keeper line arrives, because someone now keeps what just appeared. -->
+  <section class="wrap sec" aria-labelledby="h-lib" data-sec>
+    <div class="lib duo">
+        <div class="sec-head">
+          <p class="eyebrow rv">Design</p>
+          <h2 class="rv" style="--i:1" id="h-lib">Your look, kept.</h2>
+          <p class="lead rv" style="--i:2">Every weemuu works from your design library: your colours, type, components and rules.</p>
+        </div>
+      <figure class="stage v-lib" data-play aria-label="A design library and its keeper, an example">
+        <div class="libw">
+          <div class="card libc">
+            <p class="lab">Design library · example</p>
+            <ul class="sw" aria-label="Colours">
+              <li style="--c:#1F4E5F;--i:0"><i></i>Harbour</li>
+              <li style="--c:#4F8A8B;--i:1"><i></i>Tide</li>
+              <li style="--c:#E07A5F;--i:2"><i></i>Coral</li>
+              <li style="--c:#EDE6D6;--i:3"><i></i>Sand</li>
+              <li style="--c:#1C2226;--i:4"><i></i>Night</li>
+            </ul>
+            <div class="ty">
+              <p><span class="aa" style="font-family:var(--display)">Aa</span>Headings</p>
+              <p><span class="aa" style="font-family:var(--sans);font-weight:700">Aa</span>Text</p>
+            </div>
+            <div class="cmp" aria-hidden="true">
+              <span class="cb">Book a table</span>
+              <span class="cf">Your email</span>
+            </div>
+            <p class="rules"><b>Rules</b> One primary action per screen.</p>
+          </div>
+          <p class="keeper"><span class="wl"><img src="assets/feeni-small.webp" alt="" width="112" height="112" loading="lazy"></span><span><b>Feeni</b> keeps it · looked at 2 changes this week</span></p>
+        </div>
+      </figure>
+      <div class="duo-w">
+        <ul class="facts" style="margin-top:40px">
+          <li class="rv" style="--i:2"><b>One house rule</b><p>Change a pattern, and the library and docs change in the same go. Docs stay short.</p></li>
+          <li class="rv" style="--i:3"><b>Keepers</b><p>One weemuu keeps your design system, one keeps each codebase. They look at the others’ changes first, so what reaches you already fits.</p></li>
+          <li class="rv" style="--i:4"><b>No library yet?</b><p>Start from weemuu’s own and make it yours.</p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- Is it safe? 5 · Your yes -->
+  <section class="wrap sec" id="safe" aria-labelledby="h-yes" data-sec>
+    <div class="yes duo">
+        <div class="sec-head">
+          <p class="eyebrow rv">Safety</p>
+          <h2 class="rv" style="--i:1" id="h-yes">Nothing ships without your yes.</h2>
+        </div>
+      <figure class="stage v-yes" data-play aria-label="Needs you, with a hand-in waiting for Ship it, an example">
+        <div class="needs">
+          <p class="needs-h">Needs you <span class="badge" aria-hidden="true">1</span></p>
+          <div class="card turn">
+            <div class="who"><div class="wl"><img src="assets/vakki.webp" alt="" width="480" height="480" loading="lazy"><span class="dot" aria-hidden="true"></span></div><div><b>Vakki</b><span>Ready to ship</span></div></div>
+            <h3>Rotate shop-api’s logs on web-01</h3>
+            <span class="mono">Pull request #48 · checks passed</span>
+            <p class="looked">Duuni keeps shop-api and looked: small, and it matches how the other services rotate.</p>
+            <div class="acts2" aria-hidden="true"><span class="btn ship">Ship it</span><span class="btn btn-quiet">Send back</span></div>
+          </div>
+          <ul class="earlier" aria-label="Earlier">
+            <li><div class="wl"><img src="assets/vakki.webp" alt="" width="480" height="480" loading="lazy"></div><p><b>Changes on web-01 for SHOP-12</b><span>You allowed</span></p></li>
+            <li><div class="wl"><img src="assets/feeni-small.webp" alt="" width="112" height="112" loading="lazy"></div><p><b>Design for the receipt page</b><span>You picked one of three</span></p></li>
+          </ul>
+        </div>
+      </figure>
+      <div class="duo-w">
+        <ul class="facts" style="margin-top:40px">
+          <li class="rv" style="--i:2"><b>Keys never reach a weemuu</b><p>weemuu holds them, runs server commands for the team and logs each one.</p></li>
+          <li class="rv" style="--i:3"><b>Servers: read freely, changed with your yes</b><p>A change is asked once per task, as the exact commands.</p></li>
+          <li class="rv" style="--i:4"><b>Your server, your data</b><p>Your code, chats and keys stay where you install it. Every safety rule has its own tests, run on every change.</p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- What does it change for me? 6 · Time back: the proof of the promise -->
+  <section class="wrap sec" aria-labelledby="h-co" data-sec>
+    <div class="sec-head center">
+      <p class="eyebrow rv">See it</p>
+      <h2 class="rv" style="--i:1" id="h-co">Time back.</h2>
+      <p class="lead rv" style="--i:2">One number: how often the team needed you for each thing it shipped. It falls as they learn how you work.</p>
+    </div>
+    <figure class="stage v-co" data-play aria-label="Company, an example">
+      <div class="card co">
+        <p class="lab">Company</p>
+        <p class="co-h">The team needed you <span class="num" data-from="2.4" data-to="1.6"><span class="nv">1.6</span><span class="odo" aria-hidden="true"><span>2.4</span><span>2.3</span><span>2.2</span><span>2.1</span><span>2.0</span><span>1.9</span><span>1.8</span><span>1.7</span><span>1.6</span></span></span> times per thing it shipped.</p>
+        <p class="co-sub">Down from 2.4 the four weeks before.</p>
+        <ol class="bars" aria-hidden="true">
+          <li style="--h:94%"></li><li style="--h:88%"></li><li style="--h:79%"></li><li style="--h:72%"></li><li style="--h:66%"></li><li class="now" style="--h:58%"><span>1.6</span></li>
+        </ol>
+        <div class="bars-x" aria-hidden="true"><span>Six weeks ago</span><span>This week</span></div>
+        <p class="held"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Quality held</p>
+      </div>
+    </figure>
+    <p class="cap center" style="text-align:center">An example. Your numbers start after three shipped tasks.</p>
+  </section>
+
+  <!-- How do I start? -->
+  <section class="wrap start" id="start" aria-labelledby="h-start" data-sec>
+    <div class="start-in">
+      <div class="wl" data-live data-weemuu="weemuu"><img src="assets/weemuu-hero.webp" alt="" width="1040" height="1040" loading="lazy"></div>
+      <h2 class="rv" id="h-start">Start on your own server.</h2>
+      <p class="lead rv" style="--i:1;margin-top:20px">One line, as an ordinary user. It ends with one link: open it and set up your team in the browser.</p>
+      <div class="inst rv" style="--i:2">
+        <code tabindex="0"><span class="p" aria-hidden="true">$</span>curl -fsSL https://weemuu.com/install | sh</code>
+        <button class="js-only" type="button" data-copy="curl -fsSL https://weemuu.com/install | sh" aria-label="Copy the install command">Copy</button>
+      </div>
+      <div class="start-notes rv" style="--i:3">
+        <p>Linux or macOS. Your server, or your Mac. No sudo.</p>
+        <p>Runs through Claude Code on your own Claude plan today. More models later.</p>
+        <p>Run it yourself for free, or <a href="mailto:torleif@unheardheard.org?subject=Hosted%20weemuu">let us host it</a>.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <div class="foot-top">
+    <div>
+      <a class="brand" href="#top" aria-label="weemuu, home"><img src="assets/weemuu-mark.webp" alt="" width="96" height="96"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 832.9 104.7" class="brand__word" aria-hidden="true" focusable="false"><path fill="currentColor" d="M164.5 2.4V61.8Q164.5 73.5 158.8 83.3Q153.1 93.1 142.5 98.9Q131.8 104.7 116.7 104.7Q109.4 104.7 103.2 103Q97.1 101.4 91.8 98.2Q86.5 95.1 82.5 90.8Q78.2 95.1 72.9 98.2Q67.6 101.4 61.4 103Q55.1 104.7 47.8 104.7Q32.7 104.7 22.1 98.9Q11.4 93.1 5.7 83.3Q0 73.5 0 61.8V2.4H26.9V61.8Q26.9 67.3 29.7 71.8Q32.5 76.3 37.3 79Q42 81.8 47.8 81.8Q53.5 81.8 58.3 79Q63.1 76.3 66 71.8Q68.8 67.3 68.8 61.8V2.4H95.7V61.8Q95.7 67.3 98.5 71.8Q101.4 76.3 106.1 79Q110.8 81.8 116.7 81.8Q122.4 81.8 127.2 79Q132 76.3 134.8 71.8Q137.6 67.3 137.6 61.8V2.4ZM242.7 102.4Q225.7 102.4 213 95.8Q200.4 89.2 193.4 77.8Q186.5 66.5 186.5 52.4Q186.5 36.5 192.9 24.7Q199.4 12.9 210.6 6.5Q221.8 0 235.9 0Q252.7 0 263.2 7.1Q273.7 14.1 278.6 26Q283.5 37.8 283.5 52.4Q283.5 54.3 283.3 57Q283.1 59.6 282.7 61H215.1Q216.7 67.1 220.5 71.2Q224.3 75.3 230.1 77.4Q235.9 79.4 243.1 79.4H271V102.4ZM214.9 42.9H256.7Q256.3 39.2 255.3 36Q254.3 32.7 252.5 30.2Q250.8 27.6 248.4 25.9Q246.1 24.1 242.9 23.1Q239.8 22.2 236.1 22.2Q231.2 22.2 227.4 23.9Q223.5 25.7 221 28.6Q218.4 31.6 217 35.3Q215.5 39 214.9 42.9ZM355.3 102.4Q338.2 102.4 325.6 95.8Q312.9 89.2 306 77.8Q299 66.5 299 52.4Q299 36.5 305.5 24.7Q312 12.9 323.1 6.5Q334.3 0 348.4 0Q365.3 0 375.8 7.1Q386.3 14.1 391.2 26Q396.1 37.8 396.1 52.4Q396.1 54.3 395.9 57Q395.7 59.6 395.3 61H327.6Q329.2 67.1 333 71.2Q336.9 75.3 342.6 77.4Q348.4 79.4 355.7 79.4H383.5V102.4ZM327.5 42.9H369.2Q368.8 39.2 367.8 36Q366.9 32.7 365.1 30.2Q363.3 27.6 361 25.9Q358.6 24.1 355.5 23.1Q352.4 22.2 348.6 22.2Q343.7 22.2 339.9 23.9Q336.1 25.7 333.5 28.6Q331 31.6 329.5 35.3Q328 39 327.5 42.9ZM417.5 102.4V42.9Q417.5 31.2 423.1 21.4Q428.8 11.6 439.5 5.8Q450.2 0 465.3 0Q472.5 0 478.7 1.7Q484.9 3.3 490.2 6.5Q495.5 9.6 499.5 13.9Q503.7 9.6 509 6.5Q514.3 3.3 520.6 1.7Q526.9 0 534.1 0Q549.2 0 559.9 5.8Q570.6 11.6 576.3 21.4Q582 31.2 582 42.9V102.4H555.1V42.9Q555.1 37.5 552.3 32.9Q549.4 28.4 544.7 25.7Q540 22.9 534.1 22.9Q528.4 22.9 523.6 25.7Q518.8 28.4 516 32.9Q513.1 37.5 513.1 42.9V102.4H486.3V42.9Q486.3 37.5 483.4 32.9Q480.6 28.4 475.9 25.7Q471.2 22.9 465.3 22.9Q459.6 22.9 454.8 25.7Q450 28.4 447.2 32.9Q444.3 37.5 444.3 42.9V102.4ZM658.6 104.7Q643.3 104.7 632.4 98.6Q621.4 92.5 615.6 82.4Q609.8 72.2 609.8 59.8V2.4H636.7V59.8Q636.7 65.9 639.6 70.9Q642.5 75.9 647.5 78.8Q652.5 81.8 658.6 81.8Q664.7 81.8 669.7 78.8Q674.7 75.9 677.6 70.9Q680.6 65.9 680.6 59.8V2.4H707.5V59.8Q707.5 72.2 701.7 82.4Q695.9 92.5 685 98.6Q674.1 104.7 658.6 104.7ZM784.1 104.7Q768.8 104.7 757.8 98.6Q746.9 92.5 741.1 82.4Q735.3 72.2 735.3 59.8V2.4H762.2V59.8Q762.2 65.9 765.1 70.9Q768 75.9 773 78.8Q778 81.8 784.1 81.8Q790.2 81.8 795.2 78.8Q800.2 75.9 803.1 70.9Q806.1 65.9 806.1 59.8V2.4H832.9V59.8Q832.9 72.2 827.2 82.4Q821.4 92.5 810.5 98.6Q799.6 104.7 784.1 104.7Z"/></svg></a>
+      <p class="foot-tag">A software team of your own.</p>
+    </div>
+    <nav class="foot-nav" aria-label="Footer"><div class="foot-col"><h2 class="foot-h">Product</h2><ul><li><a href="#top">Overview</a></li><li><a href="#hire">How it works</a></li><li><a href="#safe">Your yes</a></li><li><a href="https://docs.weemuu.com/how-to/hire/">Hire a Weemuu</a></li><li><a href="https://docs.weemuu.com/how-to/answer-needs-you/">Needs you</a></li><li><a href="https://docs.weemuu.com/how-to/access-levels/">Projects and access</a></li><li><a href="https://docs.weemuu.com/how-to/servers/">Servers</a></li><li><a href="https://docs.weemuu.com/how-to/design-library/">Design library</a></li><li><a href="https://docs.weemuu.com/how-to/tools/">Tools and programs</a></li><li><a href="https://docs.weemuu.com/how-to/culture/">Culture and numbers</a></li></ul></div><div class="foot-col"><h2 class="foot-h">Developers</h2><ul><li><a href="https://docs.weemuu.com/">Documentation</a></li><li><a href="https://docs.weemuu.com/start/first-hour/">Install</a></li><li><a href="https://docs.weemuu.com/reference/agent-tools/">Agent tools</a></li><li><a href="https://docs.weemuu.com/reference/settings/">Settings</a></li><li><a href="https://docs.weemuu.com/reference/glossary/">Glossary</a></li><li><a href="https://docs.weemuu.com/llms.txt">llms.txt</a></li><li><a href="https://github.com/tmlunde/weemuu">GitHub</a></li><li><a href="https://github.com/tmlunde/weemuu/blob/main/CONTRIBUTING.md">Contributing</a></li><li><a href="https://github.com/tmlunde/weemuu/blob/main/LICENSE.md">Licence</a></li></ul></div><div class="foot-col"><h2 class="foot-h">Resources</h2><ul><li><a href="changelog/">Changelog</a></li><li><a href="https://docs.weemuu.com/why/not-in-a-box/">Why not in a box</a></li><li><a href="https://docs.weemuu.com/why/never/">What it never does</a></li><li><a href="security/">Security</a></li><li><a href="https://github.com/tmlunde/weemuu/blob/main/TRADEMARKS.md">Brand and trademarks</a></li></ul></div><div class="foot-col"><h2 class="foot-h">Company</h2><ul><li><a href="about/">About</a></li><li><a href="mailto:torleif@unheardheard.org">Contact</a></li><li><a href="mailto:torleif@unheardheard.org?subject=Hosted%20weemuu">Hosted weemuu</a></li><li><a href="terms/">Terms</a></li><li><a href="privacy/">Privacy</a></li></ul></div></nav>
+  </div>
+  <div class="foot-legal">
+    <p>weemuu is made by Unheardheard AS · Org. nr. 936 536 271 · <a href="mailto:torleif@unheardheard.org">torleif@unheardheard.org</a></p>
+    <p>Claude and Claude Code are trademarks of Anthropic, PBC. GitHub is a trademark of GitHub, Inc. Telegram is a trademark of its owner. weemuu is not affiliated with or endorsed by Anthropic, GitHub or Telegram.</p>
+    <p class="foot-fonts">Fonts: <a href="fonts/OFL-Atkinson-Hyperlegible-Next.txt">Atkinson Hyperlegible Next</a>, <a href="fonts/OFL-Atkinson-Hyperlegible-Mono.txt">Atkinson Hyperlegible Mono</a> (Braille Institute), <a href="fonts/OFL-Fraunces.txt">Fraunces</a>, <a href="fonts/OFL-Shantell-Sans.txt">Shantell Sans</a> — SIL Open Font License</p>
+    <p>© 2026 Unheardheard AS</p>
+    <p><a href="terms/#t-licence">Source available (FSL-1.1-ALv2)</a> · weemuu™ and the weemuu characters © Unheardheard AS</p>
+  </div>
+</footer>
+<p class="sr" role="status" aria-live="polite" id="said"></p>
+
+<script>
+(() => {
+  const html = document.documentElement;
+  const motion = html.classList.contains("mo");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  const params = new URLSearchParams(location.search);
+  window.__rv = 1;
+
+  // Copy buttons: the exact command, with "Copied" for eyes and screen readers.
+  const said = document.getElementById("said");
+  const copy = async (text) => {
+    try { await navigator.clipboard.writeText(text); return true; } catch {}
+    const t = document.createElement("textarea");
+    t.value = text; t.setAttribute("readonly", ""); t.style.cssText = "position:fixed;opacity:0";
+    document.body.append(t); t.select();
+    let ok = false; try { ok = document.execCommand("copy"); } catch {}
+    t.remove(); return ok;
+  };
+  for (const b of document.querySelectorAll("button[data-copy]")) {
+    const label = b.textContent.trim();
+    b.addEventListener("click", async () => {
+      const ok = await copy(b.dataset.copy);
+      said.textContent = ok ? "Copied the install command." : "Couldn't copy. Select the command and copy it.";
+      if (!ok) return;
+      b.classList.add("done");
+      if (label) b.textContent = "Copied";
+      clearTimeout(b._t);
+      b._t = setTimeout(() => { b.classList.remove("done"); if (label) b.textContent = label; said.textContent = ""; }, 2000);
+    });
+  }
+
+  /* Motion: one IntersectionObserver per section. It reveals the section's head and its visual once each,
+     runs the visual's one-off piece (if any), then disconnects. Without motion everything is already still. */
+  const pieces = {
+    hire(stage, at = 2300) {
+      const btn = stage.querySelector(".hire-btn"), from = stage.querySelector(".sug .wl"), to = stage.querySelector(".slot .wl");
+      setTimeout(() => btn.classList.add("press"), at);
+      setTimeout(() => {
+        const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+        stage.classList.add("hired");
+        const dx = a.left + a.width / 2 - (b.left + b.width / 2), dy = a.top + a.height / 2 - (b.top + b.height / 2);
+        to.animate([{ transform: `translate(${dx}px,${dy}px) scale(${a.width / b.width})` }, { transform: "none" }],
+          { duration: 900, easing: "cubic-bezier(.16,1,.3,1)" });
+      }, at + 300);
+    },
+    co(stage) {
+      const d = stage.querySelector(".num"), n = d.querySelector(".nv"), a = +d.dataset.from, z = +d.dataset.to;
+      const t0 = performance.now() + 250, dur = 900, ease = (t) => 1 - Math.pow(1 - t, 4);
+      const step = (t) => { const k = Math.max(0, Math.min(1, (t - t0) / dur)); n.textContent = (a + (z - a) * ease(k)).toFixed(1); if (k < 1) requestAnimationFrame(step); };
+      n.textContent = a.toFixed(1); requestAnimationFrame(step);
+    },
+  };
+  const sections = document.querySelectorAll("[data-sec]");
+  if (html.classList.contains("sd")) {
+    /* Scroll-linked mode: CSS view timelines do all the motion (see "Scroll-linked motion" in the style).
+       One event stays an event: once the Who's next card is fully on screen, Hire is pressed and Kooti joins. */
+    const st = document.querySelector(".v-hire");
+    const io = new IntersectionObserver((es) => {
+      if (es.some((e) => e.intersectionRatio >= 0.85)) { io.disconnect(); pieces.hire(st, 350); }
+    }, { threshold: [0.85] });
+    io.observe(st.querySelector(".wn"));
+  }
+  if (motion) {
+    // The page says 1.6 until the count-down plays: a reader that never scrolls (a bot, a preview) never sees "2.4 … down from 2.4".
+    for (const s of sections) {
+      const targets = [...s.querySelectorAll(".sec-head, .rv, [data-play]")].filter((el) => !el.closest("[data-play]") || el.matches("[data-play]"));
+      const left = new Set(targets);
+      const io = new IntersectionObserver((es) => {
+        for (const e of es) {
+          const el = e.target;
+          // A visual plays once it is well in view (40 %); a heading or a line as soon as it shows.
+          if (!e.isIntersecting || e.intersectionRatio < (el.dataset.play !== undefined ? 0.4 : 0.2)) continue;
+          el.classList.add("in"); io.unobserve(el); left.delete(el);
+          if (el.dataset.play !== undefined) { const k = [...el.classList].find((c) => c.startsWith("v-")); pieces[k && k.slice(2)]?.(el); }
+        }
+        if (!left.size) io.disconnect();
+      }, { rootMargin: "0px 0px -10% 0px", threshold: [0.2, 0.4] });
+      targets.forEach((t) => io.observe(t));
+    }
+  }
+
+  /* Live weemuus (unchanged guarantees from v3).
+     weemuu-live.js draws a creature into any canvas[data-weemuu] in the DOM, and drops it when the canvas leaves.
+     The page decides which one: at most one slot is live at a time, only while it is on screen, its canvas sized
+     from its CSS box with the pixel ratio capped (1.5 on phones, 2 elsewhere). Everything else stays a baked still.
+     The bundle loads after first paint, and not at all for reduced motion, save-data or low-memory devices.
+     If the frame rate sags while a creature runs, the page settles back to the stills for the rest of the visit. */
+  const slots = [...document.querySelectorAll(".wl[data-live]")];
+  const ratio = new Map();
+  let active = null, ready = false;
+  const stat = window.__live = { activations: 0, fallback: null };
+  let store = null; try { store = sessionStorage; } catch {}
+  const canLive = () => !reduce.matches && params.get("creature") !== "off" && !(navigator.connection && navigator.connection.saveData)
+    && !(navigator.deviceMemory && navigator.deviceMemory < 4) && "WebGL2RenderingContext" in window ;
+  const small = () => matchMedia("(pointer: coarse)").matches || innerWidth < 760;
+  const sizeFor = (el) => {
+    const w = el.getBoundingClientRect().width, dpr = Math.max(1, devicePixelRatio || 1);
+    // The bundle multiplies data-size by min(2, dpr); pick data-size so the backing store is w * min(cap, dpr).
+    return Math.max(48, Math.round(w * Math.min(small() ? 1.5 : 2, dpr) / Math.min(2, dpr)));
+  };
+  const deactivate = () => {
+    if (!active) return;
+    const c = active.querySelector("canvas:not(.off)");
+    active = null;
+    if (c) { c.classList.add("off"); setTimeout(() => c.remove(), 650); }
+  };
+  const activate = (el) => {
+    if (active === el) return;
+    deactivate();
+    active = el; stat.activations++;
+    const c = document.createElement("canvas");
+    c.setAttribute("aria-hidden", "true");
+    c.dataset.weemuu = el.dataset.weemuu;
+    c.dataset.size = String(sizeFor(el));
+    el.append(c);
+    // If the bundle declines this device (no usable GPU), it never draws: stay on the stills, quietly.
+    // A first visit may spend seconds compiling shaders: wait 8 s, and never remember this one for the visit.
+    setTimeout(() => { if (c.isConnected && !c.classList.contains("is-drawn") && active === el) fallback("no-draw", false); }, 8000);
+    watch();
+  };
+  const pick = () => {
+    if (!ready) return;
+    let best = null, score = 0;
+    for (const el of slots) {
+      const r = ratio.get(el) || 0;
+      const s = r + (el === active ? 0.2 : 0);
+      if (r >= 0.6 && s > score) { best = el; score = s; }
+    }
+    if (best) activate(best);
+    else if (active && (ratio.get(active) || 0) < 0.15) deactivate();
+  };
+  // Frame-rate watchdog: while a creature is live, average each 45 frames; two slow windows in a row (under ~24 fps) end it.
+  let sampling = false;
+  const watch = () => {
+    if (sampling) return; sampling = true;
+    let last = 0, n = 0, sum = 0, bad = 0;
+    const startAt = performance.now() + 1000;
+    const tick = (t) => {
+      if (!active || !ready) { sampling = false; return; }
+      if (document.hidden || t < startAt) last = 0;
+      else if (last) {
+        sum += t - last; n++;
+        if (n === 45) {
+          const avg = sum / n; n = 0; sum = 0;
+          // Under ~24 fps only: Safari and Low Power Mode run a smooth 30 fps, which must stay live.
+          bad = avg > 42 ? bad + 1 : 0;
+          if (bad >= 2 && params.get("fps") !== "keep") { fallback("fps " + (1000 / avg).toFixed(0)); sampling = false; return; }
+        }
+      }
+      last = t; requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  };
+  const fallback = (why, remember = true) => {
+    stat.fallback = why; ready = false;
+    try { console.info("weemuu: still pictures (" + why + ")"); } catch {}
+    deactivate(); html.classList.remove("live-on"); html.classList.add("still");
+    // Not remembered across loads: a slow moment (Energy Saver, a busy tab) shouldn't keep the stills for good.
+    void remember;
+  };
+  const boot = () => {
+    if (!canLive()) { html.classList.add("still"); return; }
+    const io = new IntersectionObserver((es) => {
+      for (const e of es) ratio.set(e.target, e.isIntersecting ? e.intersectionRatio : 0);
+      pick();
+    }, { threshold: [0, 0.15, 0.3, 0.45, 0.6, 0.8, 1] });
+    slots.forEach((s) => io.observe(s));
+    const s = document.createElement("script");
+    s.src = "assets/weemuu-live.js";
+    s.onload = () => { ready = true; html.classList.add("live-on"); pick(); };
+    document.body.append(s);
+    let rt = 0;
+    addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => {
+      if (!active) return;
+      const c = active.querySelector("canvas:not(.off)");
+      if (c && Math.abs(Number(c.dataset.size) - sizeFor(active)) / sizeFor(active) > 0.15) { const el = active; deactivate(); activate(el); }
+    }, 300); });
+  };
+  reduce.addEventListener("change", () => { if (reduce.matches) fallback("reduced-motion"); });
+  const later = () => ("requestIdleCallback" in window ? requestIdleCallback(boot, { timeout: 1500 }) : setTimeout(boot, 300));
+  document.readyState === "complete" ? later() : addEventListener("load", later, { once: true });
+})();
+</script>
+<script>
+/* Stars: the count comes from this site (stars.json, refreshed on the server), so a visitor's browser never calls GitHub. */
+fetch("stars.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(!d||typeof d.stars!=="number")return;const t=d.stars>=1000?(d.stars/1000).toFixed(d.stars>=10000?0:1)+"k":String(d.stars);for(const el of document.querySelectorAll("[data-stars]")){el.textContent=t;el.hidden=false;}}).catch(()=>{});
+</script>
+</body>
+</html>
