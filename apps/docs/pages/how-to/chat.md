@@ -33,7 +33,7 @@ When one Weemuu asks another, a card *X asked Y* appears. Open it to read their 
 
 ## Attach files
 
-Press **Add files** (the paperclip) to attach pictures, PDFs, videos or documents. You can also paste a picture into the message.
+Press **Add files** (the clip icon) to attach pictures, PDFs, videos or documents. You can also paste a picture into the message.
 
 ## Set how a Weemuu works here
 
