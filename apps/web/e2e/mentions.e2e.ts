@@ -180,6 +180,9 @@ test("a Weemuu at the start who isn't in the conversation joins and answers; × 
   await expect.poll(() => fake.posts.length).toBe(1);
   expect(fake.patches).toEqual([{ members: [DUUNI.id, NUVI.id] }]);
   expect(fake.posts[0]!.body).toEqual({ text: "@Nuvi what do you think?" });
+  // The draft clears once the answer is back, after the fake has counted the post: wait for it,
+  // or the next "@nu" can be typed first and wiped.
+  await expect(page.locator("#draft")).toHaveValue("");
   // Nuvi is in it now: the next "@Nuvi" answers without joining; × lets Duuni answer.
   await type(page, "@nu");
   await pick(page, "Nuvi");
