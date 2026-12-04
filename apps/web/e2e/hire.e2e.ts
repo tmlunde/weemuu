@@ -199,7 +199,7 @@ test("Hire hires with the defaults in one POST, live at once: Kooti joined, What
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kooti joined");
   // The face they were shown is the face they keep (H3).
   // And the voice they were played is the voice they keep: Kooti's own.
-  expect(fake.posted).toEqual([{ role: "tester", name: "Kooti", personality: "You are Kooti, the team's Tester.", face: { colour: drawn, ears: expect.any(String) }, voice: { f0: 340, throat: 1.3, tilt: 0.95, breath: 0, rattle: 0, chirp: 1 } }]);
+  expect(fake.posted).toEqual([{ role: "tester", name: "Kooti", personality: "You are Kooti, the team's Tester.", face: { colour: drawn, ears: expect.any(String) }, voice: { f0: 340, throat: 1, tilt: 0.95, breath: 0, rattle: 0, chirp: 1 } }]);
   await expect(page.locator(".hired__face .wf")).toHaveAttribute("data-colour", drawn!);
   await expect(page.locator(".hired__hero")).toContainText("Tester · Skeptic");
   const knows = page.getByRole("region", { name: "What Kooti always knows" });

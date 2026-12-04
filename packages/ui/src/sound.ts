@@ -2,8 +2,8 @@
 // its own sound, the signature, and the instruments the tune is played on. All synthesised, pure
 // maths: no files, no services, the same samples every time, in Node and in the browser.
 //
-// The direction: Kazumi Totaka's warmth (gentle tunes, soft jazz chords, babble voices) with Ben
-// Burtt's organic-mechanical life (voices and sounds half creature, half machine). Round and
+// The direction: warm and gentle (soft tunes, soft jazz chords, babble voices), half creature,
+// half machine. Round and
 // soft-edged, so it stays pleasant after hearing it hundreds of times. Never plays by itself: a
 // browser plays nothing before a click, and nothing here asks it to.
 //

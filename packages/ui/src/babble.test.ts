@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { BABBLE_MAX_SECONDS, babble, lineOf, sayName, syllablesOf, voiceFor, voiceOf, voicesNear } from "./babble.ts";
-import { VOICES } from "./sound.ts";
+import { BABBLE_MAX_SECONDS, babble, CAST_VOICE, instrumentOf, sayName, voiceFor, voiceOf, voicesNear } from "./babble.ts";
+import { SOUND_CAST } from "./sound.ts";
+import { CAST_HZ, FEELINGS, INSTRUMENTS, voiceClip, vowelsOf, type VoiceClip } from "./voices.ts";
 
 const SR = 8000;
 
 describe("voices", () => {
   it("the cast keep their own voice; a picked one wins; anyone else's comes from way and id", () => {
-    expect(voiceFor({ name: "Duuni" })).toEqual(VOICES.duuni);
+    expect(voiceFor({ name: "Duuni" })).toEqual(CAST_VOICE.duuni);
     const picked = { f0: 260, throat: 1.2, tilt: 0.7, breath: 0, rattle: 0, chirp: 0.2 };
     expect(voiceFor({ name: "Duuni", voice: picked })).toEqual(picked);
     const a = voiceFor({ name: "Lena", id: "a1", way: "skeptic" }), b = voiceFor({ name: "Pia", id: "b2", way: "skeptic" });
@@ -22,51 +23,73 @@ describe("voices", () => {
   });
 
   it("offers nearby voices, its own first, all in range", () => {
-    const near = voicesNear(VOICES.weemuu);
-    expect(near[0]).toEqual({ label: "Its own", voice: VOICES.weemuu });
+    const near = voicesNear(CAST_VOICE.weemuu);
+    expect(near[0]).toEqual({ label: "Its own", voice: CAST_VOICE.weemuu });
     expect(near.map((n) => n.label)).toEqual(["Its own", "Higher", "Lower", "Brighter", "Rounder", "Chirpy", "Flutter"]);
     for (const n of near) expect(voiceOf(n.voice)).toEqual(n.voice);
   });
 });
 
 describe("babble", () => {
+  it("the cast sing on exactly the design's instruments; only Feeni and Weemuu have breath", () => {
+    for (const k of SOUND_CAST) expect(instrumentOf(CAST_VOICE[k])).toEqual({ I: INSTRUMENTS[k], hz: CAST_HZ[k] });
+    expect(SOUND_CAST.filter((k) => INSTRUMENTS[k].breath > 0)).toEqual(["weemuu", "feeni"]);
+    // Anyone else lands on one of the same instruments, with a mark of the cast's.
+    const lena = instrumentOf(voiceFor({ name: "Lena", id: "a1", way: "explorer" }));
+    expect(["sine", "triangle", "sawtooth"]).toContain(lena.I.type);
+    expect(lena.I.breath).toBeLessThanOrEqual(0.22);
+  });
+
   it("a word's syllables follow its vowels", () => {
-    expect(syllablesOf("Weemuu")).toEqual([{ c: "w", v: "i" }, { c: "m", v: "u" }]);
-    expect(syllablesOf("ship")).toEqual([{ c: "f", v: "i" }]);
-    expect(syllablesOf("hmm")).toEqual([{ c: "h", v: "m" }]);
+    expect(vowelsOf("Weemuu")).toEqual(["i", "u"]);
+    expect(vowelsOf("ship")).toEqual(["i"]);
+    expect(vowelsOf("hmm")).toEqual(["m"]);
   });
 
-  it("a mood shapes the sentence: a question ends up, grumpy sits low, a weighted word is lifted and longer", () => {
-    const ask = lineOf({ text: "Shall I ship it?", mood: "ask", stress: [] });
-    expect(ask[ask.length - 1]!.p2).toBeGreaterThan(1.4);
-    const grumpy = lineOf({ text: "It broke again.", mood: "grumpy", stress: [] });
-    expect(Math.max(...grumpy.map((s) => s.p))).toBeLessThan(0.95);
-    const plain = lineOf({ text: "It works now.", mood: "calm", stress: ["now"] });
-    const hit = lineOf({ text: "It works now.", mood: "calm", stress: ["works"] });
-    expect(hit[1]!.p).toBeGreaterThan(plain[1]!.p);
-    expect(hit[1]!.d).toBeGreaterThan(plain[1]!.d);
-  });
-
-  it("keeps a long sentence to its gist", () => {
-    expect(lineOf({ text: "This is a very long sentence about the deployment pipeline and its many configuration options.", mood: "calm", stress: [] }).length).toBeLessThanOrEqual(11);
-  });
-
-  it("is the same every time, at most about 3 s however long the reply, and nothing for no words", () => {
+  it("is the same every time, at a calm level, stops starting sentences after about 3 s, and is nothing for no words", () => {
     const lines = Array.from({ length: 20 }, (_, i) => ({ text: `Sentence number ${i} says a few more words here.`, mood: "calm", stress: [] }));
-    const a = babble(lines, VOICES.feeni, SR), b = babble(lines, VOICES.feeni, SR);
+    const a = babble(lines, CAST_VOICE.feeni, SR), b = babble(lines, CAST_VOICE.feeni, SR);
     expect(a).toEqual(b);
-    expect(a.length / SR).toBeLessThanOrEqual(BABBLE_MAX_SECONDS + 0.6);
-    expect(Math.max(...a.map(Math.abs))).toBeCloseTo(0.6, 2);
-    expect(babble([{ text: "```", mood: "calm", stress: [] }], VOICES.feeni, SR)).toHaveLength(0);
+    expect(a.length / SR).toBeLessThanOrEqual(BABBLE_MAX_SECONDS + 3);
+    let peak = 0;
+    for (const x of a) peak = Math.max(peak, Math.abs(x));
+    expect(peak).toBeCloseTo(0.6, 2);
+    expect(babble([{ text: "```", mood: "calm", stress: [] }], CAST_VOICE.feeni, SR)).toHaveLength(0);
   });
 
-  it("keeps a closing question even when the reply is long", () => {
-    const lines = [...Array.from({ length: 8 }, () => ({ text: "Here are some words that go on for a while.", mood: "calm", stress: [] })), { text: "Ship it?", mood: "ask", stress: [] }];
-    const withQ = babble(lines, VOICES.kooti, SR), without = babble(lines.slice(0, -1), VOICES.kooti, SR);
-    expect(withQ).not.toEqual(without);
+  it("a mood and a weighted word change how it sounds", () => {
+    const say = (mood: string, stress: string[] = []) => babble([{ text: "It works now.", mood, stress }], CAST_VOICE.duuni, SR, 3.2, false);
+    expect(say("happy")).not.toEqual(say("grumpy"));
+    expect(say("calm", ["works"])).not.toEqual(say("calm", ["now"]));
   });
 
   it("says a name", () => {
     expect(sayName("Lena", voiceFor({ name: "Lena", id: "x" }), SR).length).toBeGreaterThan(0);
+  });
+});
+
+describe("the design's sounds", () => {
+  it("every voice, arrival, signature, sing and mood plays, at a calm level", () => {
+    const clips: VoiceClip[] = [{ clip: "sing" }, { clip: "motif" }, { clip: "motif", mood: "yes" }];
+    for (const who of SOUND_CAST) {
+      clips.push({ clip: "voice", who }, { clip: "sting", who });
+      for (const mood of FEELINGS) clips.push({ clip: "feeling", who, mood });
+    }
+    for (const c of clips) {
+      const s = voiceClip(c, SR);
+      expect(s.length, JSON.stringify(c)).toBeGreaterThan(SR * 0.2);
+      expect(s.every(Number.isFinite), JSON.stringify(c)).toBe(true);
+    }
+  });
+
+  it("has no hiss: a Weemuu voice keeps almost nothing above 6 kHz", () => {
+    const sr = 32000, x = voiceClip({ clip: "voice", who: "weemuu" }, sr);
+    // A first difference is a crude high-pass: the share of energy in fast changes.
+    let all = 0, fast = 0;
+    for (let i = 1; i < x.length; i++) {
+      all += x[i]! * x[i]!;
+      fast += (x[i]! - x[i - 1]!) ** 2;
+    }
+    expect(fast / all).toBeLessThan(0.15);
   });
 });

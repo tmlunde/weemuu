@@ -543,7 +543,11 @@ export function panelOf(lib: Library, i: LibItem, opts: { pictureHref: string | 
   const picture = opts.pictureHref ?? (src && /^\/[a-z0-9@._/-]+\.png$/i.test(src) ? src : null);
   if (hex) actions.push({ label: `Copy ${hex}`, primary: true, copy: hex });
   // A sound plays from the panel, never by itself.
-  if (s === "sound" && i.preview?.kind === "sound") actions.push({ label: "Play", primary: true, play: i.preview });
+  // A mood plays in each Weemuu's own voice, one Play each, as the Sound design's table does.
+  const cast = i.preview?.cast;
+  if (s === "sound" && i.preview?.kind === "sound" && Array.isArray(cast) && cast.length)
+    for (const who of cast) if (typeof who === "string") actions.push({ label: `Play ${who[0]!.toUpperCase()}${who.slice(1)}`, primary: true, play: { ...i.preview, who } });
+  if (s === "sound" && i.preview?.kind === "sound" && !(Array.isArray(cast) && cast.length)) actions.push({ label: "Play", primary: true, play: i.preview });
   if ((s === "logo" || s === "icons") && picture) actions.push({ label: ext === "svg" ? "SVG" : "PNG", href: picture, download: { name: `${base}.${ext === "svg" ? "svg" : "png"}` } });
   if ((s === "components" || s === "creatures" || s === "sound" || s === "logo" || s === "icons") && imp) actions.push({ label: "Copy the import", copy: imp });
   if (s === "type" || s === "voice" || s === "rules" || s === "space") {

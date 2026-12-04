@@ -328,10 +328,30 @@ test("Weemuu's library: ways of thinking, gestures and Suomu with the Weemuus; t
   await page.getByRole("button", { name: "Feeni's voice", exact: true }).click();
   const panel = page.getByRole("complementary");
   await expect(panel).toContainText("Airy, curious, shimmering");
-  await expect(panel).toContainText("weemuu:packages/ui/src/sound.ts");
+  await expect(panel).toContainText("weemuu:packages/ui/src/voices.ts");
   await panel.getByRole("button", { name: "Play" }).click();
   await page.getByRole("button", { name: "The tune", exact: true }).click();
   await panel.getByRole("button", { name: "Play" }).click();
+  // A mood plays in each Weemuu's own voice, as the design's table does.
+  await page.getByRole("button", { name: "Mood: Grumpy", exact: true }).click();
+  await expect(panel).toContainText("Two low huffs, falling.");
+  await expect(panel.getByRole("button", { name: /^Play / })).toHaveText(["Play Weemuu", "Play Feeni", "Play Duuni", "Play Kooti", "Play Formi"]);
+  await panel.getByRole("button", { name: "Play Duuni" }).click();
+  // Try a sentence: the tags read as the server reads a reply; pick who says it; Play.
+  await page.getByRole("button", { name: "How a reply is said: try a sentence", exact: true }).click();
+  const tryIt = panel.getByRole("region", { name: "Try a sentence" });
+  await expect(tryIt.locator(".lib-try__mood")).toHaveText(["happy", "ask"]);
+  await expect(tryIt.locator("strong")).toHaveText(["works", "ship"]);
+  await tryIt.getByLabel("Try a sentence").fill("It broke again.");
+  await tryIt.getByRole("button", { name: "Add grumpy" }).click();
+  await expect(tryIt.getByLabel("Try a sentence")).toHaveValue("It broke again. ⟪grumpy⟫");
+  await tryIt.getByLabel("Try a sentence").fill("⟪grumpy⟫It ⟪^broke⟫ again.");
+  await expect(tryIt.locator(".lib-try__mood")).toHaveText(["grumpy"]);
+  await tryIt.getByRole("button", { name: "Duuni" }).click();
+  await expect(tryIt.getByRole("button", { name: "Duuni" })).toHaveAttribute("aria-pressed", "true");
+  await tryIt.getByRole("button", { name: "Play" }).click();
+  await page.screenshot({ path: test.info().outputPath("library-try.png") });
+  await expect(page.getByText(/totaka|burtt/i)).toHaveCount(0);
   expect(errors).toEqual([]);
   await expectNoAxeViolations(page);
 });

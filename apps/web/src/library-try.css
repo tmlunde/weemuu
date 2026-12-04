@@ -1,0 +1,88 @@
+/* Try a sentence (library-try.ts), in the Sound section's panel: the text, the mood tags, the
+   sentences as read (each with its mood; weighted words bold), who says it, and Play. */
+.lib-try {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: 12px;
+  border-top: 1px solid var(--lines);
+}
+.lib-try__label {
+  font-size: var(--size-ui);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.lib-try__text {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 15px;
+  line-height: 1.5;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-row, 8px);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  resize: vertical;
+}
+.lib-try__text:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.lib-try__tags,
+.lib-try__who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.lib-try__tag,
+.lib-try__speaker {
+  min-height: 48px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-border);
+  font: inherit;
+  font-size: var(--size-meta);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+.lib-try__tag {
+  font-family: var(--font-mono, ui-monospace, monospace);
+}
+.lib-try__speaker[aria-pressed="true"] {
+  background: var(--selected);
+  box-shadow: 0 0 0 1px var(--color-ink);
+  font-weight: 600;
+}
+.lib-try__tag:focus-visible,
+.lib-try__speaker:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.lib-try__lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.lib-try__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px var(--space-2);
+  border-radius: var(--radius-row, 8px);
+  background: var(--color-sunken);
+  font-size: var(--size-ui);
+  color: var(--color-ink);
+}
+.lib-try__mood {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--size-meta);
+  color: var(--color-ink2);
+}
+.lib-try__acts {
+  display: flex;
+}

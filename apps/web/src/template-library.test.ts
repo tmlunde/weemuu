@@ -4,8 +4,8 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { VOICE_RANGE as SHARED_RANGE } from "@workforce/shared/spoken";
-import { cast, contrastRatio, VOICE_RANGE, dark, FACE_STATES, GESTURES, isLineIcon, LOCKUP, motion, palette, radius, size, SOUND_CAST, SOUND_IDENTITIES, space, WAYS } from "@workforce/ui";
-import { TEMPLATE_CAST, TEMPLATE_GESTURES, TEMPLATE_ICONS, TEMPLATE_LIBRARY as T, TEMPLATE_SOUND, TEMPLATE_STATES, TEMPLATE_WAYS, templateBrief, templateItems } from "@workforce/shared/template-library";
+import { cast, contrastRatio, FEELINGS, VOICE_RANGE, dark, FACE_STATES, GESTURES, isLineIcon, LOCKUP, motion, palette, radius, size, SOUND_CAST, SOUND_IDENTITIES, space, WAYS } from "@workforce/ui";
+import { TEMPLATE_CAST, TEMPLATE_FEELINGS, TEMPLATE_GESTURES, TEMPLATE_ICONS, TEMPLATE_LIBRARY as T, TEMPLATE_SOUND, TEMPLATE_STATES, TEMPLATE_WAYS, templateBrief, templateItems } from "@workforce/shared/template-library";
 import { clipOf } from "./library-sound.ts";
 
 const root = join(import.meta.dirname, "../../..");
@@ -54,6 +54,14 @@ describe("Weemuu's template library", () => {
     }
     expect(items.filter((i) => i.section === "colour" && i.slot !== "colour-dark-theme").map((i) => i.preview.hex)).toEqual(T.colours.map((c) => c.hex));
     expect(items.filter((i) => i.preview.kind === "creature").length).toBeGreaterThan(10);
+  });
+
+  it("the Sound section is the approved design's: its nine moods, a Play for each Weemuu, no one else's names", () => {
+    expect(TEMPLATE_FEELINGS.map((f) => f.id)).toEqual([...FEELINGS]);
+    const sound = templateItems().filter((i) => i.section === "sound");
+    expect(sound.filter((i) => i.slot.startsWith("sound-mood-")).map((i) => i.preview.mood)).toEqual([...FEELINGS]);
+    for (const i of sound) expect(JSON.stringify(i), i.slot).not.toMatch(/totaka|burtt/i);
+    expect(sound.some((i) => i.preview.tryIt === true)).toBe(true);
   });
 
   it("keeps a picked voice in the same ranges on the server and in the UI kit", () => {

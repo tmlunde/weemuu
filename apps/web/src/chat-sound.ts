@@ -120,7 +120,8 @@ export function chatSound(): ChatSound {
       if (!on || !ctx) return;
       const lines = new Map<SpokenSentence, Float32Array>();
       const said = nextToSay(reply, `${who.id}@${startedAt}`, voice, (s) => {
-        const b = babble([s], voiceFor(who), SR, 2);
+        // Sentence by sentence as it is written: its mark only on a whole reply.
+        const b = babble([s], voiceFor(who), SR, 2, false);
         lines.set(s, b);
         return b.length / SR;
       });
