@@ -1,6 +1,6 @@
 # Brand notice
 
-The code in this repository is under the Functional Source License, FSL-1.1-ALv2 ([LICENSE.md](LICENSE.md)). The files and definitions below are not. They are weemuu brand assets: © 2025–2026 Unheardheard AS, all rights reserved. See [TRADEMARKS.md](TRADEMARKS.md).
+The code in this repository is under the MIT License ([LICENSE.md](LICENSE.md)). The files and definitions below are not. They are weemuu brand assets: © 2025–2026 Unheardheard AS, all rights reserved. See [TRADEMARKS.md](TRADEMARKS.md).
 
 ## Brand assets (all rights reserved)
 
@@ -8,6 +8,7 @@ The code in this repository is under the Functional Source License, FSL-1.1-ALv2
 - `apps/web/public/mark.png`, `apps/web/public/mark@2x.png` — the logo mark.
 - `apps/web/public/favicon.png`, `apps/web/public/apple-touch-icon.png` — the icons.
 - `apps/web/public/faces/` — the rendered character stills (every PNG in it).
+- `docs/readme/` — the README's pictures of the characters (`team-laugh.gif`, `cast.webp`, and the faces in the app screenshots).
 - Any other render of the logo or the characters, such as the PNGs `pnpm logo` (`scripts/render-logo.ts`) and `pnpm --filter @workforce/ui brand:png` write.
 - `packages/ui/src/brand.ts` — the wordmark's outlines (`WORDMARK`, `WORDMARK_DOMAIN`, `wordmark`, `wordmarkDomain`, `wordmarkInline`), the lockup rule (`LOCKUP`) and the `cast`: the characters' names, roles as written for them, blurbs, name origins and colours.
 - `packages/ui/src/face.ts` — the `LOOKS` table: each named character's look (ears, eyes, tooth, cue, colour).

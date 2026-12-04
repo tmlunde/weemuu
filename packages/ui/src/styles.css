@@ -509,3 +509,40 @@ select {
     animation: none !important;
   }
 }
+
+/* Scrollbars: slim and quiet, but always there, so a list that scrolls says so. A rounded ink
+   thumb, no track; darker under the pointer and while dragged. The thumb's colour comes from
+   the ink, so dark mode follows. Rows that scroll sideways (tabs, chips) hide theirs on purpose. */
+:root {
+  --scroll-thumb: color-mix(in srgb, var(--color-ink) 20%, transparent);
+  --scroll-thumb-hover: color-mix(in srgb, var(--color-ink) 38%, transparent);
+  --scroll-thumb-active: color-mix(in srgb, var(--color-ink) 52%, transparent);
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+*:hover {
+  scrollbar-color: var(--scroll-thumb-hover) transparent;
+}
+/* Safari and older Chrome: the same, drawn by hand. A transparent border keeps the thumb off the edge. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  min-height: 40px;
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: var(--scroll-thumb) padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hover) padding-box;
+}
+::-webkit-scrollbar-thumb:active {
+  background: var(--scroll-thumb-active) padding-box;
+}

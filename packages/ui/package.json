@@ -1,7 +1,7 @@
 {
   "name": "@workforce/ui",
   "private": true,
-  "license": "SEE LICENSE IN LICENSE.md",
+  "license": "MIT",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
