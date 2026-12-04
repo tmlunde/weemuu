@@ -7,11 +7,24 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import pg from "pg";
-import { checkTools, formatReport, probe } from "./lib/prereqs.ts";
+import { PREREQS_USAGE, checkTools, formatReport, parsePrereqsArgs, probe } from "./lib/prereqs.ts";
 import { ROOT, readDotEnv } from "./lib/run.ts";
 import { formatVerdict, gather, judge, postgresFacts } from "./lib/server-checks.ts";
 
-const server = process.argv.includes("--server");
+let args;
+try {
+  args = parsePrereqsArgs(process.argv.slice(2));
+} catch (err) {
+  console.error(err instanceof Error ? err.message : String(err));
+  process.exit(1);
+}
+
+if (args.help) {
+  console.log(PREREQS_USAGE);
+  process.exit(0);
+}
+
+const { server, ports } = args;
 const report = checkTools(probe, undefined, process.platform, server ? "server" : "local");
 const text = formatReport(report, process.platform);
 
@@ -20,9 +33,6 @@ if (!server) {
   if (report.missing.length) process.exitCode = 1;
 } else {
   if (text) console.log(`${text}\n`);
-  const i = process.argv.indexOf("--ports");
-  const ports = i >= 0 ? (process.argv[i + 1] ?? "").split(",").filter(Boolean).map(Number) : [];
-  if (ports.some((p) => !Number.isInteger(p) || p < 1024 || p > 65535)) throw new Error("--ports takes ports from 1024 to 65535, comma-separated");
   if (!existsSync(join(ROOT, ".env"))) throw new Error("No .env yet: scripts/install.sh writes it before this check.");
   const env = readDotEnv();
   if (!env.CREW_DATABASE_URL) throw new Error("CREW_DATABASE_URL is missing in .env");

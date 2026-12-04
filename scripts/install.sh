@@ -348,10 +348,10 @@ node scripts/install-helper.ts env "${env_args[@]}"
 
 say "Checking what Weemuu needs"
 # A port Weemuu's own service already holds is fine: this run updates it.
-ports=""
-own_service_on || ports="$CREW_PORT"
+prereqs_args=(--server)
+own_service_on || prereqs_args+=(--ports "$CREW_PORT")
 set +e
-node scripts/prereqs.ts --server --ports "$ports"
+node scripts/prereqs.ts "${prereqs_args[@]}"
 rc=$?
 set -e
 [ "$rc" -ne 2 ] || { echo; echo "Run this install again once that's done."; exit 2; }

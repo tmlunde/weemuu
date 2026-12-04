@@ -2,6 +2,7 @@
 // missing tool shows up as one clear list instead of a failure halfway through setup.
 import { spawnSync } from "node:child_process";
 import { homedir } from "node:os";
+import { delimiter } from "node:path";
 
 export type Tool = {
   cmd: string;
@@ -87,13 +88,45 @@ export const TOOLS: Tool[] = [
 export type Probe = (cmd: string, args: string[]) => string | undefined;
 
 /** PATH with ~/.local/bin, where Claude's official installer puts claude (the services have it too). */
-export const userPath = (path = process.env.PATH ?? "", home = homedir()) => (path.split(":").includes(`${home}/.local/bin`) ? path : `${home}/.local/bin${path ? `:${path}` : ""}`);
+export const userPath = (path = process.env.PATH ?? "", home = homedir(), sep = ":") =>
+  path.split(sep).includes(`${home}/.local/bin`) ? path : `${home}/.local/bin${path ? `${sep}${path}` : ""}`;
 
-export const probe: Probe = (cmd, args) => {
-  const r = spawnSync(cmd, args, { encoding: "utf8", env: { ...process.env, PATH: userPath() } });
+const SAFE_SHIM_TOKEN = /^[a-zA-Z0-9._-]+$/;
+
+export type ProbeExec = (
+  cmd: string,
+  args: readonly string[],
+  opts: { encoding: "utf8"; env: NodeJS.ProcessEnv; shell?: boolean },
+) => { error?: Error | undefined; status: number | null; stdout: string; stderr: string };
+
+export function runProbe(
+  cmd: string,
+  args: string[],
+  opts: { exec?: ProbeExec; platform?: NodeJS.Platform; env?: NodeJS.ProcessEnv; home?: string; pathSep?: string } = {},
+): string | undefined {
+  const exec: ProbeExec = opts.exec ?? ((c, a, o) => spawnSync(c, a, o));
+  const platform = opts.platform ?? process.platform;
+  const baseEnv = opts.env ?? process.env;
+  const pathSep = opts.pathSep ?? delimiter;
+  const env = { ...baseEnv, PATH: userPath(baseEnv.PATH ?? "", opts.home ?? homedir(), pathSep) };
+
+  let r = exec(cmd, args, { encoding: "utf8", env });
+  // On Windows, package managers like pnpm are installed as .cmd shims, which spawnSync
+  // reports as ENOENT without a shell; fall back only for simple alphanumeric tokens.
+  if (
+    platform === "win32" &&
+    r.error &&
+    (r.error as NodeJS.ErrnoException).code === "ENOENT" &&
+    SAFE_SHIM_TOKEN.test(cmd) &&
+    args.every((a) => SAFE_SHIM_TOKEN.test(a))
+  ) {
+    r = exec([cmd, ...args].join(" "), [], { encoding: "utf8", env, shell: true });
+  }
   if (r.error || r.status !== 0) return undefined;
   return `${r.stdout}${r.stderr}`.trim().split("\n")[0] ?? "";
-};
+}
+
+export const probe: Probe = (cmd, args) => runProbe(cmd, args);
 
 export type Problem = { tool: Tool };
 export type Report = { missing: Problem[]; warnings: Problem[] };
@@ -127,4 +160,52 @@ export function postgresProblem(version: number | Error): string | undefined {
   }
   const major = Math.floor(version / 10000);
   return major >= 16 ? undefined : `Postgres 16 or later is required, found ${major}.`;
+}
+
+export const PREREQS_USAGE = [
+  "Checks this machine without changing anything.",
+  "Usage: pnpm prereqs                                 tools for local development",
+  "       pnpm prereqs --server [--ports 3290]         a server install (scripts/install.sh):",
+  "         tools, memory, disk, ports, Postgres (from .env's CREW_DATABASE_URL), systemd user",
+  "         mode, linger and the memory controller. Exit 2: an admin must run something first.",
+].join("\n");
+
+export type PrereqsArgs = {
+  help: boolean;
+  server: boolean;
+  ports: number[];
+};
+
+const PORTS_ERROR = "--ports takes ports from 1024 to 65535, comma-separated";
+
+/** Parses CLI arguments for `scripts/prereqs.ts`. */
+export function parsePrereqsArgs(argv: string[]): PrereqsArgs {
+  let help = false;
+  let server = false;
+  const ports: number[] = [];
+
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!;
+    if (arg === "--help") {
+      help = true;
+    } else if (arg === "--server") {
+      server = true;
+    } else if (arg === "--ports") {
+      const value = argv[i + 1];
+      if (value === undefined || value === "" || /^-[a-zA-Z-]/.test(value)) {
+        throw new Error("--ports requires a comma-separated list of ports (1024-65535)");
+      }
+      i++;
+      for (const part of value.split(",")) {
+        if (!/^\d+$/.test(part)) throw new Error(PORTS_ERROR);
+        const port = Number(part);
+        if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error(PORTS_ERROR);
+        ports.push(port);
+      }
+    } else {
+      throw new Error(`Unknown argument: ${arg}`);
+    }
+  }
+
+  return { help, server, ports };
 }
