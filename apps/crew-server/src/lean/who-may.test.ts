@@ -168,7 +168,7 @@ describe("who may reach which route", () => {
 });
 
 describe("what a member's nav and Home leave out", () => {
-  const shell = { brands: [{ id: "b", name: "B", projects: [{ id: "p", name: "P", state: "needs" as const }] }], projects: [], waiting: 3, lessonWaits: true, team: [{ id: "a", name: "Olli", role: "dev", status: "waiting" as const, face: null }], leadId: null, mapWaiting: { open: 1, lead: null }, rulesOff: 1 };
+  const shell = { brands: [{ id: "b", name: "B", projects: [{ id: "p", name: "P", state: "needs" as const }] }], projects: [], waiting: 3, lessonWaits: true, team: [{ id: "a", name: "Olli", role: "dev", status: "waiting" as const, face: null, way: null }], leadId: null, mapWaiting: { open: 1, lead: null }, rulesOff: 1 };
   it("no Needs-you count, lessons, map proposal or waiting states; the owner's is unchanged with me.role", () => {
     expect(shellFor({ role: "member", memberId: "m" }, shell, new Set(["p"]))).toMatchObject({ waiting: 0, lessonWaits: false, mapWaiting: null, me: { role: "member" }, brands: [{ projects: [{ state: "resting" }] }], team: [{ status: "asleep" }] });
     expect(shellFor({ role: "owner", memberId: null }, shell)).toEqual({ ...shell, me: { role: "owner" } });

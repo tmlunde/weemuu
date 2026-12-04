@@ -3,6 +3,7 @@
 // body, move the tufts, arms, lids, brows and mouth, and aim the eyes, per state. Pure maths, no
 // DOM: renderer.ts feeds its uniforms to the shader.
 import type { Ears, FaceState } from "../face.ts";
+import { GESTURE_SECONDS, pickGesture, plainTemperament, WORK_GESTURES, type GestureKind, type Temperament } from "./temperament.ts";
 
 export type CreatureState = "idle" | "thinking" | "reading" | "writing" | "happy" | "surprised" | "needs-you" | "asleep";
 
@@ -224,7 +225,21 @@ export class Creature {
   private lidClose = 0;
   private lift = 0;
   private liftV = 0;
-  private hop: { phase: "antic" | "air" | "land" | "wave" | "attend"; t: number } | null = null;
+  private hop: { phase: "antic" | "air" | "land" | "wave" | "attend" | "lean"; t: number } | null = null;
+  /** How it moves (temperament.ts): live faces only. */
+  temper: Temperament;
+  /** A gesture under way (a "moment"), and when the next may come. */
+  private moment: { kind: GestureKind; t: number; dur: number; kicked: boolean } | null = null;
+  private nextMoment = Infinity;
+  /**
+   * How long after its next update the next gesture may come. Counted from that update, because the
+   * renderer's clock is the page's (seconds since it loaded), never this face's: a face made late
+   * must not gesture on its first frame.
+   */
+  private momentIn: number | null = null;
+  /** Set by staticPose: the plain key pose, no variants or moments (stills and sprites). */
+  private still = false;
+  private cheered = false;
   state: CreatureState = "idle";
   private stateTime = 0;
   /** The pointer, in -1..1 of the creature's box, and when it last moved. */
@@ -234,8 +249,9 @@ export class Creature {
   private sipUntil = -1;
   private time = 0;
 
-  constructor(def: CreatureDef, rand: Rand = Math.random) {
+  constructor(def: CreatureDef, rand: Rand = Math.random, temper?: Temperament) {
     this.def = def;
+    this.temper = temper ?? plainTemperament(def);
     this.pal = paletteOf(def);
     this.rand = rand;
     this.bL = new Spring(def.brow[0]);
@@ -245,6 +261,7 @@ export class Creature {
     this.lidT = new Spring(def.lid[0]);
     this.lidT2 = new Spring(def.lid[1]);
     this.blinkT = this.between(1, 3);
+    this.momentIn = this.between(3, 8) / this.temper.fidget;
   }
 
   private between(a: number, b: number): number {
@@ -257,8 +274,16 @@ export class Creature {
     this.state = s;
     this.stateTime = 0;
     this.nextGlance = 0;
-    this.hop = s === "needs-you" ? { phase: "antic", t: 0 } : null;
+    this.hop = s === "needs-you" ? { phase: this.temper.needs === "lean" && !this.still ? "lean" : "antic", t: 0 } : null;
+    this.moment = null;
+    this.cheered = false;
+    this.momentIn = this.between(2, 6) / this.temper.fidget;
     this.sy.v -= 1.6;
+  }
+
+  /** A new way of thinking (the owner changed it): how it moves from now on, its pose kept. */
+  setTemper(t: Temperament): void {
+    this.temper = t;
   }
 
   /** A sip (the coffee room, C4): a small squash, a glance down at the mug, a slow blink. */
@@ -280,14 +305,36 @@ export class Creature {
     this.tR.v -= this.between(6, 10);
   }
 
+  /** A gesture now (the gallery, the commercial); none while asleep or asking for you. */
+  gesture(kind: GestureKind): boolean {
+    if (this.state === "asleep" || this.state === "needs-you") return false;
+    this.moment = { kind, t: 0, dur: GESTURE_SECONDS[kind], kicked: false };
+    return true;
+  }
+
+  /** The gesture under way, if any (tests, the gallery). */
+  get gestureNow(): GestureKind | null {
+    return this.moment?.kind ?? null;
+  }
+
   update(dt: number, t: number): void {
     this.time = t;
+    if (this.momentIn !== null) {
+      this.nextMoment = t + this.momentIn;
+      this.momentIn = null;
+    }
     this.stateTime += dt;
     const d = this.def;
-    const e = d.energy;
+    const tp = this.temper;
+    // Stills and sprites keep the plain key pose: the def's own energy and calm, no variants.
+    const live = !this.still;
+    const e = live ? tp.energy : d.energy;
+    const calm = live ? tp.calm : d.calm;
+    const bounce = live ? tp.bounce : 1;
+    const curious = live ? tp.curiosity : 1;
     const st = this.state;
     const T = this.stateTime;
-    let syT = 1 + 0.014 * Math.sin((t * 2.1) / d.calm);
+    let syT = 1 + 0.014 * Math.sin((t * 2.1) / calm);
     let shxT = 0;
     let shzT = 0;
     let tiltT = 0;
@@ -314,9 +361,14 @@ export class Creature {
     let glance: (() => number[]) | null = null;
     const ahead = [0, 1.4, 5];
     if (st === "idle") {
-      glance = () => (this.rand() < 0.6 ? ahead.slice() : [this.between(-1.8, 1.8) * e, this.between(1, 2.4), 4]);
-      const bob = (t * 3.3 * (0.75 + 0.25 * e)) / Math.sqrt(d.calm);
-      syT = 1 + 0.022 * Math.sin(bob) * (0.6 + 0.4 * e);
+      glance = () => (this.rand() < 0.6 / curious ? ahead.slice() : [this.between(-1.8, 1.8) * e * curious, this.between(1, 2.4), 4]);
+      const bob = (t * 3.3 * (0.75 + 0.25 * e)) / Math.sqrt(calm);
+      syT = 1 + 0.022 * Math.sin(bob) * (0.6 + 0.4 * e) * bounce;
+      // The skeptic's one brow up, on the side it leans.
+      if (live && tp.brow) {
+        if (tp.side > 0) bR += tp.brow;
+        else bL += tp.brow;
+      }
       tiltT = 0.03 * Math.sin(bob * 0.5);
       shxT = 0.012 * Math.sin(bob * 0.5 + 0.6);
       if (d.id === "kooti") lidT2 = 0.38;
@@ -333,7 +385,7 @@ export class Creature {
       bR = 0;
       this.lookT = [0, 0.6, 5];
     } else if (st === "thinking") {
-      const side = d.id === "duuni" ? -1 : 1;
+      const side = live ? tp.side : d.id === "duuni" ? -1 : 1;
       this.lookT = [side * (1.8 + 0.3 * Math.sin(t * 0.5)), 3.6 + 0.3 * Math.sin(t * 0.8), 3.2];
       tiltT = side * (0.1 + 0.04 * Math.sin(t * 0.6));
       yawT = side * 0.16;
@@ -351,6 +403,23 @@ export class Creature {
       else aRT = 0.35 + 0.12 * Math.sin(t * 3.2);
       shzT = -0.02;
       syT = 1 + 0.01 * Math.sin(t * 1.4);
+      if (live && tp.think === "squint") {
+        // Squint-tilt: eyes narrowed, head well over, one brow down, no tapping.
+        [lidT, lidT2, lidB] = [0.45, 0.45, 0.7];
+        tiltT = side * (0.15 + 0.03 * Math.sin(t * 0.7));
+        this.lookT = [side * 0.9, 1.6, 3.2];
+        if (side > 0) [bL, bR] = [-0.35, 0.55];
+        else [bL, bR] = [0.55, -0.35];
+        [aLT, aRT, mw, mk] = [0, 0, 0.12, 0.4];
+      } else if (live && tp.think === "hum") {
+        // Look-up-hum: eyes up to the sky, a small round mouth, a slow sway.
+        this.lookT = [side * (0.6 + 0.4 * Math.sin(t * 0.4)), 4.4, 3.2];
+        tiltT = 0.06 * Math.sin(t * 1.3);
+        [lidT, lidT2] = [0.85, 0.85];
+        [mw, mh, mo, mopen, mk] = [0.09, 0.06, 0.6, 0.25, 0.3];
+        [aLT, aRT] = [0.15, 0.15];
+        [bL, bR] = [0.6, 0.6];
+      }
     } else if (st === "reading") {
       const line = 1.9 / (0.85 + e * 0.25);
       const ph = (T % line) / line;
@@ -377,6 +446,16 @@ export class Creature {
       fRT = 0.7;
       [mw, mh, mo, mk, chk] = [0.18, 0.05, 0.026, 0.8, 0.25];
       [bL, bR, btL, btR] = [-0.4, -0.4, 0.35, 0.35];
+      if (live && tp.write === "scribble") {
+        // A fast scribbler: quick small nods, the arm flying, the eyes chasing the line.
+        const q = Math.max(0, Math.sin(t * 8.5));
+        shzT = 0.04 * q + 0.02;
+        tiltT = -0.04 + 0.03 * Math.sin(t * 1.7);
+        this.lookT = [-0.3 + 1.1 * ((t * 0.6) % 1), -1.2, 3];
+        aRT = 0.2 + 0.22 * Math.sin(t * 17);
+        aLT = 0.1;
+        mk = 1.1;
+      }
     } else if (st === "happy") {
       [lidT, lidT2, lidB, pup, spark] = [1.2, 1.2, 0.62, 0.4, 1];
       [mw, mh, mo, mopen, mk, chk] = [0.27 * d.mouthW, 0.19, 0.9, 1, 1.3, 1];
@@ -390,6 +469,26 @@ export class Creature {
       aLT = 1.25 + 0.35 * Math.sin(bt) * k;
       aRT = 1.25 + 0.35 * Math.sin(bt + 0.4) * k;
       glance = () => [this.between(-0.6, 0.6), this.between(0.9, 1.6), 5];
+      syT = 1 + (syT - 1) * bounce;
+      if (live && tp.happy === "wiggle") {
+        // A wiggle: side to side, arms taking turns, settling slower.
+        const kw = Math.max(0, 1 - T / 1.7);
+        const w = t * 9 * (0.8 + 0.2 * e);
+        shxT = 0.06 * Math.sin(w) * kw;
+        tiltT = 0.1 * Math.sin(w) * kw;
+        aLT = 1.1 + 0.5 * Math.sin(w) * kw;
+        aRT = 1.1 - 0.5 * Math.sin(w) * kw;
+      } else if (live && tp.happy === "cheer") {
+        // A cheer: both arms high, pumping, and one little jump.
+        const kc = Math.max(0, 1 - T / 1.5);
+        aLT = 1.75 + 0.25 * Math.sin(t * 14) * kc;
+        aRT = 1.75 + 0.25 * Math.sin(t * 14 + 0.3) * kc;
+        if (!this.cheered && T > 0.12) {
+          this.cheered = true;
+          this.liftV = 1.6 * bounce;
+          this.sy.v += 2.5;
+        }
+      }
     } else if (st === "surprised") {
       [lidT, lidT2, lidB, pup, spark] = [1.25, 1.25, 1.25, 0.24, 0.4];
       [mw, mh, mo, mcy, mcut, mopen] = [0.065, 0.075, 0.9, -0.075, 0.5, 0.6];
@@ -406,7 +505,16 @@ export class Creature {
       const h = this.hop;
       if (h) {
         h.t += dt;
-        if (h.phase === "antic") {
+        if (h.phase === "lean") {
+          // The calmer ones lean in, eyes wide, then wave: the same ask, no hop.
+          const k = smooth(0, 0.4, h.t);
+          [syT, shzT, tiltT] = [1 + 0.03 * k, 0.07 * k, 0.05 * k];
+          [lidT, lidT2, bL, bR] = [1.12, 1.12, 0.85, 0.85];
+          if (h.t > 0.7) {
+            h.phase = "wave";
+            h.t = 0;
+          }
+        } else if (h.phase === "antic") {
           [syT, shzT, aLT, aRT, lidT, lidT2] = [0.74, 0.04, -0.25, -0.25, 0.6, 0.6];
           this.lookT = [0, 1.6, 5];
           if (h.t > 0.34) {
@@ -443,25 +551,146 @@ export class Creature {
         } else if (h.phase === "attend") {
           tiltT = 0.04 * Math.sin(t * 1.1);
           if (h.t > 8) {
-            h.phase = "antic";
+            h.phase = live && tp.needs === "lean" ? "lean" : "antic";
             h.t = 0;
           }
         }
       }
+    }
+    // A moment: now and then a gesture, mostly while idle, layered over the state's pose.
+    if (live && !this.moment && t >= this.nextMoment && st !== "asleep" && st !== "needs-you" && st !== "happy" && st !== "surprised") {
+      const working = st !== "idle";
+      const kind = !working || this.rand() < 0.35 ? pickGesture(tp, this.rand(), working ? WORK_GESTURES : undefined) : null;
+      if (kind) this.moment = { kind, t: 0, dur: GESTURE_SECONDS[kind], kicked: false };
+      this.nextMoment = t + (this.between(5, 12) * calm * (working ? 2 : 1)) / tp.fidget;
+    }
+    const m = this.moment;
+    if (m) {
+      m.t += dt;
+      const p = Math.min(1, m.t / m.dur);
+      const env = smooth(0, 0.18, p) * (1 - smooth(0.78, 1, p));
+      const mix = (a: number, b: number, k = env) => a + (b - a) * k;
+      const sd = tp.side;
+      const first = !m.kicked;
+      m.kicked = true;
+      switch (m.kind) {
+        case "stretch":
+          aLT = mix(aLT, 2.1);
+          aRT = mix(aRT, 2.1);
+          syT = mix(syT, 1.08);
+          shzT = mix(shzT, -0.03);
+          [lidT, lidT2] = [mix(lidT, 0.5), mix(lidT2, 0.5)];
+          [mw, mh, mo, mopen] = [mix(mw, 0.12), mix(mh, 0.08), mix(mo, 0.5), mix(mopen, 0.4)];
+          this.lookT = [0, 2.4, 5];
+          break;
+        case "yawn":
+          [mw, mh, mo, mcy, mcut, mopen] = [mix(mw, 0.11), mix(mh, 0.15), mix(mo, 0.9), mix(mcy, -0.08), mix(mcut, 0.5), mix(mopen, 0.95)];
+          [mk, chk, llip] = [mix(mk, 0), mix(chk, 0.1), mix(llip, 0)];
+          [lidT, lidT2, lidB] = [mix(lidT, 0.15), mix(lidT2, 0.15), mix(lidB, 0.5)];
+          shzT = mix(shzT, -0.05);
+          syT = mix(syT, 1.05);
+          aRT = mix(aRT, 0.6);
+          [bL, bR] = [mix(bL, 0.7), mix(bR, 0.7)];
+          break;
+        case "flick":
+          if (first) {
+            this.tL.v += 9 * sd;
+            this.tR.v -= 9 * sd;
+            this.sy.v -= 0.8;
+          }
+          bL = mix(bL, bL + 0.3);
+          bR = mix(bR, bR + 0.3);
+          break;
+        case "double-take": {
+          // A glance aside, back, then a wide-eyed look again.
+          const lookAside = p < 0.22 || p > 0.45;
+          this.lookT = lookAside ? [sd * 2.2, 1.3, 4] : ahead.slice();
+          this.saccadeRate = 34;
+          if (p > 0.45) {
+            if (p - dt / m.dur <= 0.45) this.sy.v += 2.2;
+            [lidT, lidT2, pup] = [mix(lidT, 1.22), mix(lidT2, 1.22), mix(pup, 0.26)];
+            [bL, bR] = [mix(bL, 1.0), mix(bR, 1.0)];
+            yawT = mix(yawT, sd * 0.18);
+          }
+          break;
+        }
+        case "sway": {
+          const w = m.t * Math.PI * 2 * 1.6;
+          tiltT += 0.09 * Math.sin(w) * env;
+          shxT += 0.03 * Math.sin(w) * env;
+          syT += 0.02 * Math.abs(Math.sin(w)) * env * bounce;
+          aLT = mix(aLT, 0.6 + 0.35 * Math.sin(w));
+          aRT = mix(aRT, 0.6 - 0.35 * Math.sin(w));
+          [mk, chk] = [mix(mk, 1.6), mix(chk, 0.7)];
+          [lidT, lidT2, lidB] = [mix(lidT, 0.8), mix(lidT2, 0.8), mix(lidB, 0.8)];
+          break;
+        }
+        case "hum":
+          [lidT, lidT2, lidB] = [mix(lidT, 0.5), mix(lidT2, 0.5), mix(lidB, 0.75)];
+          [mw, mh, mo, mopen, mk] = [mix(mw, 0.09), mix(mh, 0.055), mix(mo, 0.6), mix(mopen, 0.2 + 0.08 * Math.sin(m.t * 9)), mix(mk, 0.3)];
+          tiltT += 0.05 * Math.sin(m.t * 3.2) * env;
+          [bL, bR] = [mix(bL, 0.55), mix(bR, 0.55)];
+          break;
+        case "scratch": {
+          const sc = 0.18 * Math.sin(m.t * 22);
+          if (sd > 0) [aRT, fRT] = [mix(aRT, 2.4), mix(fRT, 1.2 + sc)];
+          else [aLT, fLT] = [mix(aLT, 2.4), mix(fLT, 1.2 + sc)];
+          tiltT = mix(tiltT, sd * 0.09);
+          [lidT, lidT2] = [mix(lidT, 0.7), mix(lidT2, 0.7)];
+          [mw, mk] = [mix(mw, 0.14), mix(mk, 0.4)];
+          if (sd > 0) bR = mix(bR, 0.7);
+          else bL = mix(bL, 0.7);
+          this.lookT = [sd * -0.6, 2.2, 4];
+          break;
+        }
+        case "peek":
+          shzT = mix(shzT, 0.08);
+          yawT = mix(yawT, sd * 0.2);
+          tiltT = mix(tiltT, sd * 0.07);
+          [lidT, lidT2, pup] = [mix(lidT, 1.15), mix(lidT2, 1.15), mix(pup, 0.42)];
+          [bL, bR] = [mix(bL, 0.7), mix(bR, 0.7)];
+          this.lookT = [sd * 1.3, 0.8, 2.6];
+          break;
+        case "shake":
+          shxT += 0.05 * Math.sin(m.t * 30) * env;
+          tiltT += 0.05 * Math.sin(m.t * 30 + 0.5) * env;
+          [lidT, lidT2] = [mix(lidT, 0.25), mix(lidT2, 0.25)];
+          [mk, chk] = [mix(mk, 0.5), mix(chk, 0.2)];
+          break;
+        case "nod-off":
+          if (p < 0.72) {
+            // Drowsing: the lids sink, the head drops a little.
+            const k = smooth(0, 0.6, p);
+            [lidT, lidT2, lidB] = [lerp(lidT, 0.12, k), lerp(lidT2, 0.12, k), lerp(lidB, 0.45, k)];
+            shzT = lerp(shzT, 0.06, k);
+            tiltT = lerp(tiltT, sd * 0.05, k);
+          } else {
+            // ...and awake with a start.
+            if (p - dt / m.dur < 0.72) {
+              this.sy.v += 3;
+              this.tL.v += 6;
+              this.tR.v -= 6;
+            }
+            [lidT, lidT2, pup] = [mix(lidT, 1.22), mix(lidT2, 1.22), mix(pup, 0.27)];
+            [bL, bR] = [mix(bL, 1.0), mix(bR, 1.0)];
+          }
+          break;
+      }
+      if (p >= 1) this.moment = null;
     }
     // The pointer draws the eyes (never while asleep or asking).
     const pointerActive = this.pointer && t - this.pointerT < 2.5 && t >= this.sipUntil && st !== "needs-you" && st !== "asleep";
     if (pointerActive && this.pointer) {
       this.lookT = [this.pointer[0] * 3.2, 1.0 + this.pointer[1] * 3.2, 4];
       this.saccadeRate = 16;
-    } else if (glance) {
+    } else if (glance && !this.moment) {
       if (t > this.nextGlance) {
         this.lookT = glance();
-        this.nextGlance = t + this.between(0.9, 3.2) * d.calm;
+        this.nextGlance = t + (this.between(0.9, 3.2) * calm) / curious;
         this.saccadeRate = 28;
         if (this.rand() < 0.25) this.blinkT = Math.min(this.blinkT, 0.05);
       }
-    } else this.saccadeRate = st === "reading" ? 40 : 9;
+    } else if (!this.moment) this.saccadeRate = st === "reading" ? 40 : 9;
     // Integrate.
     const steps = Math.max(1, Math.ceil(dt / (1 / 240)));
     const h = dt / steps;
@@ -542,7 +771,7 @@ export class Creature {
     if (this.blinkT <= 0 && this.blinkDur <= 0 && st !== "writing" && st !== "asleep") {
       this.blinkDur = 0.19;
       this.doubleBlink = this.rand() < 0.2;
-      this.blinkT = this.between(2, 5) * d.calm;
+      this.blinkT = this.between(2, 5) * calm;
     }
     let lidClose = 0;
     if (this.blinkDur > 0) {
@@ -559,6 +788,8 @@ export class Creature {
 
   /** Reduced motion and baked sprites: settle on the state's key pose. */
   staticPose(): void {
+    this.still = true;
+    this.moment = null;
     this.hop = this.state === "needs-you" ? { phase: "wave", t: 0.06 } : null;
     for (let i = 0; i < 60; i++) this.update(1 / 60, 1.2);
     this.lift = 0;

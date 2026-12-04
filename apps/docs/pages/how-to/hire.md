@@ -9,6 +9,7 @@ covers:
   - apps/web/src/hire-view.ts
   - apps/web/src/hire-meet.ts
   - apps/web/src/hire-try.ts
+  - apps/web/src/voice-picker.ts
   - apps/web/src/team.ts
   - apps/crew-server/src/lean/team.ts
   - apps/crew-server/src/lean/next-hire.ts
@@ -29,7 +30,8 @@ Only the owner hires.
    - open **About** to change their **Name**, **How they work** and **What they care about**
    - write in the line under the reply what to change, such as *a bit more playful*, and send it
    - press **Try Kooti first** to see how they handle **The brief** for their role
-5. Press **Hire** followed by the name, such as **Hire Kooti**.
+5. Under **Voice**, press **Its own** or one of the voices near it, such as **Higher**, **Lower**, **Chirpy** or **Flutter**, to hear them say their name. The one picked is how they sound in a conversation with sound on. You can change it later on their page, under **Voice**.
+6. Press **Hire** followed by the name, such as **Hire Kooti**.
 
 The page says *Kooti joined*. Press **Chat with Kooti** to give them a first task, or **See the team**.
 

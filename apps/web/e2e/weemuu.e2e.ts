@@ -178,7 +178,7 @@ test("one hero: the face, the name at 28, role · way, what it does now, Talk to
 test("quiet rows, folded: a few words each; one tap opens one in place", async ({ page }) => {
   await open(page);
   const rows = page.getByRole("list", { name: "About Duuni" });
-  await expect(rows.locator(".wm-row__name")).toHaveText(["About", "How Duuni thinks", "Mode", "Skills", "Keeps", "What Duuni always knows", "Now and lately", "Model and tools", "Duuni's numbers"]);
+  await expect(rows.locator(".wm-row__name")).toHaveText(["About", "How Duuni thinks", "Voice", "Mode", "Skills", "Keeps", "What Duuni always knows", "Now and lately", "Model and tools", "Duuni's numbers"]);
   await expect(page.locator("#wm-row-about .wm-row__value")).toHaveText("Calm and direct.");
   await expect(page.locator("#wm-row-way .wm-row__value")).toHaveText("Finisher");
   await expect(page.locator("#wm-row-mode .wm-row__value")).toHaveText("Manual");
@@ -442,6 +442,18 @@ test("the mode: five choices with one line each; a change is saved with Undo", a
   await told.getByRole("button", { name: "Undo" }).click();
   await expect(modes.getByRole("button", { name: "Manual" })).toHaveAttribute("aria-pressed", "true");
   expect(fake.patches).toEqual([{ mode: "plan" }, { mode: "manual" }]);
+});
+
+test("Voice: Duuni's own first; a pick says the name and is saved at once through PATCH", async ({ page }) => {
+  const fake = await open(page);
+  await openRow(page, "voice");
+  const voice = page.getByRole("group", { name: "Voice" });
+  await expect(voice.getByRole("button", { name: /^Its own/ })).toHaveAttribute("aria-pressed", "true");
+  await voice.getByRole("button", { name: /^Higher/ }).click();
+  await expect(page.locator(".wm-voice [role=status]")).toHaveText("Duuni sounds like this in chat now.");
+  await page.screenshot({ path: test.info().outputPath("weemuu-voice.png") });
+  expect(fake.patches).toEqual([{ voice: expect.objectContaining({ f0: expect.any(Number) }) }]);
+  expect((fake.patches[0] as { voice: { f0: number } }).voice.f0).toBeGreaterThan(175);
 });
 
 test("how it thinks: four ways, its own pressed with its line; a change is saved through PATCH with Undo", async ({ page }) => {

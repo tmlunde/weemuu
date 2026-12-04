@@ -27,6 +27,7 @@ import {
 } from "./hire-meet-view.ts";
 import { tryBox } from "./hire-try.ts";
 import { claudeNeedWords, type ClaudeNeed } from "./trial-view.ts";
+import { voicePicker } from "./voice-picker.ts";
 import { h } from "./work-parts.ts";
 
 type Request = (path: string, body?: unknown) => Promise<{ status: number; body: unknown }>;
@@ -74,7 +75,10 @@ export function openMeet(d: MeetDeps): void {
   ways.id = "meet-ways";
   ways.hidden = true;
   const fromWords = h("p", "meet__from");
-  const hero = h("section", "meet__hero", [faceBox, nameH, wayButton, ways, fromWords]);
+  // How they sound in chat (voice-picker.ts): the one shown is saved with the hire.
+  const voice = voicePicker({ name: "Someone new", way: null });
+  voice.el.hidden = true;
+  const hero = h("section", "meet__hero", [faceBox, nameH, wayButton, ways, voice.el, fromWords]);
   hero.setAttribute("aria-labelledby", nameH.id);
 
   const chat = h("section", "meet__chat");
@@ -158,6 +162,8 @@ export function openMeet(d: MeetDeps): void {
     );
     ways.setAttribute("role", "group");
     ways.setAttribute("aria-label", `How ${name} thinks`);
+    if (p) voice.set({ name: p.name.trim() || "them", way: p.way });
+    voice.el.hidden = !p;
     fromWords.textContent = d.from.kind === "describe" ? `From your words: “${d.from.sentence}”` : "";
     fromWords.hidden = d.from.kind !== "describe";
     aboutTitle.textContent = `About ${p?.name ?? "them"}`;
@@ -298,7 +304,7 @@ export function openMeet(d: MeetDeps): void {
     hireButton.textContent = `Hiring ${name}…`;
     // The face Meet shows is the face they keep, saved with the hire (H3).
     const face = drawnFace(faceBox.firstElementChild);
-    void d.request("/api/hires", hireBody(p, face)).then(({ status: st, body }) => {
+    void d.request("/api/hires", hireBody(p, face, voice.voice())).then(({ status: st, body }) => {
       const hire = (body as { hire?: unknown } | null)?.hire;
       if (st === 201 && isHire(hire)) return d.hired(hire, face);
       if (hireUnsure(st, body)) return d.reload(hireError(st, body));

@@ -3,8 +3,10 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { cast, contrastRatio, dark, FACE_STATES, isLineIcon, LOCKUP, motion, palette, radius, size, space } from "@workforce/ui";
-import { TEMPLATE_CAST, TEMPLATE_ICONS, TEMPLATE_LIBRARY as T, TEMPLATE_STATES, templateBrief, templateItems } from "@workforce/shared/template-library";
+import { VOICE_RANGE as SHARED_RANGE } from "@workforce/shared/spoken";
+import { cast, contrastRatio, VOICE_RANGE, dark, FACE_STATES, GESTURES, isLineIcon, LOCKUP, motion, palette, radius, size, SOUND_CAST, SOUND_IDENTITIES, space, WAYS } from "@workforce/ui";
+import { TEMPLATE_CAST, TEMPLATE_GESTURES, TEMPLATE_ICONS, TEMPLATE_LIBRARY as T, TEMPLATE_SOUND, TEMPLATE_STATES, TEMPLATE_WAYS, templateBrief, templateItems } from "@workforce/shared/template-library";
+import { clipOf } from "./library-sound.ts";
 
 const root = join(import.meta.dirname, "../../..");
 
@@ -52,6 +54,20 @@ describe("Weemuu's template library", () => {
     }
     expect(items.filter((i) => i.section === "colour" && i.slot !== "colour-dark-theme").map((i) => i.preview.hex)).toEqual(T.colours.map((c) => c.hex));
     expect(items.filter((i) => i.preview.kind === "creature").length).toBeGreaterThan(10);
+  });
+
+  it("keeps a picked voice in the same ranges on the server and in the UI kit", () => {
+    expect(VOICE_RANGE).toEqual(SHARED_RANGE);
+  });
+
+  it("has the Sound section: each voice's identity as the UI kit's, the gestures and ways as its, and every sound plays", () => {
+    expect(TEMPLATE_SOUND.map((v) => v.id)).toEqual([...SOUND_CAST]);
+    for (const v of TEMPLATE_SOUND) expect({ words: v.words, voice: v.voice, own: v.own }, v.id).toEqual(SOUND_IDENTITIES[v.id]);
+    expect([...TEMPLATE_GESTURES]).toEqual([...GESTURES]);
+    expect([...TEMPLATE_WAYS]).toEqual([...WAYS]);
+    const sound = templateItems().filter((i) => i.section === "sound");
+    expect(sound.length).toBeGreaterThan(10);
+    for (const i of sound.filter((x) => x.preview.kind === "sound")) expect(clipOf(i.preview), i.slot).not.toBeNull();
   });
 
   it("starts with the owner's rules: Never (no dark bars, brackets or stripes), Selected, Simple, Yellow", () => {

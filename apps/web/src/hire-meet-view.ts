@@ -71,8 +71,8 @@ export function draftError(status: number, body: unknown, change = false): strin
 }
 
 /** The POST /api/hires body for a drafted profile: what they care about goes in as values. */
-export function hireBody(p: Profile, face: { colour: string; ears: string } | null): Record<string, unknown> {
-  return { role: p.role, name: p.name.trim(), personality: p.personality.trim(), way: p.way, values: p.cares.trim(), ...(face ? { face } : {}) };
+export function hireBody(p: Profile, face: { colour: string; ears: string } | null, voice: object | null = null): Record<string, unknown> {
+  return { role: p.role, name: p.name.trim(), personality: p.personality.trim(), way: p.way, values: p.cares.trim(), ...(face ? { face } : {}), ...(voice ? { voice } : {}) };
 }
 
 /** "Inspired by Otto Neurath, but Isa is their own person." */

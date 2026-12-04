@@ -136,6 +136,17 @@ h2{font-size:var(--h2);line-height:1.04;margin-top:14px}
 
 /* The kinder line */
 .kind{padding-top:calc(var(--gap) * .7)}
+/* The film: wide on a desktop, upright on a phone; still on its poster until it plays */
+.film{padding-top:24px}
+.film figure{max-width:1040px;margin:0 auto}
+.film-box{position:relative;aspect-ratio:16/9;border-radius:28px;overflow:hidden;background:#FCFDF9;border:1px solid var(--line)}
+.film-v{display:block;width:100%;height:100%;object-fit:cover}
+.film-ctl{position:absolute;left:16px;bottom:16px;display:flex;gap:8px}
+.js .film-ctl{display:flex}
+.film-b{min-height:48px;padding:0 20px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font:700 16px var(--sans);cursor:pointer;transition:transform var(--t-s) var(--e-s)}
+.film-b:hover{background:var(--sunken)}
+.film-b:active{transform:scale(.97)}
+@media (max-width:700px){.film figure{max-width:420px}.film-box{aspect-ratio:9/16;border-radius:22px}}
 .kind p.big{font-size:var(--h2);font-family:var(--display);font-weight:500;letter-spacing:-.025em;line-height:1.08;text-wrap:balance}
 .kind p.big span{display:block}
 .kind p.big .q{color:var(--ink3)}
@@ -645,6 +656,23 @@ h2{font-size:var(--h2);line-height:1.04;margin-top:14px}
     <div class="wl hero-face" data-live data-weemuu="weemuu"><img src="assets/weemuu-hero.webp" alt="The yellow weemuu, a round, furry creature with big eyes and two tufts" width="1040" height="1040" fetchpriority="high"></div>
   </section>
 
+  <!-- The film: fifteen seconds with the team (pnpm promo renders it from the real creatures) -->
+  <section class="wrap film" aria-labelledby="h-film" data-sec>
+    <h2 class="sr" id="h-film">Fifteen seconds with the team</h2>
+    <figure class="rv">
+      <div class="film-box">
+        <video class="film-v" controls muted playsinline loop preload="none" poster="assets/film/weemuu-wide.jpg" aria-describedby="film-said" data-wide="assets/film/weemuu-wide.mp4" data-upright="assets/film/weemuu-upright.mp4" data-poster-upright="assets/film/weemuu-upright.jpg">
+          <source src="assets/film/weemuu-wide.mp4" type="video/mp4">
+        </video>
+        <div class="film-ctl js-only">
+          <button class="film-b" type="button" data-film="play">Play</button>
+          <button class="film-b" type="button" data-film="sound">Sound on</button>
+        </div>
+      </div>
+      <figcaption class="sr" id="film-said">Weemuu wakes, the team pops in and each says its name. They brief, design, plan, build and test, then ask you: <q>The new map page is ready. Ship it?</q> You say yes, they cheer, and Weemuu sings hello. Fifteen seconds, no words but theirs.</figcaption>
+    </figure>
+  </section>
+
   <!-- What does it change for me? (the idea) -->
   <section class="wrap kind" aria-labelledby="h-kind" data-sec>
     <div class="center sec-head" style="max-width:900px">
@@ -1126,6 +1154,36 @@ h2{font-size:var(--h2);line-height:1.04;margin-top:14px}
 <script>
 /* Stars: the count comes from this site (stars.json, refreshed on the server), so a visitor's browser never calls GitHub. */
 fetch("stars.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(!d||typeof d.stars!=="number")return;const t=d.stars>=1000?(d.stars/1000).toFixed(d.stars>=10000?0:1)+"k":String(d.stars);for(const el of document.querySelectorAll("[data-stars]")){el.textContent=t;el.hidden=false;}}).catch(()=>{});
+</script>
+<script>
+/* The film. Wide or upright by the screen; it plays muted when it comes into view and pauses when it
+   leaves, except with reduced motion, where it waits on its poster for Play. Sound on starts it from
+   the top, with sound. Play and Sound are always there to stop it. */
+(() => {
+  const v = document.querySelector(".film-v");
+  if (!v) return;
+  const play = document.querySelector('[data-film="play"]'), sound = document.querySelector('[data-film="sound"]');
+  v.controls = false;
+  const upright = matchMedia("(max-width:700px)").matches;
+  if (upright) { v.poster = v.dataset.posterUpright; v.querySelector("source").src = v.dataset.upright; v.load(); }
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let stopped = still;
+  const show = () => {
+    play.textContent = v.paused ? "Play" : "Pause";
+    play.dataset.on = String(!v.paused);
+    sound.textContent = v.muted ? "Sound on" : "Sound off";
+    sound.dataset.on = String(!v.muted);
+  };
+  v.addEventListener("play", show); v.addEventListener("pause", show); v.addEventListener("volumechange", show);
+  play.addEventListener("click", () => { if (v.paused) { stopped = false; v.play().catch(() => {}); } else { stopped = true; v.pause(); } });
+  sound.addEventListener("click", () => {
+    if (v.muted) { v.muted = false; v.currentTime = 0; stopped = false; v.play().catch(() => {}); } else v.muted = true;
+  });
+  if ("IntersectionObserver" in window) new IntersectionObserver((es) => {
+    for (const e of es) { if (e.isIntersecting && !stopped) v.play().catch(() => {}); else if (!e.isIntersecting) v.pause(); }
+  }, { threshold: .5 }).observe(v);
+  show();
+})();
 </script>
 </body>
 </html>

@@ -162,6 +162,39 @@ test("sends a message and the reply comes in as text; a usage limit is one stop 
   await expect(page.locator(".chat-stop")).toContainText("usage limit is reached");
 });
 
+test("sound: off until turned on in the head, kept on this device; on, the Weemuu says its name and babbles a new reply, never history", async ({ page }) => {
+  // Count what would play: every AudioBufferSourceNode started.
+  await page.addInitScript(() => {
+    const w = window as unknown as { played: number };
+    w.played = 0;
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...a: Parameters<typeof start>) {
+      w.played++;
+      return start.apply(this, a);
+    };
+  });
+  await serve(page);
+  await page.goto(`/chat.html?thread=${T3}`);
+  const speaker = page.locator(".chat-head__sound").filter({ visible: true });
+  await expect(speaker).toHaveAttribute("aria-pressed", "false");
+  await expect(speaker).toHaveAccessibleName(/^Sound off/);
+  // History is never said, even with sound on.
+  expect(await page.evaluate(() => (window as unknown as { played: number }).played)).toBe(0);
+  await speaker.click();
+  await expect(speaker).toHaveAttribute("aria-pressed", "true");
+  expect(await page.evaluate(() => localStorage.getItem("weemuu.sound"))).toBe("on");
+  await expect.poll(() => page.evaluate(() => (window as unknown as { played: number }).played)).toBe(1);
+  await page.locator("#draft").fill("Shall we ship it?");
+  await page.locator(".chat__send").click();
+  await expect(page.locator(".chat-msg--agent").last()).toContainText("On it.");
+  await expect.poll(() => page.evaluate(() => (window as unknown as { played: number }).played)).toBe(2);
+  await page.screenshot({ path: test.info().outputPath("chat-sound-on.png") });
+  await page.reload();
+  await expect(page.locator(".chat-head__sound").filter({ visible: true })).toHaveAttribute("aria-pressed", "true");
+  await speaker.click();
+  expect(await page.evaluate(() => localStorage.getItem("weemuu.sound"))).toBe("off");
+});
+
 test("a run's end shows each thing once: the live pencil and ink give way to the one saved reply or stop line", async ({ page }) => {
   const fake = await serve(page);
   const said = "I'm not on any of your servers.";

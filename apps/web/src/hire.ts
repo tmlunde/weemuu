@@ -55,6 +55,7 @@ import {
   type FirstTask,
   type TrialReport,
 } from "./trial-view.ts";
+import { voicePicker } from "./voice-picker.ts";
 import { h, type Child } from "./work-parts.ts";
 import { knowsCard, readKnows } from "./knows.ts";
 import { signInHref } from "./home-view.ts";
@@ -585,6 +586,8 @@ function whosNext(v: HiringView): void {
   const label = h("p", "wn-hero__label", [shown.label]);
   const role = h("p", "wn-hero__role", [roleLine(c.label, shown.way)]);
   const why = h("p", "wn-hero__why", [shown.why]);
+  // How they sound in chat: their own voice, or one near it; the one shown is saved with the hire.
+  const voice = voicePicker({ name: shown.name, way: shown.way });
 
   const error = h("section", "wn-failed");
   error.setAttribute("role", "alert");
@@ -630,7 +633,7 @@ function whosNext(v: HiringView): void {
     hireButton.textContent = `Hiring ${shown.name}…`;
     // The face shown is the face they keep: its colour and ears are saved with the hire (H3).
     const drawn = drawnFace(face.firstElementChild);
-    void request("/api/hires", { role: c.id, name: shown.name, personality, ...(drawn ? { face: drawn } : {}) }).then(({ status, body }) => {
+    void request("/api/hires", { role: c.id, name: shown.name, personality, voice: voice.voice(), ...(drawn ? { face: drawn } : {}) }).then(({ status, body }) => {
       const hire = (body as { hire?: unknown } | null)?.hire;
       if (status === 201 && isHire(hire)) return done(hire, drawn);
       // Crew can't tell whether it happened: show what crew-server has, never Hire again blindly.
@@ -642,7 +645,7 @@ function whosNext(v: HiringView): void {
   });
 
   const bar = h("div", "wn-bar", v.sandbox.ok ? [meetButton, hireButton] : []);
-  const hero = h("section", "wn-hero", [label, face, nameH, role, why, bar]);
+  const hero = h("section", "wn-hero", [label, face, nameH, role, voice.el, why, bar]);
   nav.setTitle("Who's next?", { text: "Team", href: "/team.html" });
   hero.setAttribute("aria-labelledby", nameH.id);
   hero.setAttribute("aria-live", "polite");

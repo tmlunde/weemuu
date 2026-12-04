@@ -8,6 +8,7 @@ covers:
   - apps/web/src/chat.ts
   - apps/web/src/chat-view.ts
   - apps/web/src/attach.ts
+  - apps/web/src/chat-sound.ts
   - apps/crew-server/src/lean/chats.ts
   - apps/crew-server/src/lean/chat-repos.ts
   - apps/crew-server/src/lean/git-actions.ts
@@ -50,6 +51,12 @@ In a conversation a Weemuu works the way a developer at a terminal does. It has 
 - **Servers.** It reads freely, and a change asks you, as in a task.
 
 So when you ask for something it can do, it does it, and asks you only for the outward step.
+
+## Hear the team
+
+Press the speaker at the top of a conversation to turn sound on. The Weemuu says its name, and from then on each Weemuu babbles its replies in its own voice as it writes them: not words, but you hear whether it is happy, asking, thinking or grumpy, and which words matter. You hear at most about three seconds of a reply. Press the speaker again to turn it off.
+
+Sound starts off, and stays the way you left it on that device. Replies from before you opened the conversation are never played.
 
 ## Find a conversation
 

@@ -17,6 +17,8 @@ export interface LiveState {
   stopped: string | null;
   /** The run's steps so far (lean chats only; run-trail-view.ts checks each). */
   trail?: unknown[];
+  /** How its finished sentences are said (moods, weighted words), for sound in chat; chat-sound-view.ts checks it. */
+  voice?: unknown[];
 }
 
 const PHASES = new Set(["thinking", "tool", "writing", "stopped"]);
@@ -39,6 +41,7 @@ export function liveFrom(body: unknown): LiveState | null | undefined {
     steps: l.steps,
     stopped: typeof l.stopped === "string" ? l.stopped : null,
     ...(Array.isArray(l.trail) ? { trail: l.trail as unknown[] } : {}),
+    ...(Array.isArray(l.voice) ? { voice: l.voice as unknown[] } : {}),
   };
 }
 

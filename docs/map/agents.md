@@ -8,14 +8,14 @@ Tool names and who gets each are only in `packages/agent-tools/src/names.ts`; a 
 <!-- map:start (pnpm map writes between these lines; edit only What and Split) -->
 | File | Lines | In | Out | Coupling | What | Split |
 |---|---|---|---|---|---|---|
-| `apps/crew-server/src/chat/live.ts` | 213 | 3 | 11 | 4 | Live replies: in-memory streaming of a Weemuu's text as it writes, with listeners per chat; createLive, isDeltaLine. | no — small, one concern |
+| `apps/crew-server/src/chat/live.ts` | 222 | 3 | 13 | 4 | Live replies: in-memory streaming of a Weemuu's text as it writes, with listeners per chat; createLive, isDeltaLine. | no — small, one concern |
 | `apps/crew-server/src/hand/hand.ts` | 25 | 1 | 4 | 2 | A Weemuu's handwriting settings (Informal, Bounce): checkHand, the check PATCH /api/agents/:id goes through. | no — small |
-| `apps/crew-server/src/hire/branch-push.ts` | 77 | 1 | 10 | 4 | Pushes a weemuu/ branch, never forced, token in git's one-off config; agent words on GitHub as plain text; agentSlug, weemuuBranch. | no — small, kept apart on purpose |
-| `apps/crew-server/src/hire/copygit.ts` | 594 | 9 | 10 | 4 | Reads an agent's working copy without running git in it: HEAD, refs, config checks, object import into a Crew-owned repo. | no — one safety boundary (git never runs in the agent's folder); keep it whole for review |
+| `apps/crew-server/src/hire/branch-push.ts` | 77 | 1 | 9 | 3 | Pushes a weemuu/ branch, never forced, token in git's one-off config; agent words on GitHub as plain text; agentSlug, weemuuBranch. | no — small, kept apart on purpose |
+| `apps/crew-server/src/hire/copygit.ts` | 593 | 9 | 10 | 4 | Reads an agent's working copy without running git in it: HEAD, refs, config checks, object import into a Crew-owned repo. | no — one safety boundary (git never runs in the agent's folder); keep it whole for review |
 | `apps/crew-server/src/hire/handover.ts` | 101 | 3 | 7 | 3 | Hand-over part 1: takes a closed task's commit into Weemuu's own repo, checks it builds on main, lists changed files; handIn. | no — small |
 | `apps/crew-server/src/hire/integrate.ts` | 407 | 2 | 13 | 4 | Plan branches: start step copies and read-only copies from plan/<hex>, bring handed-in step commits onto the plan branch; integrateStep. | no — under 500 lines, one concern |
-| `apps/crew-server/src/hire/runconfig.ts` | 534 | 3 | 17 | 4 | Builds each agent run: allowed tools (AGENT_TOOLS), sandbox and freedom settings, package sites, run temp paths; writes and checks the run config. | no — one concern, the run config; safety rule |
-| `apps/crew-server/src/hire/sandbox.ts` | 149 | 5 | 13 | 4 | The sandbox folder check: a crew-sandbox clone outside Crew's repo, own copies and read copies; checkSandbox, makeOwnCopy, SandboxDir. | no — small, safety check |
+| `apps/crew-server/src/hire/runconfig.ts` | 468 | 3 | 17 | 4 | Builds each agent run: allowed tools (AGENT_TOOLS), sandbox and freedom settings, package sites, run temp paths; writes and checks the run config. | no — one concern, the run config; safety rule |
+| `apps/crew-server/src/hire/sandbox.ts` | 147 | 5 | 13 | 4 | The sandbox folder check: a crew-sandbox clone outside Crew's repo, own copies and read copies; checkSandbox, makeOwnCopy, SandboxDir. | no — small, safety check |
 | `apps/crew-server/src/hire/seccomp.ts` | 111 | 3 | 2 | 2 | Linux seccomp for Claude Code's sandbox: pinned apply-seccomp binary, sha256 checks and install; fails closed without it. | no — small |
 | `apps/crew-server/src/hire/work-clone.ts` | 145 | 1 | 13 | 4 | Weemuu's work clone of a repo the owner opened for work, <data>/work/github/<owner>/<name>: made and fetched with the app token, real origin only. | no — one job |
 | `apps/crew-server/src/kits/conda.ts` | 26 | 0 | 4 | 2 | Turns micromamba's dry-run JSON into a sorted conda explicit lock with sha256; condaLock. | no — small |

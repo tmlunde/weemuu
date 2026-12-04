@@ -42,7 +42,7 @@ describe.skipIf(!testDatabaseUrl)("part 1: shell, home and names over the lean t
       const brand = (await one(`INSERT INTO ${s}.brand (name) VALUES ('Photon') RETURNING id`)).id;
       const scan = (await one(`INSERT INTO ${s}.project (brand_id, name, key) VALUES ($1, 'Photon Scan', 'PHO') RETURNING id`, [brand])).id;
       const loose = (await one(`INSERT INTO ${s}.project (name) VALUES ('Light') RETURNING id`)).id;
-      const lead = (await one(`INSERT INTO ${s}.agent (role, name, stage, face) VALUES ('tech_lead', 'Duuni', 'live', '{"colour":"#2e4fa3","ears":"flop"}') RETURNING id`)).id;
+      const lead = (await one(`INSERT INTO ${s}.agent (role, name, stage, face, way) VALUES ('tech_lead', 'Duuni', 'live', '{"colour":"#2e4fa3","ears":"flop"}', 'finisher') RETURNING id`)).id;
       const ops = (await one(`INSERT INTO ${s}.agent (role, name, stage) VALUES ('ops', 'Ola', 'live') RETURNING id`)).id;
       const gone = (await one(`INSERT INTO ${s}.agent (role, name, stage, left_at) VALUES ('writer', 'Gone', 'gone', now()) RETURNING id`)).id;
       // A hire not yet live stays out of the nav (Team and Hire show it); a face the kit can't draw reads as the cast's.
@@ -54,7 +54,7 @@ describe.skipIf(!testDatabaseUrl)("part 1: shell, home and names over the lean t
       ids = { brand, scan, loose, lead, ops, gone, item, lesson };
     });
 
-    it("GET /api/shell: brands → projects with state, the loose ones, waiting, lesson, team with faces, lead", async () => {
+    it("GET /api/shell: brands → projects with state, the loose ones, waiting, lesson, team with faces and ways, lead", async () => {
       const shell = await createShell({ pool: db.pool, schema: s, rulesOff: async () => 2 }).shell();
       expect(shell).toEqual({
         brands: [{ id: ids.brand, name: "Photon", projects: [{ id: ids.scan, name: "Photon Scan", state: "needs" }] }],
@@ -62,8 +62,8 @@ describe.skipIf(!testDatabaseUrl)("part 1: shell, home and names over the lean t
         waiting: 2,
         lessonWaits: true,
         team: [
-          { id: ids.lead, name: "Duuni", role: "Tech Lead", status: "waiting", face: { colour: "#2E4FA3", ears: "flop" } },
-          { id: ids.ops, name: "Ola", role: "Ops", status: "working", face: null },
+          { id: ids.lead, name: "Duuni", role: "Tech Lead", status: "waiting", face: { colour: "#2E4FA3", ears: "flop" }, way: "finisher", voice: null },
+          { id: ids.ops, name: "Ola", role: "Ops", status: "working", face: null, way: null, voice: null },
         ],
         leadId: ids.lead,
         mapWaiting: null,

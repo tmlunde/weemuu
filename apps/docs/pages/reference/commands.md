@@ -47,3 +47,4 @@ Run these in the weemuu folder, for example `pnpm check`. They are for people wo
 | `pnpm kit-lock` | `node scripts/kit-lock.ts` | Makes a kit's locks, the exact files Weemuu may install for it, each with its sha256: - a pip kit: apps/crew-server/kits/<kit>.pins → <kit>.lock, every wheel for Python 3.12 on Linux (x64, arm64) and macOS arm64, read … |
 | `pnpm map` | `node scripts/map.ts` | pnpm map: refresh the facts in docs/map (lines, fan-in, fan-out, coupling 1–5, cross-area imports) from the import graph. |
 | `pnpm logo` | `node scripts/render-logo.ts` | pnpm logo: renders the Weemuu logo PNGs and the face stills from the creature itself, so the logo is the same yellow brand Weemuu the app draws with face({ name: "Weemuu" }) (the sidebar's), and a face without WebGL … |
+| `pnpm promo` | `node scripts/promo.ts` | pnpm promo: renders the weemuu commercial (apps/web/promo.html) to video, from the real creatures. |

@@ -17,6 +17,7 @@ import type pg from "pg";
 import { clearKept, keptBy } from "./keeps.ts";
 import { checkHand } from "../hand/hand.ts";
 import { checkLook } from "../look/look.ts";
+import { checkVoice, type SpokenVoice } from "@workforce/shared/spoken";
 import { HIRE_ROLES, REPO_LINE, roleById, SANDBOX_RULES } from "../roles.ts";
 import { stepsFrom } from "../now/steps.ts";
 import { isAgentMode, type AgentMode } from "../runs/mode.ts";
@@ -65,6 +66,8 @@ type Row = {
   model: string | null;
   face: { colour: string; ears: string } | null;
   hand: { informal: number; bounce: number } | null;
+  /** The voice picked for it (139); null: its own, from its way and id. */
+  voice: SpokenVoice | null;
   stage: Stage;
   paused_by: string | null;
   paused_reason: string | null;
@@ -212,6 +215,7 @@ export function createLeanTeam(d: { pool: pg.Pool; schema: string; defaultModel:
       member: member(r),
       face: r.face,
       hand: r.hand,
+      voice: r.voice ?? null,
       personality: r.personality,
       values: r.values,
       skills: r.skills,
@@ -309,6 +313,13 @@ export function createLeanTeam(d: { pool: pg.Pool; schema: string; defaultModel:
       case "way":
         if (v !== null && !isWay(v)) throw new TeamError("bad_input", "way", "A way is explorer, maker, finisher or skeptic.");
         return ["way", v];
+      // How it sounds in chat (139); null gives it back its own.
+      case "voice": {
+        if (v === null) return ["voice", null];
+        const voice = checkVoice(v);
+        if (!voice) throw new TeamError("bad_input", "voice");
+        return ["voice", voice];
+      }
       case "model":
         if (!MODELS.some((m) => m.id === v)) throw new TeamError("bad_input", "model", `A Weemuu runs on ${MODELS.map((m) => m.name).join(" or ")}.`);
         return ["model", v];
@@ -372,6 +383,9 @@ export function createLeanTeam(d: { pool: pg.Pool; schema: string; defaultModel:
         } catch {
           throw new TeamError("bad_input", "face");
         }
+      // Its voice, when the owner picked one on the hire page; none: its own from its way and id.
+      const voice = raw.voice === undefined || raw.voice === null ? null : checkVoice(raw.voice);
+      if (raw.voice !== undefined && raw.voice !== null && !voice) throw new TeamError("bad_input", "voice");
       return inTx(async (c) => {
         // One hire at a time, so two Hire presses can't pass the cap or share a name.
         await c.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`${s}.hire`]);
@@ -382,9 +396,9 @@ export function createLeanTeam(d: { pool: pg.Pool; schema: string; defaultModel:
         const r = (
           await c.query<Row>(
             // H3: a hire goes live at once, in Manual mode (the column's default); no "Take live" step.
-            `INSERT INTO ${s}.agent (role, name, personality, "values", skills, model, way, face, stage)
-             VALUES ($1, $2, $3, $8, $4, $5, $6, $7, 'live') RETURNING *`,
-            [role.id, name, told, skillsFor(role.id), d.defaultModel, way, face ? JSON.stringify(face) : null, values],
+            `INSERT INTO ${s}.agent (role, name, personality, "values", skills, model, way, face, voice, stage)
+             VALUES ($1, $2, $3, $8, $4, $5, $6, $7, $9, 'live') RETURNING *`,
+            [role.id, name, told, skillsFor(role.id), d.defaultModel, way, face ? JSON.stringify(face) : null, values, voice ? JSON.stringify(voice) : null],
           )
         ).rows[0]!;
         await log(c, r.id, "agent.hired", `The owner hired ${name} as ${role.label}`, { role: role.id, name, skills: r.skills, way: r.way });

@@ -112,9 +112,11 @@ export interface DesignSystem {
 
 /** A run's design system in the system prompt, at most this many characters. */
 export const DESIGN_SUMMARY_MAX = 1500;
-const SECTION_NAMES: Record<string, string> = { rules: "Rules", logo: "Logo", colour: "Colours", type: "Type", space: "Space and motion", icons: "Icons", voice: "Voice", components: "Components", screens: "Screens", creatures: "Faces" };
+const SECTION_NAMES: Record<string, string> = { rules: "Rules", logo: "Logo", colour: "Colours", type: "Type", space: "Space and motion", icons: "Icons", voice: "Voice", components: "Components", screens: "Screens", creatures: "Faces", sound: "Sound" };
 // Rules first, in full: the owner's Never rules must survive the cap.
-const SUMMARY_ORDER = ["rules", "colour", "type", "space", "components", "icons", "voice", "logo", "screens", "creatures"];
+const SUMMARY_ORDER = ["rules", "colour", "type", "space", "components", "icons", "voice", "logo", "screens", "creatures", "sound"];
+/** Sections that are Weemuu's own: never copied into a brand, never in a run's design system. */
+const WEEMUU_ONLY = new Set<string>(["creatures", "sound"]);
 const fact = (i: DesignSystemItem, label: string) => i.facts.find((f) => f.label === label)?.value ?? null;
 
 /**
@@ -216,7 +218,7 @@ export function createLibrary(d: { pool: pg.Pool; schema: string; madeOf: Pick<M
       if (!UUID.test(projectId)) return null;
       const b = (await pool.query<{ id: string; name: string; shared: string | null; builtin: string | null }>(`SELECT b.id, b.name, b.shared, b.builtin FROM ${s}.project p JOIN ${s}.brand b ON b.id = p.brand_id WHERE p.id = $1`, [projectId])).rows[0];
       if (!b) return null;
-      if (b.builtin === WEEMUU_BRAND) return { brand: b.name, shared: b.shared ?? TEMPLATE_LIBRARY.sentence, items: templateItems().filter((t) => t.section !== "creatures").map((t) => ({ section: t.section, title: t.title, about: t.note || null, facts: t.facts })) };
+      if (b.builtin === WEEMUU_BRAND) return { brand: b.name, shared: b.shared ?? TEMPLATE_LIBRARY.sentence, items: templateItems().filter((t) => !WEEMUU_ONLY.has(t.section)).map((t) => ({ section: t.section, title: t.title, about: t.note || null, facts: t.facts })) };
       const rows = (await pool.query<DesignRow>(`${DESIGN_SELECT(s)} WHERE (d.brand_id = $1 AND d.project_id IS NULL OR d.project_id = $2) AND d.state <> 'retired' ORDER BY d.section NULLS LAST, d.created_at, d.id`, [b.id, projectId])).rows;
       const replaced = new Set(rows.map((r) => r.overrides).filter(Boolean));
       return { brand: b.name, shared: b.shared, items: rows.filter((r) => !replaced.has(r.id)).map((r) => ({ section: r.section, title: r.title, about: r.about, facts: r.facts })) };
@@ -293,14 +295,14 @@ export function createLibrary(d: { pool: pg.Pool; schema: string; madeOf: Pick<M
       return { items, retired, files, skipped };
     },
 
-    /** "Start from Weemuu's library": copies what the brand lacks; creatures stay Weemuu's own. */
+    /** "Start from Weemuu's library": copies what the brand lacks; creatures and sound stay Weemuu's own. */
     async copyTemplate(brandId: string): Promise<{ copied: number }> {
       const b = await brand(brandId);
       if (b.builtin) throw new LibraryError("read_only", "Weemuu's own library can't be changed.");
       return tx(async (c) => {
         let copied = 0;
         for (const [n, t] of templateItems().entries()) {
-          if (t.section === "creatures") continue;
+          if (WEEMUU_ONLY.has(t.section)) continue;
           const r = await c.query(
             `INSERT INTO ${s}.design_item (brand_id, section, kind, title, about, facts, preview, state, origin, source_key, created_at)
              VALUES ($1, $2, $3, $4, $5, $6, $7, 'real', 'template', $8, $9) ON CONFLICT DO NOTHING`,

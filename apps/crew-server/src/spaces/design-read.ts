@@ -34,7 +34,7 @@ export type RepoFile = { path: string; read: () => Promise<string | null> };
 export type ReadItem = {
   /** Stable across reads: read:<repo>:<file>#<name>. */
   key: string;
-  section: Exclude<Section, "creatures" | "screens">;
+  section: Exclude<Section, "creatures" | "sound" | "screens">;
   title: string;
   facts: Fact[];
   preview: Preview | null;

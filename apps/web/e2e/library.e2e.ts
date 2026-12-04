@@ -290,7 +290,7 @@ test("empty: a project that uses its brand's, and a fresh one with no main proje
 
 test("Weemuu's library: the Weemuus tab between Logo and Colour, every Weemuu the creature, states on one face", async ({ page }) => {
   await open(page, "/library.html?brand=weemuu");
-  await expect(page.getByRole("tab")).toHaveText([/^Overview/, /^Rules/, /^Logo/, /^Weemuus/, /^Colour/, /^Type/, /^Space and motion/, /^Icons/, /^Voice/, /^Components/]);
+  await expect(page.getByRole("tab")).toHaveText([/^Overview/, /^Rules/, /^Logo/, /^Weemuus/, /^Sound/, /^Colour/, /^Type/, /^Space and motion/, /^Icons/, /^Voice/, /^Components/]);
   // The overview's logo is the horizontal lockup: the mark and the wordmark's outlines, never typed.
   await expect(page.locator(".lib-ov__logo img.lp-lu__mark")).toHaveAttribute("src", "/mark@2x.png");
   await expect(page.locator(".lib-ov__logo svg.lp-lu__word path")).toHaveCount(1);
@@ -309,6 +309,31 @@ test("Weemuu's library: the Weemuus tab between Logo and Colour, every Weemuu th
   await page.getByRole("button", { name: "The brand Weemuu", exact: true }).click();
   await expect(page.getByRole("complementary").getByRole("button", { name: "Copy the import" })).toBeVisible();
   await expect(page.getByRole("complementary")).toContainText("weemuu:packages/ui/src/face.ts");
+});
+
+test("Weemuu's library: ways of thinking, gestures and Suomu with the Weemuus; the Sound tab plays each voice from the panel", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await open(page, "/library.html?brand=weemuu");
+  await page.getByRole("tab", { name: /^Weemuus/ }).click();
+  await expect(page.getByRole("button", { name: "Ways of thinking", exact: true })).toBeVisible();
+  await expect(page.locator(".lp-creature--team .lp-cap", { hasText: "Skeptic" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Gestures", exact: true })).toBeVisible();
+  await expect(page.locator("img.lp-character__img")).toHaveAttribute("src", "/suomu.png");
+  await page.getByRole("tab", { name: /^Sound/ }).click();
+  // Each voice: its face and the sound's own shape; Play is in the panel, never on the card.
+  for (const name of ["Weemuu's voice", "Feeni's voice", "Duuni's voice", "Kooti's voice", "Formi's voice", "The signature", "Weemuu sings hello", "The tune"]) await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
+  expect(await page.locator(".lp-sound__bar").count()).toBeGreaterThan(100);
+  await expect(page.getByRole("button", { name: "Play" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Feeni's voice", exact: true }).click();
+  const panel = page.getByRole("complementary");
+  await expect(panel).toContainText("Airy, curious, shimmering");
+  await expect(panel).toContainText("weemuu:packages/ui/src/sound.ts");
+  await panel.getByRole("button", { name: "Play" }).click();
+  await page.getByRole("button", { name: "The tune", exact: true }).click();
+  await panel.getByRole("button", { name: "Play" }).click();
+  expect(errors).toEqual([]);
+  await expectNoAxeViolations(page);
 });
 
 test("Weemuu's library: the Logo tab is the logo's manual, every lockup drawn by the rule from the wordmark's outlines", async ({ page }) => {
@@ -354,7 +379,7 @@ test("Weemuu's library: the owner's rules first, Never in Do and Never words; sp
 test("Weemuu's example project: its Design library is Weemuu's own, with the Weemuus, read only", async ({ page }) => {
   await open(page, "/project.html?id=wee-example&view=designs");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Weemuu design library");
-  await expect(page.getByRole("tab")).toHaveText([/^Overview/, /^Rules/, /^Logo/, /^Weemuus/, /^Colour/, /^Type/, /^Space and motion/, /^Icons/, /^Voice/, /^Components/]);
+  await expect(page.getByRole("tab")).toHaveText([/^Overview/, /^Rules/, /^Logo/, /^Weemuus/, /^Sound/, /^Colour/, /^Type/, /^Space and motion/, /^Icons/, /^Voice/, /^Components/]);
   await expect(page.getByText("has no design library")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Start from Weemuu's library" })).toHaveCount(0);
   await page.getByRole("tab", { name: /^Weemuus/ }).click();

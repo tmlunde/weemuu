@@ -29,7 +29,7 @@ export interface LiveReply {
   hint(text: string | null): void;
 }
 
-export function liveReply(o: { url: string; log: HTMLOListElement; follow: Follow; who: { id: string; name: string; role: string }; trail?: (items: unknown[]) => Node }): LiveReply {
+export function liveReply(o: { url: string; log: HTMLOListElement; follow: Follow; who: { id: string; name: string; role: string }; trail?: (items: unknown[]) => Node; voice?: (s: LiveState) => void }): LiveReply {
   const words = h("span", "working__words");
   const time = h("span", "working__time");
   time.setAttribute("aria-hidden", "true");
@@ -124,6 +124,8 @@ export function liveReply(o: { url: string; log: HTMLOListElement; follow: Follo
     if (state && s.seq <= state.seq && s.startedAt === state.startedAt) return;
     state = s;
     started = Date.parse(s.startedAt) || started;
+    // Sound in chat says each sentence as it is finished (chat-sound.ts).
+    if (s.voice?.length) o.voice?.(s);
     setLine(s.phase);
     setWords(lineWords(s.phase, s.doing, o.who.name, s.stopped));
     // At most every 120 ms: a long reply re-draws as it grows without making the page busy.

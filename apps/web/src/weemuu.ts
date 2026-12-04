@@ -11,7 +11,7 @@ import "@workforce/ui/styles.css";
 import "./knows.css";
 import "./weemuu.css";
 import "./company.css";
-import { applyHand, button, castFace, castHand, face, LINE_ICONS, lineIcon, weemuu as FACE_COLOURS, type Hand, type SavedFace } from "@workforce/ui";
+import { applyHand, button, castFace, castHand, face, isWay, LINE_ICONS, lineIcon, setFaceWay, setVoice, weemuu as FACE_COLOURS, type Hand, type SavedFace } from "@workforce/ui";
 import { mountNav } from "./nav.ts";
 import { nowPanel } from "./now-panel.ts";
 import { toast } from "./shell-parts.ts";
@@ -20,6 +20,7 @@ import { backCloses } from "./history.ts";
 import { isNowView } from "./now-view.ts";
 import { request } from "./request.ts";
 import { aboutValue, heroLine, skillsValue, agentIdFrom, EAR_WORDS, spentText, handText, houseRulesOf, isAgentPage, MODE_CHOICES, modeLabel, modeLine, SANDBOX_CHOICES, sandboxLine, sandboxSwitchNote, pageError, programsValue, ruleGroups, sameHand, statusLine, withNow, wayLine, type AgentPage, type NoteView, type WayChoice } from "./weemuu-view.ts";
+import { voicePicker } from "./voice-picker.ts";
 import { h } from "./work-parts.ts";
 import { barChart, countedHeading } from "./numbers-parts.ts";
 import { agentWords, isAgentNumbers, type AgentNumbers } from "./numbers-view.ts";
@@ -541,6 +542,28 @@ function modelPart(m: Member, models: ModelRef[], onChange: (model: ModelRef) =>
 
 /** Tools (profile-cut): the model, its tools, what it spent this month (no cap: ),
  *  and the house rules behind one link. */
+/** Voice: how it sounds in chat (voice-picker.ts); a pick plays its name and is saved at once. */
+function voicePart(m: Member, page: AgentPage): HTMLElement {
+  const status = h("p", "wm-saved t13");
+  status.setAttribute("role", "status");
+  const picker = voicePicker({
+    name: m.name,
+    way: m.way ?? null,
+    id: m.id,
+    voice: page.voice,
+    inRow: true,
+    onPick: (voice) => {
+      status.textContent = "Saving…";
+      void patch(m.id, { voice }).then(({ status: st, message }) => {
+        if (st !== 200) return void (status.textContent = failedWords(st, message, "the voice"));
+        setVoice(m.id, voice);
+        status.textContent = `${m.name} sounds like this in chat now.`;
+      });
+    },
+  });
+  return h("div", "wm-voice", [h("p", "t13", [`How ${m.name} babbles replies when sound is on in a chat. Each plays ${m.name}'s name.`]), picker.el, status]);
+}
+
 function toolsPart(m: Member, page: AgentPage, onModel: (model: ModelRef) => void): HTMLElement {
   const month = page.member.month;
   const link = (text: string, href: string) => {
@@ -635,7 +658,7 @@ function show(m: Member, page: AgentPage, nums: AgentNumbers | null = null): voi
   nav.setTitle(m.name, { text: "Team", href: "/team.html" });
   const s = statusLine(m);
   const big = matchMedia("(min-width: 900px)").matches ? 176 : 144;
-  const heroFace = face({ name: m.name, role: m.role, id: m.id, size: big, decorative: true, state: m.paused ? "asleep" : m.status === "working" ? "think" : m.status === "waiting" ? "needs" : "idle", ...(ownFace ? { colour: ownFace.colour, look: { ears: ownFace.ears } } : {}) });
+  const heroFace = face({ name: m.name, role: m.role, id: m.id, way: m.way ?? null, size: big, decorative: true, state: m.paused ? "asleep" : m.status === "working" ? "think" : m.status === "waiting" ? "needs" : "idle", ...(ownFace ? { colour: ownFace.colour, look: { ears: ownFace.ears } } : {}) });
   const editor = facePart(m, ownFace, heroFace, () => void load());
   const word = h("span", `wm-status wm-status--${s.tone}`, [s.word]);
   const doing = h("span", "", [s.doing]);
@@ -669,7 +692,12 @@ function show(m: Member, page: AgentPage, nums: AgentNumbers | null = null): voi
     (how ??= howPart(m, page, {
       way: (name) => {
         thinks?.set(name ?? "None");
-        role.textContent = heroLine({ ...m, way: ways.find((x) => x.name === name)?.id ?? null }, ways);
+        const id = ways.find((x) => x.name === name)?.id ?? null;
+        role.textContent = heroLine({ ...m, way: id }, ways);
+        // The face moves the new way at once, and so does every face of it drawn after.
+        const way = isWay(id) ? id : null;
+        heroFace.setWay(way);
+        setFaceWay(m.id, way);
       },
       mode: (label) => mode.set(label),
       skills: (list) => skills.set(skillsValue(list)),
@@ -687,10 +715,11 @@ function show(m: Member, page: AgentPage, nums: AgentNumbers | null = null): voi
   });
   const lately = fold("now", "Now and lately", null, () => [now.el, work]);
   const tools = fold("tools", "Model and tools", m.model?.name ?? null, () => [toolsPart(m, page, (model) => tools.set(model.name))]);
+  const voiceRow = fold("voice", "Voice", null, () => [voicePart(m, page)]);
   // Keeps (docs/plans/keepers.md): the design systems and codebases it keeps, and Give <name> ….
   let kept: Kept[] = page.keeps ?? [];
   const keepsRow = page.keeps ? fold("keeps", "Keeps", keepsValue(kept), () => [givePart(m, kept, (next) => ((kept = next), keepsRow?.set(keepsValue(next))))]) : null;
-  rows.push(about, ...(thinks ? [thinks] : []), mode, skills, ...(keepsRow ? [keepsRow] : []), knows, lately, tools);
+  rows.push(about, ...(thinks ? [thinks] : []), voiceRow, mode, skills, ...(keepsRow ? [keepsRow] : []), knows, lately, tools);
   // <name>'s numbers (C3; the canvas board SNumbers): its way's own number over four 4-week periods,
   // one tap deeper; only the owner gets them (GET /api/company/weemuus/:id), so a member sees no row.
   const numbers = nums ? fold("numbers", `${m.name}'s numbers`, agentWords(nums).value, () => numbersPart(m, nums)) : null;

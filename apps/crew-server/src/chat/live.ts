@@ -11,6 +11,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { sendJson } from "../http-core.ts";
 import { redact } from "../now/redact.ts";
 import { heldBack } from "../lean/agent-words.ts";
+import { spoken, type SpokenSentence } from "@workforce/shared/spoken";
 import { jsonLine } from "../runs/stream.ts";
 
 export type LivePhase = "thinking" | "tool" | "writing" | "stopped";
@@ -31,6 +32,8 @@ export interface LiveState {
   stopped: string | null;
   /** The run's steps so far, as the lean chats' trail (lean/trail.ts); left out by the old chats. */
   trail?: unknown[];
+  /** How the finished sentences of `text` are said (their moods and weighted words), for sound in chat. */
+  voice?: SpokenSentence[];
 }
 
 export const LIVE_TEXT_MAX = 4000;
@@ -81,9 +84,15 @@ export function createLive(o: { now?: () => Date; secrets?: () => string[] } = {
     for (const l of listeners.get(key) ?? []) l(s);
   };
   // Weemuu's instructions to the Weemuu never show as its words, even half written (agent-words.ts).
-  const clean = (t: string) => {
+  // The tags saying how it is said (spoken.ts) come out too, a half-written one held back.
+  const words = (t: string) => {
     const known = o.secrets?.() ?? [];
-    return heldBack(known.length ? redact(t.replaceAll("\u0000", ""), known) : tidy(t));
+    return spoken(heldBack(known.length ? redact(t.replaceAll("\u0000", ""), known) : tidy(t)), { live: true });
+  };
+  const clean = (t: string) => words(t).text;
+  const view = (s: LiveState): LiveState => {
+    const w = words(s.text);
+    return { ...s, text: w.text, ...(w.sentences.length ? { voice: w.sentences } : {}), earlier: [...s.earlier], ...(s.trail ? { trail: structuredClone(s.trail) } : {}) };
   };
 
   return {
@@ -158,14 +167,14 @@ export function createLive(o: { now?: () => Date; secrets?: () => string[] } = {
     /** The state as the page sees it: cleaned and redacted; null when nothing is live. */
     get(key: string): LiveState | null {
       const s = states.get(key);
-      return s ? { ...s, text: clean(s.text), earlier: [...s.earlier], ...(s.trail ? { trail: structuredClone(s.trail) } : {}) } : null;
+      return s ? view(s) : null;
     },
 
     /** Calls `fn` on every change; null when there are too many listeners already. */
     subscribe(key: string, fn: Listener): (() => void) | null {
       const set = listeners.get(key) ?? new Set<Listener>();
       if (set.size >= LISTENERS_PER_CHAT || total >= LISTENERS_MAX) return null;
-      const wrapped: Listener = (s) => fn({ ...s, text: clean(s.text), earlier: [...s.earlier], ...(s.trail ? { trail: structuredClone(s.trail) } : {}) });
+      const wrapped: Listener = (s) => fn(view(s));
       set.add(wrapped);
       listeners.set(key, set);
       total++;

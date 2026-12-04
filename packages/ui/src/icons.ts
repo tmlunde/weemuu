@@ -28,6 +28,9 @@ export const LINE_ICONS = {
   pen: ["M16.5 3.5l4 4L8 20H4v-4z"],
   pin: ["M9 4h6", "M10 4v6l-3 4h10l-3-4V4", "M12 14v6"],
   x: ["M6 6l12 12", "M18 6 6 18"],
+  // Chat's sound switch: a speaker with waves, or crossed out.
+  sound: ["M4 9h4l5-4v14l-5-4H4z", "M16.5 9a4 4 0 0 1 0 6", "M19 6.5a7.5 7.5 0 0 1 0 11"],
+  mute: ["M4 9h4l5-4v14l-5-4H4z", "M17 9.5l5 5", "M22 9.5l-5 5"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type LineIconName = keyof typeof LINE_ICONS;
