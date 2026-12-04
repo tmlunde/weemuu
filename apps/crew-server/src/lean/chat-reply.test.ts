@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { addressee, promptFor, replyOf, STOP_WORDS, stopOf, stopWords, titleFrom } from "./chat-reply.ts";
+import { SPOKEN_RULE } from "@workforce/shared/spoken";
+import { addressee, chatSystem, promptFor, replyOf, STOP_WORDS, stopOf, stopWords, titleFrom } from "./chat-reply.ts";
 
 const line = (m: unknown) => `${JSON.stringify(m)}\n`;
 const tool = (name: string, input: unknown) => line({ type: "assistant", message: { content: [{ type: "tool_use", id: name, name, input }] } });
@@ -12,6 +13,7 @@ describe("replyOf", () => {
       text: "Found it.",
       resultText: "Found it.",
       isError: false,
+      voice: [{ text: "Found it.", mood: "calm", stress: [] }],
       tools: {
         calls: 3,
         seconds: 41,
@@ -30,6 +32,24 @@ describe("replyOf", () => {
     expect(replyOf(result("Claude AI usage limit reached|1764590400", true), 900)).toMatchObject({ text: null, isError: true });
     expect(replyOf(tool("Read", { file_path: "a" }) + tool("Glob", { pattern: "*.ts" }), 10).tools?.what).toBe("Read 2 things");
     expect(replyOf(tool("mcp__crew__ask_agent", { name: "Duuni", question: "?" }), 10).tools?.what).toBe("Asked Duuni");
+  });
+
+  it("takes out the tags saying how it is said, and keeps them as the reply's voice", () => {
+    expect(replyOf(result("⟪happy⟫The map page ⟪^works⟫ now. ⟪ask⟫Shall I ⟪^ship⟫ it?"), 900)).toMatchObject({
+      text: "The map page works now. Shall I ship it?",
+      voice: [
+        { text: "The map page works now.", mood: "happy", stress: ["works"] },
+        { text: "Shall I ship it?", mood: "ask", stress: ["ship"] },
+      ],
+    });
+    // A reply of tags only is no reply.
+    expect(replyOf(result("⟪calm⟫"), 900).text).toBe("Done for now.");
+  });
+
+  it("tells the owner's chats and the coffee machine to tag their words; never a teammate's answer", () => {
+    expect(chatSystem({ name: "Duuni", role: "Tech Lead", team: ["Duuni"], peer: false })).toContain(SPOKEN_RULE);
+    expect(chatSystem({ name: "Duuni", role: "Tech Lead", team: ["Duuni"], peer: false, coffee: true })).toContain(SPOKEN_RULE);
+    expect(chatSystem({ name: "Duuni", role: "Tech Lead", team: ["Duuni"], peer: true })).not.toContain(SPOKEN_RULE);
   });
 });
 

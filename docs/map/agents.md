@@ -8,7 +8,7 @@ Tool names and who gets each are only in `packages/agent-tools/src/names.ts`; a 
 <!-- map:start (pnpm map writes between these lines; edit only What and Split) -->
 | File | Lines | In | Out | Coupling | What | Split |
 |---|---|---|---|---|---|---|
-| `apps/crew-server/src/chat/live.ts` | 213 | 3 | 11 | 4 | Live replies: in-memory streaming of a Weemuu's text as it writes, with listeners per chat; createLive, isDeltaLine. | no — small, one concern |
+| `apps/crew-server/src/chat/live.ts` | 222 | 3 | 13 | 4 | Live replies: in-memory streaming of a Weemuu's text as it writes, with listeners per chat; createLive, isDeltaLine. | no — small, one concern |
 | `apps/crew-server/src/hand/hand.ts` | 25 | 1 | 4 | 2 | A Weemuu's handwriting settings (Informal, Bounce): checkHand, the check PATCH /api/agents/:id goes through. | no — small |
 | `apps/crew-server/src/hire/branch-push.ts` | 77 | 1 | 9 | 3 | Pushes a weemuu/ branch, never forced, token in git's one-off config; agent words on GitHub as plain text; agentSlug, weemuuBranch. | no — small, kept apart on purpose |
 | `apps/crew-server/src/hire/copygit.ts` | 593 | 9 | 10 | 4 | Reads an agent's working copy without running git in it: HEAD, refs, config checks, object import into a Crew-owned repo. | no — one safety boundary (git never runs in the agent's folder); keep it whole for review |

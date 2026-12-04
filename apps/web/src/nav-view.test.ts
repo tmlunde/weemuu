@@ -244,14 +244,14 @@ describe("shellOf (GET /api/shell)", () => {
     waiting: 3,
     lessonWaits: true,
     team: [
-      { id: "a1", name: "Duuni", role: "Tech Lead", status: "waiting", face: { colour: "teal", ears: "round" }, way: "finisher" },
-      { id: "a2", name: "Ola", role: "Ops", status: "working", face: null, way: "wizard" },
+      { id: "a1", name: "Duuni", role: "Tech Lead", status: "waiting", face: { colour: "teal", ears: "round" }, way: "finisher", voice: { f0: 200 } },
+      { id: "a2", name: "Ola", role: "Ops", status: "working", face: null, way: "wizard", voice: "loud" },
     ],
     leadId: "a1",
     mapWaiting: null,
     rulesOff: 1,
   };
-  it("gives the nav its groups, states, counts, team, faces and ways (only the four)", () => {
+  it("gives the nav its groups, states, counts, team, faces, ways (only the four) and picked voices (objects only)", () => {
     expect(shellOf(200, shell)).toEqual({
       projects: { groups: [{ id: "b1", name: "Photon", projects: [{ id: "p1", name: "Scan" }] }], loose: [{ id: "p2", name: "Light" }] },
       states: { p1: "needs", p2: "resting" },
@@ -263,6 +263,7 @@ describe("shellOf (GET /api/shell)", () => {
       ],
       faces: { a1: { colour: "teal", ears: "round" } },
       ways: { a1: "finisher" },
+      voices: { a1: { f0: 200 } },
       rulesOff: 1,
       mapWaiting: null,
       role: "owner",

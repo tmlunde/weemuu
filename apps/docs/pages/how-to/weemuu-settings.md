@@ -31,6 +31,7 @@ The page is a list of rows. Press a row to open it.
 | The model its tasks run on | **Model and tools** | Under **Model**, press **Opus** or **Sonnet**. Its chats don't change. |
 | Its skills | **Skills** | Press a skill to turn it on or off. |
 | Its way of thinking | **How Kooti thinks** | Press **Explorer**, **Maker**, **Finisher** or **Skeptic**. |
+| How it sounds in a conversation with sound on | **Voice** | Press **Its own** or a voice near it, such as **Higher** or **Rounder**. Each says its name; the one you press is saved. |
 | Its personality or values | **About** | Press **Edit** beside **Personality** or **Values**, write, and press **Save**. |
 | What it remembers | **About** | Under **What Kooti remembers**, write a note, such as *Uses pnpm, never npm*, and press **+ Add a note**. Press **Remove** beside a note to drop it. |
 | Its handwriting | **About** | Under **Hand**, press **Adjust**, move **Informal** and **Bounce**, and press **Save**. |

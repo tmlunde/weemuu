@@ -27,6 +27,8 @@ export interface ShellMember {
   face: { colour: string; ears: string } | null;
   /** How it thinks (culture.ts): the UI kit makes its face move that way. Null for none. */
   way: string | null;
+  /** The voice picked for it when hiring (agent.voice, 139), or null for its own from its way and id. */
+  voice?: unknown;
 }
 
 /** GET /api/shell: the nav of every signed-in page. */
@@ -129,13 +131,13 @@ export function createShell(d: ShellDeps) {
 
   /** The nav's team: live Weemuus only. A hire shows on Team and Hire until it goes live. */
   async function team(): Promise<ShellMember[]> {
-    const rows = await q<{ id: string; name: string; role: string; face: unknown; way: string | null; working: boolean; waiting: boolean; paused: boolean }>(
-      `SELECT a.id, a.name, a.role, a.face, a.way, a.paused_at IS NOT NULL AS paused,
+    const rows = await q<{ id: string; name: string; role: string; face: unknown; way: string | null; voice: unknown; working: boolean; waiting: boolean; paused: boolean }>(
+      `SELECT a.id, a.name, a.role, a.face, a.way, a.voice, a.paused_at IS NOT NULL AS paused,
               EXISTS (SELECT 1 FROM ${s}.run r WHERE r.agent_id = a.id AND r.status = 'running') AS working,
               EXISTS (SELECT 1 FROM ${s}.item i WHERE i.agent_id = a.id AND i.state IN ('open', 'undone')) AS waiting
          FROM ${s}.agent a WHERE a.stage = 'live' ORDER BY a.created_at, a.id`,
     );
-    return rows.map((r) => ({ id: r.id, name: r.name, role: roleText(r.role), status: r.paused || isBob(r.name) ? "asleep" : r.working ? "working" : r.waiting ? "waiting" : "asleep", face: asFace(r.face), way: r.way }));
+    return rows.map((r) => ({ id: r.id, name: r.name, role: roleText(r.role), status: r.paused || isBob(r.name) ? "asleep" : r.working ? "working" : r.waiting ? "waiting" : "asleep", face: asFace(r.face), way: r.way, voice: r.voice ?? null }));
   }
 
   /** The projects on show; with `hidden`, the hidden ones too (their keys still link old refs). */
@@ -182,7 +184,7 @@ export function createShell(d: ShellDeps) {
         projects: projects.filter((p) => p.brand_id === null).map(row),
         waiting: counts[0]?.n ?? 0,
         lessonWaits: counts[0]?.lesson ?? false,
-        team: members.map(({ id, name, role, status, face, way }) => ({ id, name, role, status, face, way: way ?? null })),
+        team: members.map(({ id, name, role, status, face, way, voice }) => ({ id, name, role, status, face, way: way ?? null, voice: voice ?? null })),
         leadId: members.find((m) => isLead(m.role))?.id ?? null,
         mapWaiting: null,
         rulesOff: rulesOff ?? 0,

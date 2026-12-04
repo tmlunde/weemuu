@@ -38,7 +38,9 @@ A change usually flows: crew-server route shape → `isX()` guard and words in t
 | `apps/web/src/attach-view.ts` | 91 | 1 | 0 | 1 |  |  |
 | `apps/web/src/attach.ts` | 222 | 2 | 3 | 2 |  |  |
 | `apps/web/src/board.ts` | 216 | 1 | 8 | 3 |  |  |
-| `apps/web/src/chat.ts` | 1253 | 1 | 41 | 5 | Chat, one page for every thread: pane, thread head, messages, composer with mode pill, live reply, drafts, ⌘K, the rail, phone sheet. | yes — chat-pane.ts (pane, sheet, switcher) and chat.ts (thread, composer) |
+| `apps/web/src/chat-sound-view.ts` | 54 | 1 | 1 | 1 | Sound in chat's decisions: on or off per device, which live sentences to say, whether an arrived reply is said. | no — pure decisions |
+| `apps/web/src/chat-sound.ts` | 145 | 1 | 4 | 2 | The speaker in a chat's head and the player: babbles live sentences and new replies, about 3 s each, never history. | no — one concern |
+| `apps/web/src/chat.ts` | 1261 | 1 | 42 | 5 | Chat, one page for every thread: pane, thread head, messages, composer with mode pill, live reply, drafts, ⌘K, the rail, phone sheet. | yes — chat-pane.ts (pane, sheet, switcher) and chat.ts (thread, composer) |
 | `apps/web/src/chats-parts.ts` | 67 | 2 | 4 | 3 | Thread rows shared by the Chats pane, the phone sheet, a project's Conversations and siblings; exports chatGroups, threadRows, faces, contextChip. | no — small |
 | `apps/web/src/claude-banner.ts` | 26 | 2 | 3 | 2 | Banner on Home and Chats when Claude is not connected or signed out; loadClaudeBanner reads setup state. | no — small |
 | `apps/web/src/coffee-room-view.ts` | 160 | 1 | 1 | 1 |  |  |
@@ -66,11 +68,11 @@ A change usually flows: crew-server route shape → `isX()` guard and words in t
 | `apps/web/src/github-app.ts` | 82 | 2 | 2 | 2 | One-click Connect GitHub via an app manifest, shared by Setup and Connections; exports startApp, finishApp. | no — small |
 | `apps/web/src/guest-line.ts` | 55 | 1 | 3 | 2 | A guest Weemuu's answer in a thread: its face and role line, plus the offered ask-the-host button. | no — small |
 | `apps/web/src/hire-meet-view.ts` | 83 | 4 | 1 | 2 |  |  |
-| `apps/web/src/hire-meet.ts` | 348 | 1 | 6 | 3 |  |  |
+| `apps/web/src/hire-meet.ts` | 354 | 1 | 7 | 3 |  |  |
 | `apps/web/src/hire-steps.ts` | 87 | 2 | 2 | 2 |  |  |
 | `apps/web/src/hire-try-view.ts` | 40 | 1 | 1 | 1 | Try them first's shape guard and words: Try <name> first, <name> is on it…, calm error lines. | no — small |
 | `apps/web/src/hire-try.ts` | 124 | 1 | 4 | 2 | Try <name> first inside Meet: the brief, a calm working line, the answer folded after four lines, one verdict line, Try again. | no — one part |
-| `apps/web/src/hire.ts` | 765 | 1 | 17 | 4 | Who's next? page: the suggestion as hero, roles swapping it in place, Meet's form, Hire; hires not live yet with Take live. | yes — hire.ts (Who's next, Meet) and hire-trial.ts (trial run, report, Go live form) once H2 lands |
+| `apps/web/src/hire.ts` | 768 | 1 | 18 | 4 | Who's next? page: the suggestion as hero, roles swapping it in place, Meet's form, Hire; hires not live yet with Take live. | yes — hire.ts (Who's next, Meet) and hire-trial.ts (trial run, report, Go live form) once H2 lands |
 | `apps/web/src/knows-view.ts` | 83 | 1 | 0 | 1 | The knows answer's guard and the five rows' words (none yet, counts). | no — small, one job |
 | `apps/web/src/knows.ts` | 91 | 2 | 3 | 2 | The five rows that open on tap, for Hired and a Weemuu's page; reads /knows. | no — small, one job |
 | `apps/web/src/lessons-view.ts` | 87 | 1 | 0 | 1 | Pure words of the Lessons page from GET /api/lessons; exports lessonsView, stageWord. | no — small |
@@ -79,10 +81,10 @@ A change usually flows: crew-server route shape → `isX()` guard and words in t
 | `apps/web/src/library-page.ts` | 637 | 2 | 15 | 4 | Draws a design library for a brand or project: head, scope, tabs, overview, section grids, creatures hero, picked panel, Present, empty slide. | no — one page, under 600 lines |
 | `apps/web/src/library-preview.ts` | 416 | 1 | 6 | 3 | Draws a library item's preview per kind: swatch, ramp, logo, type, icon, voice and rules, space and motion, screen, generic components, Weemuu's live ones, creatures. | no — one drawing per kind |
 | `apps/web/src/library-sound-worker.ts` | 11 | 0 | 1 | 1 | Makes a library sound's samples off the page's thread, so the 15 s tune never stalls the page. | no — small |
-| `apps/web/src/library-sound.ts` | 107 | 3 | 2 | 2 | The library's Sound section: which clip an item names, its waveform bars, and Play (after a press; a new one stops the last). | no — small |
+| `apps/web/src/library-sound.ts` | 118 | 3 | 3 | 3 | The library's Sound section: which clip an item names, its waveform bars, and Play (after a press; a new one stops the last). | no — small |
 | `apps/web/src/library-view.ts` | 765 | 4 | 2 | 3 | Pure words and order of the design library: tabs, chips, cards, overview, panel, empty states, contrast, Download all's zip. | no — one page's pure model; the zip writer could move out if it grows |
 | `apps/web/src/library.ts` | 54 | 1 | 10 | 4 | Brand design library page entry: reads the brand's library, hands it to library-page.ts, and puts Present in the header. | no — small |
-| `apps/web/src/live-reply.ts` | 218 | 2 | 7 | 3 | Streams a Weemuu's reply into the thread as it is written, with the live working line; exports liveReply. | no — small |
+| `apps/web/src/live-reply.ts` | 220 | 2 | 7 | 3 | Streams a Weemuu's reply into the thread as it is written, with the live working line; exports liveReply. | no — small |
 | `apps/web/src/local-agents.ts` | 95 | 2 | 4 | 3 | Let Weemuus use this server: the switch, the warning before it turns on, Turn off; PATCH /api/servers/:id {agentsMayUse}. Used by servers.ts and connections-server.ts. | no — one small part |
 | `apps/web/src/madeof-view.ts` | 54 | 1 | 2 | 2 |  |  |
 | `apps/web/src/main.ts` | 313 | 1 | 20 | 5 | Home page: sign-in, then All projects with the project tabs on top. | no — small |
@@ -142,8 +144,9 @@ A change usually flows: crew-server route shape → `isX()` guard and words in t
 | `apps/web/src/tools-view.ts` | 159 | 1 | 0 | 1 | Pure Tools words: Programs (kit states, sizes, actions, who has it, disk) and Connections (tools per Weemuu); shape guards. | no — small |
 | `apps/web/src/tools.ts` | 330 | 1 | 14 | 4 | Tools page: Programs (a row per kit, Install or Cancel, who has it, Remove) and Connections for weemuus (tools per Weemuu, add an MCP server). | no — small |
 | `apps/web/src/trial-view.ts` | 484 | 3 | 0 | 2 |  |  |
+| `apps/web/src/voice-picker.ts` | 76 | 3 | 2 | 2 | Voice row for hiring and a Weemuu's page: its own voice and those near it, each saying its name. | no — small |
 | `apps/web/src/voice.ts` | 61 | 1 | 1 | 1 | Mic button using browser speech recognition for the composer; exports voiceButton. | no — small |
-| `apps/web/src/weemuu.ts` | 737 | 1 | 20 | 5 | A Weemuu's profile page: face editor, personality, hand sliders, memory, model, freedom, tools and budget. | no — sections are small part functions in one page, just over 500 lines |
+| `apps/web/src/weemuu.ts` | 760 | 1 | 21 | 5 | A Weemuu's profile page: face editor, personality, hand sliders, memory, model, freedom, tools and budget. | no — sections are small part functions in one page, just over 500 lines |
 | `apps/web/src/work-new.ts` | 29 | 1 | 0 | 1 | New task on Work: the projects and Weemuus GET /api/work offers, and a refusal in words. | no — pure, small |
 | `apps/web/src/work.ts` | 303 | 1 | 17 | 4 | Work page: Active and Finished tabs, rows grouped by Waiting for you, Working, Next, Stopped. | no — small |
 | `apps/web/team.html` | 14 | 0 | 1 | 1 | Team page entry; loads team.ts. | no — HTML entry, a title and one script tag |

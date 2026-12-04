@@ -242,6 +242,18 @@ describe.skipIf(!testDatabaseUrl)("chats (lean)", () => {
     expect(live.get(chats.liveKey(thread.id))).toBeNull();
   });
 
+  it("stores a reply without its voice tags, and keeps how it is said beside it for sound in chat", async () => {
+    const { thread } = await chats.create({ members: [olli], text: "It ⟪^works⟫. ⟪ask⟫Ship it?" });
+    const ms = await replyIn(thread.id, 2);
+    const reply = ms.find((m) => m.author === "agent")!;
+    expect(reply.text).not.toContain("⟪");
+    expect(reply.text).toMatch(/It works\. Ship it\?$/);
+    expect(reply.voice?.at(-1)).toEqual({ text: "Ship it?", mood: "ask", stress: [] });
+    expect(reply.voice?.some((v) => v.stress.includes("works"))).toBe(true);
+    // The owner's own line is never said, so it keeps no voice.
+    expect(ms[0]!.voice).toBeUndefined();
+  });
+
   it("a Weemuu whose run failed waits for the owner in Needs you: one question, whose answer resumes it", async () => {
     const store = await runStore(db.pool, s);
     const r = runner({ store, paused: async () => false, onSignedOut: () => undefined, authRefused: /x^/, bin, defaultModel: "fake", crewUrl: "http://127.0.0.1:1", mcpServer: { command: process.execPath, args: ["x.js"] }, env: { PATH: process.env.PATH }, tmpRoot: dir });

@@ -53,11 +53,11 @@ export interface Voice {
   chirp: number;
 }
 export const VOICES: Record<SoundWho, Voice> = {
-  weemuu: { f0: 300, throat: 1.32, tilt: 0.6, breath: 0.12, rattle: 0, chirp: 0 },
-  feeni: { f0: 390, throat: 1.38, tilt: 0.5, breath: 0.6, rattle: 0, chirp: 0 },
-  duuni: { f0: 175, throat: 1.1, tilt: 0.85, breath: 0.06, rattle: 0, chirp: 0 },
+  weemuu: { f0: 300, throat: 1.32, tilt: 0.6, breath: 0.05, rattle: 0, chirp: 0 },
+  feeni: { f0: 390, throat: 1.38, tilt: 0.5, breath: 0.3, rattle: 0, chirp: 0 },
+  duuni: { f0: 175, throat: 1.1, tilt: 0.85, breath: 0.02, rattle: 0, chirp: 0 },
   kooti: { f0: 340, throat: 1.3, tilt: 0.95, breath: 0, rattle: 0, chirp: 1 },
-  formi: { f0: 215, throat: 1.15, tilt: 0.7, breath: 0.08, rattle: 0.5, chirp: 0 },
+  formi: { f0: 215, throat: 1.15, tilt: 0.7, breath: 0.03, rattle: 0.5, chirp: 0 },
 };
 
 /** Each says its name, in its own way: Duuni falls home, Feeni floats up, Kooti asks. */
@@ -145,8 +145,8 @@ const GLIDE: Partial<Record<Consonant, Vowel>> = { w: "u", y: "i", m: "m", n: "m
 const CHIRPS = [0, 0, 2, 4, 7, -3, 5, 12, -2] as const;
 
 /** A babbled line: harmonics shaped by moving formants, with the voice's own air, rattle and chirps. */
-export function speak(line: readonly Syl[], who: SoundWho, sr: number, seed: number): Float32Array {
-  const V = VOICES[who];
+export function speak(line: readonly Syl[], who: SoundWho | Voice, sr: number, seed: number): Float32Array {
+  const V = typeof who === "string" ? VOICES[who] : who;
   const total = line.reduce((s, l) => s + l.d, 0) + 0.08;
   const n = Math.ceil(total * sr), out = new Float32Array(n), env = new Float32Array(n), r = rng(seed);
   const starts: number[] = [];

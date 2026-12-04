@@ -99,7 +99,7 @@ A new agent tool adds a TOOLS entry in mcp.ts and a handler route in crew-server
 | `apps/crew-server/migrations/088_lean_core.sql` | 95 | 146 | 0 | 5 | Lean core schema: owner, agent (mode, skills, values), run with its token hash, and run_log. | no — one migration |
 | `apps/crew-server/migrations/089_lean_shell.sql` | 64 | 80 | 0 | 5 | Lean brand, project (access off/read/work/ship) and item (Needs you) tables, for the nav and Home. | no — one migration |
 | `apps/crew-server/migrations/090_lean_connections.sql` | 122 | 77 | 0 | 5 | Lean part 2 tables: connection (all kinds), grant (role or agent), spend, server_check (check or survey), map_proposal, repo, project_server; owner's team and plan. | no — one migration |
-| `apps/crew-server/migrations/091_lean_projects.sql` | 155 | 77 | 0 | 5 | Lean part 3 tables: project_member, onboarding, description fingerprint, view, part, part_link, flag, design_item, design_picture, comment; who and when with a level. | no — one migration |
+| `apps/crew-server/migrations/091_lean_projects.sql` | 155 | 78 | 0 | 5 | Lean part 3 tables: project_member, onboarding, description fingerprint, view, part, part_link, flag, design_item, design_picture, comment; who and when with a level. | no — one migration |
 | `apps/crew-server/migrations/092_lean_team.sql` | 31 | 1 | 0 | 1 | Lean part 4: agent.trial report, face and hand shape checks, length checks, and memory_note (notes a Weemuu reads first). | no — one migration |
 | `apps/crew-server/migrations/093_lean_run_mode.sql` | 12 | 0 | 0 | 1 | Lean run.mode: the mode a run runs in, so the SSH broker holds plan-mode runs to read-only commands. | no — one migration |
 | `apps/crew-server/migrations/094_lean_chat.sql` | 71 | 94 | 0 | 5 | Lean part 5: chat (title, project, task_ref, mode, pinned, closed, peer threads), chat_member with sessions, and message with tool folds and ask cards. | no — one migration |
@@ -139,8 +139,10 @@ A new agent tool adds a TOOLS entry in mcp.ts and a handler route in crew-server
 | `apps/crew-server/migrations/133_lean_board_under_task.sql` | 32 | 0 | 0 | 1 |  |  |
 | `apps/crew-server/migrations/134_lean_chat_files.sql` | 30 | 1 | 0 | 1 |  |  |
 | `apps/crew-server/migrations/135_lean_task_spec.sql` | 11 | 0 | 0 | 1 |  |  |
+| `apps/crew-server/migrations/136_earthgl_provider.sql` | 15 | 0 | 0 | 1 |  |  |
 | `apps/crew-server/migrations/137_project_hidden.sql` | 9 | 0 | 0 | 1 |  |  |
 | `apps/crew-server/migrations/138_design_sound.sql` | 13 | 0 | 0 | 1 | Lets a design item sit in the sound section: Weemuu's own voices, signature and tune in its design library. | no — migration |
+| `apps/crew-server/migrations/139_voice.sql` | 12 | 0 | 0 | 1 | Adds agent.voice (the voice picked at hire) and message.voice (each reply's sentences, moods and weighted words); only adds. | no — migration |
 | `packages/agent-tools/src/main.ts` | 31 | 0 | 1 | 1 | Entry point: runs Crew's agent tools as a stdio MCP server for Claude Code, reading CREW_URL, WEEMUU_RUN_TOKEN and CREW_TOOLS. | no — small entry point |
 | `packages/agent-tools/src/mcp.ts` | 803 | 1 | 1 | 1 | Agent tool definitions (TOOLS: propose_task, ask_owner, close_task and more) and the JSON-RPC MCP handler that forwards calls to crew-server. | no — safety rule; names live in names.ts |
 | `packages/agent-tools/src/names.ts` | 118 | 7 | 0 | 3 | The one list of agent tool names (TOOL_NAMES, ToolName) and who is offered which: task runs, chats, Tech Lead, guests. Safety rule. | no — one list by design |
@@ -150,5 +152,6 @@ A new agent tool adds a TOOLS entry in mcp.ts and a handler route in crew-server
 | `packages/shared/src/sandbox.ts` | 71 | 7 | 0 | 3 | Server-only sandbox rules: crew-sandbox repo, data and sandbox folders, isInside and remote checks. | no — small |
 | `packages/shared/src/signed-token.ts` | 146 | 7 | 0 | 3 | Ed25519 one-time tokens between weemuu.com and an install: sign, verify kind, audience, expiry; invite and handoff claims. | no — small |
 | `packages/shared/src/site-path.ts` | 48 | 3 | 0 | 2 | sitePath: one rule for safe same-site paths for sign-in next and web links, robust to normalisation. | no — small |
-| `packages/shared/src/template-library.ts` | 320 | 4 | 0 | 2 | TEMPLATE_LIBRARY: Weemuu's template design library data, and templateBrief for keepers. | no — data |
+| `packages/shared/src/spoken.ts` | 118 | 7 | 0 | 3 | The voice tags a Weemuu writes (⟪mood⟫, ⟪^word⟫): stripped for the owner, kept as sentences; the chat rule; a stored voice checked in range. | no — one concern |
+| `packages/shared/src/template-library.ts` | 324 | 4 | 0 | 2 | TEMPLATE_LIBRARY: Weemuu's template design library data, and templateBrief for keepers. | no — data |
 <!-- map:end -->

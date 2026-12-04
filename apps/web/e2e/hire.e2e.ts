@@ -198,7 +198,8 @@ test("Hire hires with the defaults in one POST, live at once: Kooti joined, What
   await page.getByRole("button", { name: "Hire Kooti" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kooti joined");
   // The face they were shown is the face they keep (H3).
-  expect(fake.posted).toEqual([{ role: "tester", name: "Kooti", personality: "You are Kooti, the team's Tester.", face: { colour: drawn, ears: expect.any(String) } }]);
+  // And the voice they were played is the voice they keep: Kooti's own.
+  expect(fake.posted).toEqual([{ role: "tester", name: "Kooti", personality: "You are Kooti, the team's Tester.", face: { colour: drawn, ears: expect.any(String) }, voice: { f0: 340, throat: 1.3, tilt: 0.95, breath: 0, rattle: 0, chirp: 1 } }]);
   await expect(page.locator(".hired__face .wf")).toHaveAttribute("data-colour", drawn!);
   await expect(page.locator(".hired__hero")).toContainText("Tester · Skeptic");
   const knows = page.getByRole("region", { name: "What Kooti always knows" });
@@ -219,6 +220,20 @@ test("Hire hires with the defaults in one POST, live at once: Kooti joined, What
   await page.screenshot({ path: test.info().outputPath("hired.png"), fullPage: true });
 });
 
+test("Voice: their own first; a pick says their name and is the voice hired", async ({ page }) => {
+  const fake = await open(page);
+  const voice = page.getByRole("group", { name: "Voice" });
+  await expect(voice.getByRole("button")).toHaveText(["Its own", "Higher", "Lower", "Brighter", "Rounder", "Chirpy", "Flutter"]);
+  await expect(voice.getByRole("button", { name: /^Its own/ })).toHaveAttribute("aria-pressed", "true");
+  await voice.getByRole("button", { name: /^Lower/ }).click();
+  await expect(voice.getByRole("button", { name: /^Lower/ })).toHaveAttribute("aria-pressed", "true");
+  await page.screenshot({ path: test.info().outputPath("hire-voice.png") });
+  await expect(voice.getByRole("button", { name: /^Its own/ })).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("button", { name: "Hire Kooti" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kooti joined");
+  expect((fake.posted[0] as { voice: { f0: number } }).voice.f0).toBeLessThan(340);
+});
+
 test("the same role twice: a second Designer gets a real name and a face colour no live teammate has, kept with the hire", async ({ page }) => {
   const f = fresh();
   // Feeni (plum-magenta) and Duuni (blue) are live: Lumo is drawn in the next free colour, teal-grey.
@@ -228,7 +243,7 @@ test("the same role twice: a second Designer gets a real name and a face colour 
   await expect(page.locator(".wn-hero .wf")).toHaveAttribute("data-colour", "#3B6E80");
   await page.getByRole("button", { name: "Hire Lumo" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lumo joined");
-  expect(fake.posted).toEqual([{ role: "designer", name: "Lumo", personality: "You are Lumo, the team's Designer.", face: { colour: "#3B6E80", ears: "tuft" } }]);
+  expect(fake.posted).toEqual([{ role: "designer", name: "Lumo", personality: "You are Lumo, the team's Designer.", face: { colour: "#3B6E80", ears: "tuft" }, voice: expect.objectContaining({ f0: expect.any(Number) }) }]);
 });
 
 test("Meet Kooti: the face and name, Role · Way, one sample reply; About and the way one tap deeper; Hire hires the draft", async ({ page }) => {
@@ -253,7 +268,7 @@ test("Meet Kooti: the face and name, Role · Way, one sample reply; About and th
   await page.getByLabel("What they care about").fill("Real phones.");
   await page.getByRole("button", { name: "Hire Kooti" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kooti joined");
-  expect(fake.posted).toEqual([{ role: "tester", name: "Kooti", personality: "You are Kooti, the team's Tester.", way: "explorer", values: "Real phones.", face: { colour: expect.any(String), ears: expect.any(String) } }]);
+  expect(fake.posted).toEqual([{ role: "tester", name: "Kooti", personality: "You are Kooti, the team's Tester.", way: "explorer", values: "Real phones.", face: { colour: expect.any(String), ears: expect.any(String) }, voice: expect.objectContaining({ f0: 340 }) }]);
 });
 
 test("I know who I want…: one sentence and Draft open Meet; change something redrafts and writes a new reply", async ({ page }) => {

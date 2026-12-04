@@ -80,6 +80,8 @@ export interface Message {
   board?: BoardCard | null;
   /** The files a person sent with it (attach-view.ts attachmentsOf checks them); absent from most. */
   attachments?: unknown;
+  /** How a Weemuu's reply is said (crew-server 139): chat-sound-view.ts checks it. Absent from most. */
+  voice?: unknown;
 }
 export interface Thread {
   thread: ThreadRow & { mode: AgentMode | null; agentMode: AgentMode; readOnly: boolean; parent: { id: string; title: string } | null };

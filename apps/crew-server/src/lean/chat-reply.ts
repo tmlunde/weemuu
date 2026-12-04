@@ -8,6 +8,7 @@
 //   addressee  which member answers: the one named first ("Duuni, …" or "@Duuni"), else the first
 //   promptFor  what the run reads: the context (project, task, the other threads on the task)
 //              and what was said earlier, the first time a member speaks; then the new message
+import { SPOKEN_RULE, spoken, type SpokenSentence } from "@workforce/shared/spoken";
 import { PAUSED, type RunResult } from "../runs/runner.ts";
 import { jsonLine } from "../runs/stream.ts";
 import { ownerWords } from "./agent-words.ts";
@@ -60,7 +61,7 @@ export function doingOf(raw: string): string | null {
 const list = (xs: string[]) => (xs.length <= 2 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 
 /** The reply and its trail from a run's stdout. `ms`: how long the run took. */
-export function replyOf(stdout: string, ms: number): { text: string | null; tools: ToolFold | null; resultText: string | null; isError: boolean } {
+export function replyOf(stdout: string, ms: number): { text: string | null; tools: ToolFold | null; resultText: string | null; isError: boolean; voice: SpokenSentence[] } {
   let text: string | null = null;
   let resultText: string | null = null;
   let isError = false;
@@ -74,7 +75,9 @@ export function replyOf(stdout: string, ms: number): { text: string | null; tool
   }
   // Weemuu's words to the Weemuu, and what it repeats of a tool's answer, aren't its reply.
   const { items, reply } = trailWith(stdout, text, (r, echoes) => ownerWords(r, echoes));
-  return { text: reply === null ? null : reply || lastResult(items), tools: foldOf(items, ms), resultText, isError };
+  // How it is said (its moods and weighted words) comes out of the text: the owner never sees the tags.
+  const said = reply ? spoken(reply) : null;
+  return { text: reply === null ? null : said?.text.trim() || lastResult(items), tools: foldOf(items, ms), resultText, isError, voice: said?.sentences ?? [] };
 }
 
 /** A reply that was only a tool's answer repeated: what the trail says of that answer instead. */
@@ -212,7 +215,7 @@ export const COFFEE_RULE = [
 
 export function chatSystem(o: { name: string; role: string; team: string[]; peer: boolean; coffee?: boolean; inChat?: string[] }): string {
   const mates = o.team.filter((n) => n !== o.name);
-  if (o.coffee) return [`You are ${o.name}, the ${o.role} on a small team of Weemuus working for one owner, at the coffee machine.`, COFFEE_RULE, "Write in plain words. Never print secrets."].join("\n\n");
+  if (o.coffee) return [`You are ${o.name}, the ${o.role} on a small team of Weemuus working for one owner, at the coffee machine.`, COFFEE_RULE, SPOKEN_RULE, "Write in plain words. Never print secrets."].join("\n\n");
   return [
     `You are ${o.name}, the ${o.role} on a small team of Weemuus working for one owner. ${o.peer ? "A teammate asks you something; answer them plainly and briefly, with what you know or found." : "This is a conversation with the owner in Weemuu's chat; answer plainly and briefly, the way a good colleague would."}`,
     o.peer ? "" : "You can run commands on the team's servers with the ssh tool. Reading and scanning never ask. A change asks the owner once for this task: when ssh says it waits for their yes, say in one line why you need it and end your turn; Weemuu brings you back with their answer.",
@@ -220,6 +223,8 @@ export function chatSystem(o: { name: string; role: string; team: string[]; peer
       ? `Also in this conversation: ${(o.inChat ?? []).filter((n) => n !== o.name).join(", ")}. To hand the word to one of them, write @ and their name in your answer: they answer next, here, without the owner. Do it only when they have something to add; never just to agree. When you need the owner, ask them and name no one. Each of you speaks at most ${TURNS_EACH} times before it's the owner's turn again.`
       : "",
     mates.length ? `You can ask a teammate with the ask_agent tool (name and one clear question); their answer comes back to you. Your team: ${mates.join(", ")}. Ask only when they know something you don't.` : "",
+    // A teammate's answer goes back to the one who asked, never played: no tags there.
+    o.peer ? "" : SPOKEN_RULE,
     "Write in plain words. Never print secrets.",
   ]
     .filter(Boolean)

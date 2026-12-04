@@ -134,6 +134,8 @@ export interface AgentPage {
   ways?: WayChoice[];
   /** What it keeps: design systems and codebases (crew-server lean/keeps.ts). Older servers leave it out. */
   keeps?: Kept[];
+  /** The voice picked for it (crew-server 139); null or absent: its own. The UI kit's voiceOf checks it. */
+  voice?: unknown;
 }
 
 export type WayChoice = { id: "explorer" | "maker" | "finisher" | "skeptic"; name: string; line: string };

@@ -62,8 +62,8 @@ describe.skipIf(!testDatabaseUrl)("part 1: shell, home and names over the lean t
         waiting: 2,
         lessonWaits: true,
         team: [
-          { id: ids.lead, name: "Duuni", role: "Tech Lead", status: "waiting", face: { colour: "#2E4FA3", ears: "flop" }, way: "finisher" },
-          { id: ids.ops, name: "Ola", role: "Ops", status: "working", face: null, way: null },
+          { id: ids.lead, name: "Duuni", role: "Tech Lead", status: "waiting", face: { colour: "#2E4FA3", ears: "flop" }, way: "finisher", voice: null },
+          { id: ids.ops, name: "Ola", role: "Ops", status: "working", face: null, way: null, voice: null },
         ],
         leadId: ids.lead,
         mapWaiting: null,

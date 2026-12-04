@@ -3,17 +3,19 @@
 // (packages/ui/src/sound.ts) and, for the music, from the commercial's score (promo-sound.ts):
 // no audio files. It plays only when Play is pressed, and a new Play stops the last one. The
 // samples are made in a worker (library-sound-worker.ts), so even the tune never stalls the page.
-import { isSoundWho, soundClip, type SoundClipSpec, type SoundMood, type Stereo } from "@workforce/ui";
+import { babble, isSoundWho, soundClip, voiceFor, type SoundClipSpec, type SoundMood, type Stereo } from "@workforce/ui";
+import { SPOKEN_MOODS } from "@workforce/shared/spoken";
 import { renderSound } from "./promo-sound.ts";
 
 type SoundPreview = { kind: string } & Record<string, unknown>;
 const MOODS: readonly SoundMood[] = ["sleepy", "team", "yes"];
 
 /** The clip an item names, or null when its parameters name none (an unknown face, a typo). */
-export function clipOf(p: SoundPreview): SoundClipSpec | "music" | null {
+export function clipOf(p: SoundPreview): SoundClipSpec | "music" | { clip: "moods"; who: string } | null {
   const who = typeof p.who === "string" && isSoundWho(p.who) ? p.who : null;
   const mood = typeof p.mood === "string" && (MOODS as readonly string[]).includes(p.mood) ? (p.mood as SoundMood) : undefined;
   if (p.clip === "music") return "music";
+  if (p.clip === "moods" && who) return { clip: "moods", who };
   if (p.clip === "sing") return { clip: "sing" };
   if (p.clip === "motif") return mood ? { clip: "motif", mood } : { clip: "motif" };
   if ((p.clip === "voice" || p.clip === "sting") && who) return { clip: p.clip, who };
@@ -24,7 +26,16 @@ export function clipOf(p: SoundPreview): SoundClipSpec | "music" | null {
 export function samples(p: SoundPreview, sr: number): Stereo | null {
   const c = clipOf(p);
   if (!c) return null;
-  return c === "music" ? renderSound(sr) : soundClip(c, sr);
+  if (c === "music") return renderSound(sr);
+  if (c.clip === "moods") return moods(c.who, sr);
+  return soundClip(c, sr);
+}
+
+/** The same line in each mood, in one Weemuu's voice: how a reply sounds in chat when sound is on. */
+const MOOD_LINES: Record<string, string> = { calm: "It runs on the new server.", happy: "The map page works now!", think: "Let me look at that.", ask: "Shall I ship it?", surprised: "Oh, it was already fixed!", grumpy: "The build broke again.", nah: "No, not that one.", oops: "Oops, my mistake.", sleepy: "Time for a little rest.", laugh: "That is so funny." };
+function moods(who: string, sr: number): Stereo {
+  const l = new Float32Array(babble(SPOKEN_MOODS.map((mood) => ({ text: MOOD_LINES[mood]!, mood, stress: [] })), voiceFor({ name: who }), sr, 60));
+  return { l, r: l.slice() };
 }
 
 const shapes = new Map<string, number[]>();

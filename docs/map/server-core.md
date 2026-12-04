@@ -47,9 +47,9 @@ Setup (`setup/`) and the claim, handoff, sessions and password files are the fir
 | `apps/crew-server/src/lean/boards.ts` | 345 | 4 | 11 | 4 |  |  |
 | `apps/crew-server/src/lean/bob.ts` | 37 | 7 | 4 | 4 |  |  |
 | `apps/crew-server/src/lean/chat-files.ts` | 206 | 3 | 6 | 3 |  |  |
-| `apps/crew-server/src/lean/chat-reply.ts` | 227 | 1 | 13 | 4 | Pure parts of a thread reply: the reply and folded tool calls from stream-json, one stop line, titles, addressee, the prompt with context. | no — small, pure |
+| `apps/crew-server/src/lean/chat-reply.ts` | 232 | 1 | 14 | 4 | Pure parts of a thread reply: the reply and folded tool calls from stream-json, one stop line, titles, addressee, the prompt with context. | no — small, pure |
 | `apps/crew-server/src/lean/chat-routes.ts` | 154 | 1 | 15 | 4 | Lean Chat routes: the pane, a thread, post, PATCH, live SSE; 410 for the project chat; ask_agent with a run token. | no — small |
-| `apps/crew-server/src/lean/chats.ts` | 1180 | 3 | 27 | 5 | The one thread service over lean.chat: list, thread, create, patch, post with runClaude in the thread's mode, ask_agent child threads, closeTask. | no — one service; ask() could move out if part 7 adds more |
+| `apps/crew-server/src/lean/chats.ts` | 1184 | 3 | 28 | 5 | The one thread service over lean.chat: list, thread, create, patch, post with runClaude in the thread's mode, ask_agent child threads, closeTask. | no — one service; ask() could move out if part 7 adds more |
 | `apps/crew-server/src/lean/claim.ts` | 47 | 1 | 5 | 3 | The claim: the setup code used once, owner name and password hash written to lean.owner in one transaction. | no — tiny |
 | `apps/crew-server/src/lean/coffee-routes.ts` | 34 | 1 | 7 | 3 |  |  |
 | `apps/crew-server/src/lean/coffee-settings.ts` | 183 | 4 | 10 | 4 |  |  |
@@ -97,14 +97,14 @@ Setup (`setup/`) and the claim, handoff, sessions and password files are the fir
 | `apps/crew-server/src/lean/servers.ts` | 351 | 3 | 22 | 5 | Servers page over lean.server_check: read-only checks and surveys through servermap/checks.ts (over ssh, or here for this server), schedule, adding this server, cards with grants. | no — one service |
 | `apps/crew-server/src/lean/setup-routes.ts` | 83 | 19 | 7 | 5 | Lean setup and Telegram routes: company, plan, profile, progress, lead; GET/POST/DELETE /api/telegram, pair, test; the origin check. | no — small |
 | `apps/crew-server/src/lean/setup.ts` | 259 | 2 | 9 | 4 | First run over lean.owner: state and steps, profile, team name and goals, plan share, address; the first Tech Lead as a live lean agent. | no — one service |
-| `apps/crew-server/src/lean/shell.ts` | 250 | 2 | 12 | 4 | Nav, Home and Find reads over the lean tables: brands, projects with state, waiting items, team with faces. | no — one reader |
+| `apps/crew-server/src/lean/shell.ts` | 252 | 2 | 12 | 4 | Nav, Home and Find reads over the lean tables: brands, projects with state, waiting items, team with faces. | no — one reader |
 | `apps/crew-server/src/lean/ship.ts` | 255 | 4 | 20 | 5 | hand_in and close_task: take the commit in, push weemuu/ branch, open the PR at Work or Ship, merge after Ship yes; reconnect. | no — under 500, one path to a PR |
 | `apps/crew-server/src/lean/show.ts` | 249 | 7 | 21 | 5 | Show: one read, status, description by the Tech Lead through runClaude (kind describe), facts gathered again, fingerprint kept. | no — one page |
 | `apps/crew-server/src/lean/task-tools.ts` | 268 | 1 | 21 | 5 | Agent tool routes for a task run: propose_task, submit_plan, ask_owner, hand_in, close_task, on the run's own task. | no — small |
 | `apps/crew-server/src/lean/task-trail.ts` | 100 | 1 | 5 | 3 | A task's What happened from the task log: one owner's line per moment, plan and hand-in said once, codes left out. | no — small, pure |
 | `apps/crew-server/src/lean/team-people-routes.ts` | 42 | 1 | 8 | 3 | GET /api/team/people (who-may peopleWhere, no emails) and PUT /api/team/you: the viewer's own way only, the owner's through company setYou. | no — small |
 | `apps/crew-server/src/lean/team-routes.ts` | 113 | 1 | 13 | 4 | Part 4 routes: /api/team, /api/agents/:id GET and the one PATCH, now, pause, resume, let-go, hires, memory; old setting routes 410. | no — small |
-| `apps/crew-server/src/lean/team.ts` | 501 | 2 | 24 | 5 | Team over lean.agent: hire, go live, one checked logged PATCH per agent, Let go freeing the role, Now from runs, notes; createLeanTeam. | no — one service |
+| `apps/crew-server/src/lean/team.ts` | 515 | 2 | 25 | 5 | Team over lean.agent: hire, go live, one checked logged PATCH per agent, Let go freeing the role, Now from runs, notes; createLeanTeam. | no — one service |
 | `apps/crew-server/src/lean/telegram.ts` | 279 | 2 | 13 | 4 | Telegram as a connection: connect, pair, test; each new ask told once with signed Allow/No buttons, presses polled to the answer route. | no — small |
 | `apps/crew-server/src/lean/tool-routes.ts` | 54 | 1 | 8 | 3 | Part 8 routes: GET /api/tools, PUT /api/tools/:id/grants, POST /api/tools (an MCP server), remove; old kit routes 410. | no — small |
 | `apps/crew-server/src/lean/tools.ts` | 188 | 2 | 11 | 4 | lean.tool and tool_grant: grants per Weemuu, logged; MCP servers the owner adds; what one agent's next run gets. | no — one service |
@@ -173,7 +173,7 @@ Setup (`setup/`) and the claim, handoff, sessions and password files are the fir
 | `apps/site/public/about/index.html` | 92 | 0 | 0 | 1 |  |  |
 | `apps/site/public/assets/site.css` | 142 | 0 | 0 | 1 |  |  |
 | `apps/site/public/changelog/index.html` | 111 | 0 | 0 | 1 |  |  |
-| `apps/site/public/index.html` | 1131 | 0 | 0 | 1 |  |  |
+| `apps/site/public/index.html` | 1189 | 0 | 0 | 1 |  |  |
 | `apps/site/public/privacy/index.html` | 137 | 0 | 0 | 1 |  |  |
 | `apps/site/public/security/index.html` | 112 | 0 | 0 | 1 |  |  |
 | `apps/site/public/terms/index.html` | 130 | 0 | 0 | 1 |  |  |

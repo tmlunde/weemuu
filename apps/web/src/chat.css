@@ -859,6 +859,29 @@
   outline: 2px solid var(--color-action);
   outline-offset: 2px;
 }
+/* Sound in chat (chat-sound.ts): the speaker, a 48 px tap target like Now; on, the soft pill. */
+.chat-app .chat-head__sound {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  min-width: 48px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--color-ink2);
+  cursor: pointer;
+}
+.chat-app .chat-head__sound:hover,
+.chat-app .chat-head__sound[aria-pressed="true"] {
+  background: var(--selected);
+  color: var(--color-ink);
+}
+.chat-app .chat-head__sound:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
 /* Not wide enough for the pane, the thread and Now: Now takes the pane's place. */
 @media (max-width: 1279px) {
   .chat-app--now .chat-pane {

@@ -23,23 +23,23 @@ The table at the end counts imports between areas. Read it by rows: the web side
 <!-- map:start (pnpm map writes between these lines; edit only What and Split) -->
 | Area | Files | Lines | Coupling 4–5 |
 |---|---|---|---|
-| [Server core](server-core.md) | 169 | 26443 | 67 |
+| [Server core](server-core.md) | 169 | 26526 | 67 |
 | [Safety](safety.md) | 1 | 39 | 0 |
-| [Agents](agents.md) | 15 | 2933 | 6 |
+| [Agents](agents.md) | 15 | 2942 | 6 |
 | [Work](work.md) | 34 | 6407 | 14 |
-| [Web pages](web-pages.md) | 143 | 24065 | 28 |
-| [Design](design.md) | 144 | 39769 | 17 |
-| [API and data](api-data.md) | 144 | 5358 | 14 |
+| [Web pages](web-pages.md) | 146 | 24393 | 28 |
+| [Design](design.md) | 145 | 40094 | 17 |
+| [API and data](api-data.md) | 146 | 5492 | 14 |
 
 Imports that cross areas (a migration counts as imported by each server file naming its table):
 
 | from ↓ / to → | Server core | Safety | Agents | Work | Web pages | Design | API and data |
 |---|---|---|---|---|---|---|---|
-| Server core | · | 1 | 27 | 75 | 0 | 1 | 689 |
+| Server core | · | 1 | 27 | 75 | 0 | 1 | 692 |
 | Safety | 0 | · | 0 | 1 | 0 | 0 | 2 |
-| Agents | 10 | 0 | · | 3 | 0 | 0 | 98 |
+| Agents | 10 | 0 | · | 3 | 0 | 0 | 100 |
 | Work | 21 | 0 | 1 | · | 0 | 0 | 155 |
-| Web pages | 0 | 0 | 0 | 0 | · | 538 | 3 |
+| Web pages | 0 | 0 | 0 | 0 | · | 542 | 6 |
 | Design | 0 | 0 | 0 | 0 | 0 | · | 7 |
 | API and data | 0 | 0 | 0 | 0 | 0 | 0 | · |
 <!-- map:end -->

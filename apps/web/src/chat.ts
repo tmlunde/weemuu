@@ -90,6 +90,7 @@ import { trailFrom } from "./run-trail-view.ts";
 import type { AgentMode } from "./team-view.ts";
 import { voiceButton } from "./voice.ts";
 import { MODE_CHOICES, modeLabel } from "./weemuu-view.ts";
+import { chatSound } from "./chat-sound.ts";
 import { h } from "./work-parts.ts";
 import { itemCard, type Item } from "./item-card.ts";
 
@@ -148,6 +149,9 @@ function write(key: string, v: string): void {
 const said = h("p", "sr-only");
 said.setAttribute("role", "status");
 const say = (t: string) => (said.textContent = t);
+
+// Sound in chat: off until the owner turns it on in a thread's head (chat-sound.ts).
+const sound = chatSound();
 
 // State -------------------------------------------------------------------------------------
 let pane: Pane | null = null;
@@ -465,7 +469,9 @@ function threadHead(t: Thread["thread"] | null, d: (Draft & { mode: AgentMode | 
     up.className = "chat-head__parent";
     mainCol.prepend(up);
   }
-  return h("header", "chat-head", [nav.menuButton, faces(who.slice(0, 2), 32), mainCol, headRecent, ...(t && !t.peer && controls.now ? [nowButton()] : [])]);
+  // Sound in chat (chat-sound.ts): where a Weemuu answers the owner, not a teammate's thread.
+  const speaker = t && !t.peer ? [sound.button(who[0] ? { id: who[0].id, name: who[0].name } : null)] : [];
+  return h("header", "chat-head", [nav.menuButton, faces(who.slice(0, 2), 32), mainCol, headRecent, ...speaker, ...(t && !t.peer && controls.now ? [nowButton()] : [])]);
 }
 
 function rename(row: HTMLElement, t: Thread["thread"]): void {
@@ -834,6 +840,8 @@ function handoffs(v: View, t: Thread): void {
 
 function update(v: View, t: Thread, scroll = false): void {
   const now = Date.now();
+  // Sound in chat: a Weemuu's reply that came since the thread was opened is said (when it's on).
+  sound.arrived(t.thread.id, t.messages);
   const shown = new Set([...v.log.children].map((li) => (li as HTMLElement).dataset.id));
   let newest: HTMLElement | null = null;
   for (const m of t.messages) {
@@ -871,7 +879,7 @@ function update(v: View, t: Thread, scroll = false): void {
   if (who && v.liveWho !== who.id) {
     v.live?.stop();
     v.live?.line.remove();
-    v.live = liveReply({ url: `/api/chats/${encodeURIComponent(t.thread.id)}/live`, log: v.log, follow: v.follow, who: { id: who.id, name: who.name, role: who.role }, trail: (items) => runTrail(trailFrom(items), { live: true }) });
+    v.live = liveReply({ url: `/api/chats/${encodeURIComponent(t.thread.id)}/live`, log: v.log, follow: v.follow, who: { id: who.id, name: who.name, role: who.role }, trail: (items) => runTrail(trailFrom(items), { live: true }), voice: (s) => sound.live({ id: who.id, name: who.name }, s.startedAt, s.voice) });
     v.liveWho = who.id;
     v.box.append(v.live.line);
   }

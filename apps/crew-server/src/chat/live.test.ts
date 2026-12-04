@@ -36,6 +36,15 @@ describe("live text", () => {
     expect(seen.at(-1)).toBe("stopped:");
   });
 
+  it("takes out the tags saying how it is said, holds back a half-written one, and sends the finished sentences' moods", () => {
+    const live = createLive();
+    live.begin("say");
+    live.line("say", delta("⟪happy⟫It ⟪^works⟫. ⟪ask⟫Ship ⟪^i"));
+    expect(live.get("say")).toMatchObject({ text: "It works. Ship ", voice: [{ text: "It works.", mood: "happy", stress: ["works"] }] });
+    live.line("say", delta("t⟫?"));
+    expect(live.get("say")?.voice?.map((v) => v.mood)).toEqual(["happy", "ask"]);
+  });
+
   it("caps the text, hides secrets, and keeps a cut-off reply two minutes", () => {
     vi.useFakeTimers();
     try {

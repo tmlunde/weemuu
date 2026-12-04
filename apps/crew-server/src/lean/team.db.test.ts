@@ -90,6 +90,17 @@ describe.skipIf(!testDatabaseUrl)("team (lean)", () => {
     expect((await team.team()).members[0]!.doing).toBe("PHS-1 Sign-up page");
   });
 
+  it("a hire's voice: the one picked on the hire page, kept in range; changed or given back on its page; a bad one refused", async () => {
+    const voice = { f0: 260, throat: 1.2, tilt: 0.7, breath: 0.9, rattle: 0, chirp: 0.2 };
+    const h = await team.hire({ role: "ops", name: "Vera", personality: "You are {name}.", voice }, owner);
+    expect((await team.agent(h.id)).voice).toEqual({ ...voice, breath: 0.35 });
+    expect((await team.agent((await hireOps()).id)).voice).toBeNull();
+    expect((await team.patch(h.id, { voice: { ...voice, f0: 300 } }, owner)).voice).toMatchObject({ f0: 300 });
+    expect((await team.patch(h.id, { voice: null }, owner)).voice).toBeNull();
+    expect(await code(team.patch(h.id, { voice: { f0: "high" } }, owner))).toBe("bad_input:voice");
+    expect(await code(team.hire({ role: "writer", name: "Wil", personality: "x", voice: "loud" }, owner))).toBe("bad_input:voice");
+  });
+
   it("a hire thinks the role's way (lean/culture.ts); the owner changes it in the one PATCH, logged; a bad way is refused", async () => {
     const h = await hireOps();
     expect((await team.agent(h.id)).member.way).toBe("finisher");

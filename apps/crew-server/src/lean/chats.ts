@@ -22,6 +22,7 @@
 //     spoken least, a listener's face is a turn (a reaction, no run), a second voice may chime in or
 //     pass once a chat, and after four exchanges it rests. Unkept, it fades a day after its last
 //     word and is deleted after 7 (sweepCoffee). It never has a task, so no work run reads it.
+import { spokenSentences, type SpokenSentence } from "@workforce/shared/spoken";
 import { bobSays, isBob } from "./bob.ts";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -119,6 +120,8 @@ export interface ThreadMessage {
   stop: StopKind | null;
   at: string;
   tools: ToolFold | null;
+  /** How a Weemuu's reply is said (139): its sentences' moods and weighted words, for sound in chat. */
+  voice?: SpokenSentence[];
   ask: { chatId: string; from: Who; to: Who; status: "working" | "answered" | "no_answer"; messages: number } | null;
   /** A board's card (kind "board"; lean/boards.ts): enough for its miniatures, the board as it is now. */
   board?: BoardCard | null;
@@ -417,8 +420,8 @@ export function createLeanChats(d: ChatDeps) {
 
   async function messagesOf(chatId: string, viewer: Viewer): Promise<ThreadMessage[]> {
     const owner = await ownerName();
-    const r = await q<{ id: string; author: ThreadMessage["author"]; agent_id: string | null; name: string | null; role: string | null; face: Face; member_id: string | null; person: string | null; kind: ThreadMessage["kind"]; body: string; tools: ToolFold | null; ask_chat_id: string | null; created_at: Date; attachments: Attachment[] | null; ask_members: { id: string; name: string; role: string; face: Face }[] | null; ask_peer: string | null; ask_count: number | null; ask_answered: boolean | null; ask_running: boolean | null; b_ref: string | null; b_label: string | null; b_kind: string | null; b_title: string | null; b_version: number | null; b_asks: number | null; b_answered: number | null; bv_files: { name: string; show: string; size: number }[] | null; bv_frames: { sections?: { kind: string; items?: { name?: string; value?: string }[] }[] } | null; bv_flow: { screens?: unknown[] } | null }>(
-      `SELECT m.id, m.author, m.agent_id, a.name, a.role, a.face, m.member_id, pm.name AS person, m.kind, m.body, m.tools, m.ask_chat_id, m.created_at, m.attachments,
+    const r = await q<{ id: string; author: ThreadMessage["author"]; agent_id: string | null; name: string | null; role: string | null; face: Face; member_id: string | null; person: string | null; kind: ThreadMessage["kind"]; body: string; tools: ToolFold | null; voice: unknown; ask_chat_id: string | null; created_at: Date; attachments: Attachment[] | null; ask_members: { id: string; name: string; role: string; face: Face }[] | null; ask_peer: string | null; ask_count: number | null; ask_answered: boolean | null; ask_running: boolean | null; b_ref: string | null; b_label: string | null; b_kind: string | null; b_title: string | null; b_version: number | null; b_asks: number | null; b_answered: number | null; bv_files: { name: string; show: string; size: number }[] | null; bv_frames: { sections?: { kind: string; items?: { name?: string; value?: string }[] }[] } | null; bv_flow: { screens?: unknown[] } | null }>(
+      `SELECT m.id, m.author, m.agent_id, a.name, a.role, a.face, m.member_id, pm.name AS person, m.kind, m.body, m.tools, m.voice, m.ask_chat_id, m.created_at, m.attachments,
               b.ref AS b_ref, b.label AS b_label, b.kind AS b_kind, b.title AS b_title, b.version AS b_version, jsonb_array_length(b.asks) AS b_asks,
               (SELECT count(*)::int FROM ${s}.board_answer ba WHERE ba.board_id = b.id) AS b_answered, bv.files AS bv_files, bv.frames AS bv_frames, bv.flow AS bv_flow,
               (SELECT json_agg(json_build_object('id', x.id, 'name', x.name, 'role', x.role, 'face', x.face) ORDER BY cm.position) FROM ${s}.chat_member cm JOIN ${s}.agent x ON x.id = cm.agent_id WHERE cm.chat_id = m.ask_chat_id) AS ask_members,
@@ -451,6 +454,7 @@ export function createLeanChats(d: ChatDeps) {
         stop,
         at: m.created_at.toISOString(),
         tools: m.tools,
+        ...(m.voice ? { voice: spokenSentences(m.voice) } : {}),
         ask,
         board:
           m.kind === "board" && m.b_ref
@@ -597,10 +601,10 @@ export function createLeanChats(d: ChatDeps) {
     return { thread: (await rows("c.id = $1", [id], viewer))[0]! };
   }
 
-  async function addMessage(m: { chatId: string; author: ThreadMessage["author"]; agentId?: string | null; memberId?: string | null; kind?: "text" | "ask" | "stop" | "note" | "reaction" | "pass"; body: string; runId?: string | null; tools?: ToolFold | null; askChatId?: string | null }) {
+  async function addMessage(m: { chatId: string; author: ThreadMessage["author"]; agentId?: string | null; memberId?: string | null; kind?: "text" | "ask" | "stop" | "note" | "reaction" | "pass"; body: string; runId?: string | null; tools?: ToolFold | null; askChatId?: string | null; voice?: SpokenSentence[] }) {
     const r = (await q<{ id: string; created_at: Date }>(
-      `INSERT INTO ${s}.message (chat_id, author, agent_id, member_id, kind, body, run_id, tools, ask_chat_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id, created_at`,
-      [m.chatId, m.author, m.agentId ?? null, m.memberId ?? null, m.kind ?? "text", clip(m.body, 20_000), m.runId ?? null, m.tools ? JSON.stringify(m.tools) : null, m.askChatId ?? null],
+      `INSERT INTO ${s}.message (chat_id, author, agent_id, member_id, kind, body, run_id, tools, ask_chat_id, voice) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id, created_at`,
+      [m.chatId, m.author, m.agentId ?? null, m.memberId ?? null, m.kind ?? "text", clip(m.body, 20_000), m.runId ?? null, m.tools ? JSON.stringify(m.tools) : null, m.askChatId ?? null, m.voice?.length ? JSON.stringify(m.voice) : null],
     ))[0]!;
     await q(`UPDATE ${s}.chat SET last_activity_at = now() WHERE id = $1`, [m.chatId]);
     return r;
@@ -834,7 +838,7 @@ export function createLeanChats(d: ChatDeps) {
         await addMessage({ chatId: c.id, author: "weemuu", kind: "stop", body: stop, runId });
         return { text: null, stop };
       }
-      await addMessage({ chatId: c.id, author: "agent", agentId: me.id, body: said, runId, tools: got.tools });
+      await addMessage({ chatId: c.id, author: "agent", agentId: me.id, body: said, runId, tools: got.tools, voice: got.voice });
       return { text: said, stop: null };
     } finally {
       await rm(dir, { recursive: true, force: true }).catch(() => undefined);
@@ -1035,7 +1039,7 @@ export function createLeanChats(d: ChatDeps) {
       }
       // Claude keeps sessions per OS user: the sandbox switch made this one start fresh, and the thread says so, quietly.
       if (r.freshSession) await addMessage({ chatId: c.id, author: "weemuu", kind: "note", body: `${me.name} started fresh (sandbox switched)`, runId });
-      await addMessage({ chatId: c.id, author: "agent", agentId: me.id, body: got.text!, runId, tools: got.tools });
+      await addMessage({ chatId: c.id, author: "agent", agentId: me.id, body: got.text!, runId, tools: got.tools, voice: got.voice });
       if (r.freshSession) await q(`UPDATE ${s}.chat_member SET session_id = $3 WHERE chat_id = $1 AND agent_id = $2`, [c.id, me.id, r.freshSession]);
       else if (!me.session_id) await q(`UPDATE ${s}.chat_member SET session_id = $3 WHERE chat_id = $1 AND agent_id = $2`, [c.id, me.id, session.id]);
       return { text: got.text, stop: null };
