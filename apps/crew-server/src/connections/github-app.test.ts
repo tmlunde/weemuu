@@ -5,7 +5,7 @@ import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { Secret } from "../secret.ts";
 import { GitHubError, type Fetch } from "./github.ts";
-import { appManifest, CI_READ, createGitHubApp, WRITE } from "./github-app.ts";
+import { appManifest, CI_READ, createGitHubApp, EMPTY_SUITE_GRACE_MS, WRITE } from "./github-app.ts";
 import type { LeanConnectionView } from "../lean/connections.ts";
 
 const pem = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ type: "pkcs1", format: "pem" }).toString();
@@ -98,18 +98,39 @@ describe("GitHub app, merge side (S8)", () => {
     expect(asked.filter((a) => a.path.startsWith(at)).map((a) => a.path.slice(at.length))).toEqual(["/check-runs?per_page=100&page=1", "/check-runs?per_page=100&page=2", "/check-suites?per_page=100&page=1", "/status?per_page=100"]);
   });
 
-  it("a queued check suite with no runs yet is still running, not no CI (M3)", async () => {
+  const suitesOnly = (suites: unknown[], runs: unknown[] = []) => {
     const sha = "a".repeat(40);
     const at = `/repos/octo/crew-sandbox/commits/${sha}`;
     const { app } = setup({
       pulls: (_m, path) => {
-        if (path.startsWith(`${at}/check-runs`)) return { status: 200, body: { total_count: 0, check_runs: [] } };
-        if (path.startsWith(`${at}/check-suites`)) return { status: 200, body: { total_count: 1, check_suites: [{ status: "queued", conclusion: null, app: { name: "GitHub Actions" } }] } };
+        if (path.startsWith(`${at}/check-runs`)) return { status: 200, body: { total_count: runs.length, check_runs: runs } };
+        if (path.startsWith(`${at}/check-suites`)) return { status: 200, body: { total_count: suites.length, check_suites: suites } };
         if (path === `${at}/status?per_page=100`) return { status: 200, body: { statuses: [] } };
         return { status: 404 };
       },
     });
-    expect(await app.ci(view, "octo/crew-sandbox", sha)).toMatchObject({ state: "pending", pending: ["GitHub Actions (suite)"] });
+    return app.ci(view, "octo/crew-sandbox", sha);
+  };
+  const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+
+  it("a queued check suite with no runs yet is still running, not no CI (M3)", async () => {
+    expect(await suitesOnly([{ status: "queued", conclusion: null, latest_check_runs_count: 0, created_at: ago(60_000), app: { name: "GitHub Actions" } }])).toMatchObject({ state: "pending", pending: ["GitHub Actions (suite)"] });
+    // Without a creation time Weemuu can't tell how long it has waited: still running.
+    expect(await suitesOnly([{ status: "queued", conclusion: null, app: { name: "GitHub Actions" } }])).toMatchObject({ state: "pending" });
+  });
+
+  it("a suite still queued with no runs past the grace is an app that runs nothing, and doesn't count (WEEM-1)", async () => {
+    const idle = (name: string) => ({ status: "queued", conclusion: null, latest_check_runs_count: 0, created_at: ago(EMPTY_SUITE_GRACE_MS + 1000), app: { name } });
+    const actions = { status: "completed", conclusion: "success", latest_check_runs_count: 1, created_at: ago(20 * 60_000), app: { name: "GitHub Actions" } };
+    const ci = await suitesOnly([idle("AWS Amplify (eu-north-1)"), idle("Claude"), idle("Weemuu 47e5ae"), actions], [{ name: "check", status: "completed", conclusion: "success" }]);
+    expect(ci).toMatchObject({ state: "passed", pending: [], failing: [], count: 2 });
+    // Only idle suites and nothing else is no CI, never passed.
+    expect(await suitesOnly([idle("Claude")])).toMatchObject({ state: "none", count: 0 });
+  });
+
+  it("a suite with runs still counts, however old it is", async () => {
+    const old = { status: "in_progress", conclusion: null, latest_check_runs_count: 3, created_at: ago(60 * 60_000), app: { name: "GitHub Actions" } };
+    expect(await suitesOnly([old])).toMatchObject({ state: "pending", pending: ["GitHub Actions (suite)"] });
   });
 
   it("merges at exactly one sha with a merge commit, and nothing else", async () => {

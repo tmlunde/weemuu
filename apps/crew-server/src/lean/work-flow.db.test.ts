@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 import { createLive } from "../chat/live.ts";
+import type { CiState } from "../connections/github-app.ts";
 import { GitHubError } from "../connections/github.ts";
 import type { ConnectionView } from "../connections/store.ts";
 import { freshSchema, testDatabaseUrl } from "../db/testdb.ts";
@@ -76,7 +77,8 @@ describe.skipIf(!testDatabaseUrl)("work, end to end (lean)", { timeout: 30_000 }
   let duuni: string;
   let project: string;
   let server: string;
-  let github: { calls: string[]; expired: boolean };
+  let github: { calls: string[]; expired: boolean; ci: CiState };
+  let ship: ReturnType<typeof createShip>;
 
   beforeEach(async () => {
     db = await freshSchema();
@@ -85,7 +87,7 @@ describe.skipIf(!testDatabaseUrl)("work, end to end (lean)", { timeout: 30_000 }
     duuni = (await db.pool.query<{ id: string }>(`INSERT INTO ${s}.agent (role, name, stage, mode) VALUES ('builder', 'Duuni', 'live', 'manual') RETURNING id`)).rows[0]!.id;
     project = (await db.pool.query<{ id: string }>(`INSERT INTO ${s}.project (name, key, access) VALUES ('Photon Scan', 'PHS', 'ship') RETURNING id`)).rows[0]!.id;
     server = (await db.pool.query<{ id: string }>(`INSERT INTO ${s}.connection (id, kind, provider, label, sealed_secret) VALUES (gen_random_uuid(), 'server', 'ssh', 'earnest03', 'v1.000000000000.x') RETURNING id`)).rows[0]!.id;
-    github = { calls: [], expired: false };
+    github = { calls: [], expired: false, ci: { state: "passed", failing: [], pending: [], count: 1 } };
     const conn = { id: "c1", kind: "github", provider: "github_app", label: "GitHub app (weemuu)", config: {} } as unknown as ConnectionView;
     let pr = { state: "open" as const, merged: false, draft: false, head: COMMIT, mergeCommit: null as string | null };
     const fakeGitHub: ShipGitHub = {
@@ -96,7 +98,7 @@ describe.skipIf(!testDatabaseUrl)("work, end to end (lean)", { timeout: 30_000 }
       },
       openPullRequest: async (_c, p) => (github.calls.push(`pr ${p.head} → ${p.base}`), { url: "https://github.com/tmlunde/crew-sandbox/pull/7", number: 7, existed: false }),
       pullRequest: async () => pr,
-      ci: async () => ({ state: "passed", failing: [], pending: [], count: 1 }),
+      ci: async () => github.ci,
       mergePullRequest: async (_c, repo, n, sha) => {
         github.calls.push(`merge ${repo}#${n} at ${sha.slice(0, 7)}`);
         pr = { ...pr, merged: true, state: "closed" as never, mergeCommit: "b".repeat(40) };
@@ -118,7 +120,7 @@ describe.skipIf(!testDatabaseUrl)("work, end to end (lean)", { timeout: 30_000 }
     const items = createItems({ pool: db.pool, schema: s, resume: async (item, o) => (await gate.onAnswer(item, o), chats.resume(item, o)) });
     const workWithItems = createWork({ pool: db.pool, schema: s, items });
     chats = createLeanChats({ pool: db.pool, schema: s, runner: r, runs: store, live, timeoutMs: 10_000, tools: ["ask_agent"], items, runFor: (c, a) => gate.runFor(c, a) });
-    const ship = createShip({
+    ship = createShip({
       work: workWithItems,
       items,
       repoOf: async () => ({ repo: "tmlunde/crew-sandbox", shared: dir, defaultBranch: "main", noCi: false }),
@@ -218,6 +220,33 @@ describe.skipIf(!testDatabaseUrl)("work, end to end (lean)", { timeout: 30_000 }
     // Work lists it finished.
     const w = await get("/api/work");
     expect(w.body.done.map((t: Body) => t.name)).toEqual(["PHS-1"]);
+  });
+
+  it("CI still running at the Ship yes: Weemuu waits, then the merge sweep merges once it passes (WEEM-1)", async () => {
+    github.ci = { state: "pending", failing: [], pending: ["a11y"], count: 2 };
+    const made = await post("/api/tasks", { projectId: project, title: "Fix the preview", agentId: duuni, start: true });
+    const plan = await openItem("plan");
+    await idle();
+    expect((await post(`/api/items/${plan.id}/answer`, { choice: "yes" })).status).toBe(200);
+    const shipItem = await openItem("ship");
+    await idle();
+    expect((await post(`/api/items/${shipItem.id}/answer`, { choice: "yes" })).status).toBe(200);
+    const waiting = await until(async () => {
+      const b = (await get(`/api/names/${made.body.ref}`)).body;
+      return b.lean.failed?.code === "ci_pending" ? b : undefined;
+    }, "waiting for CI");
+    expect(waiting.lean).toMatchObject({ state: "review", failed: { code: "ci_pending", reason: "Waiting for CI on crew-sandbox#7: a11y. Weemuu merges as soon as it passes.", tries: 1 } });
+    // Still running: the sweep tries again, and the log doesn't get a line a minute.
+    expect(await ship.sweepMerges()).toEqual({ tried: [made.body.ref], errors: [] });
+    const lines = async () => (await db.pool.query(`SELECT count(*)::int AS n FROM audit_event WHERE action = 'task.github' AND summary LIKE '%merge%'`)).rows[0].n as number;
+    expect(await lines()).toBe(1);
+    expect((await get(`/api/names/${made.body.ref}`)).body.lean.failed).toMatchObject({ code: "ci_pending", tries: 2 });
+    // CI passes: the next sweep merges, and the task is done.
+    github.ci = { state: "passed", failing: [], pending: [], count: 2 };
+    expect(await ship.sweepMerges()).toEqual({ tried: [made.body.ref], errors: [] });
+    expect((await get(`/api/names/${made.body.ref}`)).body.lean.state).toBe("done");
+    expect(github.calls.at(-1)).toBe("merge tmlunde/crew-sandbox#7 at aaaaaaa");
+    expect(await ship.sweepMerges()).toEqual({ tried: [], errors: [] });
   });
 
   it("an expired GitHub install: the hand-in says Reconnect GitHub, and Try again pushes once it's fixed", async () => {

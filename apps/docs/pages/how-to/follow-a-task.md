@@ -42,4 +42,6 @@ Press **Discuss** to talk about the task in its chat.
 
 Depending on where it is, the task page offers **Let … go on**, **Push again**, **Merge again** or **Drop it**. Results to ship wait in [Needs you](/how-to/answer-needs-you/).
 
+After your Ship yes, the task says **Shipping** while the pull request's checks still run. You don't need to do anything: weemuu tries again every minute and merges as soon as the checks pass. **Check now** tries straight away. If the checks fail, the task says so, and you can send it back.
+
 See also: [From brief to ship](/why/brief-to-ship/).

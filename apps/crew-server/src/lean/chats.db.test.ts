@@ -13,6 +13,7 @@ import { leanSchema } from "../runs/schema.ts";
 import { runStore } from "../runs/store.ts";
 import { ChatError, createLeanChats, resumeText, type LeanChats } from "./chats.ts";
 import { createItems } from "./items.ts";
+import { createWork } from "./work.ts";
 
 const FAKE = String.raw`
 const argv = process.argv.slice(2);
@@ -523,5 +524,26 @@ describe.skipIf(!testDatabaseUrl)("chats (lean)", () => {
     await wired.closeTask("PHO-41");
     expect(await items.taskGrant(kooti, server, "PHO-41")).toBe(false);
     expect(resumeText({ ...item, answer: { choice: "no" } }, "no")).toMatch(/said no to changes on photon02/);
+  });
+
+  it("a proposal's yes: the thread names the new task, and the Weemuu is told its name (WEEM-1)", async () => {
+    await db.pool.query(`UPDATE ${s}.project SET key = 'PHO' WHERE id = $1`, [project]);
+    const top = (await chats.create({ members: [kooti], projectId: project, text: "The preview breaks" })).thread;
+    await until(async () => (await chats.thread(top.id)).messages.length === 2);
+    const live2 = createLive();
+    const wired = createLeanChats({ pool: db.pool, schema: s, runner: runner({ store: await runStore(db.pool, s), paused: async () => false, onSignedOut: () => undefined, authRefused: /x^/, bin, defaultModel: "fake", crewUrl: "http://127.0.0.1:1", mcpServer: { command: process.execPath, args: ["x.js"] }, env: { PATH: process.env.PATH }, tmpRoot: dir }), runs: await runStore(db.pool, s), live: live2, timeoutMs: 10_000, tools: [] });
+    const itemId = "00000000-0000-4000-8000-0000000000ab";
+    // What gate.ts onAnswer does first: the task, saying where it came from.
+    await createWork({ pool: db.pool, schema: s }).create({ projectId: project, title: "Fix the broken picture preview", goal: "Allow blob:", agentId: kooti, queued: true, cameFrom: { kind: "proposal", itemId, chatId: top.id } }, { actorType: "owner" });
+    const item = { id: itemId, kind: "proposal", state: "yes", title: "Kooti proposes: Fix the broken picture preview", why: "", agent: { id: kooti, name: "Kooti", role: "tester" }, chatId: top.id, taskRef: null, payload: {}, answer: { choice: "yes" } } as unknown as Parameters<LeanChats["resume"]>[0];
+    await wired.resume(item, "yes");
+    const msgs = await until(async () => {
+      const m = (await wired.thread(top.id)).messages;
+      return m.some((x) => x.author === "agent" && /it is task/.test(x.text)) ? m : undefined;
+    });
+    expect(msgs.find((m) => m.kind === "note")).toMatchObject({ author: "weemuu", text: "PHO-1 is set up: Fix the broken picture preview." });
+    expect(msgs.find((m) => m.author === "agent" && /it is task/.test(m.text))!.text).toMatch(/it is task PHO-1 now\. When you speak of it, call it PHO-1/);
+    // A no names nothing.
+    expect(resumeText(item, "no")).not.toMatch(/PHO-1/);
   });
 });

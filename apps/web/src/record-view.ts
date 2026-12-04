@@ -262,7 +262,8 @@ export function recordFrom(body: unknown, now = Date.now()): RecordView | null {
     title: t.title,
     about: t.goal,
     yes: null,
-    state: { text: TASK_STATE[t.stage] ?? t.stage, tone: TONES[t.stage] ?? "moving" },
+    // After the Ship yes, a merge that waits for CI is Weemuu's to finish (WEEM-1).
+    state: t.shipping ? { text: "Shipping", tone: "moving" } : { text: TASK_STATE[t.stage] ?? t.stage, tone: TONES[t.stage] ?? "moving" },
     steps: [],
     doneWhen: t.doneWhen,
     cost: null,

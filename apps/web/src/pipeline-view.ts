@@ -61,7 +61,7 @@ export function ageOf(since: string | undefined, now: number): string {
 }
 
 /** The owner's turn on it: a hand-in to look at, or an ask (a pick, a plan's OK) that waits. */
-export const isYours = (t: PipelineTask) => t.stage === "review" || t.stage === "proposed" || t.stage === "stuck" || (t.asks ?? 0) > 0;
+export const isYours = (t: PipelineTask) => (t.stage === "review" && !t.shipping) || t.stage === "proposed" || t.stage === "stuck" || (t.asks ?? 0) > 0;
 const asksWords = (n: number) => `${n} ${n === 1 ? "ask" : "asks"}`;
 
 /** Its steps as dots: done, now, not yet; design and plan skipped on a small path. */
@@ -75,6 +75,7 @@ export function doingOf(t: PipelineTask): string {
   const step = t.step ?? "brief";
   if (t.parts?.length && !t.agent) return `Waiting for its parts: ${t.parts.filter((p) => p.done).length} of ${t.parts.length} in`;
   const who = t.agent ?? "Nobody yet";
+  if (t.shipping) return `${who} handed it in · shipping`;
   if (t.stage === "review") return `${who} handed it in`;
   if (t.stage === "approved") return t.inLine ? `${who} · in line` : `${who} · not started`;
   if (t.stage === "stuck") return `${who} · stopped`;
@@ -86,6 +87,7 @@ export function doingOf(t: PipelineTask): string {
 
 /** The one line under a card that matters most: the owner's turn, the line, a part, its parts. */
 export function noteOf(t: PipelineTask): string | null {
+  if (t.shipping) return "Shipping: Weemuu merges when the checks pass";
   if (t.stage === "review") return t.step === "ship" || !t.step ? "Your turn: Ship it?" : "Your turn: look at it";
   if (t.stage === "stuck") return "Your turn: it stopped";
   if ((t.asks ?? 0) > 0) return `Your turn: ${asksWords(t.asks!)}`;

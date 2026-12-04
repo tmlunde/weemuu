@@ -51,7 +51,7 @@ export function mergeRule(f: MergeFacts): MergeVerdict {
   if (f.pr.draft) return no("draft", `${f.ref} is a draft on GitHub. Mark it ready there, or merge it yourself.`);
   if (!f.ci) return no("ci_unreadable", "Weemuu can't read CI: the GitHub app needs “checks: read” and “statuses: read”. Accept its new permissions on GitHub.");
   if (f.ci.state === "failed") return no("ci_failed", `CI fails on ${f.ref}: ${clip(f.ci.failing.join(", "), 200)}. Weemuu doesn't merge it.`);
-  if (f.ci.state === "pending") return no("ci_pending", `CI still runs on ${f.ref}: ${clip(f.ci.pending.join(", "), 200)}. Weemuu merges once it passes.`);
+  if (f.ci.state === "pending") return no("ci_pending", `Waiting for CI on ${f.ref}: ${clip(f.ci.pending.join(", "), 200)}. Weemuu merges as soon as it passes.`);
   // No CI on the commit is a pass only by the owner's word that the repo runs none (M-1).
   if (f.ci.state === "none" && !f.noCi) return no("no_ci", `No CI reported on ${f.ref}. Weemuu merges only once CI passes: merge it on GitHub, or say on Connections › GitHub that ${f.ref.split("#")[0]} runs no CI.`);
   if (f.ci.state === "none" && (f.sincePushMs ?? 0) < NO_CI_GRACE_MS) return no("ci_pending", `No CI has shown up on ${f.ref} yet. You said this repo runs no CI; Weemuu still waits 10 minutes after the push in case some does.`);

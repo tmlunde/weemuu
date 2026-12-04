@@ -40,7 +40,7 @@ export function taskRecord(t: TaskFake, items: FakeItem[]) {
     project: { id: "p1", name: "Photon Scan" },
     who: { [DUUNI.id]: DUUNI.name },
     task: {
-      task: { id: "t1", title: "Pool size on catalog-api", name: t.ref, project: { id: "p1", name: "Photon Scan" }, process: null, agent: DUUNI.name, agentId: DUUNI.id, goal: "The catalog API stops timing out under load.", stage: STAGE[t.state], doneWhen: [], limits: [], stuck: null, note: null, sentBack: false, proof: null, updatedAt: "2026-12-01T08:10:00.000Z" },
+      task: { id: "t1", title: "Pool size on catalog-api", name: t.ref, project: { id: "p1", name: "Photon Scan" }, process: null, agent: DUUNI.name, agentId: DUUNI.id, goal: "The catalog API stops timing out under load.", stage: STAGE[t.state], doneWhen: [], limits: [], stuck: null, note: null, sentBack: false, proof: null, updatedAt: "2026-12-01T08:10:00.000Z", shipping: t.state === "review" && !!h?.pr && (h.failed?.code === "ci_pending" || h.failed?.code === "github_down") },
       report: h ? { ...h.report, submittedAt: "2026-12-01T08:20:00.000Z" } : null,
       timeline: [{ at: "2026-12-01T08:00:00.000Z", who: "", summary: `${t.ref} made: Pool size on catalog-api` }],
       timelineTotal: 1,

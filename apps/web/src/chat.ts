@@ -560,7 +560,8 @@ function messageView(m: Message, t: Thread["thread"], now: number): HTMLLIElemen
   }
   if (m.kind === "note") {
     li.classList.add("chat-note");
-    li.append(h("p", "chat-note__line", [m.text]));
+    // Weemuu's own note names what it made ("PHO-12 is set up: …"): the name links to its record.
+    li.append(h("p", "chat-note__line", nameLinks(m.text)));
     return li;
   }
   // A coffee chat's face as a turn (C3): no words, the Weemuu's face doing it.
