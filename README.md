@@ -1,6 +1,6 @@
 # weemuu
 
-<p align="center"><img src="docs/readme/team-laugh.gif" width="720" alt="Five round, furry weemuus side by side on a sky-blue background, laughing: pink Feeni, blue Duuni, yellow Weemuu in front, green Kooti and orange Formi."></p>
+https://github.com/user-attachments/assets/253b4b6d-3ba1-41c0-9976-a319eb7c0e11
 
 **A software team of your own.**
 
