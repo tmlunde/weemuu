@@ -83,11 +83,6 @@ img{max-width:100%;display:block}
 .btn-ink{background:var(--ink);color:#fff}
 .btn-ink:hover{background:#2A332C}
 .btn-quiet{background:transparent;color:var(--ink);border-color:var(--border)}
-.gh-i{flex:none;width:18px;height:18px}
-.btn.gh{gap:8px;min-height:44px;padding:0 16px;font-size:16px;margin-right:8px}
-.gh-n{font:600 15px var(--mono);color:var(--ink2);padding-left:8px;border-left:1px solid var(--line)}
-@media (max-width:600px){.btn.gh .gh-l,.btn.gh .gh-n{display:none}.btn.gh{padding:0;width:48px;min-width:48px;min-height:48px;margin-right:6px}}
-@media (max-width:389px){.navl .btn.gh{display:none}}
 .btn-quiet:hover{background:var(--sunken)}
 
 /* Header */
@@ -641,7 +636,7 @@ h2{font-size:var(--h2);line-height:1.04;margin-top:14px}
 
 <header class="wrap nav">
   <a class="brand" href="#top" aria-label="weemuu, home"><img src="assets/weemuu-mark.webp" alt="" width="96" height="96"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 832.9 104.7" class="brand__word" aria-hidden="true" focusable="false"><path fill="currentColor" d="M164.5 2.4V61.8Q164.5 73.5 158.8 83.3Q153.1 93.1 142.5 98.9Q131.8 104.7 116.7 104.7Q109.4 104.7 103.2 103Q97.1 101.4 91.8 98.2Q86.5 95.1 82.5 90.8Q78.2 95.1 72.9 98.2Q67.6 101.4 61.4 103Q55.1 104.7 47.8 104.7Q32.7 104.7 22.1 98.9Q11.4 93.1 5.7 83.3Q0 73.5 0 61.8V2.4H26.9V61.8Q26.9 67.3 29.7 71.8Q32.5 76.3 37.3 79Q42 81.8 47.8 81.8Q53.5 81.8 58.3 79Q63.1 76.3 66 71.8Q68.8 67.3 68.8 61.8V2.4H95.7V61.8Q95.7 67.3 98.5 71.8Q101.4 76.3 106.1 79Q110.8 81.8 116.7 81.8Q122.4 81.8 127.2 79Q132 76.3 134.8 71.8Q137.6 67.3 137.6 61.8V2.4ZM242.7 102.4Q225.7 102.4 213 95.8Q200.4 89.2 193.4 77.8Q186.5 66.5 186.5 52.4Q186.5 36.5 192.9 24.7Q199.4 12.9 210.6 6.5Q221.8 0 235.9 0Q252.7 0 263.2 7.1Q273.7 14.1 278.6 26Q283.5 37.8 283.5 52.4Q283.5 54.3 283.3 57Q283.1 59.6 282.7 61H215.1Q216.7 67.1 220.5 71.2Q224.3 75.3 230.1 77.4Q235.9 79.4 243.1 79.4H271V102.4ZM214.9 42.9H256.7Q256.3 39.2 255.3 36Q254.3 32.7 252.5 30.2Q250.8 27.6 248.4 25.9Q246.1 24.1 242.9 23.1Q239.8 22.2 236.1 22.2Q231.2 22.2 227.4 23.9Q223.5 25.7 221 28.6Q218.4 31.6 217 35.3Q215.5 39 214.9 42.9ZM355.3 102.4Q338.2 102.4 325.6 95.8Q312.9 89.2 306 77.8Q299 66.5 299 52.4Q299 36.5 305.5 24.7Q312 12.9 323.1 6.5Q334.3 0 348.4 0Q365.3 0 375.8 7.1Q386.3 14.1 391.2 26Q396.1 37.8 396.1 52.4Q396.1 54.3 395.9 57Q395.7 59.6 395.3 61H327.6Q329.2 67.1 333 71.2Q336.9 75.3 342.6 77.4Q348.4 79.4 355.7 79.4H383.5V102.4ZM327.5 42.9H369.2Q368.8 39.2 367.8 36Q366.9 32.7 365.1 30.2Q363.3 27.6 361 25.9Q358.6 24.1 355.5 23.1Q352.4 22.2 348.6 22.2Q343.7 22.2 339.9 23.9Q336.1 25.7 333.5 28.6Q331 31.6 329.5 35.3Q328 39 327.5 42.9ZM417.5 102.4V42.9Q417.5 31.2 423.1 21.4Q428.8 11.6 439.5 5.8Q450.2 0 465.3 0Q472.5 0 478.7 1.7Q484.9 3.3 490.2 6.5Q495.5 9.6 499.5 13.9Q503.7 9.6 509 6.5Q514.3 3.3 520.6 1.7Q526.9 0 534.1 0Q549.2 0 559.9 5.8Q570.6 11.6 576.3 21.4Q582 31.2 582 42.9V102.4H555.1V42.9Q555.1 37.5 552.3 32.9Q549.4 28.4 544.7 25.7Q540 22.9 534.1 22.9Q528.4 22.9 523.6 25.7Q518.8 28.4 516 32.9Q513.1 37.5 513.1 42.9V102.4H486.3V42.9Q486.3 37.5 483.4 32.9Q480.6 28.4 475.9 25.7Q471.2 22.9 465.3 22.9Q459.6 22.9 454.8 25.7Q450 28.4 447.2 32.9Q444.3 37.5 444.3 42.9V102.4ZM658.6 104.7Q643.3 104.7 632.4 98.6Q621.4 92.5 615.6 82.4Q609.8 72.2 609.8 59.8V2.4H636.7V59.8Q636.7 65.9 639.6 70.9Q642.5 75.9 647.5 78.8Q652.5 81.8 658.6 81.8Q664.7 81.8 669.7 78.8Q674.7 75.9 677.6 70.9Q680.6 65.9 680.6 59.8V2.4H707.5V59.8Q707.5 72.2 701.7 82.4Q695.9 92.5 685 98.6Q674.1 104.7 658.6 104.7ZM784.1 104.7Q768.8 104.7 757.8 98.6Q746.9 92.5 741.1 82.4Q735.3 72.2 735.3 59.8V2.4H762.2V59.8Q762.2 65.9 765.1 70.9Q768 75.9 773 78.8Q778 81.8 784.1 81.8Q790.2 81.8 795.2 78.8Q800.2 75.9 803.1 70.9Q806.1 65.9 806.1 59.8V2.4H832.9V59.8Q832.9 72.2 827.2 82.4Q821.4 92.5 810.5 98.6Q799.6 104.7 784.1 104.7Z"/></svg></a>
-  <nav class="navl" aria-label="Main"><a class="nl" href="#hire">How it works</a><a class="nl" href="#safe">Safety</a><a class="btn btn-quiet gh" href="https://github.com/tmlunde/weemuu" aria-label="weemuu on GitHub: star it"><svg class="gh-i" width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span class="gh-l">Star</span><span class="gh-n" data-stars hidden></span></a><a class="btn btn-ink" href="#start">Install</a></nav>
+  <nav class="navl" aria-label="Main"><a class="nl" href="#hire">How it works</a><a class="nl" href="#safe">Safety</a><a class="btn btn-ink" href="#start">Install</a></nav>
 </header>
 
 <main id="main">
@@ -1186,10 +1181,6 @@ h2{font-size:var(--h2);line-height:1.04;margin-top:14px}
   const later = () => ("requestIdleCallback" in window ? requestIdleCallback(boot, { timeout: 1500 }) : setTimeout(boot, 300));
   document.readyState === "complete" ? later() : addEventListener("load", later, { once: true });
 })();
-</script>
-<script>
-/* Stars: the count comes from this site (stars.json, refreshed on the server), so a visitor's browser never calls GitHub. */
-fetch("stars.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(!d||typeof d.stars!=="number")return;const t=d.stars>=1000?(d.stars/1000).toFixed(d.stars>=10000?0:1)+"k":String(d.stars);for(const el of document.querySelectorAll("[data-stars]")){el.textContent=t;el.hidden=false;}}).catch(()=>{});
 </script>
 <script>
 /* The film. Wide or upright by the screen; it plays muted when it comes into view and pauses when it
