@@ -33,6 +33,7 @@ Only the owner answers a card. A member or admin who sees a card in a conversati
 | **Proposal** | A Weemuu proposes a new task from a project's conversation or task | *Duuni proposes: Add a sign-up page* | **Make it a task**, **No** |
 | **Ship** | A Weemuu hands in a task in a project set to **Ship** | *Duuni handed in WEE-12: Add a sign-up page* | **Ship it**, **Send back** |
 | **Result to review** | A Weemuu hands in a task in a project at **Work**, or closes a task with nothing to push | *Duuni handed in WEE-12: Add a sign-up page* | **Done**, **Send back** |
+| **Push** | A Weemuu in a conversation asks Weemuu to push its work or open a pull request | *Duuni wants to make the branch test on example-org/earnest.io* | **Allow** (or **Push to main**, **Force-push main**, **Open it**), **No** |
 | **Program** | A Weemuu asks for a program it doesn't have | *Formi asks for Blender* | **Install and give to Formi** (or **Give it to Formi** when it is installed already), **Not now** |
 | **Lesson** | A Weemuu proposes a lesson for every Weemuu | *Kooti proposes a lesson: …* | **Yes**, **No** |
 | **Sent back** | You send a comment in a design library back to the Weemuu who made the design | *Sent back: …* | None. It is answered when it appears. |
@@ -49,6 +50,14 @@ The label is the small word on the card's row in Needs you.
 One card per Weemuu, server and task. While it waits, the Weemuu's next changes on that server join the same card.
 
 **Allow for this task** lets that Weemuu change that server for the rest of the task, without asking again. The yes ends when the task is done. **No** means the commands don't run. See [Modes](/reference/modes/) for when a change asks.
+
+### Push
+
+- Why the Weemuu wants it, in its words.
+- Exactly what happens: a new branch and how far it is beyond the default branch, the commits a branch moves on by, or, for a force push, how many commits on GitHub go.
+- *This changes main, the default branch: what's live.* when it is the default branch.
+
+**Allow** pushes exactly that, once; the Weemuu then goes on and the card says what happened. A force push goes ahead only if the branch on GitHub is still where the card showed it. After one **Allow**, new branches, pushes on them and pull requests on that repo in that conversation go without asking; the default branch and force pushes ask every time. A push can't be undone, so the card has no **Undo** after **Allow**.
 
 ### Plan
 

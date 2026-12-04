@@ -44,6 +44,20 @@ describe("the item card's words", () => {
     expect(kindWord("tool")).toBe("Program");
   });
 
+  it("the git tool's ask (acts.md 3): the yes says what it does; a push made can't be undone; what happened", () => {
+    const g: Item = { ...base, kind: "git", title: "Duuni wants to make the branch test on example-org/earnest.io", payload: { git: { action: "push", branch: "test", force: false, isDefault: false } } };
+    expect(answerButtons(g)).toEqual([{ label: "Allow", choice: "yes", yes: true }, { label: "No", choice: "no", yes: false }]);
+    expect(answerButtons({ ...g, payload: { git: { action: "push", branch: "main", isDefault: true } } })[0]!.label).toBe("Push to main");
+    expect(answerButtons({ ...g, payload: { git: { action: "push", branch: "main", isDefault: true, force: true } } })[0]!.label).toBe("Force-push main");
+    expect(answerButtons({ ...g, payload: { git: { action: "pull_request", branch: "test" } } })[0]!.label).toBe("Open it");
+    const done: Item = { ...g, state: "yes", payload: { ...g.payload, result: { ok: true, words: "Weemuu pushed 3f2a1c0 to test on example-org/earnest.io." } } };
+    expect(answeredLine(done)).toBe("You allowed it. Weemuu pushed 3f2a1c0 to test on example-org/earnest.io.");
+    expect(mayUndo(done)).toBe(false);
+    expect(mayUndo({ ...g, state: "no" })).toBe(true);
+    expect(answeredLine({ ...g, state: "no" })).toBe("You said no: Weemuu didn't do it.");
+    expect(kindWord("git")).toBe("Push");
+  });
+
   it("a question's options with the suggested one; a plan OK; the old kinds yes or no", () => {
     const q: Item = { ...base, kind: "question", payload: { options: ["A", "B"], recommended: 1 } };
     expect(questionOptions(q)).toEqual([{ label: "A", suggested: false }, { label: "B", suggested: true }]);

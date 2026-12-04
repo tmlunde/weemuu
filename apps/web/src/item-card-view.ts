@@ -130,7 +130,14 @@ export function pushAgainOf(i: Item): boolean {
 }
 
 /** Undo, on an answered card: not once its task is done or dropped (the answer stands). */
-export const mayUndo = (i: Item): boolean => !isWaiting(i) && i.closed !== true;
+export const mayUndo = (i: Item): boolean => !isWaiting(i) && i.closed !== true && !(i.kind === "git" && i.state === "yes");
+
+/** The git tool's ask (docs/plans/acts.md 3): what it would do, from its payload. */
+const gitOf = (i: Item): { action: string; branch: string; force: boolean; isDefault: boolean } | null => {
+  const g = i.payload.git;
+  if (!isObj(g) || typeof g.action !== "string" || typeof g.branch !== "string") return null;
+  return { action: g.action, branch: g.branch, force: g.force === true, isDefault: g.isDefault === true };
+};
 
 /** The card's buttons for an open ask: the yes first (the one yellow), then No. */
 export function answerButtons(i: Item): { label: string; choice: string; yes: boolean }[] {
@@ -152,6 +159,12 @@ export function answerButtons(i: Item): { label: string; choice: string; yes: bo
       return [{ label: "Done", choice: "yes", yes: true }, { label: "Send back", choice: "no", yes: false }];
     case "proposal":
       return [{ label: "Make it a task", choice: "yes", yes: true }, { label: "No", choice: "no", yes: false }];
+    case "git": {
+      // The git tool: the yes says exactly what it does; main and force pushes say so on the button.
+      const g = gitOf(i);
+      const label = !g ? "Allow" : g.action === "pull_request" ? "Open it" : g.force ? `Force-push ${g.branch}` : g.isDefault ? `Push to ${g.branch}` : "Allow";
+      return [{ label, choice: "yes", yes: true }, { label: "No", choice: "no", yes: false }];
+    }
     case "tool":
       // request_tool: Install gives the kit to the Weemuu that asked, and installs it.
       return [{ label: i.payload.installed === true ? `Give it to ${who(i)}` : `Install and give to ${who(i)}`, choice: "yes", yes: true }, { label: "Not now", choice: "no", yes: false }];
@@ -237,6 +250,10 @@ export function answeredLine(i: Item): string {
       return yes ? `You took it: done.` : `You sent it back to ${who(i)}.`;
     case "proposal":
       return yes ? `You made it a task.` : `You said no to the proposal.`;
+    case "git": {
+      const done = isObj(i.payload.result) && typeof i.payload.result.words === "string" ? ` ${i.payload.result.words}` : "";
+      return yes ? `You allowed it.${done || " Weemuu does it now."}` : `You said no: Weemuu didn't do it.`;
+    }
     case "tool": {
       const label = typeof i.payload.label === "string" ? i.payload.label : "it";
       return yes ? `${who(i)} has ${label}${i.payload.installed === true ? "" : " once it's installed"}, from the next run. Remove it on Tools.` : `Not now: ${who(i)} goes on without ${label}.`;
@@ -250,5 +267,5 @@ export function answeredLine(i: Item): string {
 export const UNDONE_NOTE = "You undid your answer. Answer again when you're ready.";
 
 /** The kind as a word, for Needs you's rows. */
-const KIND_WORDS: Record<string, string> = { access: "Allow", plan: "Plan", design_pick: "Design pick", question: "Question", comment: "Sent back", proposal: "Proposal", result_to_review: "Result to review", ship: "Ship", lesson: "Lesson", stuck: "Stuck", tool: "Program" };
+const KIND_WORDS: Record<string, string> = { access: "Allow", plan: "Plan", design_pick: "Design pick", question: "Question", comment: "Sent back", proposal: "Proposal", result_to_review: "Result to review", ship: "Ship", lesson: "Lesson", stuck: "Stuck", tool: "Program", git: "Push" };
 export const kindWord = (kind: string) => KIND_WORDS[kind] ?? "Needs you";

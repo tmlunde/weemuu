@@ -58,7 +58,8 @@ test("personalities: a gesture plays on a live face, a new way redraws it, the c
   await expect(stage).toHaveAttribute("data-live", "true");
   await persona.getByRole("group", { name: "Gesture" }).getByRole("button", { name: "yawn", exact: true }).click();
   await expect(stage).toHaveAttribute("data-gesture", "yawn");
-  await expect(stage).not.toHaveAttribute("data-gesture", /.+/, { timeout: 5000 });
+  // The yawn ends (an idle moment of its own may follow it at once).
+  await expect(stage).not.toHaveAttribute("data-gesture", "yawn", { timeout: 8000 });
   const skeptic = persona.getByRole("group", { name: "Way" }).getByRole("button", { name: "skeptic", exact: true });
   await skeptic.click();
   await expect(skeptic).toHaveAttribute("aria-pressed", "true");

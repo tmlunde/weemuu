@@ -21,7 +21,7 @@ Until that line has run, and on a Mac, a Weemuu runs as weemuu's own user, with 
 
 So a Weemuu can work freely, but anything that needs a key goes through weemuu itself:
 
-- weemuu, not the Weemuu, pushes branches and opens pull requests.
+- weemuu, not the Weemuu, pushes branches and opens pull requests, from a task or a conversation.
 - weemuu, not the Weemuu, runs commands on your servers, through its own connection.
 - Each of those asks you first, as described in [Nothing ships without your yes](/why/your-yes/).
 

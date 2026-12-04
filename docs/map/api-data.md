@@ -140,8 +140,8 @@ A new agent tool adds a TOOLS entry in mcp.ts and a handler route in crew-server
 | `apps/crew-server/migrations/134_lean_chat_files.sql` | 30 | 1 | 0 | 1 |  |  |
 | `apps/crew-server/migrations/135_lean_task_spec.sql` | 11 | 0 | 0 | 1 |  |  |
 | `apps/crew-server/migrations/137_project_hidden.sql` | 9 | 0 | 0 | 1 |  |  |
-| `apps/crew-server/migrations/138_design_sound.sql` | 13 | 0 | 0 | 1 | Lets a design item sit in the sound section: Weemuu's own voices, signature and tune in its design library. | no — migration |
-| `apps/crew-server/migrations/139_voice.sql` | 12 | 0 | 0 | 1 | Adds agent.voice (the voice picked at hire) and message.voice (each reply's sentences, moods and weighted words); only adds. | no — migration |
+| `apps/crew-server/migrations/139_design_sound.sql` | 13 | 0 | 0 | 1 | Lets a design item sit in the sound section: Weemuu's own voices, signature and tune in its design library. | no — migration |
+| `apps/crew-server/migrations/140_voice.sql` | 12 | 0 | 0 | 1 | Adds agent.voice (the voice picked at hire) and message.voice (each reply's sentences, moods and weighted words); only adds. | no — migration |
 | `packages/agent-tools/src/main.ts` | 31 | 0 | 1 | 1 | Entry point: runs Crew's agent tools as a stdio MCP server for Claude Code, reading CREW_URL, WEEMUU_RUN_TOKEN and CREW_TOOLS. | no — small entry point |
 | `packages/agent-tools/src/mcp.ts` | 803 | 1 | 1 | 1 | Agent tool definitions (TOOLS: propose_task, ask_owner, close_task and more) and the JSON-RPC MCP handler that forwards calls to crew-server. | no — safety rule; names live in names.ts |
 | `packages/agent-tools/src/names.ts` | 118 | 7 | 0 | 3 | The one list of agent tool names (TOOL_NAMES, ToolName) and who is offered which: task runs, chats, Tech Lead, guests. Safety rule. | no — one list by design |

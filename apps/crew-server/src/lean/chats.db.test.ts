@@ -160,6 +160,39 @@ describe.skipIf(!testDatabaseUrl)("chats (lean)", () => {
     expect(specs[0]!.prompt).toMatch(/is the forest API in here\?$/);
   });
 
+  it("a thread with its own work folder: the run works there with its profile and the shell rule; the read copies are beside it; a failed folder falls back to reading (acts.md 1)", async () => {
+    const store = await runStore(db.pool, s);
+    const r = runner({ store, paused: async () => false, onSignedOut: () => undefined, authRefused: /x^/, bin, defaultModel: "fake", crewUrl: "http://127.0.0.1:1", mcpServer: { command: process.execPath, args: ["x.js"] }, env: { PATH: process.env.PATH }, tmpRoot: dir });
+    const specs: { prompt: string; cwd: string; args: readonly string[]; system: string }[] = [];
+    const own = await mkdtemp(join(dir, "chat-")), a = await mkdtemp(join(dir, "forest-"));
+    let fail = false;
+    const asked: { id: string; projectId: string | null; agentId: string }[] = [];
+    const working = createLeanChats({
+      pool: db.pool, schema: s, live, timeoutMs: 10_000, tools: [], runs: store,
+      runner: { start: (spec) => (specs.push({ prompt: spec.prompt, cwd: spec.cwd, args: spec.profile.args, system: spec.system ?? "" }), r.start(spec)) },
+      cwdFor: async () => ({ repos: [{ repo: "example-org/forest-api", dir: a }], why: null }),
+      chatWork: async (c, agentId) => {
+        asked.push({ ...c, agentId });
+        if (fail) throw new Error("no folder");
+        return { cwd: own, files: { repos: [{ repo: "example-org/forest-api", dir: a }], why: null }, profile: { args: ["--restricted", "--tools", "Bash,Read,Edit,Write,Glob,Grep"] } };
+      },
+    });
+    const { thread } = await working.create({ members: [duuni], projectId: project });
+    await working.post(thread.id, { text: "make the test branch" });
+    await until(async () => specs.length === 1 && !(await working.thread(thread.id)).replying);
+    expect(asked).toEqual([{ id: thread.id, projectId: project, agentId: duuni }]);
+    expect(specs[0]!.cwd).toBe(own);
+    expect(specs[0]!.args).toEqual(["--restricted", "--tools", "Bash,Read,Edit,Write,Glob,Grep"]);
+    expect(specs[0]!.system).toMatch(/You have a shell/);
+    expect(specs[0]!.prompt).toContain(`read only, beside your folder:\n- example-org/forest-api: ${a}`);
+    fail = true;
+    await working.post(thread.id, { text: "and now?" });
+    await until(async () => specs.length === 2 && !(await working.thread(thread.id)).replying);
+    expect(specs[1]!.cwd).toBe(a);
+    expect(specs[1]!.args.join(" ")).toContain("--tools Read,Glob,Grep");
+    expect(specs[1]!.system).not.toMatch(/You have a shell/);
+  });
+
   it("an e-mail address or a longer name is never a project mention", async () => {
     const { thread } = await chats.create({ members: [duuni] });
     await chats.post(thread.id, { text: "mail me at t@Photon Scan or @Photon Scans" });
