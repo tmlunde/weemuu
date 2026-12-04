@@ -529,7 +529,27 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
       const failed = got.filter((g) => !g.dir).map((g) => g.repo);
       return { repos: got.map(({ repo, dir }) => ({ repo, dir })), why: failed.length ? `Weemuu couldn't copy ${failed.join(", ")} (its GitHub connection may not reach it).` : null };
     };
+    /**
+     * A thread's own work folder (docs/plans/acts.md 1): <data>/tasks/_chats/<id> ("_" never starts
+     * a task's ref), kept across turns, under the same ACLs and checks as a task's copy. Its run is
+     * a task run's profile with the thread's tools: a shell in its folder, the sandbox switch, its
+     * kits, and its project's read copies beside it.
+     */
+    const chatWork = async (c: { id: string; projectId: string | null }, agentId: string) => {
+      if (!/^[0-9a-f-]{36}$/.test(c.id)) throw new Error(`Not a thread id: ${c.id}`);
+      const cwd = join(d.dataDir, "tasks", "_chats", c.id);
+      await mkdir(cwd, { recursive: true, mode: 0o770 });
+      await chmod(cwd, 0o770).catch(() => undefined);
+      const boxed = await sandboxed(agentId);
+      const files = c.projectId ? await projectFiles(c.projectId).catch(() => null) : null;
+      const shared = (files?.repos ?? []).flatMap((r) => (r.dir ? [r.dir] : []));
+      const ownKits = await kits.forRun(agentId, boxed).catch((e: unknown) => (console.error(`crew-server: a chat's kits: ${(e as Error).message}`), undefined));
+      const rc = runConfig({ agentId, runKey: `c${c.id.replace(/-/g, "").slice(0, 16)}`, cwd, dataDir: d.dataDir, home: homedir(), repoRoot, crewUrl: `http://${crewHost.includes(":") ? `[${crewHost}]` : crewHost}:${config.port}`, node: process.execPath, agentToolsMain: AGENT_TOOLS_MAIN, freedom: "free", tools: LEAN_CHAT_TOOLS, sandbox: boxed, shared, ...(ownKits ? { kits: ownKits } : {}) });
+      await writeRunConfig(rc);
+      return { cwd, files, profile: { args: [...rc.args, "--include-partial-messages"], env: rc.env, mcp: rc.mcp, bin: rc.bin?.dir ?? null } };
+    };
     const chats = createLeanChats({
+      chatWork,
       files: chatFiles,
       pool,
       schema,

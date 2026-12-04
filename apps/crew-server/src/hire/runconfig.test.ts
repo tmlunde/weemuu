@@ -28,6 +28,15 @@ describe("an agent's run config", () => {
     expect(rc.mcpPath).toBe("/home/ann/.local/share/crew/agents/a1/mcp.json");
   });
 
+  it("a run beside the task run (a chat's turn) has its own settings and temp folder, never the task run's", () => {
+    const chat = runConfig({ ...input, runKey: "c0123abcd" });
+    expect(chat.dir).toBe("/home/ann/.local/share/crew/agents/a1/runs/c0123abcd");
+    expect(chat.settingsPath).not.toBe(rc.settingsPath);
+    expect(chat.tmpDir).not.toBe(rc.tmpDir);
+    expect(chat.tmpDir).toBe(runTmpPath(input.dataDir, "a1-c0123abcd", "/tmp"));
+    expect(() => runConfig({ ...input, runKey: "../x" })).toThrow(/Not a run key/);
+  });
+
   it("runs Claude Code restricted: only these tools, only these settings, only Crew's MCP server", () => {
     expect(RUN_TOOLS).toBe("Bash,Read,Edit,Write,Glob,Grep");
     expect(rc.args).toEqual(["--restricted", "--tools", RUN_TOOLS, "--settings", rc.settingsPath, "--mcp-config", rc.mcpPath, "--strict-mcp-config"]);
