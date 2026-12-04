@@ -185,6 +185,79 @@
     }
   },
   {
+    "name": "git",
+    "description": "Push your copy of a repo to GitHub, or open a pull request: Weemuu does it for you, with its own token, after the owner's Allow. For a push, check out what you want pushed in your copy (from use_repo), then name the repo, the branch on GitHub and the commit (git rev-parse HEAD). Weemuu checks it and shows the owner exactly what happens: a new branch, the commits a branch moves on by, or, with force true, the commits on GitHub that a force push overwrites. Pushing to the default branch and every force push ask every time; after one Allow, new branches, pushes on them and pull requests on that repo in this conversation go without asking. Then end your turn: you're brought back with the owner's answer and what happened. Nothing under .github/.",
+    "offeredIn": [
+      "a chat"
+    ],
+    "planMode": false,
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "push",
+            "pull_request"
+          ],
+          "description": "push, or pull_request"
+        },
+        "repo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "The repo, as owner/name"
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "push: the branch on GitHub to push to; pull_request: the branch with the work"
+        },
+        "commit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "push: the full commit id, your copy's HEAD"
+        },
+        "force": {
+          "type": "boolean",
+          "description": "push: overwrite the branch on GitHub when it has commits yours doesn't (the owner sees which go)"
+        },
+        "base": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "pull_request: where it goes; left out, the default branch"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "pull_request: its title"
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "description": "pull_request: what changed and how to check it"
+        },
+        "why": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600,
+          "description": "Why, in a line: the owner reads it on the card"
+        }
+      },
+      "required": [
+        "action",
+        "repo",
+        "branch"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "hand_in",
     "description": "Hand in your finished work: commit it on a branch in your folder, then give that branch, the full commit id (git rev-parse HEAD) and a short report. Never push and never open a pull request yourself (your box blocks it). Weemuu takes the commit, pushes it to a weemuu/ branch and opens the pull request when the project is at Work or Ship, and the owner reviews it; at Ship, their yes merges it. Nothing in .github/, no symlinks or submodules. If the owner sends it back, you're told why: work on it and hand in again. House rule: when your work changes a pattern, update the design system and the docs in the same change, and say so in docs.",
     "offeredIn": [

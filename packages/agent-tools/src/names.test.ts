@@ -22,8 +22,8 @@ describe("tool names", () => {
     for (const list of [CHAT_TOOLS, LEAD_CHAT_TOOLS, LEAD_TOOLS, GUEST_TOOLS] as readonly (readonly string[])[]) expect(list).not.toContain("ssh");
   });
 
-  it("gives a lean thread's reply ask_agent, ssh, propose_task, read_design_system, show_board, server_fine and use_repo (part 7, acts.md 2): nothing that acts on a task", () => {
-    expect(LEAN_CHAT_TOOLS).toEqual(["ask_agent", "ssh", "propose_task", "read_design_system", "show_board", "server_fine", "use_repo"]);
+  it("gives a lean thread's reply ask_agent, ssh, propose_task, read_design_system, show_board, server_fine, use_repo and git (part 7, acts.md 2, 3): nothing that acts on a task", () => {
+    expect(LEAN_CHAT_TOOLS).toEqual(["ask_agent", "ssh", "propose_task", "read_design_system", "show_board", "server_fine", "use_repo", "git"]);
     // The old runs never get it: their tool route refuses it.
     for (const list of [AGENT_TOOLS, CHAT_TOOLS, LEAD_CHAT_TOOLS, LEAD_TOOLS, GUEST_TOOLS] as readonly (readonly string[])[]) expect(list).not.toContain("ask_agent");
   });

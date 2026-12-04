@@ -20,6 +20,7 @@ A Weemuu runs Claude Code. On top of Claude Code's own tools it gets these, from
 | [`ask_agent`](#ask-agent) | a task, a chat | Yes |
 | [`ask_owner`](#ask-owner) | a task | Yes |
 | [`close_task`](#close-task) | a task | No |
+| [`git`](#git) | a chat | No |
 | [`hand_in`](#hand-in) | a task | No |
 | [`hand_over`](#hand-over) | a task | No |
 | [`look`](#look) | a guest's answer | Yes |
@@ -79,6 +80,22 @@ Finish your task when it has nothing to push: an answer, an investigation, a cha
 |---|---|---|---|
 | `summary` | text, up to 3000 | Yes | What you found or did, in plain words |
 | `howToCheck` | text, up to 1500 | No | How the owner can check it |
+
+## git
+
+Push your copy of a repo to GitHub, or open a pull request: Weemuu does it for you, with its own token, after the owner's Allow. For a push, check out what you want pushed in your copy (from use_repo), then name the repo, the branch on GitHub and the commit (git rev-parse HEAD). Weemuu checks it and shows the owner exactly what happens: a new branch, the commits a branch moves on by, or, with force true, the commits on GitHub that a force push overwrites. Pushing to the default branch and every force push ask every time; after one Allow, new branches, pushes on them and pull requests on that repo in this conversation go without asking. Then end your turn: you're brought back with the owner's answer and what happened. Nothing under .github/.
+
+| Field | Type | Required | What it is |
+|---|---|---|---|
+| `action` | "push" or "pull_request" | Yes | push, or pull_request |
+| `repo` | text, up to 160 | Yes | The repo, as owner/name |
+| `branch` | text, up to 100 | Yes | push: the branch on GitHub to push to; pull_request: the branch with the work |
+| `commit` | text, up to 40 | No | push: the full commit id, your copy's HEAD |
+| `force` | boolean | No | push: overwrite the branch on GitHub when it has commits yours doesn't (the owner sees which go) |
+| `base` | text, up to 100 | No | pull_request: where it goes; left out, the default branch |
+| `title` | text, up to 200 | No | pull_request: its title |
+| `body` | text, up to 4000 | No | pull_request: what changed and how to check it |
+| `why` | text, up to 600 | No | Why, in a line: the owner reads it on the card |
 
 ## hand_in
 

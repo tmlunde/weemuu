@@ -412,6 +412,27 @@ export const TOOLS: ToolDef[] = [
     },
   },
   {
+    name: "git",
+    description:
+      "Push your copy of a repo to GitHub, or open a pull request: Weemuu does it for you, with its own token, after the owner's Allow. For a push, check out what you want pushed in your copy (from use_repo), then name the repo, the branch on GitHub and the commit (git rev-parse HEAD). Weemuu checks it and shows the owner exactly what happens: a new branch, the commits a branch moves on by, or, with force true, the commits on GitHub that a force push overwrites. Pushing to the default branch and every force push ask every time; after one Allow, new branches, pushes on them and pull requests on that repo in this conversation go without asking. Then end your turn: you're brought back with the owner's answer and what happened. Nothing under .github/.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: { type: "string", enum: ["push", "pull_request"], description: "push, or pull_request" },
+        repo: text("The repo, as owner/name", 160),
+        branch: text("push: the branch on GitHub to push to; pull_request: the branch with the work", 100),
+        commit: text("push: the full commit id, your copy's HEAD", 40),
+        force: { type: "boolean", description: "push: overwrite the branch on GitHub when it has commits yours doesn't (the owner sees which go)" },
+        base: text("pull_request: where it goes; left out, the default branch", 100),
+        title: text("pull_request: its title", 200),
+        body: text("pull_request: what changed and how to check it", 4000),
+        why: text("Why, in a line: the owner reads it on the card", 600),
+      },
+      required: ["action", "repo", "branch"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "add_part",
     description:
       "Tech Lead only, while a task is built in parts: add a part to it, such as a design follow-up for the designer when a decision changed what the designs show (a dropped feature still in the sketches and the docs). Give it like a part of a split (its title, user story, the design it changes, its test criteria), the step it starts at (design for the designer, else build or verify) and why: the decision behind it, in a line. It starts by itself with its holder; the owner sees it on the task's card.",

@@ -256,6 +256,12 @@ export function resumeText(item: ItemView, outcome: "yes" | "no"): string {
       return outcome === "yes"
         ? `The owner allowed your changes on ${server} for ${scope}.${said} Go on now: run them with the ssh tool, then tell the owner in a line or two what you changed and how it went. Further changes on ${server} for ${scope} don't ask again.`
         : `The owner said no to changes on ${server}.${said} Don't run them or try another way in. Tell the owner in one line what you'll do instead.`;
+    case "git": {
+      const done = item.payload.result as { ok?: boolean; words?: string } | undefined;
+      return outcome === "yes"
+        ? `The owner allowed it: "${clip(item.title, 200)}".${said} ${done?.words ?? "Weemuu didn't say what happened."} ${done?.ok ? "Go on, and tell the owner in a line what you did." : "Tell the owner in one line what you'll do now."}`
+        : `The owner said no to "${clip(item.title, 200)}".${said} Don't push it another way. Tell the owner in one line what you'll do instead.`;
+    }
     case "question":
       return `The owner answered your question "${clip(item.title, 200)}": ${clip(oneLine(a.choice ?? a.text ?? ""), 2000)}.${said} Go on with that.`;
     case "plan":

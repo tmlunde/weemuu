@@ -44,6 +44,7 @@ import { taskToolRoutes } from "../lean/task-tools.ts";
 import { createWork, type TaskView } from "../lean/work.ts";
 import { createRepoRequests } from "../lean/repo-requests.ts";
 import { copyName, createChatRepos } from "../lean/chat-repos.ts";
+import { createGitActions, type GitActions } from "../lean/git-actions.ts";
 import { workRoutes } from "../lean/work-routes.ts";
 import type { ConnectionView } from "../connections/store.ts";
 import { createCompany } from "../lean/company.ts";
@@ -254,6 +255,7 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
     let gateRef: Gate | null = null;
     let telegramRef: ReturnType<typeof createLeanTelegram> | null = null;
     let kitsRef: LeanKits | null = null;
+    let gitRef: GitActions | null = null;
     const access0 = createAccess({ pool, schema });
     const items = createItems({
       pool,
@@ -264,6 +266,13 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
       resume: async (item, outcome) => {
         // A kit's Install (request_tool): it installs now; the Weemuu didn't wait, so no run starts.
         if (item.kind === "tool") return outcome === "yes" ? kitsRef?.approved(item.payload.kit) : undefined;
+        // The git tool's Allow (lean/git-actions.ts): Weemuu pushes now, then the Weemuu goes on with what happened.
+        if (item.kind === "git") {
+          const result = outcome === "yes" && gitRef ? await gitRef.allowed(item) : null;
+          // Kept on the ask, so its answered card says what happened.
+          if (result) await pool.query(`UPDATE ${schema}.item SET payload = payload || jsonb_build_object('result', $2::jsonb) WHERE id = $1`, [item.id, JSON.stringify(result)]).catch(() => undefined);
+          return chatsRef?.resume(result ? { ...item, payload: { ...item.payload, result } } : item, outcome);
+        }
         await gateRef?.onAnswer(item, outcome);
         // A plan with parts: its OK made them, and each part's Weemuu starts; its planner is done.
         if (item.kind === "plan" && outcome === "yes" && Array.isArray((item.payload as { parts?: unknown }).parts)) return;
@@ -748,6 +757,23 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
     // The keeper of what a hand-in touches looks first, in one short no-tools run (docs/plans/keepers.md §4).
     const keeperReview = createKeeperReview({ pool, schema, keeps, work, company, runClaude: (spec) => claudeRuns.runClaude(spec), runs, model: lead.model, turn: (chatId, agentId, text) => chats.turn(chatId, agentId, text), log: (l) => console.error(`crew-server: ${l}`) });
     const ship = createShip({ work, items, repoOf, copyDir: (t, repo) => (repo && existsSync(join(repoCopy(t, repo), ".git")) ? repoCopy(t, repo) : taskCopy(t)), keepDir: (t) => handInDir(d.dataDir, t.ref), github: shipGitHub, keeperReview, ...(fakeDir ? { remoteUrl: (repo: string) => join(fakeDir, "remotes", `${repo.toLowerCase()}.git`) } : {}) });
+    // The git tool (docs/plans/acts.md 3): a chat's push or pull request, after the owner's Allow.
+    const gitActions = createGitActions({
+      pool,
+      schema,
+      items,
+      chatFolder,
+      shared: async (repo) => {
+        const got = await clones.ready(repo.toLowerCase(), { fetch: true });
+        if (!got.ok) throw new Error(`Weemuu couldn't reach its clone of ${repo}: ${got.reason}`);
+        return got.dir;
+      },
+      keepRoot: join(d.dataDir, "handover"),
+      github: shipGitHub,
+      afterPush: (repo) => clones.fetchAfterMerge(repo.toLowerCase()),
+      ...(fakeDir ? { remoteUrl: (repo: string) => join(fakeDir, "remotes", `${repo.toLowerCase()}.git`) } : {}),
+    });
+    gitRef = gitActions;
     // A look a restart left hanging reaches the owner as "couldn't look": at start, then each minute.
     const sweepReviews = () => void ship.sweepReviews().catch((e: unknown) => console.error(`crew-server: keeper review sweep: ${(e as Error).message}`));
     sweepReviews();
@@ -835,7 +861,7 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
     agentRoutes = [
       ...brokerRoutes(broker),
       ...askRoutes({ chats, identify: runIdentity(runs) }),
-      ...taskToolRoutes({ identify: runIdentity(runs), work, ship, items, runContext, agentName: async (id) => (await pool.query<{ name: string }>(`SELECT name FROM ${schema}.agent WHERE id = $1`, [id])).rows[0]?.name ?? "A Weemuu", lessons, granted: (id) => tools.granted(id), requestTool: (caller, body, ctx) => kits.request(caller, body, ctx), designSystem: (projectId) => library.designSystem(projectId), boards, runFolder, serverFine, steps: gateRef ? { handOver: (t, b) => gateRef!.handOver(t, b), split: (t, b) => gateRef!.split(t, b), handedIn: (ref) => gateRef!.handedIn(ref), addPart: (t, b, by) => gateRef!.addPart(t, b, by), move: (ref, to, by) => gateRef!.move(ref, to, by) } : null, roleOf: async (id) => (await pool.query<{ role: string }>(`SELECT role FROM ${schema}.agent WHERE id = $1`, [id])).rows[0]?.role ?? null, requestRepo, useRepo: (caller, ctx, body) => chatRepos.use(caller, ctx, body) }),
+      ...taskToolRoutes({ identify: runIdentity(runs), work, ship, items, runContext, agentName: async (id) => (await pool.query<{ name: string }>(`SELECT name FROM ${schema}.agent WHERE id = $1`, [id])).rows[0]?.name ?? "A Weemuu", lessons, granted: (id) => tools.granted(id), requestTool: (caller, body, ctx) => kits.request(caller, body, ctx), designSystem: (projectId) => library.designSystem(projectId), boards, runFolder, serverFine, steps: gateRef ? { handOver: (t, b) => gateRef!.handOver(t, b), split: (t, b) => gateRef!.split(t, b), handedIn: (ref) => gateRef!.handedIn(ref), addPart: (t, b, by) => gateRef!.addPart(t, b, by), move: (ref, to, by) => gateRef!.move(ref, to, by) } : null, roleOf: async (id) => (await pool.query<{ role: string }>(`SELECT role FROM ${schema}.agent WHERE id = $1`, [id])).rows[0]?.role ?? null, requestRepo, useRepo: (caller, ctx, body) => chatRepos.use(caller, ctx, body), gitTool: (caller, ctx, body) => gitActions.git(caller, ctx, body) }),
     ];
   }
   routes.push(...setupRoutes({ setup, telegram, allowedOrigins: config.allowedOrigins }));
