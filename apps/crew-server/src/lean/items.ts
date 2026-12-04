@@ -17,6 +17,8 @@
 //                (Install) gives that Weemuu the kit (lean.kit_grant, this item's) in the answer's
 //                transaction, and the install starts after it commits (lean/kits.ts approved); Undo
 //                takes the kit back (an install made stays: Remove is on Tools)
+//   git          a Weemuu asks weemuu to push or open a pull request (lean/git-actions.ts): yes makes
+//                it once, after the answer commits (wire/lean.ts resume); it can't be undone
 //   the old kinds the pages still show (proposal, result_to_review, …): yes or no
 // Rules: the owner answers, once (a second press changes nothing). An Undo makes the ask open
 // again (state undone) and takes back what the answer did. Every raise, answer, grant and undo
@@ -27,7 +29,7 @@ import { appendInTransaction, type NewEntry } from "../tasklog/store.ts";
 import { roleById } from "../roles.ts";
 import type { Access } from "./access.ts";
 
-export const ITEM_KINDS = ["access", "plan", "design_pick", "question", "comment", "proposal", "result_to_review", "ship", "lesson", "stuck", "hire", "always_ask", "change", "design_plan", "view", "tool"] as const;
+export const ITEM_KINDS = ["access", "plan", "design_pick", "question", "comment", "proposal", "result_to_review", "ship", "lesson", "stuck", "hire", "always_ask", "change", "design_plan", "view", "tool", "git"] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 export type ItemState = "open" | "yes" | "no" | "undone";
 export type Via = "web" | "telegram";
@@ -354,6 +356,7 @@ export function createItems(d: ItemDeps) {
         if (it.state !== "yes" && it.state !== "no") throw new ItemError("not_answered", "There's no answer to undo.");
         if (it.closed) throw new ItemError("answered", `${it.taskRef ?? "Its task"} is finished, so this answer stands.`);
         if (it.kind === "comment" && it.state === "no") throw new ItemError("not_answered", "This send-back was taken back already.");
+        if (it.kind === "git" && it.state === "yes") throw new ItemError("answered", "A push stays pushed, so this answer stands.");
         const log: NewEntry[] = [entry("item.undone", "item", id, `The owner undid their answer to ${it.kind} "${it.title}"${via === "telegram" ? " via Telegram" : ""}`, { kind: it.kind, was: it.answer, via }, { actorType: "owner" })];
         if (it.kind === "access") {
           const ended = await c.query<{ connection_id: string }>(`UPDATE ${s}."grant" SET ended_at = $2 WHERE item_id = $1 AND ended_at IS NULL RETURNING connection_id`, [id, new Date(now())]);

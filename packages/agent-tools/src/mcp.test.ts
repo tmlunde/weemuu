@@ -74,7 +74,7 @@ describe("MCP protocol", () => {
 
   it("lists exactly the tools, each with a closed input schema", async () => {
     const r = (await handle(rpc("tools/list"), never))?.result as { tools: typeof TOOLS };
-    expect(r.tools.map((t) => t.name)).toEqual(["propose_task", "propose_brief", "hand_in_design", "take_stack_shots", "tick_check", "propose_change", "needs_full_path", "propose_lesson", "propose_plan", "ask_owner", "hand_over", "split_task", "request_repo", "add_part", "move_task", "close_task", "submit_plan", "hand_in", "read_design_system", "server_fine", "show_board", "report_view", "note_task", "change_setup", "look", "remember", "request_tool", "progress", "ssh", "ask_agent"]);
+    expect(r.tools.map((t) => t.name)).toEqual(["propose_task", "propose_brief", "hand_in_design", "take_stack_shots", "tick_check", "propose_change", "needs_full_path", "propose_lesson", "propose_plan", "ask_owner", "hand_over", "split_task", "request_repo", "use_repo", "git", "add_part", "move_task", "close_task", "submit_plan", "hand_in", "read_design_system", "server_fine", "show_board", "report_view", "note_task", "change_setup", "look", "remember", "request_tool", "progress", "ssh", "ask_agent"]);
     for (const t of r.tools) expect(t.inputSchema).toMatchObject({ type: "object", additionalProperties: false });
   });
 
@@ -150,7 +150,7 @@ describe("MCP protocol", () => {
 
 describe("CREW_TOOLS", () => {
   it("offers all of them when unset, and only the named ones when set", () => {
-    expect(toolsFrom(undefined).map((t) => t.name)).toEqual(["propose_task", "propose_brief", "hand_in_design", "take_stack_shots", "tick_check", "propose_change", "needs_full_path", "propose_lesson", "propose_plan", "ask_owner", "hand_over", "split_task", "request_repo", "add_part", "move_task", "close_task", "submit_plan", "hand_in", "read_design_system", "server_fine", "show_board", "report_view", "note_task", "change_setup", "look", "remember", "request_tool", "progress", "ssh", "ask_agent"]);
+    expect(toolsFrom(undefined).map((t) => t.name)).toEqual(["propose_task", "propose_brief", "hand_in_design", "take_stack_shots", "tick_check", "propose_change", "needs_full_path", "propose_lesson", "propose_plan", "ask_owner", "hand_over", "split_task", "request_repo", "use_repo", "git", "add_part", "move_task", "close_task", "submit_plan", "hand_in", "read_design_system", "server_fine", "show_board", "report_view", "note_task", "change_setup", "look", "remember", "request_tool", "progress", "ssh", "ask_agent"]);
     expect(toolsFrom("propose_task,ask_owner").map((t) => t.name)).toEqual(["propose_task", "ask_owner"]);
     expect(toolsFrom(" ask_owner ").map((t) => t.name)).toEqual(["ask_owner"]);
   });
@@ -188,7 +188,7 @@ describe("crew-agent-tools over stdio", () => {
     try {
       expect((await ask(rpc("initialize", { protocolVersion: "2025-06-18" }, 1))).result.protocolVersion).toBe("2025-06-18");
       child.stdin!.write(`${JSON.stringify(note("notifications/initialized"))}\n`);
-      expect(((await ask(rpc("tools/list", undefined, 2))).result.tools as unknown[]).length).toBe(30);
+      expect(((await ask(rpc("tools/list", undefined, 2))).result.tools as unknown[]).length).toBe(32);
       const call = await ask(rpc("tools/call", { name: "propose_task", arguments: { title: "t" } }, 3));
       expect(call).toMatchObject({ id: 3, result: { content: [{ type: "text", text: '{"taskId":"i1","proposalsLeft":1}' }] } });
       expect(seen).toEqual([{ path: "/api/agent/tools/propose_task", auth: "Bearer k1" }]);

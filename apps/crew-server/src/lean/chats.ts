@@ -185,6 +185,12 @@ export interface ChatDeps {
    * readable, and why). The first copy is the run's folder, the rest are added read-only folders.
    */
   cwdFor?: (projectId: string) => Promise<ProjectFiles | null>;
+  /**
+   * The thread's own work folder and its run's profile (docs/plans/acts.md 1): a folder kept
+   * across turns, a shell in it like a task run's, the project's read copies beside it. Missing,
+   * or when it fails: the read-only turn (cwdFor). Never for a coffee thread or a task's work.
+   */
+  chatWork?: (chat: { id: string; projectId: string | null }, agentId: string) => Promise<ChatWork>;
   /** Needs you (lean/items.ts): a thread's cards, and a done task's Allows ending. */
   items?: Pick<LeanItems, "ofChat" | "endScope" | "raise"> | null;
   /** Whether this Weemuu's turn in this thread is its task's work (lean/gate.ts runFor). */
@@ -250,6 +256,12 @@ export function resumeText(item: ItemView, outcome: "yes" | "no"): string {
       return outcome === "yes"
         ? `The owner allowed your changes on ${server} for ${scope}.${said} Go on now: run them with the ssh tool, then tell the owner in a line or two what you changed and how it went. Further changes on ${server} for ${scope} don't ask again.`
         : `The owner said no to changes on ${server}.${said} Don't run them or try another way in. Tell the owner in one line what you'll do instead.`;
+    case "git": {
+      const done = item.payload.result as { ok?: boolean; words?: string } | undefined;
+      return outcome === "yes"
+        ? `The owner allowed it: "${clip(item.title, 200)}".${said} ${done?.words ?? "Weemuu didn't say what happened."} ${done?.ok ? "Go on, and tell the owner in a line what you did." : "Tell the owner in one line what you'll do now."}`
+        : `The owner said no to "${clip(item.title, 200)}".${said} Don't push it another way. Tell the owner in one line what you'll do instead.`;
+    }
     case "question":
       return `The owner answered your question "${clip(item.title, 200)}": ${clip(oneLine(a.choice ?? a.text ?? ""), 2000)}.${said} Go on with that.`;
     case "plan":
@@ -971,10 +983,11 @@ export function createLeanChats(d: ChatDeps) {
       dir = await mkdtemp(join(tmpdir(), "weemuu-chat-"));
       // The task's work, when this is its Weemuu in its thread while it is doing (part 7).
       const work = runFor && !fresh.peer_agent_id ? await runFor(c.id, me.id).catch((e: unknown) => (d.log?.(`task turn refused: ${(e as Error).message}`), null)) : null;
-      const files = work ? null : fresh.project_id && d.cwdFor ? await d.cwdFor(fresh.project_id).catch(() => null) : null;
-      const copies = (files?.repos ?? []).filter((r): r is { repo: string; dir: string } => !!r.dir);
+      const own = work || !d.chatWork ? null : await d.chatWork({ id: c.id, projectId: fresh.project_id }, me.id).catch((e: unknown) => (d.log?.(`chat folder refused: ${(e as Error).message}`), null));
+      const files = work ? null : own ? own.files : fresh.project_id && d.cwdFor ? await d.cwdFor(fresh.project_id).catch(() => null) : null;
+      const copies = own ? [] : (files?.repos ?? []).filter((r): r is { repo: string; dir: string } => !!r.dir);
       const clone = copies[0]?.dir ?? null;
-      const cwd = work?.cwd ?? clone ?? dir;
+      const cwd = work?.cwd ?? own?.cwd ?? clone ?? dir;
       const team = (await agentsBy(null)).map((a) => a.name);
       // The run's own allow list: its agent tools, and reading the project's clone when it has one.
       const settings = join(dir, "settings.json");
@@ -988,19 +1001,19 @@ export function createLeanChats(d: ChatDeps) {
       const started = Date.now();
       let rest = "";
       const trail = new TrailBuilder();
-      const system = chatSystem({ name: me.name, role: roleText(me.role), team, peer: !!fresh.peer_agent_id, ...(fresh.task_ref ? {} : { inChat: ms.map((m) => m.name) }) });
+      const system = chatSystem({ name: me.name, role: roleText(me.role), team, peer: !!fresh.peer_agent_id, shell: !!own, ...(fresh.task_ref ? {} : { inChat: ms.map((m) => m.name) }) });
       const mode = work?.mode ?? fresh.mode;
       const { runId, done } = await d.runner.start({
         agent: { id: me.id, mode: me.mode, model: me.model, personality: me.personality, values: me.values, skills: me.skills },
         kind: work ? "task" : fresh.peer_agent_id ? "ask_agent" : "chat",
-        prompt: promptFor({ first, context, from, text: files ? `${filesLine(files)}\n\n${said}` : said }),
+        prompt: promptFor({ first, context, from, text: files ? `${filesLine(files, !!own)}\n\n${said}` : said }),
         ...(sentFiles.length ? { attachments: sentFiles.map((f) => ({ from: f.path, name: f.name })) } : {}),
         ...(freshPrompt ? { freshPrompt } : {}),
         system: work ? `${system}\n\n${work.system}` : system,
         cwd,
         session,
         tools: work?.tools ?? d.tools,
-        profile: work?.profile ?? { args: ["--restricted", "--tools", clone ? READ_TOOLS.join(",") : "", ...copies.slice(1).flatMap((c) => ["--add-dir", c.dir]), "--setting-sources", "", "--settings", settings, "--include-partial-messages"] },
+        profile: work?.profile ?? own?.profile ?? { args: ["--restricted", "--tools", clone ? READ_TOOLS.join(",") : "", ...copies.slice(1).flatMap((c) => ["--add-dir", c.dir]), "--setting-sources", "", "--settings", settings, "--include-partial-messages"] },
         limits: { timeoutMs: o.timeoutMs ?? work?.timeoutMs ?? d.timeoutMs },
         ...(mode ? { mode } : {}),
         ...(work ? { taskId: work.taskId } : {}),
@@ -1164,15 +1177,22 @@ export interface ProjectFiles {
   why: string | null;
 }
 
+/** A thread's own work folder (docs/plans/acts.md 1): where its run works, its profile, its project's read copies. */
+export interface ChatWork {
+  cwd: string;
+  profile: RunProfile;
+  files: ProjectFiles | null;
+}
+
 /**
  * Said before the owner's words on every turn in a project's thread: which repos it has and where each is, or why it can't be read.
  */
-export function filesLine(f: ProjectFiles): string {
+export function filesLine(f: ProjectFiles, own = false): string {
   if (!f.repos.length) return "(Weemuu: this project has no repo yet.)";
   const there = f.repos.filter((r) => r.dir);
   const lines = f.repos.map((r) => `- ${r.repo}: ${r.dir ? r.dir : "not readable here"}`);
   return [
-    `(Weemuu: this project's repos, read only with Read, Glob and Grep${there.length ? ", the first one is your folder" : ""}:`,
+    own ? "(Weemuu: this project's repos, read only, beside your folder:" : `(Weemuu: this project's repos, read only with Read, Glob and Grep${there.length ? ", the first one is your folder" : ""}:`,
     ...lines,
     ...(f.why ? [f.why] : []),
     ")",

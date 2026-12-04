@@ -53,6 +53,18 @@ export const DENY_READ_SYSTEM: Partial<Record<NodeJS.Platform, string[]>> = {
 
 export interface RunConfigInput {
   agentId: string;
+  /**
+   * A run beside the agent's task run (a chat's turn, docs/plans/acts.md): its settings and temp
+   * folder are its own, under the agent's folder, so the two never write over each other's.
+   * Letters, digits and dashes, at most 24.
+   */
+  runKey?: string;
+  /**
+   * Folders inside its own folder that git trusts too (safe.directory, unsandboxed): a chat's repo
+   * copies, made by Weemuu's user (use_repo), some of them while the run goes on. Nothing more is
+   * allowed: each must be inside cwd.
+   */
+  trust?: string[];
   /** Where the agent's temp folder goes; /tmp as the machine names it, unless a test says. */
   tmpRoot?: string;
   /** The agent's working folder: its sandbox clone or trial copy, already checked. */
@@ -260,8 +272,9 @@ export function runConfig(i: RunConfigInput): RunConfig {
   for (const secret of [i.home, i.repoRoot, i.dataDir]) {
     if (isInside(secret, i.cwd)) throw new Error(`The agent's folder ${i.cwd} holds ${secret}, so it can't be its sandbox`);
   }
-  const dir = join(i.dataDir, "agents", i.agentId);
-  const tmpDir = runTmpPath(i.dataDir, i.agentId, i.tmpRoot);
+  if (i.runKey !== undefined && !/^[A-Za-z0-9-]{1,24}$/.test(i.runKey)) throw new Error(`Not a run key: ${i.runKey}`);
+  const dir = i.runKey ? join(i.dataDir, "agents", i.agentId, "runs", i.runKey) : join(i.dataDir, "agents", i.agentId);
+  const tmpDir = runTmpPath(i.dataDir, i.runKey ? `${i.agentId}-${i.runKey}` : i.agentId, i.tmpRoot);
   if (Buffer.byteLength(tmpDir) > MAX_TMP_BYTES) {
     throw new Error(`The agent's temp folder ${tmpDir} is longer than Claude Code's sandbox allows (${MAX_TMP_BYTES} bytes), so its commands would fail`);
   }
@@ -300,7 +313,9 @@ export function runConfig(i: RunConfigInput): RunConfig {
   const filesRoot = join(i.dataDir, "work", "files");
   for (const d of shared) if (!isInside(d, filesRoot) || d === filesRoot) throw new Error(`${d} isn't one of Weemuu's read copies in ${filesRoot}`);
   const readOnly = [...reads, ...shared];
-  const safeDirs = [i.cwd, ...works];
+  const trust = [...new Set(i.trust ?? [])];
+  for (const d of trust) if (!isInside(d, i.cwd) || d === i.cwd) throw new Error(`${d} isn't inside the agent's folder ${i.cwd}`);
+  const safeDirs = [i.cwd, ...works, ...trust];
   return {
     dir,
     bin,

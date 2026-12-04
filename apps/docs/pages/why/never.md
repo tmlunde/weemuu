@@ -19,8 +19,9 @@ These hold in every mode, including **Auto**. They are enforced by weemuu's serv
 
 ## Code
 
-- weemuu pushes only to its own branches, named `weemuu/…`. Never the default branch, and never with force.
-- A hand-in never includes anything in `.github/`, where a repo's automation lives.
+- A task's hand-in goes to weemuu's own branch, named `weemuu/…`.
+- Any other push, from a conversation, waits for your **Allow** on a **Push** card that says exactly what happens. A push to the default branch and every force push ask every time, in every mode. A force push goes ahead only if the branch on GitHub is still where the card showed it.
+- Nothing weemuu pushes includes anything in `.github/`, where a repo's automation lives.
 - weemuu pushes only in a project at **Work** or **Ship**, and merges only in a project at **Ship**, after your **Ship it**, at the commit that was checked, once checks pass, and never a draft.
 - The token for a push is for that one repo, and lasts an hour.
 

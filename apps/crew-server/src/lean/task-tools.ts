@@ -15,6 +15,9 @@
 //                  installs and gives nothing itself; only the owner's Install there does
 //   server_fine    one problem a check found is fine (or not) on a server named by its label: it
 //                  changes nothing on the server, only Weemuu's count (lean/servers.ts settle)
+//   use_repo       a copy of one of Weemuu's repos in the run's own thread's folder (lean/chat-repos.ts);
+//                  an Off project asks the owner first; it pushes nothing
+//   git            a push or a pull request weemuu makes after the owner's Allow (lean/git-actions.ts)
 //   show_board     a board in the run's own project and thread (lean/boards.ts); files only from
 //                  a task run, read here from its own folder (inside it, plain files, no links)
 // The answer is words for the Weemuu (what happened, and to end its turn when it waits), and
@@ -68,6 +71,10 @@ export interface TaskToolDeps {
   } | null;
   /** request_repo: asks the owner for a repo the task can't use, with where it's set. */
   requestRepo?: (t: TaskView, caller: { runId: string; agentId: string }, body: Record<string, unknown>) => Promise<{ message: string }>;
+  /** use_repo (lean/chat-repos.ts): a copy of one of Weemuu's repos in the thread's own folder. */
+  useRepo?: (caller: { runId: string; agentId: string }, ctx: { chatId: string | null; taskRef: string | null }, body: Record<string, unknown>) => Promise<{ message: string; shown: string; itemId?: string; path?: string }>;
+  /** git (lean/git-actions.ts): a push or a pull request, checked, then the owner's Allow. */
+  gitTool?: (caller: { runId: string; agentId: string }, ctx: { chatId: string | null; taskRef: string | null }, body: Record<string, unknown>) => Promise<{ message: string; shown: string; itemId?: string }>;
   /** A Weemuu's role (add_part and move_task are the Tech Lead's). */
   roleOf?: (agentId: string) => Promise<string | null>;
   /** A task run's own folder (its task copy); null for a thread's run, which has no files to give. */
@@ -124,6 +131,14 @@ export function taskToolRoutes(d: TaskToolDeps): PlainRoute[] {
         const t = await d.work.ofRun(caller);
         const got = await d.steps.handOver(t, body);
         return { shown: "Handed over", message: got.message };
+      }
+      case "git": {
+        if (!d.gitTool) throw new WorkError("bad_state", null, "git isn't on here.");
+        return await d.gitTool(caller, await d.runContext(caller.runId), body);
+      }
+      case "use_repo": {
+        if (!d.useRepo) throw new WorkError("bad_state", null, "use_repo isn't on here.");
+        return await d.useRepo(caller, await d.runContext(caller.runId), body);
       }
       case "request_repo": {
         if (!d.requestRepo) throw new WorkError("bad_state", null, "request_repo isn't on here.");

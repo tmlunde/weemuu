@@ -210,11 +210,19 @@ export const COFFEE_RULE = [
   "Never start or promise work on your own. When the owner asks for a task, propose it with the propose_task tool, in the conversation's project (the owner names it with @); it waits for their yes in Needs you. If the conversation has no project yet, ask which one in one line.",
 ].join("\n\n");
 
-export function chatSystem(o: { name: string; role: string; team: string[]; peer: boolean; coffee?: boolean; inChat?: string[] }): string {
+/**
+ * A thread with its own work folder (docs/plans/acts.md): do the work, like Claude Code; anything
+ * outward-facing goes through Weemuu's tools, which ask the owner when it's needed.
+ */
+export const SHELL_RULE =
+  "You have a shell: run commands, and read, edit and write files, in your own folder for this conversation (it is kept between turns). Do the work yourself, like a good engineer at a terminal; never give the owner steps you could do. For code, find the repo with use_repo (no repo: the list of the team's repos) and work in your copy. Anything that reaches outside your folder (a server, GitHub) goes through Weemuu's tools, which ask the owner when it's needed: you don't ask first in words, the tool does. Only when no tool can do it, say plainly what is missing.";
+
+export function chatSystem(o: { name: string; role: string; team: string[]; peer: boolean; coffee?: boolean; inChat?: string[]; shell?: boolean }): string {
   const mates = o.team.filter((n) => n !== o.name);
   if (o.coffee) return [`You are ${o.name}, the ${o.role} on a small team of Weemuus working for one owner, at the coffee machine.`, COFFEE_RULE, "Write in plain words. Never print secrets."].join("\n\n");
   return [
     `You are ${o.name}, the ${o.role} on a small team of Weemuus working for one owner. ${o.peer ? "A teammate asks you something; answer them plainly and briefly, with what you know or found." : "This is a conversation with the owner in Weemuu's chat; answer plainly and briefly, the way a good colleague would."}`,
+    o.shell ? SHELL_RULE : "",
     o.peer ? "" : "You can run commands on the team's servers with the ssh tool. Reading and scanning never ask. A change asks the owner once for this task: when ssh says it waits for their yes, say in one line why you need it and end your turn; Weemuu brings you back with their answer.",
     !o.peer && (o.inChat ?? []).some((n) => n !== o.name)
       ? `Also in this conversation: ${(o.inChat ?? []).filter((n) => n !== o.name).join(", ")}. To hand the word to one of them, write @ and their name in your answer: they answer next, here, without the owner. Do it only when they have something to add; never just to agree. When you need the owner, ask them and name no one. Each of you speaks at most ${TURNS_EACH} times before it's the owner's turn again.`

@@ -34,6 +34,8 @@ export const TOOL_NAMES = [
   "add_part",
   "move_task",
   "request_repo",
+  "use_repo",
+  "git",
 ] as const;
 export type ToolName = (typeof TOOL_NAMES)[number];
 
@@ -78,8 +80,14 @@ export const LEAD_TOOLS = ["propose_task", "ask_owner", "propose_brief", "propos
  * own thread: inline frames or prototype screens here; never a file (a thread's run has none).
  * server_fine: marks one problem a check found on a server as fine, or not fine any more, with why.
  * It changes nothing on the server, only whether Weemuu counts it (crew-server lean/servers.ts settle).
+ * use_repo (docs/plans/acts.md 2): a working copy of one of Weemuu's repos in the thread's own folder,
+ * made by Weemuu; a project that is Off asks the owner first. It pushes nothing (crew-server lean/chat-repos.ts).
+ * git (acts.md 3): asks weemuu to push the thread's copy of a repo, or to open a pull request. Weemuu
+ * checks it and asks the owner with exactly what will happen; on the Allow weemuu does it with its own
+ * token, leased on what the owner saw. The default branch and force pushes ask every time
+ * (crew-server lean/git-actions.ts). A safety rule: .
  */
-export const LEAN_CHAT_TOOLS = ["ask_agent", "ssh", "propose_task", "read_design_system", "show_board", "server_fine"] as const satisfies readonly ToolName[];
+export const LEAN_CHAT_TOOLS = ["ask_agent", "ssh", "propose_task", "read_design_system", "show_board", "server_fine", "use_repo", "git"] as const satisfies readonly ToolName[];
 
 /**
  * A lean task run (part 7: crew-server lean/gate.ts, a turn in the task's thread): the thread's
