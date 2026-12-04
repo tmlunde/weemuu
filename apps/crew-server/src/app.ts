@@ -82,11 +82,12 @@ export interface AppDeps {
  * Sent with every response, pages and API alike. The web app loads only its own files and
  * talks only to its own origin, and no other site may frame it. Forms post only to Weemuu,
  * and to github.com for Connect GitHub: GitHub's manifest flow takes the app's manifest as a
- * posted form (connections/github-app.ts).
+ * posted form (connections/github-app.ts). Pictures may also be blob: URLs, the page's own
+ * files in memory: a pasted screenshot's chip shows it before it is uploaded (web attach.ts).
  */
 export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   "content-security-policy":
-    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self' https://github.com; frame-ancestors 'none'",
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self' https://github.com; frame-ancestors 'none'",
   "x-content-type-options": "nosniff",
   "x-frame-options": "DENY",
   "referrer-policy": "no-referrer",

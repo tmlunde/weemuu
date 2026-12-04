@@ -1,5 +1,7 @@
 // Attachments in every chat (docs/plans/attachments.md; ): the paperclip, a pasted screenshot, chips that
 // upload while you write, a message of files only, and the pictures in the thread.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { expectNoAxeViolations, expectNoSidewaysScroll, expectTextSizes, expectTouchTargets } from "./checks.ts";
 import { chatPaneBody, chatThreadBody, shellBody, type FakeMessage, type FakeThread } from "./shell-fixtures.ts";
@@ -80,6 +82,29 @@ test("a pasted screenshot and a picked PDF: chips that upload, then one message 
   await expect(pic).toHaveJSProperty("naturalWidth", 2);
   await expect(page.getByRole("link", { name: /brief\.pdf/ })).toHaveAttribute("download", "brief.pdf");
   await page.screenshot({ path: test.info().outputPath(`app-${page.viewportSize()!.width}-attach-sent.png`), fullPage: true });
+});
+
+// The policy crew-server sends with every page (SECURITY_HEADERS in its app.ts), read from
+// its source: the preview server here sends none, and a chip's picture is a blob: URL.
+const CSP = /"content-security-policy":\s*"([^"]+)"/.exec(readFileSync(join(import.meta.dirname, "..", "..", "crew-server", "src", "app.ts"), "utf8"))![1]!;
+
+test("a pasted screenshot's chip shows its picture under the server's real security policy", async ({ page }) => {
+  await serve(page);
+  await page.route("**/chat.html*", async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, headers: { ...res.headers(), "content-security-policy": CSP } });
+  });
+  const blocked: string[] = [];
+  page.on("console", (m) => {
+    if (/Content Security Policy/i.test(m.text())) blocked.push(m.text());
+  });
+  await page.goto(`/chat.html?thread=${C}`);
+  await pastePicture(page);
+  const thumb = page.getByRole("list", { name: "Files to send" }).locator("img.attach__thumb");
+  await expect(thumb).toHaveAttribute("src", /^blob:/);
+  await expect(thumb).toHaveJSProperty("complete", true);
+  await expect(thumb).toHaveJSProperty("naturalWidth", 2);
+  expect(blocked).toEqual([]);
 });
 
 test("× takes a file off before it is sent", async ({ page }) => {
