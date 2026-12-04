@@ -13,6 +13,8 @@ export interface TaskFake {
   /** The latest run, as the run table says (null before the first). */
   lastRun: { status: "running" | "done" | "failed" | "stopped" | "lost"; endedAt: string | null } | null;
   plan: { revision: number; summary: string; steps: string[]; itemId: string | null } | null;
+  /** A check on this machine of the hand-in (crew-server lean/checks.ts, part 3). */
+  machineCheck?: Record<string, unknown> | null;
   handIn: { branch: string; commit: string; files: { path: string; added: number | null; removed: number | null }[]; pr: { number: number; url: string } | null; pushed: string | null; failed: { code: string; reason: string } | null; report: { changed: string; howToCheck: string } } | null;
   startProblems: string[];
   level: string;
@@ -58,6 +60,7 @@ export function taskRecord(t: TaskFake, items: FakeItem[]) {
       agent: { id: DUUNI.id, name: DUUNI.name, role: DUUNI.role },
       plan: t.plan ? { ...t.plan, state: planItem?.state ?? "open" } : null,
       failed: h?.failed ? { ...h.failed, at: "2026-12-01T08:20:00.000Z", tries: 1 } : null,
+      machineCheck: t.machineCheck ?? null,
       merged: t.state === "done",
       items: items.filter((i) => i.taskRef === t.ref).map((i) => itemBody({ ...i, closed: t.state === "done" || t.state === "dropped" })),
       startProblems: t.startProblems,

@@ -71,6 +71,8 @@ import { createProjectPeople } from "../lean/people.ts";
 import { createLeanProjects } from "../lean/projects.ts";
 import { createKeeps } from "../lean/keeps.ts";
 import { keepsRoutes } from "../lean/keeps-routes.ts";
+import { checkRoutes } from "../lean/check-routes.ts";
+import { createChecks, type CheckBy } from "../lean/checks.ts";
 import { createKeeperReview } from "../lean/keeper-review.ts";
 import { createShow } from "../lean/show.ts";
 import { createHireDraft } from "../lean/hire-draft.ts";
@@ -427,6 +429,18 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
     const agentRunRoot = join(d.dataDir, "runs");
     if (agentUser) await mkdir(agentRunRoot, { recursive: true, mode: 0o750 }).catch(() => undefined);
     const crewUrl = `http://${crewHost.includes(":") ? `[${crewHost}]` : crewHost}:${config.port}`;
+    // A codebase checked on this machine (lean/checks.ts): as the agent user with a clean env, never
+    // while its self-check refuses unsandboxed runs; a restart's cut-short checks are lost, run again.
+    const checks = createChecks({
+      pool,
+      schema,
+      keepDir: (ref) => handInDir(d.dataDir, ref),
+      checkDir: (ref) => join(d.dataDir, "tasks", ".checks", ref.toLowerCase()),
+      runAs: () => (agentUser ? (unsandboxedRefused ? "refused" : agentUser) : null),
+      env: (user) => agentEnv({ env: process.env, crewUrl, user, nodeDir: dirname(process.execPath) }),
+      log: (l) => console.error(`crew-server: ${l}`),
+    });
+    await checks.recover().catch((e: unknown) => console.error(`crew-server: checks: ${(e as Error).message}`));
     const claudeRuns = runner({
       store: runs,
       paused: (a, kind) => paused(a.id, kind),
@@ -506,6 +520,7 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
     );
     // Who keeps which design system and codebase (docs/plans/keepers.md).
     routes.push(...keepsRoutes({ keeps, allowedOrigins: config.allowedOrigins }));
+    routes.push(...checkRoutes({ checks, allowedOrigins: config.allowedOrigins }));
 
     const agents = async () => (await pool.query<{ id: string; name: string; role: string }>(`SELECT id, name, role FROM ${schema}.agent WHERE stage <> 'gone' ORDER BY created_at`)).rows;
     routes.push(
@@ -627,7 +642,7 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
     // A part (EAR-1.1) works in its whole task's copy, so the whole task ships one branch (docs/plans/process.md).
     const taskCopy = (t: TaskView) => join(d.dataDir, "tasks", t.ref.split(".")[0]!.toLowerCase());
     /** The repo a task works in: its project's first, cloned by Weemuu; crew-sandbox for a trial. */
-    const repoOf = async (t: TaskView, named?: string | null): Promise<{ repo: string; shared: string; defaultBranch: string | null; noCi: boolean; access?: Level } | null> => {
+    const repoOf = async (t: TaskView, named?: string | null): Promise<{ repo: string; shared: string; defaultBranch: string | null; noCi: boolean; access?: Level; checkBy?: CheckBy; checkCmd?: string | null } | null> => {
       if (t.trial) {
         const c = await checkSandbox(sandboxDir, { forbidden: [repoRoot] });
         if (!c.ok) return null;
@@ -636,17 +651,17 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
       }
       if (!t.project) return null;
       // A named repo must be one of its project's (its copy is beside its own); else its project's first.
-      const r = (await pool.query<{ full_name: string; default_branch: string | null; no_ci: boolean; access: Level }>(
+      const r = (await pool.query<{ full_name: string; default_branch: string | null; no_ci: boolean; access: Level; check_by: CheckBy; check_cmd: string | null }>(
         named
-          ? `SELECT r.full_name, r.default_branch, r.no_ci_at IS NOT NULL AS no_ci, p.access FROM ${schema}.repo r JOIN ${schema}.project p ON p.id = r.project_id WHERE (r.project_id = $1 OR lower(r.full_name) = ANY($3::text[])) AND lower(r.full_name) = lower($2) LIMIT 1`
-          : `SELECT r.full_name, r.default_branch, r.no_ci_at IS NOT NULL AS no_ci, p.access FROM ${schema}.repo r JOIN ${schema}.project p ON p.id = r.project_id WHERE r.project_id = $1 ORDER BY r.position LIMIT 1`,
+          ? `SELECT r.full_name, r.default_branch, r.no_ci_at IS NOT NULL AS no_ci, r.check_by, r.check_cmd, p.access FROM ${schema}.repo r JOIN ${schema}.project p ON p.id = r.project_id WHERE (r.project_id = $1 OR lower(r.full_name) = ANY($3::text[])) AND lower(r.full_name) = lower($2) LIMIT 1`
+          : `SELECT r.full_name, r.default_branch, r.no_ci_at IS NOT NULL AS no_ci, r.check_by, r.check_cmd, p.access FROM ${schema}.repo r JOIN ${schema}.project p ON p.id = r.project_id WHERE r.project_id = $1 ORDER BY r.position LIMIT 1`,
         named ? [t.project.id, named, (await grantedRepos(t)).map((g) => g.toLowerCase())] : [t.project.id],
       )).rows[0];
       if (!r && named) throw new Error(`${named} isn't one of ${t.project.name}'s repos. Ask for it with request_repo.`);
       if (!r) return null;
       const got = await clones.ready(r.full_name.toLowerCase());
       if (!got.ok) throw new Error(`Weemuu couldn't clone ${r.full_name}: ${got.reason}`);
-      return { repo: r.full_name, shared: clones.path(r.full_name), defaultBranch: r.default_branch, noCi: r.no_ci, access: r.access };
+      return { repo: r.full_name, shared: clones.path(r.full_name), defaultBranch: r.default_branch, noCi: r.no_ci, access: r.access, checkBy: r.check_by, checkCmd: r.check_cmd };
     };
     /** Where a task's copy of one more repo of its project lives: beside its own, in <data>/tasks. */
     const repoCopy = (t: TaskView, repo: string) => `${taskCopy(t)}-repos/${repo.toLowerCase().replace(/[^a-z0-9._-]+/g, "__")}`;
@@ -756,7 +771,7 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
         };
     // The keeper of what a hand-in touches looks first, in one short no-tools run (docs/plans/keepers.md §4).
     const keeperReview = createKeeperReview({ pool, schema, keeps, work, company, runClaude: (spec) => claudeRuns.runClaude(spec), runs, model: lead.model, turn: (chatId, agentId, text) => chats.turn(chatId, agentId, text), log: (l) => console.error(`crew-server: ${l}`) });
-    const ship = createShip({ work, items, repoOf, copyDir: (t, repo) => (repo && existsSync(join(repoCopy(t, repo), ".git")) ? repoCopy(t, repo) : taskCopy(t)), keepDir: (t) => handInDir(d.dataDir, t.ref), github: shipGitHub, keeperReview, ...(fakeDir ? { remoteUrl: (repo: string) => join(fakeDir, "remotes", `${repo.toLowerCase()}.git`) } : {}) });
+    const ship = createShip({ work, items, repoOf, copyDir: (t, repo) => (repo && existsSync(join(repoCopy(t, repo), ".git")) ? repoCopy(t, repo) : taskCopy(t)), keepDir: (t) => handInDir(d.dataDir, t.ref), github: shipGitHub, keeperReview, checks, ...(fakeDir ? { remoteUrl: (repo: string) => join(fakeDir, "remotes", `${repo.toLowerCase()}.git`) } : {}) });
     // The git tool (docs/plans/acts.md 3): a chat's push or pull request, after the owner's Allow.
     const gitActions = createGitActions({
       pool,

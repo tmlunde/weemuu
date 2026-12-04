@@ -66,7 +66,7 @@ covers:
 
 **Ship.** The last of a task's six steps. **Ship it** on a hand-in merges its pull request once its checks pass, in a project set to **Ship**. See [Your yes](/why/your-yes/).
 
-**Shipping.** A task after your Ship yes whose pull request's checks still run. Weemuu merges it by itself as soon as they pass. See [Follow a task](/how-to/follow-a-task/).
+**Shipping.** A task after your Ship yes whose checks still run, on GitHub or on this machine. Weemuu merges it by itself as soon as they pass. See [Follow a task](/how-to/follow-a-task/).
 
 **Step.** One of the six a task moves through: Brief, Design, Plan, Build, Verify, Ship. A small task skips Design and Plan. See [From brief to ship](/why/brief-to-ship/).
 

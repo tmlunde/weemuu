@@ -169,7 +169,7 @@ describe.skipIf(!testDatabaseUrl)("projects, made of, library and show routes (l
     const r = await create({ brandId: brand });
     expect(r.body.onboarding.keepers).toEqual({ architecture: null, designs: { agentId: nuvi, name: "Nuvi" } });
     const arch = await get(`/api/projects/${r.body.projectId}/made-of?view=architecture`);
-    expect(arch.body.repos).toEqual([{ id: expect.any(String), fullName: "photon/scan", keeper: null }]);
+    expect(arch.body.repos).toEqual([{ id: expect.any(String), fullName: "photon/scan", keeper: null, checkBy: "github", checkCmd: null }]);
     const again = await send("/api/projects", "POST", { connectionId: gh, repos: ["photon/other"], name: "Other", brandId: brand, keepers: { designs: null } });
     expect(again.body.onboarding.keepers.designs).toBe(null);
   });

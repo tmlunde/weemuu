@@ -41,6 +41,8 @@ export interface LeanRecord {
   agent: { id: string; name: string; role: string } | null;
   plan: { revision: number; summary: string; steps: string[]; itemId: string | null; state: string | null } | null;
   failed: { code: string; reason: string; at: string; tries: number } | null;
+  /** The latest check on this machine of the hand-in (crew-server lean/checks.ts); null when the repo isn't checked here. */
+  machineCheck: MachineCheck | null;
   merged: boolean;
   items: Item[];
   startProblems: string[];
@@ -59,6 +61,19 @@ const RUNS: readonly string[] = ["running", "done", "failed", "stopped", "lost"]
 /** An answer the Weemuu wasn't back on after this long: its turn didn't come, so the owner may let it go on. */
 export const RESUME_GRACE_MS = 2 * 60_000;
 
+/** A check on this machine, as the record shows it. */
+export type MachineCheck = { commit: string; command: string; state: "running" | "passed" | "failed" | "lost"; code: number | null; tail: string };
+const CHECK_STATES = ["running", "passed", "failed", "lost"];
+
+/** The line the record shows for a check on this machine: what ran and how it went. */
+export function machineCheckLine(c: MachineCheck): string {
+  const at = c.commit.slice(0, 7);
+  if (c.state === "running") return `Weemuu is checking ${at} on this machine: ${c.command}`;
+  if (c.state === "passed") return `The check on this machine passed for ${at}: ${c.command}`;
+  if (c.state === "lost") return `The check of ${at} on this machine was cut short by a restart. Weemuu runs it again.`;
+  return `The check on this machine failed for ${at}${c.code === null ? "" : ` (exit ${c.code})`}: ${c.command}`;
+}
+
 /** The record's lean part, checked; null for a record without one (an older server). */
 export function leanOf(body: unknown): LeanRecord | null {
   if (!isObj(body) || !isObj(body.lean)) return null;
@@ -67,6 +82,8 @@ export function leanOf(body: unknown): LeanRecord | null {
   const plan = isObj(l.plan) && typeof l.plan.revision === "number" && isStr(l.plan.summary) && Array.isArray(l.plan.steps) ? { revision: l.plan.revision, summary: l.plan.summary, steps: l.plan.steps.filter(isStr), itemId: isStr(l.plan.itemId) ? l.plan.itemId : null, state: isStr(l.plan.state) ? l.plan.state : null } : null;
   const f = l.failed;
   const failed = isObj(f) && isStr(f.code) && isStr(f.reason) && isStr(f.at) && typeof f.tries === "number" ? { code: f.code, reason: f.reason, at: f.at, tries: f.tries } : null;
+  const m = l.machineCheck;
+  const machineCheck = isObj(m) && isStr(m.commit) && isStr(m.command) && CHECK_STATES.includes(m.state as string) ? { commit: m.commit, command: m.command, state: m.state as MachineCheck["state"], code: typeof m.code === "number" ? m.code : null, tail: isStr(m.tail) ? m.tail : "" } : null;
   const a = l.agent;
   const r = l.lastRun;
   const lastRun = isObj(r) && RUNS.includes(r.status as string) ? { status: r.status as NonNullable<LeanRecord["lastRun"]>["status"], endedAt: isStr(r.endedAt) ? r.endedAt : null } : null;
@@ -85,6 +102,7 @@ export function leanOf(body: unknown): LeanRecord | null {
     boards: Array.isArray(l.boards) ? l.boards.filter(isBoardCard) : [],
     spec: specOf(l.spec),
     failed,
+    machineCheck,
     merged: l.merged === true,
     items: l.items.filter(isItem),
     startProblems: l.startProblems.filter(isStr),
@@ -119,7 +137,7 @@ export function doingNow(l: LeanRecord, now = Date.now()): DoingNow {
 export type RecordAction = { id: "start" | "again" | "drop" | "push" | "merge"; label: string; yes: boolean };
 
 /** Merge failures Weemuu waits out by itself, trying again each minute (crew-server lean/ship.ts RETRY_CODES). */
-const WAITED_OUT = new Set(["ci_pending", "github_down"]);
+const WAITED_OUT = new Set(["ci_pending", "github_down", "check_needed", "check_running"]);
 
 /**
  * Shipping: the owner said Ship yes and the merge only waits (CI still running, GitHub down),

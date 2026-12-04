@@ -7,6 +7,7 @@
 // project's access level (Off, Read, Work, Ship). Reads GET /api/projects/:id/made-of?view=, scans
 // with POST /api/projects/:id/scan, sets the level with PUT /api/projects/:id/access, all through
 // request(). Agent and repo text goes in with textContent only.
+import { howChecked } from "./checks-picker.ts";
 import { boardCard } from "./board-card.ts";
 import { isBoard, type Board, type BoardCard } from "./board-view.ts";
 import "@workforce/ui/styles.css";
@@ -502,6 +503,8 @@ function codebases(d: ViewDetail): Node[] {
     return h("li", "kp-repos__item", [
       h("span", "kp-repos__name", [name]),
       whoKeeps({ keeper: r.keeper, what: `the ${name} codebase`, path: `/api/repos/${encodeURIComponent(r.id)}/keeper`, owner: isOwner, onSaved: (k) => ((r.keeper = k), void reload().then(() => toast(keptSaid(`the ${name} codebase`, k)))) }),
+      // How Weemuu checks it before it merges: CI on GitHub, a command on this machine, or none (part 3).
+      howChecked({ repoId: r.id, name, checks: { checkBy: r.checkBy ?? "github", checkCmd: r.checkCmd ?? null }, owner: isOwner, onSaved: (c) => ((r.checkBy = c.checkBy), (r.checkCmd = c.checkCmd)) }),
     ]);
   });
   const s = h("section", "spaces-codebases", [title, h("ul", "kp-repos", rows)]);

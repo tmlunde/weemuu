@@ -15,6 +15,7 @@ import { buildMap, type Declared, type MapServer, type ProjectMap } from "../ser
 import type { Snapshot } from "../servermap/snapshot.ts";
 import { appendInTransaction, type NewEntry } from "../tasklog/store.ts";
 import { atLeast, type Access, type Level } from "./access.ts";
+import type { CheckBy } from "./checks.ts";
 import { withRepoFiles } from "./repo-files.ts";
 import { WEEMUU_BRAND, weemuuLibrary, type BrandLibrary } from "./library.ts";
 
@@ -75,7 +76,7 @@ export interface ViewDetail {
   differs: { id: string; itemId: string | null; sentence: string; raisedAt: string; source: "repo" | "keeper" }[];
   sources?: { files: string[]; partial: boolean };
   /** The architecture view's codebases, main first, each with who keeps it (lean/keeps.ts). */
-  repos?: { id: string; fullName: string; keeper: { id: string; name: string } | null }[];
+  repos?: { id: string; fullName: string; keeper: { id: string; name: string } | null; checkBy: CheckBy; checkCmd: string | null }[];
   synced?: { at: string; after: string | null } | null;
   designer: Person | null;
   /** Architecture only: where each part runs, from the latest checks of the project's servers. */
@@ -264,11 +265,11 @@ export function createMadeOf(d: MadeOfDeps) {
   // ---- Reading the view ---------------------------------------------------------------------
 
   async function keptRepos(projectId: string): Promise<NonNullable<ViewDetail["repos"]>> {
-    const r = await pool.query<{ id: string; full_name: string; kid: string | null; kname: string | null }>(
-      `SELECT r.id, r.full_name, a.id AS kid, a.name AS kname FROM ${s}.repo r LEFT JOIN ${s}.agent a ON a.id = r.keeper_id AND a.stage = 'live' WHERE r.project_id = $1 ORDER BY r.position`,
+    const r = await pool.query<{ id: string; full_name: string; kid: string | null; kname: string | null; check_by: CheckBy; check_cmd: string | null }>(
+      `SELECT r.id, r.full_name, a.id AS kid, a.name AS kname, r.check_by, r.check_cmd FROM ${s}.repo r LEFT JOIN ${s}.agent a ON a.id = r.keeper_id AND a.stage = 'live' WHERE r.project_id = $1 ORDER BY r.position`,
       [projectId],
     );
-    return r.rows.map((x) => ({ id: x.id, fullName: x.full_name, keeper: x.kid && x.kname ? { id: x.kid, name: x.kname } : null }));
+    return r.rows.map((x) => ({ id: x.id, fullName: x.full_name, keeper: x.kid && x.kname ? { id: x.kid, name: x.kname } : null, checkBy: x.check_by, checkCmd: x.check_cmd }));
   }
 
   async function view(projectId: string, kind: ViewKind): Promise<ViewDetail> {

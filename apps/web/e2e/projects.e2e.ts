@@ -361,12 +361,40 @@ test.describe("Where it runs (was map.html)", () => {
     await page.route("**/api/repos/r2/keeper", (route) => (puts.push(route.request().postDataJSON()), route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ codebase: { id: "r2", fullName: "photon/scan-analyzer", keeper: { id: "des1", name: "Ingrid" } } }) })));
     const box = page.getByRole("region", { name: "Codebases" });
     await expect(box.locator(".kp-repos__name")).toHaveText(["scan", "scan-analyzer"]);
-    await expect(box.locator(".kp-who__line")).toHaveText(["Sol keeps it", "No one keeps it yet"]);
+    await expect(box.locator(".kp-who__line")).toHaveText(["Sol keeps it", "Checked by CI on GitHub", "No one keeps it yet", "Checked by CI on GitHub"]);
     await box.getByRole("button", { name: "Give it to someone: the scan-analyzer codebase" }).click();
     await page.getByLabel("Who keeps the scan-analyzer codebase").selectOption("des1");
     await box.getByRole("button", { name: "Save" }).click();
     await expect(page.getByText("Ingrid keeps the scan-analyzer codebase now. It's logged.")).toBeVisible();
     expect(puts).toEqual([{ agentId: "des1" }]);
+  });
+
+  test("Codebases: how each is checked; the owner sets a command on this machine (PUT /api/repos/:id/checks, part 3)", async ({ page }) => {
+    const puts: unknown[] = [];
+    await open(page, ARCH_PAGE, { [ARCH_PATH]: ok({ ...ARCHITECTURE, repos: [{ ...REPOS[0], checkBy: "github", checkCmd: null }, { ...REPOS[1], checkBy: "none", checkCmd: null }] }) });
+    await page.route("**/api/repos/r1/checks", (route) => {
+      const b = route.request().postDataJSON();
+      puts.push(b);
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ codebase: { id: "r1", fullName: "photon/scan", ...b } }) });
+    });
+    const box = page.getByRole("region", { name: "Codebases" });
+    await expect(box.getByText("No checks: Weemuu merges 10 minutes after the push")).toBeVisible();
+    await box.getByRole("button", { name: "Change how scan is checked" }).click();
+    const how = page.getByLabel("How Weemuu checks scan before it merges");
+    const cmd = page.getByLabel("The command, run in a copy of the handed-in commit");
+    await expect(cmd).toBeHidden();
+    await how.selectOption("machine");
+    await expect(cmd).toBeVisible();
+    // No command yet: it says so, and sends nothing.
+    await box.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Give the command Weemuu runs, for example pnpm test.")).toBeVisible();
+    expect(puts).toEqual([]);
+    await cmd.fill("pnpm install --frozen-lockfile && pnpm test");
+    await box.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Weemuu checks scan with pnpm install --frozen-lockfile && pnpm test before it merges.")).toBeVisible();
+    await expect(box.getByText("Checked on this machine: pnpm install --frozen-lockfile && pnpm test")).toBeVisible();
+    expect(puts).toEqual([{ checkBy: "machine", checkCmd: "pnpm install --frozen-lockfile && pnpm test" }]);
+    await page.screenshot({ path: test.info().outputPath(`app-${page.viewportSize()!.width}-codebase-checks.png`), fullPage: true });
   });
 
   test("the foot: Read the repo again, and where to ask", async ({ page }) => {

@@ -22,7 +22,7 @@ async function liveTeam(): Promise<Keeper[]> {
   return ms.filter((m) => isKeeper(m) && (m as { stage?: unknown }).stage !== "hired" && (m as { stage?: unknown }).stage !== "trial").map((m) => ({ id: (m as Keeper).id, name: (m as Keeper).name }));
 }
 
-function selectBox(label: string, groups: { label: string | null; options: { value: string; text: string }[] }[], value = ""): { box: HTMLElement; s: HTMLSelectElement } {
+export function selectBox(label: string, groups: { label: string | null; options: { value: string; text: string }[] }[], value = ""): { box: HTMLElement; s: HTMLSelectElement } {
   const s = document.createElement("select");
   s.className = "kp-select";
   s.id = uid("kp-select");

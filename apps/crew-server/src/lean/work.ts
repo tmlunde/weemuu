@@ -20,6 +20,7 @@ import { roleById } from "../roles.ts";
 import { isAgentMode, type AgentMode } from "../runs/mode.ts";
 import { appendInTransaction, type NewEntry } from "../tasklog/store.ts";
 import type { Level } from "./access.ts";
+import type { MachineCheck } from "./checks.ts";
 import type { ItemView, LeanItems } from "./items.ts";
 import { taskTrail } from "./task-trail.ts";
 
@@ -197,6 +198,8 @@ export interface HandInView {
   pushedBranch: string | null;
   pr: { number: number; url: string } | null;
   failed: { code: string; reason: string; at: string; tries: number } | null;
+  /** The latest check on this machine (lean/checks.ts), when the repo is checked here. */
+  machineCheck: MachineCheck | null;
   mergedAt: string | null;
   at: string;
 }
@@ -215,7 +218,7 @@ type Row = {
   chat_id: string | null; note: string | null; created_by: "owner" | "agent"; created_at: Date; updated_at: Date; ended_at: Date | null; running: boolean;
   last_run: { status: NonNullable<TaskView["lastRun"]>["status"]; ended_at: string | null } | null;
   plan: { revision: number; summary: string; steps: string[] | null; item_id: string | null; state: "open" | "yes" | "no" | "undone" | null } | null;
-  hand_in: { branch: string | null; commit: string | null; repo: string | null; files: HandInView["files"]; more_files: boolean; report: HandInView["report"]; pushed_branch: string | null; pr_number: number | null; pr_url: string | null; failed: HandInView["failed"]; merged_at: string | null; created_at: string } | null;
+  hand_in: { branch: string | null; commit: string | null; repo: string | null; files: HandInView["files"]; more_files: boolean; report: HandInView["report"]; pushed_branch: string | null; pr_number: number | null; pr_url: string | null; failed: HandInView["failed"]; machine_check: MachineCheck | null; merged_at: string | null; created_at: string } | null;
   step: Step; path: TaskPath; step_at: Date; came_from: CameFrom | null; turn_due: boolean; spec: PartSpec | null;
   parent: { ref: string; title: string } | null;
   parts: { ref: string; title: string; step: Step; state: TaskState; agent: string | null }[] | null;
@@ -252,7 +255,7 @@ export function createWork(d: WorkDeps) {
             (SELECT json_build_object('revision', pl.revision, 'summary', pl.summary, 'item_id', pl.item_id, 'state', i.state,
                     'steps', (SELECT json_agg(st.title ORDER BY st.n) FROM ${s}.step st WHERE st.plan_id = pl.id))
                FROM ${s}.plan pl LEFT JOIN ${s}.item i ON i.id = pl.item_id WHERE pl.task_id = t.id ORDER BY pl.revision DESC LIMIT 1) AS plan,
-            (SELECT row_to_json(h) FROM (SELECT branch, commit, repo, files, more_files, report, pushed_branch, pr_number, pr_url, failed, merged_at, created_at
+            (SELECT row_to_json(h) FROM (SELECT branch, commit, repo, files, more_files, report, pushed_branch, pr_number, pr_url, failed, machine_check, merged_at, created_at
                FROM ${s}.hand_in WHERE task_id = t.id ORDER BY created_at DESC LIMIT 1) h) AS hand_in,
             t.step, t.path, t.step_at, t.came_from, t.turn_due, t.spec,
             (SELECT json_build_object('ref', pt.ref, 'title', pt.title) FROM ${s}.task pt WHERE pt.id = t.parent_id) AS parent,
@@ -291,6 +294,7 @@ export function createWork(d: WorkDeps) {
           pushedBranch: r.hand_in.pushed_branch,
           pr: r.hand_in.pr_number && r.hand_in.pr_url ? { number: r.hand_in.pr_number, url: r.hand_in.pr_url } : null,
           failed: r.hand_in.failed,
+          machineCheck: r.hand_in.machine_check ?? null,
           mergedAt: r.hand_in.merged_at ? new Date(r.hand_in.merged_at).toISOString() : null,
           at: new Date(r.hand_in.created_at).toISOString(),
         }
