@@ -168,6 +168,21 @@ test("a project and a task ref from the list, both links once sent", async ({ pa
   await expectNoAxeViolations(page);
 });
 
+test("after Make it a task, Weemuu's note in the thread links to the new task, and so does the Weemuu's reply (WEEM-1)", async ({ page }) => {
+  const fake = await serve(page);
+  fake.messages.push(
+    { id: "n1", author: "weemuu", kind: "note", text: "PHO-41 is set up: Fix the broken picture preview.", at: at(2) },
+    { id: "m2", author: "agent", agent: DUUNI, text: "Thanks. PHO-41 is set up, and I'll do the work there.", at: at(1) },
+  );
+  await page.goto(`/chat.html?thread=${T}`);
+  const note = page.locator(".chat-note__line").last();
+  await expect(note).toContainText("is set up: Fix the broken picture preview.");
+  await expect(note.getByRole("link", { name: "PHO-41" })).toHaveAttribute("href", "/n.html?PHO-41");
+  await expect(page.locator(".chat-msg").last().getByRole("link", { name: "PHO-41" })).toHaveAttribute("href", "/n.html?PHO-41");
+  await shot(page, "task-link");
+  await expectNoAxeViolations(page);
+});
+
 test("a Weemuu at the start who isn't in the conversation joins and answers; × lets its own Weemuu answer", async ({ page }) => {
   const fake = await serve(page);
   await page.goto(`/chat.html?thread=${T}`);

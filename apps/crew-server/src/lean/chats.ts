@@ -239,8 +239,11 @@ const str = (v: unknown, field: string, max: number, min = 1): string => {
   return v.trim();
 };
 
-/** What a resumed Weemuu is told: the owner's answer to its ask, and what to do now. */
-export function resumeText(item: ItemView, outcome: "yes" | "no"): string {
+/**
+ * What a resumed Weemuu is told: the owner's answer to its ask, and what to do now. `taskRef`:
+ * the task a proposal's yes made, so the Weemuu can name it (the thread links names).
+ */
+export function resumeText(item: ItemView, outcome: "yes" | "no", taskRef: string | null = null): string {
   const a = item.answer ?? {};
   const said = a.note ? ` They said: "${clip(oneLine(a.note), 600)}"` : "";
   const server = String(item.payload.server ?? "the server");
@@ -258,6 +261,7 @@ export function resumeText(item: ItemView, outcome: "yes" | "no"): string {
     case "ship":
       return outcome === "yes" ? `The owner took your hand-in "${clip(item.title, 200)}".${said}` : `The owner sent your hand-in back: "${clip(item.title, 200)}".${said} Work on what they said, commit, and hand in again.`;
     case "proposal":
+      if (outcome === "yes" && taskRef) return `The owner said yes to your proposal "${clip(item.title, 200)}": it is task ${taskRef} now.${said} When you speak of it, call it ${taskRef}, so the owner can open it. Go on with what you were doing.`;
       return outcome === "yes" ? `The owner said yes to your proposal "${clip(item.title, 200)}": it is a task now.${said} Go on with what you were doing.` : `The owner said no to your proposal "${clip(item.title, 200)}".${said} Go on with what you were doing.`;
     case "lesson":
       return outcome === "yes" ? `The owner took your lesson "${clip(String(item.payload.text ?? item.title), 300)}": every run reads it from now on.${said}` : `The owner sent your lesson back: "${clip(String(item.payload.text ?? item.title), 300)}".${said} If it still holds, propose it again in better words; otherwise go on with your work.`;
@@ -1107,9 +1111,15 @@ export function createLeanChats(d: ChatDeps) {
    * session, told the answer in Weemuu's words. Waits for a reply in flight to end first.
    */
   async function resume(item: ItemView, outcome: "yes" | "no"): Promise<void> {
-    if (!item.chatId || !item.agent || !d.runner || !d.runs) return;
+    if (!item.chatId) return;
     const c = await chatRow(item.chatId).catch(() => null);
     if (!c || c.closed_at) return;
+    // A proposal's yes made a task (gate.ts onAnswer, which runs first): the thread names it, so
+    // the owner can open it from here (WEEM-1), whatever the Weemuu says next.
+    const task = item.kind === "proposal" && outcome === "yes" ? ((await q<{ ref: string; title: string }>(`SELECT ref, title FROM ${s}.task WHERE came_from->>'itemId' = $1 ORDER BY created_at LIMIT 1`, [item.id]))[0] ?? null) : null;
+    const made = task?.ref ?? null;
+    if (task) await addMessage({ chatId: c.id, author: "weemuu", kind: "note", body: `${task.ref} is set up: ${clip(oneLine(task.title), 200)}.` });
+    if (!item.agent || !d.runner || !d.runs) return;
     const deadline = Date.now() + (d.resumeWaitMs ?? 10 * 60_000);
     while (replying.has(c.id)) {
       if (Date.now() > deadline) return d.log?.("chat resume gave up: a reply stayed in flight");
@@ -1117,7 +1127,7 @@ export function createLeanChats(d: ChatDeps) {
     }
     const me = (await members(c.id)).find((m) => m.id === item.agent!.id);
     if (!me) return;
-    await reply(c, me, resumeText(item, outcome), "Weemuu");
+    await reply(c, me, resumeText(item, outcome, made), "Weemuu");
   }
 
   /**

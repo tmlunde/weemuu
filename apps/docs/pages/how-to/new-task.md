@@ -21,7 +21,7 @@ Only the owner makes tasks.
 
 ## Let a Weemuu propose one
 
-Ask in a chat, for example *"Can you plan a password reset page?"*. The Weemuu proposes a task, and a **Proposal** card waits in **Needs you**: *Duuni proposes: …*. Press **Make it a task**, or **No**.
+Ask in a chat, for example *"Can you plan a password reset page?"*. The Weemuu proposes a task, and a **Proposal** card waits in **Needs you**: *Duuni proposes: …*. Press **Make it a task**, or **No**. Once it's a task, the conversation says so with a link to it: *PHO-12 is set up: …*.
 
 When Work is empty it says *Nothing on the go.* with **Ask for a plan**, which opens a chat with your Tech Lead.
 
