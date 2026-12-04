@@ -42,9 +42,10 @@ Every Weemuu may read every server it has access to, in every mode. Reads never 
 
 ## Pushes and merges
 
-No mode lets a Weemuu push or merge. A Weemuu never holds the keys: it hands its work in, and Weemuu pushes it.
+No mode lets a Weemuu push or merge by itself. A Weemuu never holds the keys: Weemuu pushes for it.
 
 - Weemuu pushes a hand-in to a new `weemuu/` branch and opens a pull request only when the project is at **Work** or **Ship**.
+- In a conversation, a Weemuu asks with a **Push** card, in every mode. After one **Allow**, new branches, pushes on them and pull requests on that repo in that conversation go without asking. The default branch and force pushes ask every time.
 - Weemuu merges only in a project at **Ship**, after you press **Ship it**, once its checks pass.
 
 See [Set a project's access level](/how-to/access-levels/).

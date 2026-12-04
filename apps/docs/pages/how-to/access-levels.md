@@ -47,6 +47,6 @@ Nothing raises a level by itself. A Weemuu can never change it; only your press 
 | Work | Yes | Yes, after you approve the result | No: you merge on GitHub |
 | Ship | Yes | Yes, after you approve the result | Yes, after your Ship yes, once checks pass |
 
-At Work and Ship, Weemuu pushes only to a new `weemuu/` branch, never force-pushes, never pushes to the default branch and never changes files in `.github/`. A Weemuu never pushes; it hands its work to Weemuu, which pushes it. Weemuu merges only the commit that was handed in, and only once checks pass, or once you said the repo runs none.
+At Work and Ship, a task's hand-in goes to a new `weemuu/` branch. In a conversation, a Weemuu may also ask to push other branches, the default branch, or with force: each waits for your **Allow** on a **Push** card, and the default branch and force pushes ask every time. Weemuu never changes files in `.github/`. A Weemuu never pushes; it hands its work to Weemuu, which pushes it. Weemuu merges only the commit that was handed in, and only once checks pass, or once you said the repo runs none.
 
 See also: [Nothing ships without your yes](/why/your-yes/).
