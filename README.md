@@ -1,5 +1,7 @@
 # weemuu
 
+<p align="center"><img src="docs/readme/team-laugh.gif" width="720" alt="Five round, furry weemuus side by side on a sky-blue background, laughing: pink Feeni, blue Duuni, yellow Weemuu in front, green Kooti and orange Formi."></p>
+
 **A software team of your own.**
 
 weemuu gives you a few AI colleagues on your own server. Each one has a face, a role and a way of thinking: a Tech Lead, a Designer, a Tester, Ops and more. You talk to them from your desktop or phone; they plan, build and check the work, and nothing ships without your yes. They run Claude Code on your own plan, and your keys never reach a weemuu: the server holds them and acts for them.
@@ -15,6 +17,10 @@ A site gives 502. Olli, the Ops weemuu, reads the server's logs and finds the ca
 Every task goes the same way: **brief, design, plan, build, verify, ship**. Each step has a weemuu who owns it, and you see where everything is on one board. You say yes where it matters: a design to pick, a plan to approve, a change to ship, a command to run on a server.
 
 ![The Work board: tasks in Brief, Design, Plan, Build, Verify and Ship, each with the weemuu working on it. One card is yellow: your turn to look at a design.](docs/readme/work-pipeline.webp)
+
+![Five portraits side by side, each weemuu on its own colour: Weemuu, Duuni, Feeni, Formi and Kooti.](docs/readme/cast.webp)
+
+Meet some of the team: Weemuu (the yellow one, who holds the keys and acts for the others), Duuni the Tech Lead, Feeni the Designer, Formi the Industrial designer and Kooti the Tester.
 
 You hire weemuus for the team you need. Each one has a role and a way of thinking: an Explorer, a Maker, a Finisher, a Skeptic. weemuu suggests who to hire next, for the gaps the team still has.
 
