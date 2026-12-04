@@ -1,7 +1,7 @@
 {
   "name": "workforce",
   "private": true,
-  "license": "SEE LICENSE IN LICENSE.md",
+  "license": "MIT",
   "type": "module",
   "packageManager": "pnpm@12.17.0",
   "engines": {
