@@ -146,6 +146,18 @@ h2{font-size:var(--h2);line-height:1.04;margin-top:14px}
 .film-b{min-height:48px;padding:0 20px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font:700 16px var(--sans);cursor:pointer;transition:transform var(--t-s) var(--e-s)}
 .film-b:hover{background:var(--sunken)}
 .film-b:active{transform:scale(.97)}
+.snd .sec-head{margin-bottom:32px}
+.snd-row{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.snd-b{width:100%;min-height:64px;display:flex;align-items:center;gap:14px;padding:12px 16px;border-radius:16px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:transform var(--t-s) var(--e-s)}
+.snd-b:hover{background:var(--sunken)}
+.snd-b:active{transform:scale(.98)}
+.snd-b i{flex:none;width:36px;height:36px;border-radius:50%;background:var(--c);display:grid;place-items:center;color:#fff}
+.snd-b i svg{width:14px;height:14px}
+.snd-b[data-c=y] i{color:var(--ink)}
+.snd-b b{display:block;font-size:17px;color:var(--ink)}
+.snd-b span{display:block;font-size:15px;color:var(--ink3);line-height:1.35}
+.snd-b[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.snd-note{margin-top:20px;font-size:16px;color:var(--ink3)}
 @media (max-width:700px){.film figure{max-width:420px}.film-box{aspect-ratio:9/16;border-radius:22px}}
 .kind p.big{font-size:var(--h2);font-family:var(--display);font-weight:500;letter-spacing:-.025em;line-height:1.08;text-wrap:balance}
 .kind p.big span{display:block}
@@ -856,6 +868,30 @@ h2{font-size:var(--h2);line-height:1.04;margin-top:14px}
     </div>
   </section>
 
+  <!-- Sound -->
+  <section class="wrap sec snd" aria-labelledby="h-snd" data-sec>
+    <div class="sec-head">
+      <p class="eyebrow rv">Sound</p>
+      <h2 class="rv" style="--i:1" id="h-snd">Hear who’s talking.</h2>
+      <p class="lead rv" style="--i:2">Turn sound on in a chat and each weemuu babbles its reply in its own voice. Not words: you hear who it is, and whether it’s happy, asking or stuck.</p>
+    </div>
+    <ul class="snd-row" aria-label="Voices">
+          <li><button class="snd-b" type="button" aria-pressed="false" data-clip='{"clip":"voice","who":"weemuu"}' style="--c:#FFD60A" data-c=y><i><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5 3l10 6-10 6z" fill="currentColor"/></svg></i><span><b>Weemuu</b>Gentle, keeps the pulse</span></button></li>
+          <li><button class="snd-b" type="button" aria-pressed="false" data-clip='{"clip":"voice","who":"feeni"}' style="--c:#8E3A86"><i><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5 3l10 6-10 6z" fill="currentColor"/></svg></i><span><b>Feeni</b>Airy, floats up</span></button></li>
+          <li><button class="snd-b" type="button" aria-pressed="false" data-clip='{"clip":"voice","who":"duuni"}' style="--c:#2E4FA3"><i><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5 3l10 6-10 6z" fill="currentColor"/></svg></i><span><b>Duuni</b>Low, falls home</span></button></li>
+          <li><button class="snd-b" type="button" aria-pressed="false" data-clip='{"clip":"voice","who":"kooti"}' style="--c:#4F6B2E"><i><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5 3l10 6-10 6z" fill="currentColor"/></svg></i><span><b>Kooti</b>Chirpy, ends asking</span></button></li>
+          <li><button class="snd-b" type="button" aria-pressed="false" data-clip='{"clip":"voice","who":"formi"}' style="--c:#A0522D"><i><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5 3l10 6-10 6z" fill="currentColor"/></svg></i><span><b>Formi</b>Steady, a soft flutter</span></button></li>
+    </ul>
+    <ul class="snd-row" aria-label="Moods and the signature" style="margin-top:12px">
+          <li><button class="snd-b" type="button" aria-pressed="false" data-clip='{"clip":"feeling","who":"duuni","mood":"happy"}' style="--c:#2E4FA3"><i><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5 3l10 6-10 6z" fill="currentColor"/></svg></i><span><b>Duuni, happy</b>A task done</span></button></li>
+          <li><button class="snd-b" type="button" aria-pressed="false" data-clip='{"clip":"feeling","who":"kooti","mood":"ask"}' style="--c:#4F6B2E"><i><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5 3l10 6-10 6z" fill="currentColor"/></svg></i><span><b>Kooti, asking</b>It needs you</span></button></li>
+          <li><button class="snd-b" type="button" aria-pressed="false" data-clip='{"clip":"feeling","who":"feeni","mood":"grumpy"}' style="--c:#8E3A86"><i><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5 3l10 6-10 6z" fill="currentColor"/></svg></i><span><b>Feeni, grumpy</b>Blocked: a sigh, never an alarm</span></button></li>
+          <li><button class="snd-b" type="button" aria-pressed="false" data-clip='{"clip":"motif","mood":"yes"}' style="--c:#151A16"><i><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5 3l10 6-10 6z" fill="currentColor"/></svg></i><span><b>The signature</b>G C E D, at your yes</span></button></li>
+          <li><button class="snd-b" type="button" aria-pressed="false" data-clip='{"clip":"sing"}' style="--c:#FFD60A" data-c=y><i><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5 3l10 6-10 6z" fill="currentColor"/></svg></i><span><b>Weemuu sings hello</b>wee · muu · wee · muu</span></button></li>
+    </ul>
+    <p class="snd-note">Sound plays only when you press. It’s made in your browser by weemuu’s own code: no audio files. <a href="https://docs.weemuu.com/reference/sound/">How weemuu sounds</a></p>
+  </section>
+
   <!-- Is it safe? 5 · Your yes -->
   <section class="wrap sec" id="safe" aria-labelledby="h-yes" data-sec>
     <div class="yes duo">
@@ -1183,6 +1219,28 @@ fetch("stars.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(!
     for (const e of es) { if (e.isIntersecting && !stopped) v.play().catch(() => {}); else if (!e.isIntersecting) v.pause(); }
   }, { threshold: .5 }).observe(v);
   show();
+})();
+</script>
+<script>
+/* Sound: weemuu-sound.js (pnpm site:sound, the app's own voices) loads on the first press, never
+   before. One sound at a time: a press stops the last, and pressing the playing one stops it. */
+(() => {
+  const bs = [...document.querySelectorAll(".snd-b")];
+  let loading = null, on = null;
+  const load = () => loading ??= new Promise((ok, no) => {
+    const s = document.createElement("script");
+    s.src = "assets/weemuu-sound.js"; s.onload = () => ok(window.weemuuSound); s.onerror = no;
+    document.body.append(s);
+  });
+  const mark = (b) => { on = b; for (const x of bs) x.setAttribute("aria-pressed", String(x === b)); };
+  for (const b of bs) b.addEventListener("click", async () => {
+    const snd = await load().catch(() => null);
+    if (!snd) return;
+    if (on === b) { snd.stop(); mark(null); return; }
+    mark(b);
+    await snd.play(JSON.parse(b.dataset.clip));
+    if (on === b) mark(null);
+  });
 })();
 </script>
 </body>
