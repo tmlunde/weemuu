@@ -95,3 +95,16 @@ steps they could Allow instead.
 Rule 2 (Code) becomes: weemuu pushes after the owner's yes, never the agent: `weemuu/` branches
 through hand_in and Ship, and any other branch through `git`'s Allow. The default branch and force
 pushes ask every time, force only with a lease on what the owner saw. It never touches `.github/`.
+
+## As built (4 Dec)
+
+- 1, 2, 3, 4 and 5 are in, each its own commit. `git` is for a conversation only: a task still hands in
+  with `hand_in` (its weemuu/ branch and Ship), and `git` from a task run says so.
+- After one Allow in a thread, new branches, fast-forwards and pull requests on that repo in that
+  thread run without asking. There is no per-repo Auto switch yet.
+- A thread's copy isn't refreshed: running git as weemuu's own user in a folder the agent writes
+  could run a hook or config the agent planted. Follow-up: a fresh copy beside the old one, made
+  the same way use_repo makes the first.
+- A force push carries `--force-with-lease=<ref>:<tip shown>` and no `+` refspec: with `+`, git
+  forces past a stale lease (seen on git 2.54; hire/git-push.test.ts keeps it).
+
