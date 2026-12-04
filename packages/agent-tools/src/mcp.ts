@@ -398,6 +398,20 @@ export const TOOLS: ToolDef[] = [
     },
   },
   {
+    name: "use_repo",
+    description:
+      "Get a working copy of one of the team's repos in your folder for this conversation, to read, change, commit and test in. Name it as owner/name or by its name alone; call it with no repo for the list of repos Weemuu has, with each one's project. Weemuu makes the copy from GitHub's newest commits (every branch as origin/*) and answers with its path; a second call gives the same copy as you left it. A repo whose project is Off asks the owner first: then end your turn. It pushes nothing: use the git tool for that.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        repo: text("The repo: owner/name, or its name alone; leave out for the list", 160),
+        why: text("Why you need it, in a line (said to the owner when it asks)", 600),
+      },
+      required: [],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "add_part",
     description:
       "Tech Lead only, while a task is built in parts: add a part to it, such as a design follow-up for the designer when a decision changed what the designs show (a dropped feature still in the sketches and the docs). Give it like a part of a split (its title, user story, the design it changes, its test criteria), the step it starts at (design for the designer, else build or verify) and why: the decision behind it, in a line. It starts by itself with its holder; the owner sees it on the task's card.",

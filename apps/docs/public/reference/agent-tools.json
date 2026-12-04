@@ -947,5 +947,32 @@
       ],
       "additionalProperties": false
     }
+  },
+  {
+    "name": "use_repo",
+    "description": "Get a working copy of one of the team's repos in your folder for this conversation, to read, change, commit and test in. Name it as owner/name or by its name alone; call it with no repo for the list of repos Weemuu has, with each one's project. Weemuu makes the copy from GitHub's newest commits (every branch as origin/*) and answers with its path; a second call gives the same copy as you left it. A repo whose project is Off asks the owner first: then end your turn. It pushes nothing: use the git tool for that.",
+    "offeredIn": [
+      "a chat"
+    ],
+    "planMode": false,
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "repo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "The repo: owner/name, or its name alone; leave out for the list"
+        },
+        "why": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600,
+          "description": "Why you need it, in a line (said to the owner when it asks)"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    }
   }
 ]

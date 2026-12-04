@@ -59,6 +59,12 @@ export interface RunConfigInput {
    * Letters, digits and dashes, at most 24.
    */
   runKey?: string;
+  /**
+   * Folders inside its own folder that git trusts too (safe.directory, unsandboxed): a chat's repo
+   * copies, made by Weemuu's user (use_repo), some of them while the run goes on. Nothing more is
+   * allowed: each must be inside cwd.
+   */
+  trust?: string[];
   /** Where the agent's temp folder goes; /tmp as the machine names it, unless a test says. */
   tmpRoot?: string;
   /** The agent's working folder: its sandbox clone or trial copy, already checked. */
@@ -307,7 +313,9 @@ export function runConfig(i: RunConfigInput): RunConfig {
   const filesRoot = join(i.dataDir, "work", "files");
   for (const d of shared) if (!isInside(d, filesRoot) || d === filesRoot) throw new Error(`${d} isn't one of Weemuu's read copies in ${filesRoot}`);
   const readOnly = [...reads, ...shared];
-  const safeDirs = [i.cwd, ...works];
+  const trust = [...new Set(i.trust ?? [])];
+  for (const d of trust) if (!isInside(d, i.cwd) || d === i.cwd) throw new Error(`${d} isn't inside the agent's folder ${i.cwd}`);
+  const safeDirs = [i.cwd, ...works, ...trust];
   return {
     dir,
     bin,

@@ -3,9 +3,9 @@
 // chat, Needs you, projects, Work, rules and members), the runner, and the SSH broker for agents.
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { chmod, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, rename, rm } from "node:fs/promises";
 import { homedir, tmpdir, userInfo } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import type pg from "pg";
 import { PLAN_SUMMARIES } from "../setup/plan-shares.ts";
 import { brokerRoutes } from "../broker/routes.ts";
@@ -43,6 +43,7 @@ import { fakeGitHub } from "../lean/fake-github.ts";
 import { taskToolRoutes } from "../lean/task-tools.ts";
 import { createWork, type TaskView } from "../lean/work.ts";
 import { createRepoRequests } from "../lean/repo-requests.ts";
+import { copyName, createChatRepos } from "../lean/chat-repos.ts";
 import { workRoutes } from "../lean/work-routes.ts";
 import type { ConnectionView } from "../connections/store.ts";
 import { createCompany } from "../lean/company.ts";
@@ -535,16 +536,51 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
      * a task run's profile with the thread's tools: a shell in its folder, the sandbox switch, its
      * kits, and its project's read copies beside it.
      */
-    const chatWork = async (c: { id: string; projectId: string | null }, agentId: string) => {
-      if (!/^[0-9a-f-]{36}$/.test(c.id)) throw new Error(`Not a thread id: ${c.id}`);
-      const cwd = join(d.dataDir, "tasks", "_chats", c.id);
+    const chatFolder = async (chatId: string) => {
+      if (!/^[0-9a-f-]{36}$/.test(chatId)) throw new Error(`Not a thread id: ${chatId}`);
+      const cwd = join(d.dataDir, "tasks", "_chats", chatId);
       await mkdir(cwd, { recursive: true, mode: 0o770 });
       await chmod(cwd, 0o770).catch(() => undefined);
+      return cwd;
+    };
+    /**
+     * use_repo's copy (lean/chat-repos.ts): Weemuu's clone fetched first, cloned beside the copy's
+     * place (as hire/integrate.ts startStepCopy does), every GitHub branch as origin/*, origin set to
+     * GitHub, then moved in. git never runs hooks or fsmonitor here.
+     */
+    const chatCopy = async (repo: string, to: string) => {
+      const got = await clones.ready(repo.toLowerCase(), { fetch: true });
+      if (!got.ok) throw new Error(got.reason);
+      const tmp = await mkdtemp(join(dirname(to), ".weemuu-copy-"));
+      const git = async (args: string[], cwd: string) => {
+        const r = await runGit(["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", ...args], { cwd, env: gitEnv() });
+        if (r.code !== 0) throw new Error(r.err.trim().slice(0, 200) || `git ${args[0]} failed`);
+        return r.out.trim();
+      };
+      try {
+        const fresh = join(tmp, "repo");
+        await git(["clone", "--quiet", "--no-hardlinks", "--no-tags", got.dir, fresh], tmp);
+        const origin = await git(["-C", got.dir, "remote", "get-url", "origin"], got.dir);
+        await git(["-C", fresh, "fetch", "--quiet", "--no-tags", got.dir, "+refs/remotes/origin/*:refs/remotes/origin/*"], fresh);
+        await git(["-C", fresh, "remote", "set-url", "origin", origin], fresh);
+        await chmod(fresh, 0o770).catch(() => undefined);
+        await rename(fresh, to);
+      } finally {
+        await rm(tmp, { recursive: true, force: true }).catch(() => undefined);
+      }
+    };
+    const chatRepos = createChatRepos({ pool, schema, items, chatFolder, copy: chatCopy });
+    const chatWork = async (c: { id: string; projectId: string | null }, agentId: string) => {
+      const cwd = await chatFolder(c.id);
+      // Its repo copies (use_repo): git trusts each, unsandboxed too, including one made later in this turn.
+      const names = new Set((await readdir(cwd).catch(() => [] as string[])).filter((n) => !n.startsWith(".")));
+      for (const r of await chatRepos.list().catch(() => [] as string[])) names.add(copyName(r));
+      const trust = [...names].map((n) => join(cwd, n));
       const boxed = await sandboxed(agentId);
       const files = c.projectId ? await projectFiles(c.projectId).catch(() => null) : null;
       const shared = (files?.repos ?? []).flatMap((r) => (r.dir ? [r.dir] : []));
       const ownKits = await kits.forRun(agentId, boxed).catch((e: unknown) => (console.error(`crew-server: a chat's kits: ${(e as Error).message}`), undefined));
-      const rc = runConfig({ agentId, runKey: `c${c.id.replace(/-/g, "").slice(0, 16)}`, cwd, dataDir: d.dataDir, home: homedir(), repoRoot, crewUrl: `http://${crewHost.includes(":") ? `[${crewHost}]` : crewHost}:${config.port}`, node: process.execPath, agentToolsMain: AGENT_TOOLS_MAIN, freedom: "free", tools: LEAN_CHAT_TOOLS, sandbox: boxed, shared, ...(ownKits ? { kits: ownKits } : {}) });
+      const rc = runConfig({ agentId, runKey: `c${c.id.replace(/-/g, "").slice(0, 16)}`, trust, cwd, dataDir: d.dataDir, home: homedir(), repoRoot, crewUrl: `http://${crewHost.includes(":") ? `[${crewHost}]` : crewHost}:${config.port}`, node: process.execPath, agentToolsMain: AGENT_TOOLS_MAIN, freedom: "free", tools: LEAN_CHAT_TOOLS, sandbox: boxed, shared, ...(ownKits ? { kits: ownKits } : {}) });
       await writeRunConfig(rc);
       return { cwd, files, profile: { args: [...rc.args, "--include-partial-messages"], env: rc.env, mcp: rc.mcp, bin: rc.bin?.dir ?? null } };
     };
@@ -799,7 +835,7 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
     agentRoutes = [
       ...brokerRoutes(broker),
       ...askRoutes({ chats, identify: runIdentity(runs) }),
-      ...taskToolRoutes({ identify: runIdentity(runs), work, ship, items, runContext, agentName: async (id) => (await pool.query<{ name: string }>(`SELECT name FROM ${schema}.agent WHERE id = $1`, [id])).rows[0]?.name ?? "A Weemuu", lessons, granted: (id) => tools.granted(id), requestTool: (caller, body, ctx) => kits.request(caller, body, ctx), designSystem: (projectId) => library.designSystem(projectId), boards, runFolder, serverFine, steps: gateRef ? { handOver: (t, b) => gateRef!.handOver(t, b), split: (t, b) => gateRef!.split(t, b), handedIn: (ref) => gateRef!.handedIn(ref), addPart: (t, b, by) => gateRef!.addPart(t, b, by), move: (ref, to, by) => gateRef!.move(ref, to, by) } : null, roleOf: async (id) => (await pool.query<{ role: string }>(`SELECT role FROM ${schema}.agent WHERE id = $1`, [id])).rows[0]?.role ?? null, requestRepo }),
+      ...taskToolRoutes({ identify: runIdentity(runs), work, ship, items, runContext, agentName: async (id) => (await pool.query<{ name: string }>(`SELECT name FROM ${schema}.agent WHERE id = $1`, [id])).rows[0]?.name ?? "A Weemuu", lessons, granted: (id) => tools.granted(id), requestTool: (caller, body, ctx) => kits.request(caller, body, ctx), designSystem: (projectId) => library.designSystem(projectId), boards, runFolder, serverFine, steps: gateRef ? { handOver: (t, b) => gateRef!.handOver(t, b), split: (t, b) => gateRef!.split(t, b), handedIn: (ref) => gateRef!.handedIn(ref), addPart: (t, b, by) => gateRef!.addPart(t, b, by), move: (ref, to, by) => gateRef!.move(ref, to, by) } : null, roleOf: async (id) => (await pool.query<{ role: string }>(`SELECT role FROM ${schema}.agent WHERE id = $1`, [id])).rows[0]?.role ?? null, requestRepo, useRepo: (caller, ctx, body) => chatRepos.use(caller, ctx, body) }),
     ];
   }
   routes.push(...setupRoutes({ setup, telegram, allowedOrigins: config.allowedOrigins }));

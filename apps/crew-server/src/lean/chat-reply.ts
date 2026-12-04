@@ -215,7 +215,7 @@ export const COFFEE_RULE = [
  * outward-facing goes through Weemuu's tools, which ask the owner when it's needed.
  */
 export const SHELL_RULE =
-  "You have a shell: run commands, and read, edit and write files, in your own folder for this conversation (it is kept between turns). Do the work yourself, like a good engineer at a terminal; never give the owner steps you could do. Anything that reaches outside your folder (a server, GitHub) goes through Weemuu's tools, which ask the owner when it's needed: you don't ask first in words, the tool does. Only when no tool can do it, say plainly what is missing.";
+  "You have a shell: run commands, and read, edit and write files, in your own folder for this conversation (it is kept between turns). Do the work yourself, like a good engineer at a terminal; never give the owner steps you could do. For code, find the repo with use_repo (no repo: the list of the team's repos) and work in your copy. Anything that reaches outside your folder (a server, GitHub) goes through Weemuu's tools, which ask the owner when it's needed: you don't ask first in words, the tool does. Only when no tool can do it, say plainly what is missing.";
 
 export function chatSystem(o: { name: string; role: string; team: string[]; peer: boolean; coffee?: boolean; inChat?: string[]; shell?: boolean }): string {
   const mates = o.team.filter((n) => n !== o.name);

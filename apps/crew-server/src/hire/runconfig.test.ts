@@ -37,6 +37,15 @@ describe("an agent's run config", () => {
     expect(() => runConfig({ ...input, runKey: "../x" })).toThrow(/Not a run key/);
   });
 
+  it("trusts a chat's repo copies inside its folder for git, unsandboxed; nothing outside it", () => {
+    const copy = `${input.cwd}/example-org__earnest.io`;
+    const open = runConfig({ ...input, sandbox: false, trust: [copy] });
+    expect(open.settings.env).toMatchObject({ GIT_CONFIG_COUNT: "2", GIT_CONFIG_VALUE_0: input.cwd, GIT_CONFIG_VALUE_1: copy });
+    expect(open.settings.sandbox.filesystem.denyWrite).toContain(`${copy}/.git/config`);
+    expect(() => runConfig({ ...input, trust: ["/home/ann/.local/share/crew/tasks/ear-1"] })).toThrow(/isn't inside the agent's folder/);
+    expect(() => runConfig({ ...input, trust: [input.cwd] })).toThrow(/isn't inside the agent's folder/);
+  });
+
   it("runs Claude Code restricted: only these tools, only these settings, only Crew's MCP server", () => {
     expect(RUN_TOOLS).toBe("Bash,Read,Edit,Write,Glob,Grep");
     expect(rc.args).toEqual(["--restricted", "--tools", RUN_TOOLS, "--settings", rc.settingsPath, "--mcp-config", rc.mcpPath, "--strict-mcp-config"]);

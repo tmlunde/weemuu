@@ -34,6 +34,7 @@ A Weemuu runs Claude Code. On top of Claude Code's own tools it gets these, from
 | [`split_task`](#split-task) | a task | No |
 | [`ssh`](#ssh) | a task, a chat | Yes |
 | [`submit_plan`](#submit-plan) | a task | Yes |
+| [`use_repo`](#use-repo) | a chat | No |
 
 ## add_part
 
@@ -222,3 +223,12 @@ Submit your plan for your task and wait for the owner's OK, once. Do it when you
 | `summary` | text, up to 3000 | Yes | What you'll do and the decisions already taken |
 | `steps` | list of text, up to 300, up to 12 | Yes | The steps, in the order you'll do them |
 | `parts` | list of object, up to 10 | No | At a task's plan: its parts, split from the picked design (the owner's OK makes them) |
+
+## use_repo
+
+Get a working copy of one of the team's repos in your folder for this conversation, to read, change, commit and test in. Name it as owner/name or by its name alone; call it with no repo for the list of repos Weemuu has, with each one's project. Weemuu makes the copy from GitHub's newest commits (every branch as origin/*) and answers with its path; a second call gives the same copy as you left it. A repo whose project is Off asks the owner first: then end your turn. It pushes nothing: use the git tool for that.
+
+| Field | Type | Required | What it is |
+|---|---|---|---|
+| `repo` | text, up to 160 | No | The repo: owner/name, or its name alone; leave out for the list |
+| `why` | text, up to 600 | No | Why you need it, in a line (said to the owner when it asks) |
