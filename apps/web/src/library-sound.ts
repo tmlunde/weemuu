@@ -1,23 +1,27 @@
 // The design library's Sound section: an item's sound (preview {kind: "sound", clip, who?, mood?}),
 // as the shape its card draws and as the panel's Play. Synthesised on the page from the UI kit
-// (packages/ui/src/sound.ts) and, for the music, from the commercial's score (promo-sound.ts):
+// (packages/ui/src/voices.ts, the Sound design's instruments) and, for the music, from the commercial's score (promo-sound.ts):
 // no audio files. It plays only when Play is pressed, and a new Play stops the last one. The
 // samples are made in a worker (library-sound-worker.ts), so even the tune never stalls the page.
-import { babble, isSoundWho, soundClip, voiceFor, type SoundClipSpec, type SoundMood, type Stereo } from "@workforce/ui";
-import { SPOKEN_MOODS } from "@workforce/shared/spoken";
+import { babble, CAST_VOICE, isFeeling, isSoundWho, voiceClip, type SoundWho, type Stereo, type VoiceClip } from "@workforce/ui";
+import { spoken } from "@workforce/shared/spoken";
 import { renderSound } from "./promo-sound.ts";
 
 type SoundPreview = { kind: string } & Record<string, unknown>;
-const MOODS: readonly SoundMood[] = ["sleepy", "team", "yes"];
+const MOTIFS = ["sleepy", "team", "yes"] as const;
 
 /** The clip an item names, or null when its parameters name none (an unknown face, a typo). */
-export function clipOf(p: SoundPreview): SoundClipSpec | "music" | { clip: "moods"; who: string } | null {
+export function clipOf(p: SoundPreview): VoiceClip | "music" | { clip: "say"; who: SoundWho; text: string } | null {
   const who = typeof p.who === "string" && isSoundWho(p.who) ? p.who : null;
-  const mood = typeof p.mood === "string" && (MOODS as readonly string[]).includes(p.mood) ? (p.mood as SoundMood) : undefined;
   if (p.clip === "music") return "music";
-  if (p.clip === "moods" && who) return { clip: "moods", who };
+  // Try a sentence: what the owner typed, with its tags, said as a reply is in chat.
+  if (p.clip === "say" && who && typeof p.text === "string") return { clip: "say", who, text: p.text.slice(0, 600) };
   if (p.clip === "sing") return { clip: "sing" };
-  if (p.clip === "motif") return mood ? { clip: "motif", mood } : { clip: "motif" };
+  if (p.clip === "motif") {
+    const mood = (MOTIFS as readonly unknown[]).includes(p.mood) ? (p.mood as (typeof MOTIFS)[number]) : undefined;
+    return mood ? { clip: "motif", mood } : { clip: "motif" };
+  }
+  if (p.clip === "feeling" && who && isFeeling(p.mood)) return { clip: "feeling", who, mood: p.mood };
   if ((p.clip === "voice" || p.clip === "sting") && who) return { clip: p.clip, who };
   return null;
 }
@@ -27,14 +31,7 @@ export function samples(p: SoundPreview, sr: number): Stereo | null {
   const c = clipOf(p);
   if (!c) return null;
   if (c === "music") return renderSound(sr);
-  if (c.clip === "moods") return moods(c.who, sr);
-  return soundClip(c, sr);
-}
-
-/** The same line in each mood, in one Weemuu's voice: how a reply sounds in chat when sound is on. */
-const MOOD_LINES: Record<string, string> = { calm: "It runs on the new server.", happy: "The map page works now!", think: "Let me look at that.", ask: "Shall I ship it?", surprised: "Oh, it was already fixed!", grumpy: "The build broke again.", nah: "No, not that one.", oops: "Oops, my mistake.", sleepy: "Time for a little rest.", laugh: "That is so funny." };
-function moods(who: string, sr: number): Stereo {
-  const l = new Float32Array(babble(SPOKEN_MOODS.map((mood) => ({ text: MOOD_LINES[mood]!, mood, stress: [] })), voiceFor({ name: who }), sr, 60));
+  const l = c.clip === "say" ? babble(spoken(c.text).sentences, CAST_VOICE[c.who], sr) : voiceClip(c, sr);
   return { l, r: l.slice() };
 }
 

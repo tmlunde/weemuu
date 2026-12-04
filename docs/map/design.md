@@ -26,6 +26,7 @@ A change usually flows tokens.ts (regenerate tokens.css) → styles.css/componen
 | `apps/web/src/chat.css` | 1071 | 2 | 0 | 1 | Chat's page: the Chats pane, thread head, tool fold, ask card, stop line, mode pill, popovers, ⌘K switcher and the phone sheet. | no — one page's styles; split with chat.ts if it splits |
 | `apps/web/src/chats-list.css` | 216 | 2 | 0 | 1 | The Chats list page: hero, rows and suggestions, phone first. | already — split from chats.css |
 | `apps/web/src/chats-view.ts` | 199 | 9 | 0 | 3 | Pure chat contract and words: ChatSummary, ChatMessage, reply errors, MAX_MESSAGE, chatHref, stampText; used by every chat surface. | no — small, shared types |
+| `apps/web/src/checks-view.ts` | 40 | 2 | 0 | 1 |  |  |
 | `apps/web/src/coffee-room.css` | 310 | 1 | 0 | 1 |  |  |
 | `apps/web/src/coffee-view.ts` | 154 | 4 | 0 | 2 |  |  |
 | `apps/web/src/coffee.css` | 243 | 1 | 0 | 1 |  |  |
@@ -44,20 +45,21 @@ A change usually flows tokens.ts (regenerate tokens.css) → styles.css/componen
 | `apps/web/src/hand-in-pages-view.ts` | 91 | 1 | 0 | 1 | Pure shapes and labels for Weemuu's pictures of handed-in pages: pagesFrom, renderLabel, pagesHref. | no — small |
 | `apps/web/src/hand-in-pages.ts` | 148 | 1 | 3 | 2 | Draws pictures of handed-in pages on results, thumbnails on Needs you, and opens a page in a sandboxed frame. | no — small |
 | `apps/web/src/hire-view.ts` | 266 | 5 | 0 | 2 | Pure Who's next shapes: HiringView with suggestion, role choices, the shown hero, role · way, failed-hire words, guards. | no — small |
-| `apps/web/src/hire.css` | 844 | 2 | 0 | 1 | Styles Who's next (wn-*: hero, chips, bar, Meet, failed) and the hire cards; shared with Team's day one. | no — one page |
+| `apps/web/src/hire.css` | 816 | 2 | 0 | 1 | Styles Who's next (wn-*: hero, chips, bar, Meet, failed) and the hire cards; shared with Team's day one. | no — one page |
 | `apps/web/src/history-view.ts` | 105 | 2 | 1 | 2 | Pure trail of places this tab visited, for back links with scroll and tab: arrive, cameFrom, parseTrail. | no — small, pure |
 | `apps/web/src/history.ts` | 260 | 8 | 1 | 3 | The app's one history model: entry ids, kept scroll, back links and goBack, used by every page via nav.ts. | no — under 300 lines, one concern |
 | `apps/web/src/home-view.ts` | 124 | 21 | 4 | 5 | Pure Home words: waiting summary, setup notes, Claude-out words, sign-in href and next path; imported very widely. | no — small; high coupling, avoid touching |
 | `apps/web/src/home.css` | 62 | 1 | 0 | 1 | Styles Home and sign-in; builds on setup.css. | no — small |
-| `apps/web/src/item-card-view.ts` | 254 | 6 | 1 | 3 | One ask's card words: Item shape and guard, buttons per kind, the Allow line, what an answer did, scope words. | no — small, pure |
+| `apps/web/src/item-card-view.ts` | 271 | 6 | 1 | 3 | One ask's card words: Item shape and guard, buttons per kind, the Allow line, what an answer did, scope words. | no — small, pure |
 | `apps/web/src/item-card.css` | 254 | 1 | 0 | 1 | The item card's look: hairline needs card, face and title, commands in mono, pills, the answered line with Undo. | no — small |
 | `apps/web/src/item-card.ts` | 264 | 3 | 6 | 3 | One ask's card everywhere: Allow, plan OK, question, design pick with pictures, a hand-in's diff and PR, Ship it; answer and Undo. | no — small |
-| `apps/web/src/keeps-picker.ts` | 135 | 3 | 5 | 3 | Who keeps it on the library and Made of (Change → team select → Save) and a Weemuu's Keeps row (Give <name> …). | no — one concern, shared by three pages |
+| `apps/web/src/keeps-picker.ts` | 135 | 4 | 5 | 3 | Who keeps it on the library and Made of (Change → team select → Save) and a Weemuu's Keeps row (Give <name> …). | no — one concern, shared by three pages |
 | `apps/web/src/keeps-view.ts` | 113 | 7 | 0 | 3 | Pure: keeps shapes and guards, the Keeps row's words, Give choices, New project's suggestion, the card's keeper lines. | no — pure, small |
 | `apps/web/src/keeps.css` | 110 | 1 | 0 | 1 | Styles for who keeps what: the keeper line, the native select picker, the Keeps list, Made of's codebases. | no — small |
 | `apps/web/src/knows.css` | 150 | 2 | 0 | 1 | What a Weemuu always knows: the card, five quiet rows, their open words. | no — small, one job |
 | `apps/web/src/lessons.css` | 209 | 1 | 0 | 1 | Styles the Lessons page: count, proposed lesson card, numbered lessons with stage chips. | no — one page |
 | `apps/web/src/library-preview.css` | 649 | 1 | 0 | 1 | Styles the library's previews: swatch, ramp, logo, type, icon, voice, screen, generic and live components, creatures and their mocks. | no — one per kind, under 500 lines |
+| `apps/web/src/library-try.css` | 88 | 1 | 0 | 1 | Try a sentence's styles in the library panel: the text, mood tags, sentences as read, who says it. | no — one concern |
 | `apps/web/src/library.css` | 901 | 1 | 0 | 1 | Styles the design library page: head, scope and legend, section tabs, overview card, card grid, creatures hero, the 320 px panel. | already — previews split to library-preview.css |
 | `apps/web/src/live-view.ts` | 99 | 2 | 0 | 1 | Pure live reply state and the working line's words: liveFrom, lineWords, elapsedText, trailText. | no — small |
 | `apps/web/src/map-servers-view.ts` | 338 | 5 | 0 | 2 | Pure board model for Map my servers and Organise: proposed projects under main projects, moves, undo and what to keep. | no — pure, tested |
@@ -97,7 +99,7 @@ A change usually flows tokens.ts (regenerate tokens.css) → styles.css/componen
 | `apps/web/src/project-tray.css` | 208 | 0 | 0 | 1 | The tray under the tabs: status button, task chips, filter and reply-to bar. | already — split from project-page.css |
 | `apps/web/src/project-views.css` | 543 | 1 | 0 | 1 | A project's view: tiles, thumbs, panels, facts and head. | already — split from projects.css |
 | `apps/web/src/projects-list.css` | 234 | 1 | 0 | 1 | Projects page and view basics: spaces, project rows, flags and panels. | already — split from projects.css |
-| `apps/web/src/projects-view.ts` | 382 | 7 | 3 | 3 | Pure Projects and project views model: Person, Project, Brand, DesignItem, tones, safeUrl, dayText. | no — under 300 lines, shared types |
+| `apps/web/src/projects-view.ts` | 384 | 7 | 4 | 4 | Pure Projects and project views model: Person, Project, Brand, DesignItem, tones, safeUrl, dayText. | no — under 300 lines, shared types |
 | `apps/web/src/projects-wide.css` | 69 | 1 | 0 | 1 | Project spaces responsive rules: stacking on a phone, tiles and projects on wider screens. | already — split from projects.css |
 | `apps/web/src/promo-sound.ts` | 272 | 2 | 2 | 2 | The commercial's sound: every voice and effect on the film's timeline, the tune's arrangement, the mix; renderSound, wavBytes. | no — one score; the synthesis lives in packages/ui/src/sound.ts |
 | `apps/web/src/promo-view.ts` | 127 | 2 | 1 | 2 | The commercial as pure maths: cast, cues, captions, steps, the ask, the end card and the layout for upright and wide. | no — small |
@@ -105,9 +107,9 @@ A change usually flows tokens.ts (regenerate tokens.css) → styles.css/componen
 | `apps/web/src/questions.css` | 343 | 0 | 0 | 1 | Styles the question card. | no — under 400 lines |
 | `apps/web/src/queue-view.ts` | 599 | 11 | 1 | 4 | Pure Needs you model: QueueItem, decisions, titles, ages, selection, hero order, hash parsing, error words. | no — about 600 lines but one screen's pure words |
 | `apps/web/src/queue.css` | 894 | 2 | 0 | 1 | Styles Needs you: overview lines, item page, plans, answer lists, v1 list, hero card, chat groups, page thumbs. | no — one screen; could follow by component later |
-| `apps/web/src/record-view.ts` | 537 | 3 | 4 | 3 | Pure record page model: name parsing and links, splitNames, waiting-on, recordFrom, stage tones. | no — about 540 lines, one record model |
-| `apps/web/src/record.css` | 786 | 1 | 0 | 1 | Styles the record page: body and facts column, stage strip, failed checks, lessons, teammate notes. | no — one page |
-| `apps/web/src/request.ts` | 19 | 39 | 0 | 5 | The one JSON request helper pages move to: never throws, status 0 for no answer. | no — tiny |
+| `apps/web/src/record-view.ts` | 538 | 3 | 4 | 3 | Pure record page model: name parsing and links, splitNames, waiting-on, recordFrom, stage tones. | no — about 540 lines, one record model |
+| `apps/web/src/record.css` | 805 | 1 | 0 | 1 | Styles the record page: body and facts column, stage strip, failed checks, lessons, teammate notes. | no — one page |
+| `apps/web/src/request.ts` | 19 | 40 | 0 | 5 | The one JSON request helper pages move to: never throws, status 0 for no answer. | no — tiny |
 | `apps/web/src/run-trail.css` | 116 | 2 | 0 | 1 | A run's trail: mono tool lines, small step dots (the yellow working dot breathing), ⎿ results, folded runs in grey. | no — small |
 | `apps/web/src/servers-view.ts` | 452 | 6 | 1 | 3 | Pure server check model and words: risk flags, access words, what runs where. | no — under 500 lines |
 | `apps/web/src/servers.css` | 476 | 2 | 0 | 1 | Styles the Servers list and one server. | no — one page |
@@ -125,14 +127,15 @@ A change usually flows tokens.ts (regenerate tokens.css) → styles.css/componen
 | `apps/web/src/team.css` | 324 | 1 | 0 | 1 | Styles Team: the four way columns, the yellow you, dashed gaps, rows, day one; builds on setup.css and hire.css. | no — one page |
 | `apps/web/src/tools.css` | 459 | 1 | 0 | 1 | Styles the Tools page: Programs and Connections parts, quiet rows, switches, compact actions. | no — one page |
 | `apps/web/src/usage-view.ts` | 109 | 1 | 0 | 1 | Pure This month usage of the owner's Claude plan: UsageView, levels, runs, hours, value text. | no — small |
+| `apps/web/src/voice-picker.css` | 56 | 1 | 0 | 1 |  |  |
 | `apps/web/src/weemuu-view.ts` | 213 | 3 | 4 | 3 | Pure parts of a Weemuu's profile: id from URL, status and role lines, house rules; exports agentIdFrom, houseRulesOf. | no — small |
 | `apps/web/src/weemuu.css` | 527 | 2 | 0 | 1 | Styles a Weemuu's own profile page, and its numbers fold. | no — one page |
-| `apps/web/src/work-parts.ts` | 116 | 55 | 3 | 5 | Work task card DOM parts and the shared h() helper: track, done-when, limits, hand-in view; most-imported web module. | no — small; very high coupling, avoid moving |
-| `apps/web/src/work-view.ts` | 461 | 9 | 0 | 3 | Pure Work screen model: WorkTask, stages, tabs, track steps, hand-in words, whenText, taskHref. | no — under 500 lines |
+| `apps/web/src/work-parts.ts` | 116 | 57 | 3 | 5 | Work task card DOM parts and the shared h() helper: track, done-when, limits, hand-in view; most-imported web module. | no — small; very high coupling, avoid moving |
+| `apps/web/src/work-view.ts` | 465 | 9 | 0 | 3 | Pure Work screen model: WorkTask, stages, tabs, track steps, hand-in words, whenText, taskHref. | no — under 500 lines |
 | `apps/web/src/work.css` | 833 | 2 | 0 | 1 | Styles Work and a task page: track, timeline, hand-in, pictures, pages, review-2 list, Now and Next up. | no — one screen |
 | `apps/web/src/working.css` | 127 | 1 | 0 | 1 | Styles the live working line under the last message. | no — small |
 | `packages/ui/src/avatar.ts` | 11 | 2 | 1 | 2 | colourFor: a stable colour for a Weemuu outside the cast. | no — tiny |
-| `packages/ui/src/babble.ts` | 209 | 1 | 3 | 2 | Words as babble: syllables from text, a pitch shape per mood, weighted words lifted; every Weemuu's voice, picked or from way and id. | no — one concern |
+| `packages/ui/src/babble.ts` | 125 | 1 | 4 | 2 | Words as babble: syllables from text, a pitch shape per mood, weighted words lifted; every Weemuu's voice, picked or from way and id. | no — one concern |
 | `packages/ui/src/brand-files.ts` | 53 | 0 | 1 | 1 | brandFiles: the brand SVGs as files by repo path, for the brand script. | no — tiny |
 | `packages/ui/src/brand.ts` | 195 | 5 | 1 | 3 | Weemuu logo, favicon and wordmark as SVG strings, and the cast (names, roles, colours); castFor. | no — under 300 lines |
 | `packages/ui/src/components.ts` | 196 | 1 | 3 | 2 | Base DOM components: button, actionPill, iconButton, kbd, card and avatar builders. | no — small |
@@ -147,10 +150,11 @@ A change usually flows tokens.ts (regenerate tokens.css) → styles.css/componen
 | `packages/ui/src/face.ts` | 251 | 7 | 6 | 4 | The Weemuu face component: states, looks per Weemuu, a baked PNG still with the WebGL creature on top; face, lookFor. | no — under 300 lines |
 | `packages/ui/src/hand.ts` | 29 | 1 | 1 | 1 | A Weemuu's handwriting settings (Informal, Bounce) per cast member; applyHand. | no — tiny |
 | `packages/ui/src/icons.ts` | 37 | 1 | 0 | 1 | Weemuu's line icons by name (LINE_ICONS), for the shell and Weemuu's design library. | no — tiny |
-| `packages/ui/src/index.ts` | 15 | 81 | 14 | 5 | Barrel of @workforce/ui: re-exports tokens, contrast, avatar, brand, components, face, hand. | no — barrel |
+| `packages/ui/src/index.ts` | 16 | 82 | 15 | 5 | Barrel of @workforce/ui: re-exports tokens, contrast, avatar, brand, components, face, hand. | no — barrel |
 | `packages/ui/src/mug.ts` | 78 | 1 | 0 | 1 |  |  |
-| `packages/ui/src/sound.ts` | 423 | 2 | 0 | 1 | Weemuu's synthesised sound: each Weemuu's babble voice and identity, its arrival sound, the G C E D signature, the singing, instruments, WAV. | no — one synthesiser; voices and instruments could part if it grows |
+| `packages/ui/src/sound.ts` | 423 | 3 | 0 | 2 | Weemuu's synthesised sound: each Weemuu's babble voice and identity, its arrival sound, the G C E D signature, the singing, instruments, WAV. | no — one synthesiser; voices and instruments could part if it grows |
 | `packages/ui/src/styles.css` | 548 | 27 | 2 | 5 | Weemuu base styles: fonts, page basics, pills, icon buttons, rows, keys, status, type, avatar, logo, card. | no — the base layer, about 500 lines |
 | `packages/ui/src/tokens.css` | 123 | 1 | 0 | 1 | Generated CSS variables from tokens.ts; do not edit. | no — generated |
 | `packages/ui/src/tokens.ts` | 203 | 6 | 0 | 3 | Design tokens source of truth: palette, dark, brand, colours, status, Weemuu colours, fonts. | no — small, generates tokens.css |
+| `packages/ui/src/voices.ts` | 400 | 2 | 1 | 2 | The approved Sound design's instruments, rendered offline: syllables, marks, moods, arrivals, signature and sing; chat babble sings on it. | no — one engine |
 <!-- map:end -->

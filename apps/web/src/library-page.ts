@@ -13,6 +13,7 @@ import { whoKeeps } from "./keeps-picker.ts";
 import { keptSaid } from "./keeps-view.ts";
 import { creature, creatureName, preview, stateWord } from "./library-preview.ts";
 import { playSound } from "./library-sound.ts";
+import { trySentence } from "./library-try.ts";
 import {
   cardOf,
   changeAsk,
@@ -465,6 +466,8 @@ function panel(lib: Library, i: LibItem, st: LibraryState, ctx: LibraryContext):
   if (p.approve) record.push(actionPill({ label: "Approve", kind: "secondary", onClick: () => void makeReal(lib, i, ctx) }));
   parts.push(row("Record", ...record));
   if (p.actions.length) parts.push(h("div", "lib-panel__acts", p.actions.map(actionNode)));
+  // How a reply is said: try one, as the Sound design does.
+  if (i.preview?.tryIt === true) parts.push(trySentence());
   // Weemuu's own library takes no comments: nothing in it changes.
   if (!lib.readOnly) parts.push(commentsBlock(i));
   aside.append(...parts);

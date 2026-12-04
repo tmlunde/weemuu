@@ -29,7 +29,9 @@ A design library holds what a project looks like: its logo, colours, type, icons
 3. Press an item. Its panel shows **Value**, **Where it lives**, **Who keeps it** and **Record**.
 4. Press what you need, such as **Copy #…** for a colour, **Copy the import** for a component, **PNG** or **SVG** for a logo or icon, **Play** for a sound, **Copy path**, or **Open it**.
 
-Weemuu's own library also has **Weemuus** and **Sound**. **Weemuus** shows each face, its states, how it moves its way of thinking, its gestures, and Suomu, a sketch of a big pangolin. **Sound** has each Weemuu's voice, the sound each makes as it arrives, the four-note signature, Weemuu singing it, and the tune. A sound plays only when you press **Play**.
+Weemuu's own library also has **Weemuus** and **Sound**. **Weemuus** shows each face, its states, how it moves its way of thinking, its gestures, and Suomu, a sketch of a big pangolin. **Sound** has each Weemuu's voice, the sound each makes as it arrives, its nine moods (each with a **Play** for every Weemuu, such as **Play Duuni**), the four-note signature in three moods, Weemuu singing it, and the tune. A sound plays only when you press **Play**.
+
+To hear how a reply sounds in chat, open **How a reply is said: try a sentence**. Under **Try a sentence**, write a reply, add a mood with a button such as **⟪grumpy⟫**, wrap a word in ⟪^…⟫ to give it weight, pick who says it, and press **Play**.
 
 Press **Download all** at the top to get the whole library in one file.
 
