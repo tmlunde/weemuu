@@ -80,6 +80,9 @@ describe("Work's rows (review 2)", () => {
   });
   it("says the status in calm words, only Waiting for you in weight", () => {
     expect(rowStatus(task({ stage: "review" }))).toEqual({ text: "Waiting for you", strong: true });
+    // After the Ship yes, waiting for CI is Weemuu's to finish, not the owner's (WEEM-1).
+    expect(rowStatus(task({ stage: "review", shipping: true }))).toEqual({ text: "Shipping", strong: false });
+    expect(rowDetail(task({ stage: "review", shipping: true }))).toMatch(/waiting for the checks$/);
     expect(rowStatus(task())).toEqual({ text: "Working", strong: false });
     expect(rowStatus(task({ sentBack: true }))).toEqual({ text: "Working on your note", strong: false });
     expect(rowStatus(task({ stage: "stuck" })).text).toBe("Stopped");

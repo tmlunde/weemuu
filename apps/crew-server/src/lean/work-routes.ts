@@ -16,7 +16,7 @@ import type { ServerResponse } from "node:http";
 import { handled, HttpError, NEXT, objectBody, sendJson, type PlainRoute } from "../http-core.ts";
 import type { Gate } from "./gate.ts";
 import type { ItemView, LeanItems } from "./items.ts";
-import type { Ship } from "./ship.ts";
+import { RETRY_CODES, type Ship } from "./ship.ts";
 import { originCheck } from "./setup-routes.ts";
 import { atLeastRole, whoOf, type Who } from "./who-may.ts";
 import { WorkError, type LeanWork, type TaskView } from "./work.ts";
@@ -58,8 +58,13 @@ export function workTask(t: TaskView) {
     parent: t.parent?.ref ?? null,
     parts: t.parts.map((p) => ({ name: p.ref, title: p.title, step: p.step, done: p.state === "done" || p.state === "dropped", agent: p.agent })),
     waitsFor: t.waitsFor ? { name: t.waitsFor.ref, handedIn: t.waitsFor.state === "review" || t.waitsFor.state === "done" } : null,
+    // Shipping (WEEM-1): the merge after the Ship yes waits for CI or GitHub, and Weemuu merges by itself.
+    shipping: shippingOf(t),
   };
 }
+
+/** The Ship yes is given and its merge only waits (a pull request is open; CI still runs, or GitHub didn't answer). */
+export const shippingOf = (t: TaskView) => t.state === "review" && !!t.handIn?.pr && (RETRY_CODES as string[]).includes(t.handIn.failed?.code ?? "");
 
 /** The hand-in as work-view.ts's handInOf reads it; null with no commit (close_task). */
 export function handInOf(t: TaskView) {

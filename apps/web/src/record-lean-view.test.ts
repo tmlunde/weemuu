@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionsOf, asksOf, designLink, doingNow, specOf, failedView, leanOf, RESUME_GRACE_MS, stateLine, yesLine } from "./record-lean-view.ts";
+import { actionsOf, asksOf, designLink, doingNow, specOf, failedView, isShipping, leanOf, RESUME_GRACE_MS, stateLine, yesLine } from "./record-lean-view.ts";
 
 const item = (kind: string, state: string) => ({ id: `i-${kind}-${state}`, kind, state, title: "t", why: "", agent: null, chatId: null, chatTitle: null, taskRef: "PHS-1", project: null, payload: {}, answer: null, answeredAt: null, answeredBy: null, createdAt: "2026-12-01T10:00:00Z" });
 const body = (lean: Record<string, unknown>) => ({ lean: { ref: "PHS-1", state: "todo", running: false, items: [], startProblems: [], agent: { id: "a", name: "Duuni", role: "Builder" }, ...lean } });
@@ -24,6 +24,18 @@ describe("a task's record (lean)", () => {
     expect(actionsOf(leanOf(body({ state: "review", failed: { code: "reconnect", reason: "r", at: "x", tries: 1 }, items: [item("ship", "no")] }))!).map((a) => a.label)).toEqual(["Push again", "Drop it"]);
     expect(actionsOf(leanOf(body({ state: "review", failed: { code: "ci_failed", reason: "r", at: "x", tries: 1 }, items: [item("ship", "yes")] }))!).map((a) => a.label)).toEqual(["Merge again", "Drop it"]);
     expect(actionsOf(leanOf(body({ state: "done" }))!)).toEqual([]);
+  });
+
+  it("after the Ship yes, CI still running is Shipping with Check now, not a failure (WEEM-1)", () => {
+    const waiting = (code: string, ship = "yes") => leanOf(body({ state: "review", failed: { code, reason: "Waiting for CI on weemuu#12: a11y.", at: "x", tries: 3 }, items: [item("ship", ship)] }))!;
+    expect(isShipping(waiting("ci_pending"))).toBe(true);
+    expect(stateLine(waiting("ci_pending"))).toBe("Shipping. Nothing waits for you.");
+    expect(actionsOf(waiting("ci_pending")).map((a) => a.label)).toEqual(["Check now", "Drop it"]);
+    expect(stateLine(waiting("github_down"))).toBe("Shipping. GitHub didn't answer; Weemuu tries again each minute.");
+    // A real failure stays one, and nothing ships without the yes.
+    expect(isShipping(waiting("ci_failed"))).toBe(false);
+    expect(stateLine(waiting("ci_failed"))).toBe("Handed in. The push or merge didn't happen yet.");
+    expect(isShipping(waiting("ci_pending", "open"))).toBe(false);
   });
 
   it("an expired install is Reconnect GitHub, never GitHub down", () => {

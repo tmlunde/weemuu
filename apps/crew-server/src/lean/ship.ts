@@ -31,6 +31,8 @@ import { WorkError, type HandInView, type LeanWork, type TaskView } from "./work
 
 const SHA = /^[0-9a-f]{40}$/;
 const MAX_SHOWN_FILES = 20;
+/** A merge that failed for one of these waits, and the merge sweep tries it again (WEEM-1). */
+export const RETRY_CODES: MergeCode[] = ["ci_pending", "github_down"];
 
 /** The GitHub calls a task's push and merge make (connections/github-app.ts; a fake in tests and click-throughs). */
 export interface ShipGitHub {
@@ -44,7 +46,7 @@ export interface ShipGitHub {
 }
 
 export interface ShipDeps {
-  work: Pick<LeanWork, "get" | "ofRun" | "setState" | "addHandIn" | "noteHandIn">;
+  work: Pick<LeanWork, "get" | "ofRun" | "setState" | "addHandIn" | "noteHandIn" | "waitingMerges">;
   items: Pick<LeanItems, "raise">;
   /** The repo a hand-in goes to: the one named (one of the task's repos), else the task's own. Throws for a repo it may not use. */
   repoOf: (t: TaskView, repo?: string | null) => Promise<{ repo: string; shared: string; defaultBranch: string | null; noCi: boolean; access?: Level } | null>;
@@ -148,7 +150,8 @@ export function createShip(d: ShipDeps) {
     return t.handIn?.failed && !t.handIn.pr ? `${head} End your turn.` : `${head} The owner reviews it now: end your turn.`;
   };
 
-  return {
+  const merging = new Set<string>();
+  const api = {
     cardOf,
 
     /** hand_in: the commit on the run's own task, taken in, pushed at Work or Ship, and one ask. */
@@ -205,51 +208,74 @@ export function createShip(d: ShipDeps) {
       return pushOf(t, d.keepDir(t));
     },
 
-    /** After the owner's Ship yes: merge the pull request, then the task is done. */
+    /**
+     * The merges a Ship yes still waits for (CI running, GitHub down), tried again: wire/lean.ts
+     * runs it each minute, so "Weemuu merges once it passes" holds (WEEM-1). Answers the tasks it
+     * tried and what went wrong with any of them; one task's error doesn't stop the others.
+     */
+    async sweepMerges(): Promise<{ tried: string[]; errors: string[] }> {
+      const tried = await d.work.waitingMerges(RETRY_CODES);
+      const errors: string[] = [];
+      for (const ref of tried) await api.merge(await d.work.get(ref)).catch((e: unknown) => void errors.push(`${ref}: ${e instanceof Error ? e.message : String(e)}`));
+      return { tried, errors };
+    },
+
+    /** After the owner's Ship yes: merge the pull request, then the task is done. One at a time per task. */
     async merge(t0: TaskView): Promise<TaskView> {
-      let t = await d.work.get(t0.ref);
-      const h = t.handIn;
-      if (t.state !== "review" || !h) return t;
-      if (!t.project || !atLeast(t.project.access, "ship")) {
-        await d.work.noteHandIn(t, { failed: failed("switch_off", `${t.project?.name ?? "The project"} isn't at Ship, so Weemuu doesn't merge. Merge it on GitHub.`, h.failed) });
-        return d.work.get(t.ref);
-      }
-      if (!h.pr || !h.repo || !h.commit) {
-        await d.work.noteHandIn(t, { failed: failed("not_pushed", "There is no pull request to merge yet.", h.failed) });
-        return d.work.get(t.ref);
-      }
-      const conn = d.github ? await d.github.connectionFor(h.repo).catch(() => null) : null;
-      if (!d.github || !conn) {
-        await d.work.noteHandIn(t, { failed: failed("no_connection", `No GitHub App connection may write ${h.repo}. Connect GitHub in Connections.`, h.failed) });
-        return d.work.get(t.ref);
-      }
-      const ref = `${h.repo.split("/")[1]}#${h.pr.number}`;
+      if (merging.has(t0.ref)) return d.work.get(t0.ref);
+      merging.add(t0.ref);
       try {
-        const pr = await d.github.pullRequest(conn, h.repo, h.pr.number);
-        const ci = await d.github.ci(conn, h.repo, pr.head).catch((e: unknown) => {
-          if (e instanceof GitHubError && e.code === "no_permission") return null;
-          throw e;
-        });
-        const r = await d.repoOf(t, h.repo);
-        const v = mergeRule({ switchOn: true, noCi: r?.noCi ?? false, shipYes: true, stuck: false, verified: h.commit, pushed: h.commit, pr, ci, ref, sincePushMs: now() - Date.parse(h.at) });
-        if (v.go) {
-          const m = await d.github.mergePullRequest(conn, h.repo, h.pr.number, h.commit, `${t.ref}: ${plainTitle(t.title)} (#${h.pr.number})`);
-          await d.work.noteHandIn(t, { merged: { commit: SHA.test(m.mergeCommit) ? m.mergeCommit : null }, failed: null }, `Weemuu merged ${ref} after the owner's Ship yes`);
-        } else if (v.code === "merged") {
-          await d.work.noteHandIn(t, { merged: { commit: pr.mergeCommit }, failed: null }, `${ref} was merged on GitHub`);
-        } else {
-          await d.work.noteHandIn(t, { failed: failed(v.code, v.reason, h.failed) }, `Weemuu doesn't merge ${ref} yet: ${v.reason}`);
-          return d.work.get(t.ref);
-        }
-        t = await d.work.setState(t.ref, "done", { actorType: "owner" }, { from: ["review"] });
-        return t;
-      } catch (e) {
-        const f = e instanceof GitHubError && e.code === "conflict" ? { code: "head_moved", reason: `GitHub says ${ref}'s head moved since the hand-in. Weemuu merges only what was handed in.` } : e instanceof GitHubError && e.code === "not_mergeable" ? { code: "not_mergeable", reason: `GitHub says ${ref} can't be merged: a conflict with the default branch, or a rule on it. Merge it on GitHub.` } : mergeFailure(e, conn);
-        await d.work.noteHandIn(t, { failed: failed(f.code, f.reason, h.failed) }, `Weemuu couldn't merge ${ref}: ${f.code}`);
-        return d.work.get(t.ref);
+        return await mergeOnce(t0);
+      } finally {
+        merging.delete(t0.ref);
       }
     },
   };
+
+  async function mergeOnce(t0: TaskView): Promise<TaskView> {
+    let t = await d.work.get(t0.ref);
+    const h = t.handIn;
+    if (t.state !== "review" || !h) return t;
+    if (!t.project || !atLeast(t.project.access, "ship")) {
+      await d.work.noteHandIn(t, { failed: failed("switch_off", `${t.project?.name ?? "The project"} isn't at Ship, so Weemuu doesn't merge. Merge it on GitHub.`, h.failed) });
+      return d.work.get(t.ref);
+    }
+    if (!h.pr || !h.repo || !h.commit) {
+      await d.work.noteHandIn(t, { failed: failed("not_pushed", "There is no pull request to merge yet.", h.failed) });
+      return d.work.get(t.ref);
+    }
+    const conn = d.github ? await d.github.connectionFor(h.repo).catch(() => null) : null;
+    if (!d.github || !conn) {
+      await d.work.noteHandIn(t, { failed: failed("no_connection", `No GitHub App connection may write ${h.repo}. Connect GitHub in Connections.`, h.failed) });
+      return d.work.get(t.ref);
+    }
+    const ref = `${h.repo.split("/")[1]}#${h.pr.number}`;
+    try {
+      const pr = await d.github.pullRequest(conn, h.repo, h.pr.number);
+      const ci = await d.github.ci(conn, h.repo, pr.head).catch((e: unknown) => {
+        if (e instanceof GitHubError && e.code === "no_permission") return null;
+        throw e;
+      });
+      const r = await d.repoOf(t, h.repo);
+      const v = mergeRule({ switchOn: true, noCi: r?.noCi ?? false, shipYes: true, stuck: false, verified: h.commit, pushed: h.commit, pr, ci, ref, sincePushMs: now() - Date.parse(h.at) });
+      if (v.go) {
+        const m = await d.github.mergePullRequest(conn, h.repo, h.pr.number, h.commit, `${t.ref}: ${plainTitle(t.title)} (#${h.pr.number})`);
+        await d.work.noteHandIn(t, { merged: { commit: SHA.test(m.mergeCommit) ? m.mergeCommit : null }, failed: null }, `Weemuu merged ${ref} after the owner's Ship yes`);
+      } else if (v.code === "merged") {
+        await d.work.noteHandIn(t, { merged: { commit: pr.mergeCommit }, failed: null }, `${ref} was merged on GitHub`);
+      } else {
+        await d.work.noteHandIn(t, { failed: failed(v.code, v.reason, h.failed) }, h.failed?.code === v.code ? undefined : `Weemuu doesn't merge ${ref} yet: ${v.reason}`);
+        return d.work.get(t.ref);
+      }
+      t = await d.work.setState(t.ref, "done", { actorType: "owner" }, { from: ["review"] });
+      return t;
+    } catch (e) {
+      const f = e instanceof GitHubError && e.code === "conflict" ? { code: "head_moved", reason: `GitHub says ${ref}'s head moved since the hand-in. Weemuu merges only what was handed in.` } : e instanceof GitHubError && e.code === "not_mergeable" ? { code: "not_mergeable", reason: `GitHub says ${ref} can't be merged: a conflict with the default branch, or a rule on it. Merge it on GitHub.` } : mergeFailure(e, conn);
+      await d.work.noteHandIn(t, { failed: failed(f.code, f.reason, h.failed) }, h.failed?.code === f.code ? undefined : `Weemuu couldn't merge ${ref}: ${f.code}`);
+      return d.work.get(t.ref);
+    }
+  }
+  return api;
 }
 
 export type Ship = ReturnType<typeof createShip>;

@@ -118,10 +118,22 @@ export function doingNow(l: LeanRecord, now = Date.now()): DoingNow {
 
 export type RecordAction = { id: "start" | "again" | "drop" | "push" | "merge"; label: string; yes: boolean };
 
+/** Merge failures Weemuu waits out by itself, trying again each minute (crew-server lean/ship.ts RETRY_CODES). */
+const WAITED_OUT = new Set(["ci_pending", "github_down"]);
+
+/**
+ * Shipping: the owner said Ship yes and the merge only waits (CI still running, GitHub down),
+ * so Weemuu merges by itself as soon as it can. Not a failure (WEEM-1).
+ */
+export function isShipping(l: LeanRecord): boolean {
+  return l.state === "review" && !!l.failed && WAITED_OUT.has(l.failed.code) && l.items.some((i) => i.kind === "ship" && i.state === "yes");
+}
+
 /**
  * The owner's buttons on the record: Start a task that waits (when nothing stops it), Go on when
  * its run stopped or its turn ended with nothing handed in, Merge again on a merge that failed
- * (a failed push is Push again on its Ship card), and Drop while it's open.
+ * (Check now while it ships: Weemuu tries by itself, this only doesn't wait the minute; a failed
+ * push is Push again on its Ship card), and Drop while it's open.
  */
 export function actionsOf(l: LeanRecord, now = Date.now()): RecordAction[] {
   const out: RecordAction[] = [];
@@ -131,7 +143,7 @@ export function actionsOf(l: LeanRecord, now = Date.now()): RecordAction[] {
     const merge = l.items.some((i) => i.kind === "ship" && i.state === "yes");
     // A push that failed with its Ship or review card open: the card has Push again.
     const onCard = !merge && l.items.some((i) => (i.kind === "ship" || i.kind === "result_to_review") && isWaiting(i));
-    if (!onCard) out.push({ id: merge ? "merge" : "push", label: merge ? "Merge again" : "Push again", yes: false });
+    if (!onCard) out.push({ id: merge ? "merge" : "push", label: !merge ? "Push again" : isShipping(l) ? "Check now" : "Merge again", yes: false });
   }
   if (l.state === "todo" || l.state === "doing" || l.state === "review") out.push({ id: "drop", label: "Drop it", yes: false });
   return out;
@@ -163,6 +175,7 @@ export function stateLine(l: LeanRecord, now = Date.now()): string {
     case "doing":
       return DOING_WORDS[doingNow(l, now)](who);
     case "review":
+      if (isShipping(l)) return l.failed?.code === "github_down" ? "Shipping. GitHub didn't answer; Weemuu tries again each minute." : "Shipping. Nothing waits for you.";
       return l.failed ? `Handed in. ${l.failed.code === "reconnect" ? "Reconnect GitHub, then push again." : "The push or merge didn't happen yet."}` : "Handed in: it waits for your review.";
     case "done":
       return l.merged ? "Done and merged." : "Done.";

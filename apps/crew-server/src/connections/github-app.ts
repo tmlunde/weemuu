@@ -470,11 +470,18 @@ const PASSED = new Set(["success", "neutral", "skipped"]);
 /** Pages of 100 check runs (and of check suites) Weemuu reads per commit. */
 const CI_PAGES = 10;
 /**
+ * How long a check suite may sit queued with no check runs before Weemuu takes it for an app
+ * that runs nothing on this commit (WEEM-1: GitHub makes a suite for every installed app, such
+ * as AWS Amplify or Claude, and those stay queued forever).
+ */
+export const EMPTY_SUITE_GRACE_MS = 5 * 60_000;
+/**
  * Check runs, commit statuses and check suites as GitHub lists them, in one word: any failing,
  * else any running, else passed; none is none. A suite that hasn't completed is still running
  * (a workflow queued before its first run shows up); a completed one that didn't pass fails.
+ * A suite still queued with no runs past EMPTY_SUITE_GRACE_MS doesn't count at all.
  */
-export function ciFrom(runs: unknown[], statuses: unknown[], suites: unknown[] = []): CiState {
+export function ciFrom(runs: unknown[], statuses: unknown[], suites: unknown[] = [], now = Date.now()): CiState {
   const failing: string[] = [];
   const pending: string[] = [];
   let count = 0;
@@ -496,8 +503,10 @@ export function ciFrom(runs: unknown[], statuses: unknown[], suites: unknown[] =
     if (s.state === "pending") pending.push(ctx);
     else if (s.state !== "success") failing.push(ctx);
   }
-  for (const x of suites as { status?: unknown; conclusion?: unknown; app?: { name?: unknown } }[]) {
+  for (const x of suites as { status?: unknown; conclusion?: unknown; latest_check_runs_count?: unknown; created_at?: unknown; app?: { name?: unknown } }[]) {
     if (!x || typeof x !== "object") continue;
+    const born = typeof x.created_at === "string" ? Date.parse(x.created_at) : NaN;
+    if (x.status === "queued" && x.latest_check_runs_count === 0 && Number.isFinite(born) && now - born > EMPTY_SUITE_GRACE_MS) continue;
     count++;
     const n = `${name(x.app?.name, "a check suite")} (suite)`;
     if (x.status !== "completed") pending.push(n);
