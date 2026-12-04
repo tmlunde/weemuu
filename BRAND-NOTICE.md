@@ -1,6 +1,6 @@
 # Brand notice
 
-The code in this repository is under the Functional Source License, FSL-1.1-ALv2 ([LICENSE.md](LICENSE.md)). The files and definitions below are not. They are weemuu brand assets: © 2025–2026 Unheardheard AS, all rights reserved. See [TRADEMARKS.md](TRADEMARKS.md).
+The code in this repository is under the MIT License ([LICENSE.md](LICENSE.md)). The files and definitions below are not. They are weemuu brand assets: © 2025–2026 Unheardheard AS, all rights reserved. See [TRADEMARKS.md](TRADEMARKS.md).
 
 ## Brand assets (all rights reserved)
 

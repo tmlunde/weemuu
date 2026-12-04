@@ -22,8 +22,8 @@ type M = { id: string; name: string; role: string; way: string | null; status?: 
 const member = (m: M) => ({ status: "asleep", doing: null, paused: false, stage: "live", mode: "manual", model: OPUS, month: { usd: 0, runs: 0, hours: 0 }, ...m });
 export const DUUNI_ID = "11111111-1111-4111-8111-111111111111";
 export const TEAM_MEMBERS = [
-  member({ id: DUUNI_ID, name: "Duuni", role: "Tech Lead", way: "finisher", status: "working", doing: "PHS-41 Pool size on catalog-api" }),
-  member({ id: "a2", name: "Feeni", role: "Designer", way: "explorer", status: "waiting", doing: "PHS-4 Dashboard, version B" }),
+  member({ id: DUUNI_ID, name: "Duuni", role: "Tech Lead", way: "finisher", status: "working", doing: "PHO-41 Pool size on catalog-api" }),
+  member({ id: "a2", name: "Feeni", role: "Designer", way: "explorer", status: "waiting", doing: "PHO-4 Dashboard, version B" }),
   member({ id: "a3", name: "Formi", role: "Industrial designer", way: "maker" }),
   member({ id: "a4", name: "Olli", role: "Ops", way: "finisher", status: "working", doing: "Reading the catalog-api logs" }),
 ];
@@ -46,7 +46,7 @@ export const CHOICES = [
 ];
 const SUGGESTION = { role: "tester", way: "skeptic", name: "Kooti", why: "Feeni dreams it up and Duuni plans it. Nobody tries to break it before you see it." };
 export const HIRES = { next: CHOICES[5], choices: CHOICES, suggestion: SUGGESTION, you: "explorer", youName: "Ada", sandbox: { ok: true, repo: "example/crew-sandbox" }, model: "claude-opus-5-5", hires: [], trials: false };
-const ASK = { id: "11111111-1111-4111-8111-111111111112", kind: "design_pick", state: "open", title: "Dashboard, version B", why: "Two versions, side by side.", agent: { id: "a2", name: "Feeni", role: "Designer", face: null }, chatId: "c1", chatTitle: null, taskRef: "PHS-4", project: null, payload: {}, answer: null, answeredAt: null, answeredBy: null, createdAt: "2026-12-01T09:00:00.000Z" };
+const ASK = { id: "11111111-1111-4111-8111-111111111112", kind: "design_pick", state: "open", title: "Dashboard, version B", why: "Two versions, side by side.", agent: { id: "a2", name: "Feeni", role: "Designer", face: null }, chatId: "c1", chatTitle: null, taskRef: "PHO-4", project: null, payload: {}, answer: null, answeredAt: null, answeredBy: null, createdAt: "2026-12-01T09:00:00.000Z" };
 
 export function teamAnswers(path: string): unknown {
   if (path === "/api/team") return { members: TEAM_MEMBERS, working: 2, waiting: 1 };
@@ -98,7 +98,7 @@ const KNOWS = {
 };
 const P = (value: number | null, n: number, of: number) => ({ value, n, of });
 const NUMBERS = { id: DUUNI_ID, name: "Duuni", role: "Tech Lead", way: "finisher", ready: true, measure: "first_ok", periods: [P(0.5, 2, 4), P(0.6, 3, 5), P(0.6, 3, 5), P(5 / 6, 5, 6)], more: { shipped: 6, sentBack: { n: 1, of: 6 }, asks: 9 } };
-const NOW = { live: true, task: { id: "i1", title: "PHS-41 Pool size on catalog-api" }, run: { id: "r1", status: "running", startedAt: "2026-12-01T08:00:00.000Z", finishedAt: null }, steps: [], paused: null };
+const NOW = { live: true, task: { id: "i1", title: "PHO-41 Pool size on catalog-api" }, run: { id: "r1", status: "running", startedAt: "2026-12-01T08:00:00.000Z", finishedAt: null }, steps: [], paused: null };
 
 export function weemuuAnswers(path: string): unknown {
   if (path === "/api/team") return { members: TEAM_MEMBERS, working: 2, waiting: 1, models: [OPUS, SONNET] };

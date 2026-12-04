@@ -1,7 +1,7 @@
 {
   "name": "@workforce/agent-tools",
   "private": true,
-  "license": "SEE LICENSE IN LICENSE.md",
+  "license": "MIT",
   "type": "module",
   "exports": { ".": "./src/mcp.ts", "./names": "./src/names.ts" },
   "bin": { "crew-agent-tools": "./src/main.ts" },

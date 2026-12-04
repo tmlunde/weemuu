@@ -1,6 +1,6 @@
 # weemuu
 
-> weemuu gives you a small software team of AI colleagues, weemuus, each with a face, a role and a way of thinking. They work on your own server (Linux or macOS) through Claude Code, on your own Claude plan. They plan, build and check the work, ask you only when it matters, and ship nothing without your yes. Source available on GitHub, free to self-host. Made by Unheardheard AS, Bergen, Norway.
+> weemuu gives you a small software team of AI colleagues, weemuus, each with a face, a role and a way of thinking. They work on your own server (Linux or macOS) through Claude Code, on your own Claude plan. They plan, build and check the work, ask you only when it matters, and ship nothing without your yes. Open source (MIT) on GitHub, free to self-host. Made by Unheardheard AS, Bergen, Norway.
 
 What it does, in short:
 - Hire weemuus by role (Tech Lead, Designer, Tester, Writer, Ops and more). weemuu suggests who's next, by the ways of thinking your team is missing.

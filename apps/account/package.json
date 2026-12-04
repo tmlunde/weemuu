@@ -1,7 +1,7 @@
 {
   "name": "@workforce/account",
   "private": true,
-  "license": "SEE LICENSE IN LICENSE.md",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "watch": "node --watch --env-file-if-exists=../../.env src/main.ts",
