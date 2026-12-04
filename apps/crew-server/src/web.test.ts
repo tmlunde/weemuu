@@ -81,7 +81,7 @@ describe("the built web app", () => {
     await start();
     const lib = await raw("/library.html");
     expect(lib.headers["content-security-policy"]).toBe(
-      "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; img-src 'self' data:; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self' https://github.com; frame-ancestors 'none'",
+      "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self' https://github.com; frame-ancestors 'none'",
     );
     expect(lib.headers["referrer-policy"]).toBe("no-referrer");
     expect((await raw("/queue.html")).headers["content-security-policy"]).toBe(SECURITY_HEADERS["content-security-policy"]);
