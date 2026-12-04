@@ -6,7 +6,7 @@ SELECT set_config('crew.home_path', current_setting('search_path'), true),
        set_config('crew.lean', CASE WHEN current_schema() = 'public' THEN 'lean' ELSE current_schema() || '_lean' END, true);
 SELECT set_config('search_path', quote_ident(current_setting('crew.lean')), true);
 
-ALTER TABLE agent ADD COLUMN voice jsonb;
-ALTER TABLE message ADD COLUMN voice jsonb;
+ALTER TABLE agent ADD COLUMN IF NOT EXISTS voice jsonb;
+ALTER TABLE message ADD COLUMN IF NOT EXISTS voice jsonb;
 
 SELECT set_config('search_path', current_setting('crew.home_path'), true);
