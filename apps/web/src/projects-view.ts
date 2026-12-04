@@ -2,6 +2,7 @@
 // Projects page and a project's views. Pure, so it is unit-tested; projects.ts and
 // project.ts put it on the page with textContent only. Everything agent-written (titles,
 // about, facts, sentences, urls) is data to show, never markup.
+import type { CheckBy } from "./checks-view.ts";
 import { isArchNote, isSite, type ArchNote, type Site } from "./arch-note-view.ts";
 import { isAccessState, isLevel, type AccessState, type Level } from "./access-view.ts";
 import { isRuns, type Runs } from "./map-view.ts";
@@ -126,7 +127,8 @@ export interface ViewDetail {
   /** Architecture only: where each part runs, from the latest checks of the project's servers. */
   runs?: Runs;
   /** Architecture only: the codebases, main first, each with who keeps it (docs/plans/keepers.md). */
-  repos?: { id: string; fullName: string; keeper: { id: string; name: string } | null }[];
+  /** checkBy/checkCmd: how Weemuu checks it before it merges (crew-server lean/checks.ts); older servers send none. */
+  repos?: { id: string; fullName: string; keeper: { id: string; name: string } | null; checkBy?: CheckBy; checkCmd?: string | null }[];
   /** Architecture only: how the repo is published, as its files say (arch-note-view.ts). */
   site?: Site | null;
   /** Architecture only: the owner's words on how it runs and the keeper's explanation (arch-note-view.ts). */

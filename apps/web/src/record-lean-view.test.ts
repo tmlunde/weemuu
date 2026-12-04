@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionsOf, asksOf, designLink, doingNow, specOf, failedView, isShipping, leanOf, RESUME_GRACE_MS, stateLine, yesLine } from "./record-lean-view.ts";
+import { actionsOf, asksOf, designLink, doingNow, specOf, failedView, isShipping, leanOf, machineCheckLine, RESUME_GRACE_MS, stateLine, yesLine } from "./record-lean-view.ts";
 
 const item = (kind: string, state: string) => ({ id: `i-${kind}-${state}`, kind, state, title: "t", why: "", agent: null, chatId: null, chatTitle: null, taskRef: "PHS-1", project: null, payload: {}, answer: null, answeredAt: null, answeredBy: null, createdAt: "2026-12-01T10:00:00Z" });
 const body = (lean: Record<string, unknown>) => ({ lean: { ref: "PHS-1", state: "todo", running: false, items: [], startProblems: [], agent: { id: "a", name: "Duuni", role: "Builder" }, ...lean } });
@@ -36,6 +36,18 @@ describe("a task's record (lean)", () => {
     expect(isShipping(waiting("ci_failed"))).toBe(false);
     expect(stateLine(waiting("ci_failed"))).toBe("Handed in. The push or merge didn't happen yet.");
     expect(isShipping(waiting("ci_pending", "open"))).toBe(false);
+  });
+
+  it("a check on this machine: its line, and waiting for it is Shipping (part 3)", () => {
+    const c = (state: "running" | "passed" | "failed" | "lost", code: number | null = null) => ({ commit: "a".repeat(40), command: "pnpm test", state, code, tail: "" });
+    expect(machineCheckLine(c("running"))).toBe("Weemuu is checking aaaaaaa on this machine: pnpm test");
+    expect(machineCheckLine(c("passed"))).toBe("The check on this machine passed for aaaaaaa: pnpm test");
+    expect(machineCheckLine(c("failed", 1))).toBe("The check on this machine failed for aaaaaaa (exit 1): pnpm test");
+    expect(machineCheckLine(c("lost"))).toMatch(/cut short by a restart/);
+    const l = leanOf(body({ state: "review", failed: { code: "check_running", reason: "r", at: "x", tries: 1 }, machineCheck: { ...c("running"), startedAt: "x" }, items: [item("ship", "yes")] }))!;
+    expect(isShipping(l)).toBe(true);
+    expect(l.machineCheck).toMatchObject({ state: "running", command: "pnpm test" });
+    expect(isShipping(leanOf(body({ state: "review", failed: { code: "check_failed", reason: "r", at: "x", tries: 1 }, items: [item("ship", "yes")] }))!)).toBe(false);
   });
 
   it("an expired install is Reconnect GitHub, never GitHub down", () => {

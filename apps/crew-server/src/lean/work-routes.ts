@@ -196,6 +196,8 @@ export function workRoutes(d: WorkRouteDeps): PlainRoute[] {
         // The process (docs/plans/process.md W3): the record's step strip, its parts and links.
         process: { step: t.step, path: t.path, stepAt: t.stepAt, inLine: t.state === "todo" && t.turnDue, parent: t.parent, parts: t.parts.map((p) => ({ name: p.ref, title: p.title, step: p.step, done: p.state === "done" || p.state === "dropped", agent: p.agent })), waitsFor: t.waitsFor ? { name: t.waitsFor.ref, title: t.waitsFor.title, handedIn: t.waitsFor.state === "review" || t.waitsFor.state === "done" } : null, cameFrom: t.cameFrom?.kind ?? null },
         failed: h?.failed ?? null,
+        // A check on this machine of the latest hand-in (lean/checks.ts), when the repo is checked here.
+        machineCheck: h?.machineCheck ?? null,
         merged: !!h?.mergedAt,
         items,
         // A part from the plan (135): its story, design, APIs and test criteria.

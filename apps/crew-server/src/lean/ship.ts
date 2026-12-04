@@ -25,6 +25,7 @@ import { handIn as takeIn, type HandInResult } from "../hire/handover.ts";
 import { agentSlug, plainOnGitHub, plainTitle, pushBranch as gitPush, weemuuBranch, type PushResult } from "../hire/branch-push.ts";
 import { mergeFailure, mergeRule, type MergeCode } from "../process/merge-rule.ts";
 import { atLeast, type Level } from "./access.ts";
+import type { CheckBy, Checks } from "./checks.ts";
 import type { ItemView, LeanItems } from "./items.ts";
 import type { CardKeeper, KeeperReview } from "./keeper-review.ts";
 import { WorkError, type HandInView, type LeanWork, type TaskView } from "./work.ts";
@@ -32,7 +33,7 @@ import { WorkError, type HandInView, type LeanWork, type TaskView } from "./work
 const SHA = /^[0-9a-f]{40}$/;
 const MAX_SHOWN_FILES = 20;
 /** A merge that failed for one of these waits, and the merge sweep tries it again (WEEM-1). */
-export const RETRY_CODES: MergeCode[] = ["ci_pending", "github_down"];
+export const RETRY_CODES: MergeCode[] = ["ci_pending", "github_down", "check_needed", "check_running"];
 
 /** The GitHub calls a task's push and merge make (connections/github-app.ts; a fake in tests and click-throughs). */
 export interface ShipGitHub {
@@ -49,7 +50,9 @@ export interface ShipDeps {
   work: Pick<LeanWork, "get" | "ofRun" | "setState" | "addHandIn" | "noteHandIn" | "waitingMerges">;
   items: Pick<LeanItems, "raise">;
   /** The repo a hand-in goes to: the one named (one of the task's repos), else the task's own. Throws for a repo it may not use. */
-  repoOf: (t: TaskView, repo?: string | null) => Promise<{ repo: string; shared: string; defaultBranch: string | null; noCi: boolean; access?: Level } | null>;
+  repoOf: (t: TaskView, repo?: string | null) => Promise<{ repo: string; shared: string; defaultBranch: string | null; noCi: boolean; access?: Level; checkBy?: CheckBy; checkCmd?: string | null } | null>;
+  /** Checks on this machine (lean/checks.ts), for a repo checked here; null: none. */
+  checks?: Pick<Checks, "start"> | null;
   /** The task's working copy of that repo (its own folder, or the copy beside it), and where Weemuu keeps what it takes in. */
   copyDir: (t: TaskView, repo?: string | null) => string;
   keepDir: (t: TaskView) => string;
@@ -118,7 +121,13 @@ export function createShip(d: ShipDeps) {
         title: `${t.ref}: ${plainTitle(t.title)}`.slice(0, 200),
         body: [`**Task:** ${t.ref} · ${plainOnGitHub(t.title)}`, "", `**What changed:** ${plainOnGitHub(h.report.changed)}`, "", `**How to check it:** ${plainOnGitHub(h.report.howToCheck)}`, "", ...(h.report.docs ? [`**Design system and docs:** ${plainOnGitHub(h.report.docs)}`, ""] : []), `Handed in by ${plainOnGitHub(t.agent.name)} (commit ${h.commit.slice(0, 7)}). Weemuu pushed this branch; it merges only after the owner's Ship yes.`].join("\n"),
       });
-      return note({ pushedBranch: target, pushedCommit: h.commit, pr: { number: pr.number, url: pr.url }, failed: null }, `Weemuu pushed ${t.ref} to ${target} and ${pr.existed ? "found" : "opened"} pull request #${pr.number}`);
+      const after = await note({ pushedBranch: target, pushedCommit: h.commit, pr: { number: pr.number, url: pr.url }, failed: null }, `Weemuu pushed ${t.ref} to ${target} and ${pr.existed ? "found" : "opened"} pull request #${pr.number}`);
+      // Checked on this machine: the check starts now, so it is done or under way by the Ship yes.
+      if (r?.checkBy === "machine" && r.checkCmd && d.checks) {
+        await d.checks.start(t.ref, h.commit, r.checkCmd).catch(() => undefined);
+        return d.work.get(t.ref);
+      }
+      return after;
     } catch (e) {
       const f = mergeFailure(e, conn);
       return note({ failed: failed(f.code, f.reason, h.failed) }, `${t.ref}: GitHub refused the push (${f.code})`);
@@ -252,12 +261,21 @@ export function createShip(d: ShipDeps) {
     const ref = `${h.repo.split("/")[1]}#${h.pr.number}`;
     try {
       const pr = await d.github.pullRequest(conn, h.repo, h.pr.number);
-      const ci = await d.github.ci(conn, h.repo, pr.head).catch((e: unknown) => {
-        if (e instanceof GitHubError && e.code === "no_permission") return null;
-        throw e;
-      });
       const r = await d.repoOf(t, h.repo);
-      const v = mergeRule({ switchOn: true, noCi: r?.noCi ?? false, shipYes: true, stuck: false, verified: h.commit, pushed: h.commit, pr, ci, ref, sincePushMs: now() - Date.parse(h.at) });
+      const checkBy = r?.checkBy ?? "github";
+      // A repo checked on this machine doesn't read GitHub's CI: its own check decides.
+      const ci =
+        checkBy === "machine"
+          ? null
+          : await d.github.ci(conn, h.repo, pr.head).catch((e: unknown) => {
+              if (e instanceof GitHubError && e.code === "no_permission") return null;
+              throw e;
+            });
+      let v = mergeRule({ switchOn: true, noCi: r?.noCi ?? false, checkBy, machine: h.machineCheck, shipYes: true, stuck: false, verified: h.commit, pushed: h.commit, pr, ci, ref, sincePushMs: now() - Date.parse(h.at) });
+      if (!v.go && v.code === "check_needed" && r?.checkCmd && d.checks) {
+        const started = await d.checks.start(t.ref, h.commit, r.checkCmd);
+        v = mergeRule({ switchOn: true, checkBy, machine: started, shipYes: true, stuck: false, verified: h.commit, pushed: h.commit, pr, ci, ref });
+      }
       if (v.go) {
         const m = await d.github.mergePullRequest(conn, h.repo, h.pr.number, h.commit, `${t.ref}: ${plainTitle(t.title)} (#${h.pr.number})`);
         await d.work.noteHandIn(t, { merged: { commit: SHA.test(m.mergeCommit) ? m.mergeCommit : null }, failed: null }, `Weemuu merged ${ref} after the owner's Ship yes`);

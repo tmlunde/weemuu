@@ -265,6 +265,27 @@ test("after the Ship yes, CI still running reads as Shipping, not a failure, and
   await expect.poll(() => t.posts.map((p) => p[0])).toEqual(["/api/tasks/PHS-41/merge"]);
 });
 
+test("checked on this machine and it failed: the record says what ran and shows what it printed (part 3)", async ({ page }) => {
+  const pr = { number: 12, url: "https://github.com/example-org/catalog-api/pull/12" };
+  const failed = { code: "check_failed", reason: "The check on this machine failed for catalog-api#12 (exit 1). Weemuu doesn't merge it." };
+  const fake = freshItems([{ id: "ship-1", kind: "ship", state: "yes", title: "Duuni handed in PHS-41: Fix the preview", agent: DUUNI, chatId: THREAD_ID, taskRef: "PHS-41", payload: { branch: "work", files: [{ path: "src/app.ts", added: 3, removed: 2 }], moreFiles: false, pr, pushedBranch: "weemuu/duuni/phs-41", failed, report: { howToCheck: "Paste a screenshot." } } }]);
+  fake.thread = { ...fake.thread, members: [DUUNI] };
+  const t = freshTask({ state: "review", machineCheck: { commit: "a".repeat(40), command: "pnpm test", state: "failed", startedAt: "2026-12-01T08:21:00.000Z", endedAt: "2026-12-01T08:24:00.000Z", code: 1, tail: "FAIL src/app.test.ts\n  expected 'blob:' in img-src" }, handIn: { branch: "work", commit: "a".repeat(40), files: [{ path: "src/app.ts", added: 3, removed: 2 }], pr, pushed: "weemuu/duuni/phs-41", failed, report: { changed: "Allows blob: pictures.", howToCheck: "Paste a screenshot." } } });
+  await fakeItems(page, fake);
+  await fakeTask(page, fake, t);
+  await page.goto("/n.html?PHS-41");
+  await page.getByRole("heading", { level: 1 }).waitFor();
+  const check = page.locator(".record-check");
+  await expect(check).toContainText("The check on this machine failed for aaaaaaa (exit 1): pnpm test");
+  await check.getByText("What it printed").click();
+  await expect(check.locator("pre")).toContainText("expected 'blob:' in img-src");
+  // A failed check is no wait: no Shipping, and the reason says Weemuu doesn't merge.
+  await expect(page.locator(".record-tag")).toHaveText("Review");
+  await expect(page.locator(".record-failed")).toContainText("Weemuu doesn't merge it.");
+  await foundations(page);
+  await page.screenshot({ path: test.info().outputPath(`app-${page.viewportSize()!.width}-record-check-failed.png`), fullPage: true });
+});
+
 test("the keepers looked first: one line each on the hand-in card (docs/plans/keepers.md), and Ship it stays the owner's", async ({ page }) => {
   const keepers = [
     { name: "Nuvi", state: "pass", line: "The new token sits with the others in tokens.ts." },

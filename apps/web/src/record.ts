@@ -33,7 +33,7 @@ import { boardCard } from "./board-card.ts";
 import { cameFromWords, holderLine, mayDrop, STEP_LIST, stepWord, stripOf, type RecordProcess, type StepId } from "./pipeline-view.ts";
 import { handInOf, isTaskDetail, whenText, type TaskDetail } from "./work-view.ts";
 import { itemCard } from "./item-card.ts";
-import { actionsOf, asksOf, designLink, failedView, isShipping, leanOf, stateLine, yesLine, type LeanRecord, type PartSpec, type RecordAction } from "./record-lean-view.ts";
+import { actionsOf, asksOf, designLink, failedView, isShipping, leanOf, machineCheckLine, stateLine, yesLine, type LeanRecord, type PartSpec, type RecordAction } from "./record-lean-view.ts";
 import { taskWork } from "./task-work.ts";
 import { isQuestionItem, questionChatHref } from "./question-view.ts";
 import { loadNameKeys } from "./name-links.ts";
@@ -287,6 +287,14 @@ function leanParts(l: LeanRecord): HTMLElement[] {
   if (l.spec) out.push(specView(l.spec));
   const line = h("p", "record-state", [h("span", "record-tag", [l.trial ? "Trial" : l.state === "todo" ? "To do" : l.state === "doing" ? "Doing" : l.state === "review" ? (isShipping(l) ? "Shipping" : "Review") : l.state === "done" ? "Done" : "Dropped"]), h("span", "", [stateLine(l)])]);
   out.push(line);
+  // A check on this machine (part 3): what ran, how it went, and what it printed when it failed.
+  if (l.machineCheck && (l.state === "review" || l.state === "done")) {
+    const c = l.machineCheck;
+    const box = h("div", "record-check", [h("p", "", [machineCheckLine(c)])]);
+    if (c.state === "failed" && c.tail) box.append(h("details", "record-check__out", [h("summary", "", ["What it printed"]), h("pre", "", [c.tail])]));
+    box.setAttribute("role", "status");
+    out.push(box);
+  }
   if (l.failed && l.state === "review") {
     const f = failedView(l.failed);
     const box = h("div", "record-failed", [h("p", "", [f.text]), ...(f.fix ? [actionPill({ label: f.fix.label, kind: "your-turn", href: f.fix.href })] : [])]);

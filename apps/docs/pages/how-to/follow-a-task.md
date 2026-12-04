@@ -44,4 +44,14 @@ Depending on where it is, the task page offers **Let … go on**, **Push again**
 
 After your Ship yes, the task says **Shipping** while the pull request's checks still run. You don't need to do anything: weemuu tries again every minute and merges as soon as the checks pass. **Check now** tries straight away. If the checks fail, the task says so, and you can send it back.
 
+### Checks on this machine
+
+When a codebase has no CI on GitHub, or GitHub's CI minutes run out, weemuu can run the checks itself. On the project's **Made of** page, under **Codebases**, choose **Change** beside "Checked by CI on GitHub" and pick one of these:
+
+- **CI on GitHub**: weemuu waits for the pull request's checks. This is the default.
+- **A command on this machine**: weemuu runs your command, for example `pnpm install --frozen-lockfile && pnpm test`, in a fresh copy of exactly the handed-in commit. It runs as the weemuus' own user, without keys, and the start and end are logged. It starts as soon as weemuu pushes, so it is often done by the time you say Ship it. A check stops after 20 minutes.
+- **No checks**: weemuu merges 10 minutes after the push.
+
+With a command on this machine, the task shows what ran. If the check fails, weemuu doesn't merge, and **What it printed** shows the last lines.
+
 See also: [From brief to ship](/why/brief-to-ship/).
