@@ -33,7 +33,7 @@ import { boardCard } from "./board-card.ts";
 import { cameFromWords, holderLine, mayDrop, STEP_LIST, stepWord, stripOf, type RecordProcess, type StepId } from "./pipeline-view.ts";
 import { handInOf, isTaskDetail, whenText, type TaskDetail } from "./work-view.ts";
 import { itemCard } from "./item-card.ts";
-import { actionsOf, asksOf, designLink, failedView, leanOf, stateLine, yesLine, type LeanRecord, type PartSpec, type RecordAction } from "./record-lean-view.ts";
+import { actionsOf, asksOf, designLink, failedView, isShipping, leanOf, stateLine, yesLine, type LeanRecord, type PartSpec, type RecordAction } from "./record-lean-view.ts";
 import { taskWork } from "./task-work.ts";
 import { isQuestionItem, questionChatHref } from "./question-view.ts";
 import { loadNameKeys } from "./name-links.ts";
@@ -285,7 +285,7 @@ function leanParts(l: LeanRecord): HTMLElement[] {
   // Where it is in the process (board Record): the path's steps, who has it, its parts and links.
   if (l.process && !l.trial) out.push(...processParts(l, l.process));
   if (l.spec) out.push(specView(l.spec));
-  const line = h("p", "record-state", [h("span", "record-tag", [l.trial ? "Trial" : l.state === "todo" ? "To do" : l.state === "doing" ? "Doing" : l.state === "review" ? "Review" : l.state === "done" ? "Done" : "Dropped"]), h("span", "", [stateLine(l)])]);
+  const line = h("p", "record-state", [h("span", "record-tag", [l.trial ? "Trial" : l.state === "todo" ? "To do" : l.state === "doing" ? "Doing" : l.state === "review" ? (isShipping(l) ? "Shipping" : "Review") : l.state === "done" ? "Done" : "Dropped"]), h("span", "", [stateLine(l)])]);
   out.push(line);
   if (l.failed && l.state === "review") {
     const f = failedView(l.failed);

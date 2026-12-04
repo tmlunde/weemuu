@@ -23,6 +23,8 @@ export interface WorkTask {
   note: string | null;
   /** True while the agent works on a result the owner sent back. */
   sentBack: boolean;
+  /** The Ship yes is given and its merge waits for CI: Weemuu merges by itself, nothing waits for the owner (WEEM-1). */
+  shipping?: boolean;
   proof: string | null;
   updatedAt: string;
 }
@@ -109,9 +111,9 @@ export const doneNote = (view: WorkView): string | null =>
 export const loadedText = (view: WorkView) =>
   `Work loaded: ${view.inProgress.length + view.proposed.length} active, ${view.doneTotal} finished.`;
 
-/** One group on the Active tab: "Waiting for you", "Working", "Next" or "Stopped". */
+/** One group on the Active tab: "Waiting for you", "Shipping", "Working", "Next" or "Stopped". */
 export interface WorkGroup {
-  title: "Waiting for you" | "Working" | "Next" | "Stopped";
+  title: "Waiting for you" | "Shipping" | "Working" | "Next" | "Stopped";
   tasks: WorkTask[];
 }
 
@@ -120,7 +122,8 @@ export function activeGroups(view: WorkView, projectId: string | null = null): W
   const mine = (t: WorkTask) => !projectId || t.project?.id === projectId;
   const all = [...view.inProgress, ...view.proposed].filter(mine);
   const groups: WorkGroup[] = [
-    { title: "Waiting for you", tasks: all.filter((t) => t.stage === "review" || t.stage === "proposed") },
+    { title: "Waiting for you", tasks: all.filter((t) => (t.stage === "review" && !t.shipping) || t.stage === "proposed") },
+    { title: "Shipping", tasks: all.filter((t) => t.shipping) },
     { title: "Working", tasks: all.filter((t) => t.stage === "working") },
     { title: "Next", tasks: all.filter((t) => t.stage === "approved") },
     { title: "Stopped", tasks: all.filter((t) => t.stage === "stuck") },
@@ -133,6 +136,7 @@ export const finishedOf = (view: WorkView, projectId: string | null = null) => v
 
 /** A row's status, in calm words (review 2, work-status). Only "Waiting for you" is in weight. */
 export function rowStatus(t: WorkTask): { text: string; strong: boolean } {
+  if (t.shipping) return { text: "Shipping", strong: false };
   if (t.stage === "review" || t.stage === "proposed") return { text: "Waiting for you", strong: true };
   // A step of a task's plan says its stage, as Now and the tray do: "Build · step 3 of 4", "Verify · short".
   if (t.process && (t.stage === "working" || t.stage === "approved")) return { text: t.process, strong: false };
@@ -145,7 +149,7 @@ export function rowStatus(t: WorkTask): { text: string; strong: boolean } {
 /** The 13 px line under a row's title: its project, and what waits on it. */
 export function rowDetail(t: WorkTask): string {
   const where = t.project?.name ?? "No project";
-  const what = t.stage === "review" ? "to review" : t.stage === "proposed" ? "proposed" : t.stage === "stuck" ? (t.stuck?.reason ?? "it stopped") : "";
+  const what = t.shipping ? "waiting for the checks" : t.stage === "review" ? "to review" : t.stage === "proposed" ? "proposed" : t.stage === "stuck" ? (t.stuck?.reason ?? "it stopped") : "";
   return what ? `${where} · ${what}` : where;
 }
 

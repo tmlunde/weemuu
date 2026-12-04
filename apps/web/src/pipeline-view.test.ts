@@ -46,6 +46,9 @@ describe("the pipeline", () => {
     expect(doingOf(task({ stage: "review", step: "ship" }))).toBe("Nuvi handed it in");
     expect(doingOf(task({ agent: null, parts: [{ name: "EAR-1.1", title: "a", step: "verify", done: true, agent: "Feeni" }, { name: "EAR-1.2", title: "b", step: "build", done: false, agent: "Nuvi" }] }))).toBe("Waiting for its parts: 1 of 2 in");
     expect(noteOf(task({ stage: "review", step: "ship" }))).toBe("Your turn: Ship it?");
+    expect(noteOf(task({ stage: "review", step: "ship", shipping: true }))).toBe("Shipping: Weemuu merges when the checks pass");
+    expect(doingOf(task({ stage: "review", step: "ship", shipping: true }))).toBe("Nuvi handed it in · shipping");
+    expect(dotsOf(task({ stage: "review", step: "ship", shipping: true }))).not.toContain("you");
     expect(noteOf(task({ stage: "approved", inLine: true, agent: "Feeni", waitsFor: { name: "PHO-14", handedIn: false } }))).toBe("In line for Feeni, after PHO-14");
     expect(noteOf(task({ name: "EAR-1.1", parent: "EAR-1" }))).toBe("Part of EAR-1");
     expect(noteOf(task({}))).toBeNull();

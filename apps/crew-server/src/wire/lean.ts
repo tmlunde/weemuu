@@ -778,6 +778,14 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
     const sweepReviews = () => void ship.sweepReviews().catch((e: unknown) => console.error(`crew-server: keeper review sweep: ${(e as Error).message}`));
     sweepReviews();
     setInterval(sweepReviews, 60_000).unref();
+    // A merge the Ship yes waits for (CI still running, GitHub down) is tried again each minute (WEEM-1).
+    const sweepMerges = () =>
+      void ship
+        .sweepMerges()
+        .then((r) => r.errors.forEach((e) => console.error(`crew-server: merge sweep: ${e}`)))
+        .catch((e: unknown) => console.error(`crew-server: merge sweep: ${(e as Error).message}`));
+    sweepMerges();
+    setInterval(sweepMerges, 60_000).unref();
     const gate = createGate({ pool, schema, work, chats, workspace, merge: async (t) => void (await ship.merge(t)), timeoutMs: Math.max(lead.timeoutMs, 30 * 60_000), log: (l) => console.error(`crew-server: ${l}`) });
     gateRef = gate;
     // The turns the process owes (a new step holder's, the line): every half minute.

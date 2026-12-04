@@ -243,6 +243,28 @@ test("handed in at Ship: the diff, the pull request and Ship it; an expired inst
   await expect(page.getByRole("link", { name: /Open pull request #7/ })).toHaveAttribute("href", "https://github.com/example-org/catalog-api/pull/7");
 });
 
+test("after the Ship yes, CI still running reads as Shipping, not a failure, and Check now tries the merge (WEEM-1)", async ({ page }) => {
+  const pr = { number: 12, url: "https://github.com/example-org/catalog-api/pull/12" };
+  const failed = { code: "ci_pending", reason: "Waiting for CI on catalog-api#12: a11y, safety. Weemuu merges as soon as it passes." };
+  const fake = freshItems([{ id: "ship-1", kind: "ship", state: "yes", title: "Duuni handed in PHS-41: Fix the preview", agent: DUUNI, chatId: THREAD_ID, taskRef: "PHS-41", payload: { branch: "work", files: [{ path: "src/app.ts", added: 3, removed: 2 }], moreFiles: false, pr, pushedBranch: "weemuu/duuni/phs-41", failed, report: { howToCheck: "Paste a screenshot." } } }]);
+  fake.thread = { ...fake.thread, members: [DUUNI] };
+  const t = freshTask({ state: "review", handIn: { branch: "work", commit: "a".repeat(40), files: [{ path: "src/app.ts", added: 3, removed: 2 }], pr, pushed: "weemuu/duuni/phs-41", failed, report: { changed: "Allows blob: pictures.", howToCheck: "Paste a screenshot." } } });
+  await fakeItems(page, fake);
+  await fakeTask(page, fake, t);
+  await page.goto("/n.html?PHS-41");
+  await page.getByRole("heading", { level: 1 }).waitFor();
+  const state = page.locator(".record-state");
+  await expect(state.locator(".record-tag")).toHaveText("Shipping");
+  await expect(state).toContainText("Shipping. Nothing waits for you.");
+  await expect(page.getByText("Waiting for your review")).toHaveCount(0);
+  await expect(page.locator(".record-failed")).toContainText("Waiting for CI on catalog-api#12: a11y, safety.");
+  await expect(page.getByRole("button", { name: "Merge again" })).toHaveCount(0);
+  await foundations(page);
+  await page.screenshot({ path: test.info().outputPath(`app-${page.viewportSize()!.width}-record-shipping.png`), fullPage: true });
+  await page.getByRole("button", { name: "Check now" }).click();
+  await expect.poll(() => t.posts.map((p) => p[0])).toEqual(["/api/tasks/PHS-41/merge"]);
+});
+
 test("the keepers looked first: one line each on the hand-in card (docs/plans/keepers.md), and Ship it stays the owner's", async ({ page }) => {
   const keepers = [
     { name: "Nuvi", state: "pass", line: "The new token sits with the others in tokens.ts." },

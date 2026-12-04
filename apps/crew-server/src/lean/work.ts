@@ -632,6 +632,22 @@ export function createWork(d: WorkDeps) {
       });
     },
 
+    /**
+     * Tasks in review whose latest hand-in has the owner's Ship yes and a merge that waits for
+     * one of these failure codes (CI still running, GitHub down): lean/ship.ts tries them again.
+     */
+    async waitingMerges(codes: string[]): Promise<string[]> {
+      const r = await d.pool.query<{ ref: string }>(
+        `SELECT t.ref FROM ${s}.task t
+           JOIN LATERAL (SELECT failed, created_at FROM ${s}.hand_in WHERE task_id = t.id ORDER BY created_at DESC LIMIT 1) h ON true
+          WHERE t.state = 'review' AND h.failed->>'code' = ANY($1::text[])
+            AND EXISTS (SELECT 1 FROM ${s}.item i WHERE i.task_ref = t.ref AND i.kind = 'ship' AND i.state = 'yes' AND i.created_at >= h.created_at)
+          ORDER BY t.ref`,
+        [codes],
+      );
+      return r.rows.map((x) => x.ref);
+    },
+
     /** What the push, the pull request or the merge did to the latest hand-in. */
     async noteHandIn(t: Pick<TaskView, "id" | "ref">, set: { pushedBranch?: string; pushedCommit?: string; pr?: { number: number; url: string }; failed?: HandInView["failed"] | null; merged?: { commit: string | null } }, line?: string): Promise<void> {
       await inTx(async (c) => {
