@@ -104,7 +104,7 @@ describe.skipIf(!testDatabaseUrl)("the git tool", () => {
     expect(at("test")).toBeNull();
     const ask = await lastAsk();
     expect(ask).toMatchObject({ kind: "git", chatId: chat, title: "Duuni wants to make the branch test on example-org/earnest.io" });
-    expect(ask.why).toBe(`A test branch for EAR-1. A new branch at ${head.slice(0, 7)}, the same as main. 0 files change. Allow also lets Duuni push new branches and pull requests on example-org/earnest.io in this conversation without asking; main and force pushes ask every time.`);
+    expect(ask.why).toBe(`A test branch for EAR-1. A new branch at ${head.slice(0, 7)}, the same as main. Allow also lets Duuni push new branches and pull requests on example-org/earnest.io in this conversation without asking; main and force pushes ask every time.`);
     await items.answer(ask.id, { choice: "yes" }, "web");
     expect(await gitActions.allowed((await items.get(ask.id))!)).toEqual({ ok: true, words: `Weemuu pushed ${head.slice(0, 7)} to test on example-org/earnest.io.` });
     expect(at("test")).toBe(head);

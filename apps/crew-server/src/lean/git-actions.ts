@@ -195,7 +195,7 @@ export function createGitActions(d: GitActionsDeps) {
     if (a.force) lines.push(`This overwrites ${a.branch}: ${plural(a.lost, "commit")} on GitHub go, ${plural(a.ahead, "commit")} come in. Weemuu pushes only if ${a.branch} is still at ${short(a.tip!)}.`);
     else if (a.tip) lines.push(`${a.branch} moves on from ${short(a.tip)} to ${short(a.commit)}: ${plural(a.ahead, "new commit")}.`);
     else lines.push(`A new branch at ${short(a.commit)}${a.ahead ? `, ${plural(a.ahead, "commit")} beyond ${defaultBranch}` : `, the same as ${defaultBranch}`}.`);
-    lines.push(`${plural(a.files, "file")} change.`);
+    if (a.files) lines.push(`${plural(a.files, "file")} change.`);
     if (a.standing) lines.push(`Allow also lets ${who} push new branches and pull requests on ${a.repo} in this conversation without asking; ${defaultBranch} and force pushes ask every time.`);
     const title = a.force ? `${who} wants to force-push ${a.branch} on ${a.repo}` : a.tip ? `${who} wants to push ${plural(a.ahead, "commit")} to ${a.branch} on ${a.repo}` : `${who} wants to make the branch ${a.branch} on ${a.repo}`;
     return { title, why: lines.join(" ") };
