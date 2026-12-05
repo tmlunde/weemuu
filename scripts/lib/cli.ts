@@ -29,9 +29,17 @@ case "\${1:-help}" in
     exec bash "$APP_DIR/scripts/enable-https.sh" --app-dir "$APP_DIR" "$@"
     ;;
   *)
-    echo "Usage: weemuu setup-link [--base-url URL]"
-    echo "       weemuu enable-https DOMAIN [ALIAS...]   (once, as root)"
-    [ "\${1:-help}" = help ] || [ "\${1:-}" = -h ] || [ "\${1:-}" = --help ]
+    usage() {
+      echo "Usage: weemuu setup-link [--base-url URL]"
+      echo "       weemuu enable-https DOMAIN [ALIAS...]   (once, as root)"
+    }
+    if [ "\${1:-help}" = help ] || [ "\${1:-}" = -h ] || [ "\${1:-}" = --help ]; then
+      usage
+    else
+      printf "weemuu: unknown command '%s'\\n" "$1" >&2
+      usage >&2
+      exit 1
+    fi
     ;;
 esac
 `;

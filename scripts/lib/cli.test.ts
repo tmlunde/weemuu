@@ -20,8 +20,17 @@ describe("the weemuu command", () => {
     const run = (...args: string[]) => spawnSync(cli, args, { encoding: "utf8" });
     expect(run("setup-link", "--base-url", "https://t.example.com").stdout.trim()).toBe(`node ${app} scripts/setup-link.ts --base-url https://t.example.com`);
     expect(run("enable-https", "t.example.com").stdout.trim()).toBe(`enable-https --app-dir ${app} t.example.com`);
-    expect(run().status).toBe(0);
-    expect(run("nonsense").status).not.toBe(0);
+    const usage = "Usage: weemuu setup-link [--base-url URL]\n       weemuu enable-https DOMAIN [ALIAS...]   (once, as root)";
+    for (const args of [[], ["help"], ["-h"], ["--help"]]) {
+      const res = run(...args);
+      expect(res.status).toBe(0);
+      expect(res.stdout).toBe(`${usage}\n`);
+      expect(res.stderr).toBe("");
+    }
+    const bad = run("nonsense");
+    expect(bad.status).toBe(1);
+    expect(bad.stdout).toBe("");
+    expect(bad.stderr).toBe(`weemuu: unknown command 'nonsense'\n${usage}\n`);
   });
 
   it("refuses paths it can't quote safely", () => {
