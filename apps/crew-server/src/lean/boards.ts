@@ -91,7 +91,17 @@ const logEntry = (ctx: BoardContext, action: string, ref: string, summary: strin
   sourceId: null,
 });
 
-export function createBoards(d: { pool: pg.Pool; schema: string; dataDir: string }) {
+export function createBoards(d: {
+  pool: pg.Pool;
+  schema: string;
+  dataDir: string;
+  /** A board's questions as Needs you cards (lean/board-asks.ts): told when shown and when answered on the board. */
+  asks?: { shown(b: BoardView, ctx: BoardContext): Promise<void>; answered(b: BoardView, askId: string, answer: string): Promise<void> } | null;
+}) {
+  const asked = async (b: BoardView, ctx: BoardContext): Promise<BoardView> => {
+    if (b.asks.length && d.asks) await d.asks.shown(b, ctx).catch((e: unknown) => console.error(`crew-server: ${b.ref}'s questions weren't put in Needs you: ${(e as Error).message}`));
+    return b;
+  };
   const { pool, schema: s } = d;
   const dirOf = (boardId: string, v: number) => join(d.dataDir, "boards", boardId, `v${v}`);
 
@@ -251,7 +261,7 @@ export function createBoards(d: { pool: pg.Pool; schema: string; dataDir: string
         if (ctx.chatId) await client.query(`INSERT INTO ${s}.message (chat_id, author, agent_id, kind, body, board_id) VALUES ($1, 'agent', $2, 'board', $3, $4)`, [ctx.chatId, ctx.agentId, `${ref} · ${title}`, boardId]);
         await appendInTransaction(client, [logEntry(ctx, "board.created", ref, `${ref} made: ${title} (${kind})`, { kind, projectId: ctx.projectId, files: c.writes.length })]);
         await client.query("COMMIT");
-        return await get(ref);
+        return await asked(await get(ref), ctx);
       } catch (e) {
         await client.query("ROLLBACK").catch(() => undefined);
         if (boardId) await rm(join(d.dataDir, "boards", boardId), { recursive: true, force: true }).catch(() => undefined);
@@ -282,7 +292,7 @@ export function createBoards(d: { pool: pg.Pool; schema: string; dataDir: string
         if (chat) await client.query(`INSERT INTO ${s}.message (chat_id, author, agent_id, kind, body, board_id) VALUES ($1, 'agent', $2, 'board', $3, $4)`, [chat, ctx.agentId, `${b.ref} · v${v} · ${b.title}`, id]);
         await appendInTransaction(client, [logEntry(ctx, "board.version", b.ref, `${b.ref} v${v}`, { files: c.writes.length })]);
         await client.query("COMMIT");
-        return await get(b.ref);
+        return await asked(await get(b.ref), ctx);
       } catch (e) {
         await client.query("ROLLBACK").catch(() => undefined);
         await rm(dirOf(id, v), { recursive: true, force: true }).catch(() => undefined);
@@ -337,7 +347,9 @@ export function createBoards(d: { pool: pg.Pool; schema: string; dataDir: string
       if (typeof answer !== "string" || !ask.options.includes(answer)) throw new BoardError("bad_input", "answer");
       const id = (await pool.query<{ id: string }>(`SELECT id FROM ${s}.board WHERE ref = $1`, [b.ref])).rows[0]!.id;
       await pool.query(`INSERT INTO ${s}.board_answer (board_id, ask_id, answer) VALUES ($1, $2, $3) ON CONFLICT (board_id, ask_id) DO UPDATE SET answer = EXCLUDED.answer, at = now()`, [id, ask.id, answer]);
-      return get(b.ref);
+      const after = await get(b.ref);
+      await d.asks?.answered(after, ask.id, answer).catch((e: unknown) => console.error(`crew-server: ${b.ref}'s question card wasn't closed: ${(e as Error).message}`));
+      return after;
     },
   };
 }

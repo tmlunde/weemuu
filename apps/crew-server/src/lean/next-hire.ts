@@ -26,10 +26,10 @@ export interface TeamMate {
   live?: boolean;
 }
 
-/** Which roles each way is filled by, in the order they're suggested. Builder isn't hireable yet. */
+/** Which roles each way is filled by, in the order they're suggested. The maker is the Engineer. */
 const WAY_ROLES: Record<Way, readonly string[]> = {
   explorer: ["designer"],
-  maker: ["builder"],
+  maker: ["engineer"],
   finisher: ["tech_lead", "ops", "writer"],
   skeptic: ["tester"],
 };

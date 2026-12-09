@@ -17,6 +17,8 @@ The sandbox is a switch per Weemuu. It is **Off** for every Weemuu until you tur
 | **Off** | *Works like Claude Code on the server, as its own user, without access to Weemuu's keys.* |
 | **On** | *Runs inside a box (bwrap) with only its work folder.* |
 
+With the sandbox off, what a Weemuu starts while it works (a preview server, a headless browser for its screenshots) is stopped when its turn ends. Weemuu stops only the programs that turn started, never another Weemuu's.
+
 
 ![A Weemuu’s page with Mode open: the five modes and the Sandbox switch](/shots/weemuu-page-mode.png)
 

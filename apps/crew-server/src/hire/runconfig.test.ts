@@ -2,7 +2,7 @@ import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { mkdirSync } from "node:fs";
-import { AGENT_TOOLS, PACKAGE_SITES, RUN_TOOLS, runConfig, runTmpPath, sandboxSupport, seccompFromEnv, writeRunConfig, type RunConfigInput } from "./runconfig.ts";
+import { AGENT_TOOLS, PACKAGE_SITES, RUN_TOOLS, runConfig, runKeyOf, runTmpPath, sandboxSupport, seccompFromEnv, writeRunConfig, type RunConfigInput } from "./runconfig.ts";
 import { shortTempDir } from "../test-helpers.ts";
 
 const input: RunConfigInput = {
@@ -35,6 +35,18 @@ describe("an agent's run config", () => {
     expect(chat.tmpDir).not.toBe(rc.tmpDir);
     expect(chat.tmpDir).toBe(runTmpPath(input.dataDir, "a1-c0123abcd", "/tmp"));
     expect(() => runConfig({ ...input, runKey: "../x" })).toThrow(/Not a run key/);
+  });
+
+  it("each task's turns have their own settings, so one Weemuu's two tasks never share rules", () => {
+    const ear1 = runConfig({ ...input, cwd: "/home/ann/.local/share/crew/tasks/ear-1", runKey: runKeyOf("task", "11111111-2222-3333-4444-555555555555") });
+    const ear3 = runConfig({ ...input, cwd: "/home/ann/.local/share/crew/tasks/ear-3", runKey: runKeyOf("task", "99999999-8888-7777-6666-555555555555") });
+    expect(ear1.settingsPath).toBe("/home/ann/.local/share/crew/agents/a1/runs/t1111111122223333/settings.json");
+    expect(ear1.settingsPath).not.toBe(ear3.settingsPath);
+    expect(ear1.tmpDir).not.toBe(ear3.tmpDir);
+    expect(ear1.settings.permissions.allow).toContain("Edit(//home/ann/.local/share/crew/tasks/ear-1/**)");
+    expect(ear1.settings.permissions.allow).not.toContain("Edit(//home/ann/.local/share/crew/tasks/ear-3/**)");
+    expect(runKeyOf("chat", "ABCDEF01-2345-6789-abcd-ef0123456789")).toBe("cabcdef0123456789");
+    expect(() => runKeyOf("task", "../../x")).toThrow(/Not an id/);
   });
 
   it("trusts a chat's repo copies inside its folder for git, unsandboxed; nothing outside it", () => {

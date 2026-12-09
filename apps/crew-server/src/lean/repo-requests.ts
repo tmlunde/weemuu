@@ -12,12 +12,17 @@ export function createRepoRequests(d: { pool: pg.Pool; schema: string; items: Pi
   const s = d.schema;
   const root = (t: Pick<TaskView, "ref">) => t.ref.split(".")[0]!;
 
-  /** The repos the owner said yes to for a task and its parts (any answer but No or Not now). */
+  /**
+   * The repos the owner said yes to for a task and its parts (any answer but No or Not now), and
+   * the ones its brief's setup reads (lean/task-setup.ts: the owner's OK on the Brief card).
+   */
   async function granted(t: Pick<TaskView, "ref">): Promise<string[]> {
     return (await d.pool.query<{ repo: string }>(
       `SELECT DISTINCT payload->'repoRequest'->>'repo' AS repo FROM ${s}.item
         WHERE kind = 'question' AND state = 'yes' AND payload ? 'repoRequest' AND split_part(task_ref, '.', 1) = $1
-          AND coalesce(answer->>'choice', '') NOT IN ('No', 'Not now')`,
+          AND coalesce(answer->>'choice', '') NOT IN ('No', 'Not now')
+       UNION
+       SELECT jsonb_array_elements_text(setup->'reads') FROM ${s}.task WHERE ref = $1 AND parent_id IS NULL AND jsonb_typeof(setup->'reads') = 'array'`,
       [root(t)],
     )).rows.map((r) => r.repo).filter((r): r is string => !!r);
   }
@@ -41,14 +46,14 @@ export function createRepoRequests(d: { pool: pg.Pool; schema: string; items: Pi
     const ask = !row
       ? { title: `${name} wants to use ${repo} for ${t.ref}: it isn't in any project yet.`, words: `${why} Add it to ${t.project.name} on its page (Made of), then answer here.`, link: page(t.project.id, `Open ${t.project.name}`), options: ["Done, it's added", "Not now"] }
       : row.access === "off"
-        ? { title: `${name} wants ${row.full_name} for ${t.ref}, but ${row.pname} is Off.`, words: `${why} Give ${row.pname} Read at the top of its page (Work or Ship to push), then answer here.`, link: page(row.pid, `Open ${row.pname}`), options: ["Done, it's on", "Not now"] }
+        ? { title: `${name} wants ${row.full_name} for ${t.ref}, but ${row.pname} is Off.`, words: `${why} Give it Read sets ${row.pname} to Read now (Undo sets it back); to push a hand-in it needs Work or Ship, on its page.`, link: page(row.pid, `Open ${row.pname}`), options: ["Give it Read", "Not now"], level: { projectId: row.pid, option: 0, to: "read" } }
         : {
             title: `Let ${name} change ${row.full_name} (${row.pname}) for ${t.ref}?`,
             words: `${why} Yes gives ${root(t)} a copy of it to work in. ${atLeast(row.access, "work") ? `${row.pname} is at ${cap(row.access)}, so a hand-in is pushed.` : `To push a hand-in, ${row.pname} needs Work or Ship (it's at ${cap(row.access)}): set it on its page.`}`,
             link: page(row.pid, `Open ${row.pname}`),
             options: ["Yes, for this task", "No"],
           };
-    await d.items.raise({ kind: "question", title: ask.title, why: ask.words, agentId: caller.agentId, runId: caller.runId, chatId: t.chatId, projectId: t.project.id, taskRef: t.ref, payload: { options: ask.options, recommended: 0, link: ask.link, repoRequest: { repo: row?.full_name ?? repo } } });
+    await d.items.raise({ kind: "question", title: ask.title, why: ask.words, agentId: caller.agentId, runId: caller.runId, chatId: t.chatId, projectId: t.project.id, taskRef: t.ref, payload: { options: ask.options, recommended: 0, link: ask.link, ...("level" in ask ? { level: ask.level } : {}), repoRequest: { repo: row?.full_name ?? repo } } });
     return { message: "Asked the owner in Needs you, with where it's set. Go on with what you can do; once they say yes, your next turn has it." };
   }
 

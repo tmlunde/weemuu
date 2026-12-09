@@ -10,8 +10,8 @@ import { posix } from "node:path";
 import { parseDocument } from "yaml";
 import type { ArchFact, ArchItem, ArchLink } from "./architecture.ts";
 
-export type HostKind = "github_pages" | "vercel" | "netlify" | "cloudflare" | "fly";
-export const HOST_NAMES: Record<HostKind, string> = { github_pages: "GitHub Pages", vercel: "Vercel", netlify: "Netlify", cloudflare: "Cloudflare", fly: "Fly.io" };
+export type HostKind = "github_pages" | "vercel" | "netlify" | "cloudflare" | "fly" | "amplify";
+export const HOST_NAMES: Record<HostKind, string> = { github_pages: "GitHub Pages", vercel: "Vercel", netlify: "Netlify", cloudflare: "Cloudflare", fly: "Fly.io", amplify: "AWS Amplify" };
 
 /** How the repo is published, as far as its files say. */
 export interface Hosting {
@@ -186,6 +186,14 @@ export async function readSite(all: readonly string[], read: Read, o: { pages: b
   file("netlify.toml", "netlify");
   for (const w of ["wrangler.toml", "wrangler.json", "wrangler.jsonc"]) file(w, "cloudflare");
   file("fly.toml", "fly");
+  // AWS Amplify Hosting builds from amplify.yml (EAR-1, app.earnest.io): its build is the frontend's.
+  file("amplify.yml", "amplify");
+  if (has.has("amplify.yml")) {
+    const t = await got("amplify.yml");
+    const cmd = t ? /^\s*build:\s*\n\s*commands:\s*\n\s*-\s*["']?([^"'\n]{1,200})/m.exec(t)?.[1] : undefined;
+    const a = found.find((f) => f.host === "amplify");
+    if (a && cmd) a.build = clip(cmd.trim(), 120);
+  }
   if (has.has("netlify.toml")) {
     const t = await got("netlify.toml");
     const cmd = t ? /^\s*command\s*=\s*["']([^"'\n]{1,200})["']/m.exec(t)?.[1] : undefined;

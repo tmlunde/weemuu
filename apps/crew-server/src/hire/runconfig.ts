@@ -54,8 +54,9 @@ export const DENY_READ_SYSTEM: Partial<Record<NodeJS.Platform, string[]>> = {
 export interface RunConfigInput {
   agentId: string;
   /**
-   * A run beside the agent's task run (a chat's turn, docs/plans/acts.md): its settings and temp
-   * folder are its own, under the agent's folder, so the two never write over each other's.
+   * Whose run this is (runKeyOf: a chat's turn, a task's turn): its settings and temp folder are
+   * its own, under the agent's folder, so one Weemuu's runs in two tasks or a task and a chat never
+   * write over each other's. Without it, the agent's one folder (one run at a time only).
    * Letters, digits and dashes, at most 24.
    */
   runKey?: string;
@@ -265,6 +266,17 @@ export function runTmpPath(dataDir: string, agentId: string, root = SHARED_TMP):
   if (!/^[A-Za-z0-9-]{1,64}$/.test(agentId)) throw new Error(`Not an agent id: ${agentId}`);
   const tag = createHash("sha256").update(`${dataDir}\0${agentId}`).digest("hex").slice(0, 10);
   return join(root, `crew-${tag}`);
+}
+
+/**
+ * A run's key from what it runs for: c<chat> or t<task>, 16 hex of its id. A task's turns are
+ * prepared ahead (the gate) and copied at their start (runs/runner.ts), so a key per task keeps
+ * one task's rules out of another's run (docs/plans/stuck-work.md §8).
+ */
+export function runKeyOf(kind: "chat" | "task", id: string): string {
+  const hex = id.replace(/-/g, "").toLowerCase();
+  if (!/^[0-9a-f]{16,}$/.test(hex)) throw new Error(`Not an id: ${id}`);
+  return `${kind === "chat" ? "c" : "t"}${hex.slice(0, 16)}`;
 }
 
 export function runConfig(i: RunConfigInput): RunConfig {

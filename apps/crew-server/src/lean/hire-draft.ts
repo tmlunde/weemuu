@@ -66,6 +66,7 @@ const CARES: Record<string, string> = {
   ops: "Knowing what runs where, quiet nights, exact notes.",
   industrial_designer: "Parts that fit the first time, named sizes, honest drawings.",
   tester: "Bugs anyone can repeat, real phones over guesses, short reports.",
+  engineer: "Small tested changes, the design built as drawn, code the next person can read.",
 };
 /** The fixed question each role's sample reply answers. */
 export const QUESTIONS: Record<string, string> = {
@@ -75,6 +76,7 @@ export const QUESTIONS: Record<string, string> = {
   ops: "A server got slow last night. What do you look at?",
   industrial_designer: "How would you design a wall mount for a small sensor?",
   tester: "Can you check the new sign-up page?",
+  engineer: "Can you build the new sign-up page from the design?",
 };
 
 /** Emoji and other pictographs: Weemuu's words are plain text (the design bans emoji). */

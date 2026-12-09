@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionsOf, asksOf, designLink, doingNow, specOf, failedView, isShipping, leanOf, machineCheckLine, RESUME_GRACE_MS, stateLine, yesLine } from "./record-lean-view.ts";
+import { actionsOf, asksOf, designLink, doingNow, specOf, failedView, isShipping, leanOf, machineCheckLine, RESUME_GRACE_MS, shipsWith, stateLine, stateTag, touchesWords, yesLine } from "./record-lean-view.ts";
 
 const item = (kind: string, state: string) => ({ id: `i-${kind}-${state}`, kind, state, title: "t", why: "", agent: null, chatId: null, chatTitle: null, taskRef: "PHS-1", project: null, payload: {}, answer: null, answeredAt: null, answeredBy: null, createdAt: "2026-12-01T10:00:00Z" });
 const body = (lean: Record<string, unknown>) => ({ lean: { ref: "PHS-1", state: "todo", running: false, items: [], startProblems: [], agent: { id: "a", name: "Duuni", role: "Builder" }, ...lean } });
@@ -15,22 +15,26 @@ describe("a task's record (lean)", () => {
   });
 
   it("offers Start when nothing stops it, Go on after a restart, Push or Merge again after a failure, Drop while open", () => {
-    expect(actionsOf(leanOf(body({}))!).map((a) => a.id)).toEqual(["start", "drop"]);
-    expect(actionsOf(leanOf(body({ startProblems: ["Duuni is paused."] }))!).map((a) => a.id)).toEqual(["drop"]);
-    expect(actionsOf(leanOf(body({ state: "doing", lastRun: { status: "lost", endedAt: "2026-12-01T10:00:00Z" } }))!).map((a) => a.label)).toEqual(["Let Duuni go on", "Drop it"]);
-    expect(actionsOf(leanOf(body({ state: "doing", running: true, lastRun: { status: "running", endedAt: null } }))!).map((a) => a.id)).toEqual(["drop"]);
+    expect(actionsOf(leanOf(body({}))!).map((a) => a.id)).toEqual(["start", "drop", "start-over"]);
+    expect(actionsOf(leanOf(body({ startProblems: ["Duuni is paused."] }))!).map((a) => a.id)).toEqual(["drop", "start-over"]);
+    expect(actionsOf(leanOf(body({ state: "doing", lastRun: { status: "lost", endedAt: "2026-12-01T10:00:00Z" } }))!).map((a) => a.label)).toEqual(["Let Duuni go on", "Drop it", "Start over"]);
+    expect(actionsOf(leanOf(body({ state: "doing", running: true, lastRun: { status: "running", endedAt: null } }))!).map((a) => a.id)).toEqual(["drop", "start-over"]);
     // A failed push with its Ship card open: Push again is on the card, not twice.
-    expect(actionsOf(leanOf(body({ state: "review", failed: { code: "reconnect", reason: "r", at: "x", tries: 1 }, items: [item("ship", "open")] }))!).map((a) => a.label)).toEqual(["Drop it"]);
-    expect(actionsOf(leanOf(body({ state: "review", failed: { code: "reconnect", reason: "r", at: "x", tries: 1 }, items: [item("ship", "no")] }))!).map((a) => a.label)).toEqual(["Push again", "Drop it"]);
-    expect(actionsOf(leanOf(body({ state: "review", failed: { code: "ci_failed", reason: "r", at: "x", tries: 1 }, items: [item("ship", "yes")] }))!).map((a) => a.label)).toEqual(["Merge again", "Drop it"]);
-    expect(actionsOf(leanOf(body({ state: "done" }))!)).toEqual([]);
+    expect(actionsOf(leanOf(body({ state: "review", failed: { code: "reconnect", reason: "r", at: "x", tries: 1 }, items: [item("ship", "open")] }))!).map((a) => a.label)).toEqual(["Drop it", "Start over"]);
+    expect(actionsOf(leanOf(body({ state: "review", failed: { code: "reconnect", reason: "r", at: "x", tries: 1 }, items: [item("ship", "no")] }))!).map((a) => a.label)).toEqual(["Push again", "Drop it", "Start over"]);
+    expect(actionsOf(leanOf(body({ state: "review", failed: { code: "ci_failed", reason: "r", at: "x", tries: 1 }, items: [item("ship", "yes")] }))!).map((a) => a.label)).toEqual(["Merge again", "Drop it", "Start over"]);
+    expect(actionsOf(leanOf(body({ state: "done" }))!).map((a) => a.id)).toEqual(["delete"]);
+    expect(actionsOf(leanOf(body({ state: "dropped" }))!).map((a) => a.label)).toEqual(["Start over", "Delete for good"]);
+    // A part starts over or goes with its whole task, and a trial is Weemuu's own.
+    expect(actionsOf(leanOf(body({ state: "dropped", ref: "EAR-1.2" }))!).map((a) => a.id)).toEqual([]);
+    expect(actionsOf(leanOf(body({ state: "done", trial: true }))!).map((a) => a.id)).toEqual([]);
   });
 
   it("after the Ship yes, CI still running is Shipping with Check now, not a failure (WEEM-1)", () => {
     const waiting = (code: string, ship = "yes") => leanOf(body({ state: "review", failed: { code, reason: "Waiting for CI on weemuu#12: a11y.", at: "x", tries: 3 }, items: [item("ship", ship)] }))!;
     expect(isShipping(waiting("ci_pending"))).toBe(true);
     expect(stateLine(waiting("ci_pending"))).toBe("Shipping. Nothing waits for you.");
-    expect(actionsOf(waiting("ci_pending")).map((a) => a.label)).toEqual(["Check now", "Drop it"]);
+    expect(actionsOf(waiting("ci_pending")).map((a) => a.label)).toEqual(["Check now", "Drop it", "Start over"]);
     expect(stateLine(waiting("github_down"))).toBe("Shipping. GitHub didn't answer; Weemuu tries again each minute.");
     // A real failure stays one, and nothing ships without the yes.
     expect(isShipping(waiting("ci_failed"))).toBe(false);
@@ -58,6 +62,17 @@ describe("a task's record (lean)", () => {
   it("says where it stands in a line, and splits the asks", () => {
     expect(stateLine(leanOf(body({ state: "doing", plan: { revision: 1, summary: "s", steps: [], itemId: null, state: "open" } }))!)).toBe("Duuni waits for your OK on the plan.");
     expect(stateLine(leanOf(body({ state: "done", merged: true }))!)).toBe("Done and merged.");
+    // A done part of a task that hasn't shipped is handed over, not done (stuck-work.md §6).
+    const proc = (parent: Record<string, unknown> | null, shipped?: boolean) => ({ step: "ship", path: "full", stepAt: "2026-12-06T10:00:00Z", parts: [], parent, ...(shipped === undefined ? {} : { shipped }) });
+    const part = leanOf(body({ ref: "EAR-1.2", state: "done", process: proc({ ref: "EAR-1", title: "Fresh look", shipped: false }) }))!;
+    expect(shipsWith(part)).toBe("EAR-1");
+    expect(stateTag(part)).toBe("Handed over");
+    expect(stateLine(part)).toBe("Handed over. Nothing of it is shipped yet: it ships with EAR-1.");
+    const shippedPart = leanOf(body({ ref: "EAR-1.2", state: "done", process: proc({ ref: "EAR-1", title: "Fresh look", shipped: true }) }))!;
+    expect([stateTag(shippedPart), stateLine(shippedPart)]).toEqual(["Done", "Done."]);
+    // An older server doesn't say: Done, as before.
+    expect(stateTag(leanOf(body({ state: "done", process: proc({ ref: "EAR-1", title: "Fresh look" }) }))!)).toBe("Done");
+    expect(stateTag(leanOf(body({ state: "doing", process: proc({ ref: "EAR-1", title: "Fresh look", shipped: false }) }))!)).toBe("Doing");
     const a = asksOf(leanOf(body({ items: [item("plan", "yes"), item("question", "open")] }))!);
     expect([a.open.length, a.answered.length]).toEqual([1, 1]);
   });
@@ -69,15 +84,15 @@ describe("a task's record (lean)", () => {
     const live = doing({ running: true, lastRun: { status: "running", endedAt: null }, items: [{ ...item("access", "yes"), answeredAt: "2026-12-01T10:04:00Z" }] });
     expect(doingNow(live, now)).toBe("working");
     expect(stateLine(live, now)).toBe("Duuni is working on it.");
-    expect(actionsOf(live, now).map((a) => a.id)).toEqual(["drop"]);
+    expect(actionsOf(live, now).map((a) => a.id)).toEqual(["drop", "start-over"]);
     // Between the answer and the next turn: it goes on by itself, no button.
     const between = doing({ lastRun: { status: "done", endedAt: "2026-12-01T10:03:00Z" }, items: [{ ...item("access", "yes"), answeredAt: "2026-12-01T10:04:30Z" }] });
     expect(stateLine(between, now)).toBe("Duuni goes on with your answer.");
-    expect(actionsOf(between, now).map((a) => a.id)).toEqual(["drop"]);
+    expect(actionsOf(between, now).map((a) => a.id)).toEqual(["drop", "start-over"]);
     // …unless the turn never came.
     expect(doingNow(between, Date.parse("2026-12-01T10:04:30Z") + RESUME_GRACE_MS + 1)).toBe("ended");
     expect(stateLine(doing({}), now)).toBe("Duuni is getting started.");
-    expect(actionsOf(doing({}), now).map((a) => a.id)).toEqual(["drop"]);
+    expect(actionsOf(doing({}), now).map((a) => a.id)).toEqual(["drop", "start-over"]);
     const lost = doing({ lastRun: { status: "lost", endedAt: "2026-12-01T10:00:00Z" } });
     expect(stateLine(lost, now)).toBe("Duuni's last run stopped. Let Duuni go on when you're ready.");
   });
@@ -101,5 +116,13 @@ describe("a part's spec", () => {
     expect(designLink("EAR-1-B1 screens 1–2")).toEqual({ ref: "EAR-1-B1", screen: 1 });
     expect(designLink("the board EAR-1.2-B3")).toEqual({ ref: "EAR-1.2-B3", screen: null });
     expect(designLink("the painted look")).toBeNull();
+  });
+});
+
+describe("touchesWords", () => {
+  it("says how often the owner stepped in since the brief, and in what", () => {
+    expect(touchesWords({ answers: 0, messages: 0, total: 0 })).toBe("You haven't stepped in since the brief.");
+    expect(touchesWords({ answers: 1, messages: 0, total: 1 })).toBe("You stepped in once since the brief: 1 answer.");
+    expect(touchesWords({ answers: 4, messages: 1, total: 5 })).toBe("You stepped in 5 times since the brief: 4 answers and 1 message.");
   });
 });

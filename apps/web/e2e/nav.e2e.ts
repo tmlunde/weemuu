@@ -3,7 +3,7 @@
 // the 48 px top line and the drawer. crew-server is faked in the browser.
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { expectNoAxeViolations, expectNoSidewaysScroll, expectTextSizes, expectTouchTargets, isCoarse } from "./checks.ts";
-import { agentPageBody, shellBody } from "./shell-fixtures.ts";
+import { agentPageBody, ago, DAY_MS, shellBody, type ShellFake } from "./shell-fixtures.ts";
 
 const PROJECTS = {
   brands: [
@@ -27,6 +27,8 @@ type Fake = { told: unknown[]; hold: Promise<void> | null };
 let team: typeof TEAM = TEAM;
 /** Map my servers' proposal waiting (GET /api/shell's mapWaiting); null when none waits. */
 let mapWaits: { open: number; lead: string | null } | null = null;
+/** What a test changes in the shell's answer (activity, the count); it must put {} back. */
+let shellExtra: Partial<ShellFake> = {};
 
 async function fake(page: Page, f: Fake = { told: [], hold: null }): Promise<Fake> {
   const json = (route: Route, status: number, body: unknown) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
@@ -36,7 +38,7 @@ async function fake(page: Page, f: Fake = { told: [], hold: null }): Promise<Fak
     // The nav's one read (GET /api/shell).
     if (p === "/api/shell") {
       if (f.hold) await f.hold;
-      return json(route, 200, shellBody({ projects: PROJECTS, states: { scan: "needs", map: "resting", light: "moving" }, team, waiting: 3, mapWaiting: mapWaits }));
+      return json(route, 200, shellBody({ projects: PROJECTS, states: { scan: "needs", map: "resting", light: "moving" }, team, waiting: 3, mapWaiting: mapWaits, ...shellExtra }));
     }
     if (p === "/api/projects") return json(route, 200, PROJECTS);
     if (p === "/api/queue") return json(route, 200, { items: [{}, {}, {}].map((_, i) => ({ id: `q${i}`, kind: "proposal", agentId: "d", taskId: null, title: `Item ${i}`, why: "w", status: "waiting", createdAt: new Date().toISOString() })) });
@@ -78,7 +80,7 @@ async function side(page: Page) {
 test("the shell passes the Foundations rules, sidebar open", async ({ page }) => {
   await open(page);
   await side(page);
-  await expect(page.getByRole("link", { name: "Photon Scan (needs you)" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Photon Scan, waits for you, 1 card" })).toBeVisible();
   await expectNoAxeViolations(page);
   await expectNoAxeViolations(page, ["best-practice"]);
   await expectTouchTargets(page);
@@ -89,8 +91,8 @@ test("the shell passes the Foundations rules, sidebar open", async ({ page }) =>
 test("the sidebar runs as the design: Needs you, Chat, Work, Team, Company, then Projects with each brand and its library, then Setup", async ({ page }) => {
   await open(page);
   const nav = await side(page);
-  await expect(nav.getByRole("link", { name: "Photon Scan (needs you)" })).toBeVisible();
-  const names = await nav.locator(".app-side__body").locator("a:visible, button:visible").evaluateAll((els) => els.map((e) => (e.getAttribute("aria-label") ?? e.textContent ?? "").replace(/\s+\(.*\)$/, "").trim()));
+  await expect(nav.getByRole("link", { name: "Photon Scan, waits for you, 1 card" })).toBeVisible();
+  const names = await nav.locator(".app-side__body").locator("a:visible, button:visible").evaluateAll((els) => els.map((e) => (e.getAttribute("aria-label") ?? e.textContent ?? "").replace(/\s+\(.*\)$/, "").replace(/,.*$/, "").trim()));
   // Setup starts open, as the design: Connections, Servers, Tools and Budgets in sight on a first visit.
   expect(names).toEqual(["Needs you3", "Chat", "Work", "Team", "Company", "Projects", "Organise", "New project", "Photon", "Photon Scan", "Photon Map", "Photon design library", "earnest.io", "Light API", "earnest.io design library", "Setup", "Connections", "Servers", "Tools", "Lessons", "Members"]);
   await expect(nav.getByRole("link", { name: /^Team/ })).toHaveAttribute("aria-current", "page");
@@ -100,7 +102,7 @@ test("the sidebar runs as the design: Needs you, Chat, Work, Team, Company, then
   await expect(nav.locator(".app-side__faces .wf").first()).toHaveAttribute("data-size", "24");
   await expect(nav.getByRole("link", { name: "Photon design library" })).toHaveAttribute("href", "/library.html?brand=photon");
   // The waiting project is bold; there is no yellow but the count.
-  expect(await nav.getByRole("link", { name: "Photon Scan (needs you)" }).evaluate((e) => getComputedStyle(e).fontWeight)).toBe("600");
+  expect(await nav.getByRole("link", { name: "Photon Scan, waits for you, 1 card" }).evaluate((e) => getComputedStyle(e).fontWeight)).toBe("600");
   // Setup is open at first; it folds and remembers it; nothing is pinned at the bottom, it comes right after Projects.
   const setup = nav.getByRole("button", { name: "Setup" });
   await expect(setup).toHaveAttribute("aria-expanded", "true");
@@ -112,7 +114,7 @@ test("the sidebar runs as the design: Needs you, Chat, Work, Team, Company, then
   expect(box.y - (last.y + last.height)).toBeLessThan(40);
   const projects = nav.getByRole("button", { name: "Projects" });
   await projects.click();
-  await expect(nav.getByRole("link", { name: "Photon Scan (needs you)" })).toBeHidden();
+  await expect(nav.getByRole("link", { name: "Photon Scan, waits for you, 1 card" })).toBeHidden();
   await nav.getByRole("button", { name: "Setup" }).click();
   await expect(nav.getByRole("link", { name: "Connections" })).toBeHidden();
   await page.reload();
@@ -185,7 +187,7 @@ test("the Projects head's Organise menu, and Duuni's waiting map stays in reach 
 test("with no map waiting, nothing extra shows under the projects", async ({ page }) => {
   await open(page);
   const nav = await side(page);
-  await expect(nav.getByRole("link", { name: "Photon Scan (needs you)" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Photon Scan, waits for you, 1 card" })).toBeVisible();
   await expect(nav.getByRole("link", { name: /^Review / })).toHaveCount(0);
   await nav.getByRole("button", { name: "Organise", exact: true }).click();
   await expect(nav.getByRole("link", { name: "Map my servers", exact: true })).toBeVisible();
@@ -262,7 +264,7 @@ test("the nav is drawn from the cache on the next page, before the server answer
   // Team names itself with its own title, so on a wide screen its header row is hidden.
   await page.locator(".app-head").waitFor({ state: "attached" });
   // /api/shell hasn't answered yet; the projects are there already.
-  await expect(page.locator(".app-side").getByRole("link", { name: "Photon Map (resting)", includeHidden: true })).toBeAttached();
+  await expect(page.locator(".app-side").getByRole("link", { name: "Photon Map, active 1 hour ago", includeHidden: true })).toBeAttached();
   release();
 });
 
@@ -406,4 +408,94 @@ test("wide: the sidebar sits beside the panel, with no menu button", async ({ pa
   await expect(page.getByRole("button", { name: /^Menu/ })).toBeHidden();
   const panel = await page.locator(".app-panel").evaluate((e) => e.getBoundingClientRect().left);
   expect(panel).toBe(260);
+});
+
+// The nav's activity states: who works where now, what waits, what moved lately, and Quiet.
+const LIVE: ShellFake["activity"] = {
+  scan: { working: [{ agentId: "d", since: ago(12 * 60_000) }], waiting: 0, lastActiveAt: ago(60_000) },
+  map: { lastActiveAt: ago(35 * DAY_MS) },
+  light: { lastActiveAt: ago(40 * DAY_MS) },
+};
+
+test("projects show what's alive: a face where someone works, and Quiet folds what nobody touched for four weeks", async ({ page }) => {
+  shellExtra = { activity: LIVE };
+  try {
+    await open(page);
+    const nav = await side(page);
+    const scan = nav.getByRole("link", { name: "Photon Scan, Duuni working now" });
+    await expect(scan).toBeVisible();
+    await expect(scan.locator(".app-side__face")).toHaveCount(1);
+    expect(await scan.evaluate((e) => getComputedStyle(e).fontWeight)).toBe("600");
+    // Quiet: at the end of Projects, folded, with its count; earnest.io is all quiet, so it is there whole.
+    const quiet = nav.getByRole("button", { name: /^Quiet · 2/ });
+    await expect(quiet).toHaveAttribute("aria-expanded", "false");
+    await expect(nav.getByRole("button", { name: /^earnest\.io/ })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: /Photon Map/ })).toBeHidden();
+    await quiet.click();
+    await expect(quiet).toHaveAttribute("aria-expanded", "true");
+    await expect(nav.getByRole("link", { name: "Photon Map, quiet, last active 5 weeks ago" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Light API, quiet, last active 6 weeks ago" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "earnest.io design library" })).toBeVisible();
+    // In Quiet the time shows without hover.
+    await expect(nav.locator(".app-side__prow", { has: page.getByRole("link", { name: /Photon Map/ }) }).locator(".app-side__ago")).toHaveText("5 wk");
+    await expect(nav.locator(".app-side__prow", { has: page.getByRole("link", { name: /Photon Map/ }) }).locator(".app-side__ago")).toHaveCSS("opacity", "1");
+    await expectNoAxeViolations(page);
+    if (await isCoarse(page)) await expectTouchTargets(page);
+  } finally {
+    shellExtra = {};
+  }
+});
+
+test("the project on screen never folds away into Quiet", async ({ page }) => {
+  shellExtra = { activity: LIVE };
+  try {
+    await open(page, "/conversations.html?id=map");
+    const nav = await side(page);
+    const map = nav.getByRole("link", { name: "Photon Map, quiet, last active 5 weeks ago" });
+    await expect(map).toBeVisible();
+    await expect(map).toHaveAttribute("aria-current", "page");
+    await expect(nav.getByRole("button", { name: /^Quiet · 1/ })).toBeVisible();
+  } finally {
+    shellExtra = {};
+  }
+});
+
+test("live: when a run ends the face goes and the dot settles in its colour; a new card hops in with the count", async ({ page }) => {
+  shellExtra = { activity: LIVE };
+  try {
+    await open(page);
+    const nav = await side(page);
+    await expect(nav.getByRole("link", { name: "Photon Scan, Duuni working now" })).toBeVisible();
+    // Duuni finishes, and Feeni asks something in Photon Map: the nav reads the shell again.
+    shellExtra = { activity: { ...LIVE, scan: { working: [], waiting: 0, lastActiveAt: ago(1000) }, map: { waiting: 1, lastActiveAt: ago(1000) } }, waiting: 4 };
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    const scan = nav.getByRole("link", { name: "Photon Scan, active just now" });
+    await expect(scan).toBeVisible();
+    await expect(scan.locator(".app-side__face")).toHaveCount(0);
+    await expect(scan).toHaveClass(/fx-settle/);
+    expect(await scan.evaluate((e) => e.style.getPropertyValue("--fx-colour"))).toMatch(/^#[0-9A-F]{6}$/i);
+    // Answered quiet projects come back to their place the moment anything happens.
+    const map = nav.getByRole("link", { name: "Photon Map, waits for you, 1 card" });
+    await expect(map).toBeVisible();
+    await expect(map).toHaveClass(/fx-ask/);
+    expect(await nav.locator(".app-side__brand").first().locator(".app-side__project:not(.app-side__lib)").evaluateAll((els) => els.map((e) => e.querySelector(".app-side__label")?.firstChild?.textContent))).toEqual(["Photon Scan", "Photon Map"]);
+    await expect(nav.locator(".app-side__count")).toHaveClass(/is-hop/);
+    await expect(nav.locator(".app-side__count")).toHaveText("4");
+  } finally {
+    shellExtra = {};
+  }
+});
+
+test("reduced motion: nothing breathes or hops, and the words still say it", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  shellExtra = { activity: LIVE };
+  try {
+    await open(page);
+    const nav = await side(page);
+    const face = nav.getByRole("link", { name: "Photon Scan, Duuni working now" }).locator(".app-side__face");
+    await expect(face).toHaveCount(1);
+    expect(await face.evaluate((e) => getComputedStyle(e).animationName)).toBe("none");
+  } finally {
+    shellExtra = {};
+  }
 });

@@ -17,15 +17,19 @@ A Weemuu runs Claude Code. On top of Claude Code's own tools it gets these, from
 | Tool | Offered in | Plan mode |
 |---|---|---|
 | [`add_part`](#add-part) | a task | No |
+| [`add_to_library`](#add-to-library) | a task | No |
 | [`ask_agent`](#ask-agent) | a task, a chat | Yes |
+| [`ask_auto`](#ask-auto) | a task, a chat | No |
 | [`ask_owner`](#ask-owner) | a task | Yes |
 | [`close_task`](#close-task) | a task | No |
-| [`git`](#git) | a chat | No |
+| [`git`](#git) | a task, a chat | No |
 | [`hand_in`](#hand-in) | a task | No |
 | [`hand_over`](#hand-over) | a task | No |
 | [`look`](#look) | a guest's answer | Yes |
 | [`move_task`](#move-task) | a task | No |
+| [`permission`](#permission) | a task, a chat | No |
 | [`propose_lesson`](#propose-lesson) | given on Tools | Yes |
+| [`propose_setup`](#propose-setup) | a task | Yes |
 | [`propose_task`](#propose-task) | a task, a chat, a coffee chat | Yes |
 | [`read_design_system`](#read-design-system) | a task, a chat | Yes |
 | [`request_repo`](#request-repo) | a task | No |
@@ -35,7 +39,9 @@ A Weemuu runs Claude Code. On top of Claude Code's own tools it gets these, from
 | [`split_task`](#split-task) | a task | No |
 | [`ssh`](#ssh) | a task, a chat | Yes |
 | [`submit_plan`](#submit-plan) | a task | Yes |
+| [`task_status`](#task-status) | a task, a chat | Yes |
 | [`use_repo`](#use-repo) | a chat | No |
+| [`went_live`](#went-live) | a task | No |
 
 ## add_part
 
@@ -47,10 +53,23 @@ Tech Lead only, while a task is built in parts: add a part to it, such as a desi
 | `story` | text, up to 600 | Yes | Its user story: "As a …, I want …, so that …" |
 | `design` | text, up to 300 | No | The design it builds: the board and its screens, such as "EAR-1-B1 screens 1–3" |
 | `api` | text, up to 1500 | No | The APIs and data it needs: which endpoints exist, what is missing |
-| `tests` | list of text, up to 300, up to 10 | Yes | Its test criteria, one check each |
-| `who` | text, up to 100 | No | Who builds it, by name (or leave it to Weemuu) |
+| `tests` | list of text, up to 300, up to 10 | Yes | Its test criteria, one check each (a part for the owner has steps instead) |
+| `who` | text, up to 100 | No | Who builds it, by name (or leave it to Weemuu); "owner" for what only the owner can do, such as making a repo, connecting a host or a domain |
+| `steps` | list of text, up to 300, up to 10 | No | A part for the owner: their steps, in order |
+| `check` | object | No | A part for the owner: what Weemuu checks when they press Done (one of the two) |
+| `after` | integer | No | The number of an earlier part in this list that this one waits for (such as the owner's part that makes the repo) |
 | `step` | "design" or "build" or "verify" | No | Where it starts: design (the default, the designer), build or verify |
 | `why` | text, up to 600 | Yes | The decision that makes it needed, in a line |
+
+## add_to_library
+
+At design, plan or build: put the design the owner picked in this project's design library, so read_design_system gives it to everyone who builds it. Name the board and the picked direction ("A": its screens whose titles start with A; the board's colours, type and words come too), and add single items later (a component, a rule, a colour) with items. The same item again is brought up to date, not doubled. It asks no one; each addition is logged.
+
+| Field | Type | Required | What it is |
+|---|---|---|---|
+| `board` | text, up to 40 | No | A board of this project, such as EAR-1-B1 |
+| `direction` | text, up to 20 | No | The picked direction, such as A |
+| `items` | list of object, up to 30 | No | Single items to add or update |
 
 ## ask_agent
 
@@ -60,6 +79,14 @@ Ask a teammate one question and get their answer back, the way you'd ask a colle
 |---|---|---|---|
 | `name` | text, up to 100 | Yes | The teammate's name, as the team page shows it (such as Duuni) |
 | `question` | text, up to 4000 | Yes | One clear question, with what they need to answer it |
+
+## ask_auto
+
+Ask the owner, once, to let you work in Auto: no Allow cards for commands, pushes or server changes, only the hard limits stop you. Ask when their cards keep stopping work you would do anyway (about three in a task), or when you can't finish without many more. Say why in a line or two: what kept asking and what you'll do in Auto. The owner answers in one click and can undo it. Don't ask again after a no. Then go on: you're brought back with their answer.
+
+| Field | Type | Required | What it is |
+|---|---|---|---|
+| `why` | text, up to 600 | Yes | Why, for the owner: what kept asking, and what you'll do in Auto |
 
 ## ask_owner
 
@@ -83,7 +110,7 @@ Finish your task when it has nothing to push: an answer, an investigation, a cha
 
 ## git
 
-Push your copy of a repo to GitHub, or open a pull request: Weemuu does it for you, with its own token, after the owner's Allow. For a push, check out what you want pushed in your copy (from use_repo), then name the repo, the branch on GitHub and the commit (git rev-parse HEAD). Weemuu checks it and shows the owner exactly what happens: a new branch, the commits a branch moves on by, or, with force true, the commits on GitHub that a force push overwrites. Pushing to the default branch and every force push ask every time; after one Allow, new branches, pushes on them and pull requests on that repo in this conversation go without asking. Then end your turn: you're brought back with the owner's answer and what happened. Nothing under .github/.
+Push your copy of a repo to GitHub, or open a pull request: Weemuu does it for you, with its own token, after the owner's Allow. For a push, check out what you want pushed in your copy (in a conversation from use_repo; in a task, your task's folder), then name the repo, the branch on GitHub and the commit (git rev-parse HEAD). In a task, push to any branch but the default one (that ships with hand_in), such as test for a test site. Weemuu checks it and shows the owner exactly what happens: a new branch, the commits a branch moves on by, or, with force true, the commits on GitHub that a force push overwrites. When it has screens, send pictures: look's screenshots of what you push (phone and big screen), so the owner sees it on the card. Pushing to the default branch and every force push ask every time, and every push while the project is at Read; after one Allow, new branches, pushes on them and pull requests on that repo in this conversation go without asking. Then end your turn: you're brought back with the owner's answer and what happened. Nothing under .github/.
 
 | Field | Type | Required | What it is |
 |---|---|---|---|
@@ -96,6 +123,7 @@ Push your copy of a repo to GitHub, or open a pull request: Weemuu does it for y
 | `title` | text, up to 200 | No | pull_request: its title |
 | `body` | text, up to 4000 | No | pull_request: what changed and how to check it |
 | `why` | text, up to 600 | No | Why, in a line: the owner reads it on the card |
+| `pictures` | list of text, up to 400, up to 8 | No | push: up to 8 PNG or JPEG files in your folder (look's screenshots) of what is pushed; the card shows them |
 
 ## hand_in
 
@@ -138,6 +166,16 @@ Tech Lead only: move a task of this project to another step, as the owner can by
 | `step` | "brief" or "design" or "plan" or "build" or "verify" | Yes | Where it goes |
 | `why` | text, up to 600 | Yes | Why it moves, in a line |
 
+## permission
+
+Weemuu's answer on whether a tool call may run. Claude Code calls this itself; never call it yourself. When it says no and that the owner was asked, don't look for another way to do the same thing: go on with other work, or end your turn.
+
+| Field | Type | Required | What it is |
+|---|---|---|---|
+| `tool_name` | text, up to 100 | Yes | The tool asked about |
+| `input` | object | Yes | The tool call's input |
+| `tool_use_id` | text, up to 200 | No | The tool call's id |
+
 ## propose_lesson
 
 Only if the owner granted you this tool on Tools: propose one lesson from your task, something every Weemuu should do from now on. Write it as one line any Weemuu can follow, and say what caught the miss and why it helps. It changes nothing until the owner's yes in Needs you; then it goes into every Weemuu's runs (for this task's project, or every project). The owner may say no or undo it; propose it again only with something new. Go on with your work after you propose.
@@ -149,6 +187,19 @@ Only if the owner granted you this tool on Tools: propose one lesson from your t
 | `text` | text, up to 300 | Yes | The lesson, one line: "Check the page at phone width before you hand in." |
 | `why` | text, up to 300 | Yes | Why it helps: "The owner sent PHO-21 back for a wrap at 390 px." |
 | `caughtBy` | text, up to 200 | Yes | The miss in a few words: "Verify, the PHO-21 wrap at 390 px" |
+
+## propose_setup
+
+At the brief: send the brief, with everything the work needs, for the owner's one OK. Say in brief what done means and who does which step. When it is a new app, name the new project (project, with the main project it goes in as brand) and the repo the owner makes for it (repo, owner/name): Weemuu makes the project once the owner's setup part sees the repo. Name the other projects' repos it reads and works in (reads), where it goes live (site: its https address and host, such as AWS Amplify), and the server changes you already know of (servers, one line each). The OK keeps this on the task: you work in Auto, the repos in reads are yours, and a plan that stays inside it (the owner's parts check only this repo and this site) is OK'd for the owner. Then end your turn: you're brought back with the answer, and hand_over to design.
+
+| Field | Type | Required | What it is |
+|---|---|---|---|
+| `brief` | text, up to 4000 | Yes | What done means and who does which step, in a few lines |
+| `project` | object | No | The new project, when it is a new app |
+| `repo` | text, up to 160 | No | The new repo the owner makes for it, owner/name (with project) |
+| `reads` | list of text, up to 160, up to 12 | No | Other projects' repos it reads and works in |
+| `site` | object | No | Where it goes live |
+| `servers` | list of text, up to 300, up to 10 | No | Server changes you already know of |
 
 ## propose_task
 
@@ -241,6 +292,14 @@ Submit your plan for your task and wait for the owner's OK, once. Do it when you
 | `steps` | list of text, up to 300, up to 12 | Yes | The steps, in the order you'll do them |
 | `parts` | list of object, up to 10 | No | At a task's plan: its parts, split from the picked design (the owner's OK makes them) |
 
+## task_status
+
+Look at a task on the board as it is now: its state, step and holder, and each of its parts the same way, with branch and last commit, what waits for the owner, and its Weemuu's last words. Use it before you say how a task is going; never guess from memory. ref: a task or part, such as EAR-1 or EAR-3.3; leave it out for your own task.
+
+| Field | Type | Required | What it is |
+|---|---|---|---|
+| `ref` | text, up to 20 | No | The task's ref, such as EAR-3.3; empty for your own task |
+
 ## use_repo
 
 Get a working copy of one of the team's repos in your folder for this conversation, to read, change, commit and test in. Name it as owner/name or by its name alone; call it with no repo for the list of repos Weemuu has, with each one's project. Weemuu makes the copy from GitHub's newest commits (every branch as origin/*) and answers with its path; a second call gives the same copy as you left it. A repo whose project is Off asks the owner first: then end your turn. It pushes nothing: use the git tool for that.
@@ -249,3 +308,12 @@ Get a working copy of one of the team's repos in your folder for this conversati
 |---|---|---|---|
 | `repo` | text, up to 160 | No | The repo: owner/name, or its name alone; leave out for the list |
 | `why` | text, up to 600 | No | Why you need it, in a line (said to the owner when it asks) |
+
+## went_live
+
+At Ship's live check, after Weemuu merged it: once you have seen the site serve this version and set each screen beside its sketch, say how it is live. ok true: Weemuu checks the site answers, the task is done and its thread says it is live. ok false: what is wrong becomes a fix part, built, verified and shipped again. Change nothing yourself here.
+
+| Field | Type | Required | What it is |
+|---|---|---|---|
+| `ok` | boolean | Yes | true when it is live and matches its design; false when something is wrong |
+| `what` | text, up to 2000 | Yes | What you saw live: the screens you checked and how they match, or exactly what is wrong |

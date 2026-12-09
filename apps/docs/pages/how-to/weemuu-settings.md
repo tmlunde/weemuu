@@ -6,6 +6,7 @@ order: 11
 verified: 0.2.0-rc.46
 covers:
   - apps/web/src/weemuu.ts
+  - apps/web/src/team.ts
   - apps/web/src/weemuu-view.ts
   - apps/crew-server/src/lean/team.ts
   - apps/crew-server/src/lean/team-routes.ts
@@ -19,7 +20,7 @@ Only the owner changes a Weemuu.
 ## Open its page
 
 1. Open **Team**.
-2. Press the Weemuu's row. Its page opens with its face, name, role and what it is doing now.
+2. Press the Weemuu's row. Each row says what the Weemuu is doing now, as Work does, such as *On WEE-12.2 · writing* or *Stopped · WEE-8*. Its page opens with its face, name, role and what it is doing now.
 
 The page is a list of rows. Press a row to open it.
 

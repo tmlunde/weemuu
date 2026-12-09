@@ -20,10 +20,18 @@ const PART = {
     story: text("Its user story: \"As a …, I want …, so that …\"", 600),
     design: text("The design it builds: the board and its screens, such as \"EAR-1-B1 screens 1–3\"", 300),
     api: text("The APIs and data it needs: which endpoints exist, what is missing", 1500),
-    tests: { type: "array", minItems: 1, maxItems: 10, items: text("One test criterion: a check the tester can try", 300), description: "Its test criteria, one check each" },
-    who: text("Who builds it, by name (or leave it to Weemuu)", 100),
+    tests: { type: "array", minItems: 1, maxItems: 10, items: text("One test criterion: a check the tester can try", 300), description: "Its test criteria, one check each (a part for the owner has steps instead)" },
+    who: text("Who builds it, by name (or leave it to Weemuu); \"owner\" for what only the owner can do, such as making a repo, connecting a host or a domain", 100),
+    steps: { type: "array", minItems: 1, maxItems: 10, items: text("One thing the owner does, with the exact names and values", 300), description: "A part for the owner: their steps, in order" },
+    check: {
+      type: "object",
+      properties: { repo_ready: text("owner/name: Weemuu's GitHub App sees this repo", 140), site_up: text("https://…: this address opens", 300) },
+      additionalProperties: false,
+      description: "A part for the owner: what Weemuu checks when they press Done (one of the two)",
+    },
+    after: { type: "integer", minimum: 1, maximum: 9, description: "The number of an earlier part in this list that this one waits for (such as the owner's part that makes the repo)" },
   },
-  required: ["title", "story", "tests"],
+  required: ["title", "story"],
   additionalProperties: false,
 } as const;
 
@@ -334,6 +342,33 @@ export const TOOLS: ToolDef[] = [
     },
   },
   {
+    name: "task_status",
+    description:
+      "Look at a task on the board as it is now: its state, step and holder, and each of its parts the same way, with branch and last commit, what waits for the owner, and its Weemuu's last words. Use it before you say how a task is going; never guess from memory. ref: a task or part, such as EAR-1 or EAR-3.3; leave it out for your own task.",
+    inputSchema: {
+      type: "object",
+      properties: { ref: text("The task's ref, such as EAR-3.3; empty for your own task", 20) },
+      required: [],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "permission",
+    description:
+      "Weemuu's answer on whether a tool call may run. Claude Code calls this itself; never call it yourself. When it says no and that the owner was asked, don't look for another way to do the same thing: go on with other work, or end your turn.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        tool_name: text("The tool asked about", 100),
+        input: { type: "object", description: "The tool call's input" },
+        tool_use_id: text("The tool call's id", 200),
+      },
+      required: ["tool_name", "input"],
+      // Claude Code fills it with exactly these (probed on 2.1.337).
+      additionalProperties: false,
+    },
+  },
+  {
     name: "ask_owner",
     description:
       "Ask the owner one real question, and only when your mode or a limit requires it: something only they can decide (scope, money, something leaving the company, a choice your task leaves open) or a done-when line you can't meet. The owner doesn't want to be asked all the time, so settle details yourself (names, wording, layout, conventions, what a doc says): pick the common choice and say what you chose in your hand-in. Never ask for permission to run commands, change files in your folder or read a server: your mode and Weemuu decide that, and a server change asks the owner by itself (ssh). For a choice, give 2 to 4 short options and mark the one you suggest. Then end your turn: Weemuu brings you back with the answer.",
@@ -384,6 +419,80 @@ export const TOOLS: ToolDef[] = [
     },
   },
   {
+    name: "propose_setup",
+    description:
+      "At the brief: send the brief, with everything the work needs, for the owner's one OK. Say in brief what done means and who does which step. When it is a new app, name the new project (project, with the main project it goes in as brand) and the repo the owner makes for it (repo, owner/name): Weemuu makes the project once the owner's setup part sees the repo. Name the other projects' repos it reads and works in (reads), where it goes live (site: its https address and host, such as AWS Amplify), and the server changes you already know of (servers, one line each). The OK keeps this on the task: you work in Auto, the repos in reads are yours, and a plan that stays inside it (the owner's parts check only this repo and this site) is OK'd for the owner. Then end your turn: you're brought back with the answer, and hand_over to design.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        brief: text("What done means and who does which step, in a few lines", 4000),
+        project: {
+          type: "object",
+          description: "The new project, when it is a new app",
+          properties: { name: text("Its name, such as earnest.io web", 80), brand: text("The main project it goes in, such as earnest.io", 80) },
+          required: ["name"],
+          additionalProperties: false,
+        },
+        repo: text("The new repo the owner makes for it, owner/name (with project)", 160),
+        reads: { type: "array", maxItems: 12, items: text("A repo of another project it reads and works in, owner/name", 160), description: "Other projects' repos it reads and works in" },
+        site: {
+          type: "object",
+          description: "Where it goes live",
+          properties: { url: text("Its https address, such as https://app.earnest.io", 200), host: text("What serves it, such as AWS Amplify", 60) },
+          required: ["url"],
+          additionalProperties: false,
+        },
+        servers: { type: "array", maxItems: 10, items: text("One server change, in a line, such as CORS for app.earnest.io on usr.earnest.io", 300), description: "Server changes you already know of" },
+      },
+      required: ["brief"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "add_to_library",
+    description:
+      "At design, plan or build: put the design the owner picked in this project's design library, so read_design_system gives it to everyone who builds it. Name the board and the picked direction (\"A\": its screens whose titles start with A; the board's colours, type and words come too), and add single items later (a component, a rule, a colour) with items. The same item again is brought up to date, not doubled. It asks no one; each addition is logged.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        board: text("A board of this project, such as EAR-1-B1", 40),
+        direction: text("The picked direction, such as A", 20),
+        items: {
+          type: "array",
+          maxItems: 30,
+          description: "Single items to add or update",
+          items: {
+            type: "object",
+            properties: {
+              section: { type: "string", enum: ["rules", "colour", "type", "space", "icons", "voice", "components", "screens"] },
+              title: text("Its name, such as Light strip or Ink", 300),
+              about: text("What it is and where it is used", 4000),
+              facts: { type: "array", maxItems: 20, items: { type: "object", properties: { label: text("Such as Value", 80), value: text("Such as #151A16", 400) }, required: ["label", "value"], additionalProperties: false } },
+            },
+            required: ["section", "title"],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "went_live",
+    description:
+      "At Ship's live check, after Weemuu merged it: once you have seen the site serve this version and set each screen beside its sketch, say how it is live. ok true: Weemuu checks the site answers, the task is done and its thread says it is live. ok false: what is wrong becomes a fix part, built, verified and shipped again. Change nothing yourself here.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ok: { type: "boolean", description: "true when it is live and matches its design; false when something is wrong" },
+        what: text("What you saw live: the screens you checked and how they match, or exactly what is wrong", 2000),
+      },
+      required: ["ok", "what"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "request_repo",
     description:
       "Ask for a repo you need and can't use from your task: one your repos list shows read only (another project's), or one not listed at all. Name it and say why, in a line. The owner gets the ask in Needs you with a link to where it's set (the project's page): a repo in no project is added there, a project that is Off is given Read there, and another project's repo is allowed for your task here; from your next turn you have a copy of it to work in. Then end your turn, or go on with what you can do.",
@@ -414,7 +523,7 @@ export const TOOLS: ToolDef[] = [
   {
     name: "git",
     description:
-      "Push your copy of a repo to GitHub, or open a pull request: Weemuu does it for you, with its own token, after the owner's Allow. For a push, check out what you want pushed in your copy (from use_repo), then name the repo, the branch on GitHub and the commit (git rev-parse HEAD). Weemuu checks it and shows the owner exactly what happens: a new branch, the commits a branch moves on by, or, with force true, the commits on GitHub that a force push overwrites. Pushing to the default branch and every force push ask every time; after one Allow, new branches, pushes on them and pull requests on that repo in this conversation go without asking. Then end your turn: you're brought back with the owner's answer and what happened. Nothing under .github/.",
+      "Push your copy of a repo to GitHub, or open a pull request: Weemuu does it for you, with its own token, after the owner's Allow. For a push, check out what you want pushed in your copy (in a conversation from use_repo; in a task, your task's folder), then name the repo, the branch on GitHub and the commit (git rev-parse HEAD). In a task, push to any branch but the default one (that ships with hand_in), such as test for a test site. Weemuu checks it and shows the owner exactly what happens: a new branch, the commits a branch moves on by, or, with force true, the commits on GitHub that a force push overwrites. When it has screens, send pictures: look's screenshots of what you push (phone and big screen), so the owner sees it on the card. Pushing to the default branch and every force push ask every time, and every push while the project is at Read; after one Allow, new branches, pushes on them and pull requests on that repo in this conversation go without asking. Then end your turn: you're brought back with the owner's answer and what happened. Nothing under .github/.",
     inputSchema: {
       type: "object",
       properties: {
@@ -427,8 +536,20 @@ export const TOOLS: ToolDef[] = [
         title: text("pull_request: its title", 200),
         body: text("pull_request: what changed and how to check it", 4000),
         why: text("Why, in a line: the owner reads it on the card", 600),
+        pictures: { type: "array", maxItems: 8, items: { type: "string", maxLength: 400 }, description: "push: up to 8 PNG or JPEG files in your folder (look's screenshots) of what is pushed; the card shows them" },
       },
       required: ["action", "repo", "branch"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "ask_auto",
+    description:
+      "Ask the owner, once, to let you work in Auto: no Allow cards for commands, pushes or server changes, only the hard limits stop you. Ask when their cards keep stopping work you would do anyway (about three in a task), or when you can't finish without many more. Say why in a line or two: what kept asking and what you'll do in Auto. The owner answers in one click and can undo it. Don't ask again after a no. Then go on: you're brought back with their answer.",
+    inputSchema: {
+      type: "object",
+      properties: { why: text("Why, for the owner: what kept asking, and what you'll do in Auto", 600) },
+      required: ["why"],
       additionalProperties: false,
     },
   },
@@ -816,6 +937,20 @@ export async function handle(msg: JsonRpcMessage, callCrew: CallCrew, tools: Too
     case "tools/call": {
       const name = String(msg.params?.name ?? "");
       if (!tools.some((t) => t.name === name)) return fail(msg.id, -32602, `Unknown tool: ${name}`);
+      // The run's permission prompt (crew-server lean/command-asks.ts): Claude Code reads its text as
+      // {behavior, …}, so every answer, a failure too, is that shape; a failure is a no.
+      if (name === "permission") {
+        const no = (message: string) => reply(msg.id, toolText(JSON.stringify({ behavior: "deny", message })));
+        try {
+          const { status, body } = await callCrew(name, msg.params?.arguments ?? {});
+          const b = body as { behavior?: unknown; message?: unknown; updatedInput?: unknown } | null;
+          if (status === 200 && b?.behavior === "allow" && b.updatedInput && typeof b.updatedInput === "object") return reply(msg.id, toolText(JSON.stringify({ behavior: "allow", updatedInput: b.updatedInput })));
+          if (status === 200 && b?.behavior === "deny" && typeof b.message === "string") return no(b.message);
+          return no(`Weemuu couldn't decide (${status}). Don't try it another way; say what you needed in your reply.`);
+        } catch (e) {
+          return no(`Weemuu is unreachable (${(e as Error).message}). Stop and try again later; don't work around it.`);
+        }
+      }
       try {
         const { status, body } = await callCrew(name, msg.params?.arguments ?? {});
         const b = (body ?? {}) as { message?: string; error?: string };

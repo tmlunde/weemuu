@@ -75,4 +75,35 @@ describe("live text", () => {
     offs[0]!();
     expect(live.subscribe("x", () => undefined)).not.toBeNull();
   });
+
+  it("says what a reply in flight is doing for Work: its latest step's kind, when it began, when it last put anything out, and its latest test run", () => {
+    let t = Date.parse("2026-12-08T10:00:00Z");
+    const live = createLive({ now: () => new Date(t) });
+    expect(live.activity("k")).toBeNull();
+    live.begin("k");
+    expect(live.activity("k")).toMatchObject({ phase: "thinking", kind: "think", startedAt: "2026-12-08T10:00:00.000Z", stepAt: "2026-12-08T10:00:00.000Z", lastAt: "2026-12-08T10:00:00.000Z", open: false, test: null });
+    t += 30_000;
+    live.trail("k", [{ t: "step", id: "s1", tool: "Read", arg: "/data/tasks/EAR-1/src/cache.ts", result: null, ok: null }]);
+    expect(live.activity("k")).toMatchObject({ kind: "read", what: "Reading src/cache.ts", stepAt: "2026-12-08T10:00:30.000Z", open: true });
+    // A result is output, not a new step: the step keeps its start, the run its last word.
+    t += 10_000;
+    live.trail("k", [{ t: "step", id: "s1", tool: "Read", arg: "/data/tasks/EAR-1/src/cache.ts", result: "212 lines", ok: true }]);
+    expect(live.activity("k")).toMatchObject({ stepAt: "2026-12-08T10:00:30.000Z", lastAt: "2026-12-08T10:00:40.000Z", open: false });
+    t += 20_000;
+    const tests = { t: "step", id: "s2", tool: "Bash", arg: "pnpm vitest cache", result: null, ok: null };
+    live.trail("k", [{ t: "step", id: "s1", tool: "Read", arg: "/a", result: "x", ok: true }, tests]);
+    expect(live.activity("k")).toMatchObject({ kind: "tests", what: "Running the tests", stepAt: "2026-12-08T10:01:00.000Z", open: true, test: null });
+    t += 20_000;
+    live.trail("k", [{ t: "step", id: "s1", tool: "Read", arg: "/a", result: "x", ok: true }, { ...tests, result: "40 lines", ok: false }]);
+    expect(live.activity("k")).toMatchObject({ test: { outcome: "failed", at: "2026-12-08T10:01:20.000Z" } });
+    // Text keeps the run's clock going; a word is not a step.
+    t += 5_000;
+    live.line("k", delta("Three failed"));
+    expect(live.activity("k")).toMatchObject({ phase: "writing", lastAt: "2026-12-08T10:01:25.000Z", stepAt: "2026-12-08T10:01:00.000Z", test: { outcome: "failed" } });
+    live.end("k");
+    expect(live.activity("k")).toBeNull();
+    live.begin("k");
+    live.end("k", "Cut off");
+    expect(live.activity("k")).toBeNull();
+  });
 });

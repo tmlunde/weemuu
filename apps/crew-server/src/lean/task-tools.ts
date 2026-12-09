@@ -4,6 +4,7 @@
 // task (run.task_id) or thread, never on one the agent names:
 //   propose_task   a proposal item in the run's project; the owner's yes makes it a task
 //   submit_plan    a plan revision and its plan item; the Weemuu waits for the OK
+//   propose_setup  at the brief: the brief and what the work needs, one Brief card (task-setup.ts)
 //   ask_owner      a question item; the Weemuu waits for the answer
 //   hand_in        the commit taken in, pushed at Work or Ship, and the owner's review or Ship ask
 //   close_task     review with nothing to push
@@ -18,10 +19,14 @@
 //   use_repo       a copy of one of Weemuu's repos in the run's own thread's folder (lean/chat-repos.ts);
 //                  an Off project asks the owner first; it pushes nothing
 //   git            a push or a pull request weemuu makes after the owner's Allow (lean/git-actions.ts)
+//   task_status    a task and its parts as they are now, read only (lean/task-status.ts)
+//   permission     not the Weemuu's: Claude Code's --permission-prompt-tool asks it about a call the
+//                  run's allow list neither allows nor denies (lean/command-asks.ts decide)
 //   show_board     a board in the run's own project and thread (lean/boards.ts); files only from
 //                  a task run, read here from its own folder (inside it, plain files, no links)
 // The answer is words for the Weemuu (what happened, and to end its turn when it waits), and
 // `shown`: the step's "⎿ result" line for the owner (lean/trail.ts). The rest is never shown.
+import type { TaskSetups } from "./task-setup.ts";
 import { LEAN_CHAT_TOOLS, LEAN_GRANTABLE_TOOLS, LEAN_TASK_TOOLS } from "@workforce/agent-tools/names";
 import type { DesignSystem } from "./library.ts";
 import { LessonError, type LeanLessons } from "./lessons.ts";
@@ -34,6 +39,10 @@ import { resolve, sep } from "node:path";
 import { BoardError, type Boards } from "./boards.ts";
 import { BOARD_STATUS } from "./board-routes.ts";
 import { BOARD_LIMITS } from "./board-shape.ts";
+import type { CommandAsks } from "./command-asks.ts";
+import type { TaskStatus } from "./task-status.ts";
+import type { Frames, Flow } from "./board-shape.ts";
+import { TEAM_SECTIONS, type TeamItem } from "./library.ts";
 
 const TOOL = /^\/api\/agent\/tools\/([a-z_]{1,40})$/;
 /** The task run's tools answered here; ssh and ask_agent have their own routes (broker, chats). */
@@ -49,6 +58,8 @@ export interface TaskToolDeps {
   /** The run's thread, its project and task (the asks' context). */
   runContext: (runId: string) => Promise<{ chatId: string | null; taskRef: string | null; projectId: string | null }>;
   agentName: (agentId: string) => Promise<string>;
+  /** ask_auto (stuck-work §13): its card, or why not (wire/lean.ts, over lean/items.ts). */
+  askAuto?: (caller: { runId: string; agentId: string }, why: string, ctx: { chatId: string | null; taskRef: string | null; projectId: string | null }) => Promise<Record<string, unknown>>;
   /** Lessons (part 8); without them propose_lesson is refused. */
   lessons?: Pick<LeanLessons, "propose"> | null;
   /** What the owner granted the agent on Tools (lean/tools.ts granted): a grantable tool needs it. */
@@ -57,6 +68,11 @@ export interface TaskToolDeps {
   requestTool?: (caller: { runId: string; agentId: string }, body: Record<string, unknown>, ctx: { chatId: string | null; taskRef: string | null; projectId: string | null }) => Promise<{ itemId: string | null; shown: string; message: string }>;
   /** A project's design system (lean/library.ts designSystem); read_design_system reads the run's own project's only. */
   designSystem?: (projectId: string) => Promise<DesignSystem | null>;
+  /** add_to_library (lean/library.ts fromTeam), with the task's boards by ref; without it the tool is refused. */
+  library?: {
+    fromTeam(projectId: string, agentId: string, o: { board?: { ref: string; frames: Frames | null; flow: Flow | null } | null; direction?: string | null; items?: TeamItem[] }): Promise<{ added: number; updated: number }>;
+    board(ref: string): Promise<{ ref: string; project: { id: string }; frames: Frames | null; flow: Flow | null } | null>;
+  } | null;
   /** Boards (lean/boards.ts); without them show_board is refused. */
   boards?: Pick<Boards, "create" | "addVersion"> | null;
   /** server_fine: a server by its label, and the owner's same say (lean/servers.ts settle); without it the tool is refused. */
@@ -68,13 +84,20 @@ export interface TaskToolDeps {
     handedIn(ref: string): Promise<void>;
     addPart?(t: TaskView, body: Record<string, unknown>, by: { agentId: string; name: string }): Promise<{ message: string; part: string }>;
     move?(ref: string, to: unknown, by: { agentId: string; name: string; why: string }): Promise<{ moved: string[]; left: { ref: string; why: string }[] }>;
+    wentLive?(t: TaskView, o: { ok: boolean; what: string }): Promise<string>;
   } | null;
   /** request_repo: asks the owner for a repo the task can't use, with where it's set. */
+  /** propose_setup: the Brief card (lean/task-setup.ts). */
+  setup?: Pick<TaskSetups, "propose">;
   requestRepo?: (t: TaskView, caller: { runId: string; agentId: string }, body: Record<string, unknown>) => Promise<{ message: string }>;
   /** use_repo (lean/chat-repos.ts): a copy of one of Weemuu's repos in the thread's own folder. */
   useRepo?: (caller: { runId: string; agentId: string }, ctx: { chatId: string | null; taskRef: string | null }, body: Record<string, unknown>) => Promise<{ message: string; shown: string; itemId?: string; path?: string }>;
   /** git (lean/git-actions.ts): a push or a pull request, checked, then the owner's Allow. */
   gitTool?: (caller: { runId: string; agentId: string }, ctx: { chatId: string | null; taskRef: string | null }, body: Record<string, unknown>) => Promise<{ message: string; shown: string; itemId?: string }>;
+  /** The board as words (lean/task-status.ts); without it task_status is refused. */
+  taskStatus?: Pick<TaskStatus, "tool"> | null;
+  /** The run's permission prompt (lean/command-asks.ts); without it every ask is a no. */
+  commandAsks?: Pick<CommandAsks, "decide"> | null;
   /** A Weemuu's role (add_part and move_task are the Tech Lead's). */
   roleOf?: (agentId: string) => Promise<string | null>;
   /** A task run's own folder (its task copy); null for a thread's run, which has no files to give. */
@@ -126,11 +149,26 @@ export function taskToolRoutes(d: TaskToolDeps): PlainRoute[] {
         const got = await d.work.submitPlan(caller, body);
         return { itemId: got.item.id, shown: "Plan sent to you", message: `Plan ${got.task.plan?.revision ?? 1} for ${got.task.ref} is with the owner. ${WAIT}` };
       }
+      case "propose_setup": {
+        if (!d.setup) throw new WorkError("bad_state", null, "propose_setup isn't on here.");
+        const t = await d.work.ofRun(caller);
+        const got = await d.setup.propose(t, caller, body);
+        return { itemId: got.item.id, shown: "Brief sent to you", message: got.message };
+      }
       case "hand_over": {
         if (!d.steps) throw new WorkError("bad_state", null, "hand_over isn't on here.");
         const t = await d.work.ofRun(caller);
         const got = await d.steps.handOver(t, body);
         return { shown: "Handed over", message: got.message };
+      }
+      case "task_status": {
+        if (!d.taskStatus) throw new WorkError("bad_state", null, "task_status isn't on here.");
+        return await d.taskStatus.tool(body, await d.runContext(caller.runId));
+      }
+      case "permission": {
+        // The run's permission prompt (lean/command-asks.ts): its answer is Claude Code's {behavior, …}.
+        if (!d.commandAsks) return { behavior: "deny", message: "Weemuu can't ask the owner about this here. Say what you needed in your reply." };
+        return await d.commandAsks.decide(caller, body);
       }
       case "git": {
         if (!d.gitTool) throw new WorkError("bad_state", null, "git isn't on here.");
@@ -178,12 +216,44 @@ export function taskToolRoutes(d: TaskToolDeps): PlainRoute[] {
         await d.steps?.handedIn(got.task.ref);
         return { itemId: got.item?.id ?? null, pr: got.task.handIn?.pr ?? null, shown: got.task.handIn?.pr ? `Handed in · pull request #${got.task.handIn.pr.number}` : "Handed in to you", message: got.message };
       }
+      case "went_live": {
+        if (!d.steps?.wentLive) throw new WorkError("bad_state", null, "went_live isn't on here.");
+        if (typeof body.ok !== "boolean") throw new WorkError("bad_input", "ok", "ok: true or false.");
+        const mine = await d.work.ofRun(caller);
+        const message = await d.steps.wentLive(mine, { ok: body.ok, what: text(body.what, "what", 2000)! });
+        return { shown: body.ok ? "Live" : "Not right live: a fix part", message };
+      }
+      case "add_to_library": {
+        if (!d.library) throw new WorkError("bad_state", null, "add_to_library isn't on here.");
+        const mine = await d.work.ofRun(caller);
+        if (!mine.project) throw new WorkError("bad_state", null, "A trial has no design library.");
+        if (!["design", "plan", "build"].includes(mine.step)) throw new WorkError("bad_state", null, `add_to_library is for design, plan and build; ${mine.ref} is at ${mine.step}.`);
+        const ref = body.board === undefined ? null : text(body.board, "board", 40)!;
+        const board = ref ? await d.library.board(ref) : null;
+        if (ref && (!board || board.project.id !== mine.project.id)) throw new WorkError("bad_input", "board", `${ref} isn't a board of ${mine.project.name}.`);
+        const raw = body.items === undefined ? [] : body.items;
+        if (!Array.isArray(raw) || raw.length > 30) throw new WorkError("bad_input", "items", "items: at most 30.");
+        const items: TeamItem[] = raw.map((x: unknown, i: number) => {
+          const o = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+          if (!(TEAM_SECTIONS as readonly unknown[]).includes(o.section)) throw new WorkError("bad_input", "items", `items[${i}].section: one of ${TEAM_SECTIONS.join(", ")}.`);
+          const facts = Array.isArray(o.facts) ? o.facts.slice(0, 20).map((f: unknown) => { const g = (f && typeof f === "object" ? f : {}) as Record<string, unknown>; return { label: text(g.label, "facts", 80)!, value: text(g.value, "facts", 400)! }; }) : [];
+          return { section: o.section as TeamItem["section"], title: text(o.title, "title", 300)!, about: o.about === undefined ? null : text(o.about, "about", 4000)!, facts };
+        });
+        const direction = body.direction === undefined ? null : text(body.direction, "direction", 20)!;
+        const got = await d.library.fromTeam(mine.project.id, caller.agentId, { board, direction, items });
+        return { shown: `Design library: ${got.added} added, ${got.updated} updated`, ...got, message: `${got.added} added and ${got.updated} updated in ${mine.project.name}'s design library; read_design_system gives it to the builders.` };
+      }
       case "close_task": {
         const mine = await d.work.ofRun(caller);
         if (mine.parent) throw new WorkError("bad_state", null, `${mine.ref} is a part: when it's done, hand_over, and ${mine.parent.ref} ships once.`);
         const got = await d.ship.close(caller, body);
         await d.steps?.handedIn(got.task.ref);
         return { itemId: got.item.id, shown: "Handed in to you", message: got.message };
+      }
+      case "ask_auto": {
+        // stuck-work §13: one card, its first option puts the Weemuu in Auto (lean/items.ts modeOption).
+        if (!d.askAuto) throw new WorkError("bad_state", null, "ask_auto isn't on here.");
+        return await d.askAuto(caller, text(body.why, "why", 600)!, await d.runContext(caller.runId));
       }
       case "ask_owner": {
         const question = text(body.question, "question", 200)!;

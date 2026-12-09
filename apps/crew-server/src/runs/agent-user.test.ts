@@ -1,8 +1,12 @@
 // An unsandboxed run's own OS user and clean env: the env holds no vault, database or GitHub secret in either mode, sudo keeps only its
 // names, the start-up self-check refuses a user that can read Weemuu's keys, and an added MCP
 // server of a sandboxed run is boxed.
+import { spawn, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { agentClaude, agentEnv, agentUserFromEnv, asAgentUser, boxServer, checkAgentUser, teamInstallLine, type SudoTest } from "./agent-user.ts";
+import { LEFTOVERS_SCRIPT, runMarker, agentClaude, agentEnv, agentUserFromEnv, asAgentUser, boxServer, checkAgentUser, teamInstallLine, type SudoTest } from "./agent-user.ts";
 import { CLAUDE_PIN } from "./claude-cli.ts";
 
 /** Everything a Weemuu server's own env may hold that a run must never get. */
@@ -140,5 +144,27 @@ describe("boxServer (an added MCP server of a sandboxed run)", () => {
   it("is null where no box can run, so the server is left out", () => {
     expect(boxServer({ command: "x", args: [] }, { ...o, platform: "linux", has: () => false })).toBeNull();
     expect(boxServer({ command: "x", args: [] }, { ...o, platform: "win32", has: () => true })).toBeNull();
+  });
+});
+
+describe("what a run leaves running", () => {
+  it("knows a run's marker from its folder only", () => {
+    expect(runMarker("/home/deploy/.local/share/crew/runs/weemuu-run-9HOeMb")).toBe("weemuu-run-9HOeMb");
+    expect(runMarker("/tmp/other")).toBeNull();
+  });
+  it("stops the processes with that run's marker, and only those (a stand-in for /proc: the server's is Linux's)", async () => {
+    const mine = spawn("sleep", ["30"], { stdio: "ignore" });
+    const other = spawn("sleep", ["30"], { stdio: "ignore" });
+    const proc = mkdtempSync(join(tmpdir(), "proc-"));
+    for (const [c, marker] of [[mine, "weemuu-run-aaaaaa"], [other, "weemuu-run-bbbbbb"]] as const) {
+      mkdirSync(join(proc, String(c.pid)));
+      writeFileSync(join(proc, String(c.pid), "environ"), `PATH=/usr/bin\0WEEMUU_RUN=${marker}\0`);
+    }
+    const gone = new Promise((r) => mine.on("exit", r));
+    spawnSync("/bin/bash", ["-c", LEFTOVERS_SCRIPT, "bash", "weemuu-run-aaaaaa", proc]);
+    await gone;
+    expect(other.exitCode).toBeNull();
+    other.kill();
+    rmSync(proc, { recursive: true, force: true });
   });
 });

@@ -36,6 +36,8 @@ Under **About …**, the Tech Lead writes what the project is, who it helps, how
 
 - Press **Write it** to have it written now, or **Write it again** to bring it up to date.
 
+After a merge, the Tech Lead writes it again by itself when what it was written from has changed, at most once a day. See [Keep what runs and where on one short page](/how-to/stack-page/).
+
 You need a Tech Lead for this. Without one, the page says *No description yet. A Tech Lead writes it; hire one on Team.* See [Hire a Weemuu](/how-to/hire/).
 
 ## Choose who is on it

@@ -97,9 +97,9 @@ export function isFaceBody(v: unknown): v is { face: { colour: string; ears: "tu
 export const MODE_CHOICES: readonly { id: AgentMode; label: string; line: string }[] = [
   { id: "plan", label: "Plan", line: "Reads and looks around anywhere, then writes a plan and stops for your OK. It changes nothing first." },
   { id: "design", label: "Design", line: "Makes designs into the library and stops for your pick. Anything outward is asked." },
-  { id: "manual", label: "Manual", line: "Asks you before every outward action: an Allow card for each." },
-  { id: "accept_edits", label: "Accept edits", line: "Edits files without asking; anything outward, like a push or a server command, is still asked." },
-  { id: "auto", label: "Auto", line: "Works without asking. Its server grants, the project's access level and its sandbox setting still hold." },
+  { id: "manual", label: "Manual", line: "Works freely in its own folder. Asks you before every outward action: an Allow card for each." },
+  { id: "accept_edits", label: "Accept edits", line: "Works freely in its own folder, as Manual does; anything outward, like a push or a server command, is still asked." },
+  { id: "auto", label: "Auto", line: "Works without asking, pushes included. Its server grants, the project's access level and its sandbox setting still hold." },
 ];
 export const modeLine = (m: AgentMode) => MODE_CHOICES.find((c) => c.id === m)?.line ?? "";
 export const modeLabel = (m: AgentMode) => MODE_CHOICES.find((c) => c.id === m)?.label ?? m;

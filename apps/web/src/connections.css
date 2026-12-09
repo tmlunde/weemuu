@@ -772,3 +772,10 @@
   color: var(--lichen);
   font-size: var(--size-meta);
 }
+/* AWS Amplify's policy (connections-amplify.ts): JSON keeps its lines; long, so it scrolls. */
+.conn-policy {
+  white-space: pre;
+  word-break: normal;
+  overflow: auto;
+  max-height: 320px;
+}

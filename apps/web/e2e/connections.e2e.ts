@@ -32,6 +32,9 @@ const srv = (over: Partial<Conn> = {}): Conn => ({ ...base, id: SRV_ID, kind: "s
 /** This server (provider local): no address, no key, no grants. */
 const local = (over: Partial<Conn> = {}): Conn => ({ ...base, id: LOCAL_ID, kind: "server", provider: "local", label: "This server · web-1", config: {}, roles: [], status: "ok", ...over });
 const key = (over: Partial<Conn> = {}): Conn => ({ ...base, id: KEY_ID, kind: "api_key", provider: "gemini", label: "Gemini", config: { models: ["imagen-4", "imagen-4-fast"] }, roles: ["designer"], status: "ok", secretHint: "x7Qa", ...over });
+const AMP_ID = "77777777-7777-4777-8777-777777777777";
+/** AWS Amplify: Weemuu's own key, so no roles. */
+const amp = (over: Partial<Conn> = {}): Conn => ({ ...base, id: AMP_ID, kind: "api_key", provider: "amplify", label: "AWS Amplify", config: { region: "eu-north-1", accessKeyId: "AKIA" + "EXAMPLE0000000000", sees: "Sees 2 apps: earnestio-app (example-org/earnestio-app, main), light-site (example-org/light-site, main)" }, roles: [], status: "ok", ...over });
 const APP_CONFIG = { method: "app", appId: 101, slug: "weemuu-brightframe", installationId: 9001, account: "brightframe", manageUrl: "https://github.com/settings/installations/9001" };
 const ghApp = (over: Partial<Conn> = {}): Conn => gh({ provider: "github_app", label: "GitHub", config: APP_CONFIG, roles: [], roleLevels: {}, repos: ["brightframe/web"], ...over });
 const REPOS = [
@@ -128,6 +131,11 @@ function answer(route: Route, w: World) {
       w.setups = { ...w.setups, [c.id]: made };
       return json(201, { connection: c, ...made });
     }
+    if (body.kind === "api_key" && body.provider === "amplify") {
+      const c = amp({ id: "77777777-7777-4777-8777-777777777777", config: { region: body.config.region, accessKeyId: body.secret.accessKeyId, sees: "Sees 2 apps: earnestio-app (example-org/earnestio-app, main), light-site (example-org/light-site, main)" } });
+      w.connections.push(c);
+      return json(201, { connection: c });
+    }
     if (body.kind === "api_key") {
       const c = key({ id: "55555555-5555-4555-8555-555555555555", provider: body.provider, label: body.label, roles: body.roles ?? [], secretHint: body.secret.slice(-4) });
       w.connections.push(c);
@@ -220,6 +228,8 @@ const STATES: [string, () => World, string][] = [
   ["add a server", () => world(), "#new-server"],
   ["Gemini", () => world(), `#c/${KEY_ID}`],
   ["add a connection", () => world(), "#add"],
+  ["add AWS Amplify", () => world(), "#new-amplify"],
+  ["AWS Amplify", () => world({ connections: [gh(), amp()] }), `#c/${AMP_ID}`],
   ["this server, to add", () => world(), "#this-server"],
   ["this server", () => world({ connections: [gh(), local()] }), `#c/${LOCAL_ID}`],
   ["this server, Weemuus may use it", () => world({ connections: [gh(), local({ config: { agentsMayUse: true } })] }), `#c/${LOCAL_ID}`],
@@ -447,6 +457,26 @@ test.describe("Connections", () => {
     await expect(d.getByText("No Weemuu yet. Once your Tech Lead has joined, give each one a level here.")).toBeVisible();
     await expect(d.getByRole("combobox")).toHaveCount(0);
     await foundations(page);
+  });
+
+  test("AWS Amplify: the policy to copy, both parts of the key and the region, then what it sees; no roles", async ({ page }) => {
+    const w = world();
+    await open(page, w, "#new-amplify");
+    const d = page.locator("dialog[open]");
+    await expect(d.getByRole("heading", { name: "AWS Amplify" })).toBeVisible();
+    await expect(d.getByLabel("The IAM policy for Weemuu's user")).toContainText('"amplify:CreateDomainAssociation"');
+    await expect(d.getByLabel("Region")).toHaveValue("eu-north-1");
+    await d.getByLabel("Access key ID").fill("ASIA" + "EXAMPLE0000000000");
+    await d.getByLabel("Secret access key").fill("s".repeat(40));
+    await d.getByRole("button", { name: "Test and save" }).click();
+    await expect(d.getByText(/temporary key/)).toBeVisible();
+    expect(w.sent).toEqual([]);
+    await d.getByLabel("Access key ID").fill("AKIA" + "EXAMPLE0000000000");
+    await d.getByLabel("Region").selectOption("eu-west-1");
+    await d.getByRole("button", { name: "Test and save" }).click();
+    await expect(page.locator("dialog[open]")).toContainText("Sees 2 apps: earnestio-app (example-org/earnestio-app, main)");
+    expect(w.sent).toEqual([{ at: "POST /api/connections", body: { kind: "api_key", provider: "amplify", label: "AWS Amplify", secret: { accessKeyId: "AKIA" + "EXAMPLE0000000000", secretAccessKey: "s".repeat(40) }, config: { region: "eu-west-1" } } }]);
+    await expect(page.locator("dialog[open]").getByText("Who can use it")).toHaveCount(0);
   });
 
   test("this server: Add a connection offers it; one press adds it with no key and opens it in Servers", async ({ page }) => {

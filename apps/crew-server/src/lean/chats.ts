@@ -34,9 +34,10 @@ import { roleById } from "../roles.ts";
 import { isAgentMode, type AgentMode } from "../runs/mode.ts";
 import type { RunProfile } from "../runs/args.ts";
 import { ATTACHMENTS_TOKEN, type RunResult, type RunSpec } from "../runs/runner.ts";
-import type { RunStore } from "../runs/store.ts";
+import { RunError, type RunStore } from "../runs/store.ts";
 import { TrailBuilder } from "./trail.ts";
 import { scopeWords, type ItemView, type LeanItems } from "./items.ts";
+import { commandAskOf } from "./command-asks.ts";
 import { OWNER, projectWhere, threadWhere, type Who as Viewer } from "./who-may.ts";
 import { cutLine } from "./coffee.ts";
 import { attachmentsNote, ChatFileError, type Attachment, type ChatFiles } from "./chat-files.ts";
@@ -53,6 +54,10 @@ const TASK_REF = /^[A-Z][A-Z0-9]{1,5}-[0-9]{1,6}(\.[0-9]{1,2})?$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Tools a thread's run reads with, when its project is readable and cloned. */
 const READ_TOOLS = ["Read", "Glob", "Grep"];
+/** Turns that may fail to start for one answer before Weemuu gives it up (resume). */
+export const MAX_RESUME_TRIES = 6;
+/** An error for the server's log: its name and message, never only "Error". */
+export const errorLine = (e: unknown) => (e instanceof Error ? `${e.name}: ${e.message}`.slice(0, 300) : String(e).slice(0, 300));
 
 export class ChatError extends Error {
   readonly code: "not_found" | "bad_input" | "replying" | "read_only" | "no_member" | "no_thread" | "too_deep" | "loop" | "no_answer" | "off" | "owner_only" | "too_large" | "too_many";
@@ -179,6 +184,8 @@ export interface ChatDeps {
   runner: { start(spec: RunSpec): Promise<{ runId: string; done: Promise<RunResult> }> } | null;
   runs: Pick<RunStore, "log"> | null;
   live: Live;
+  /** The tasks a turn's words name, as they are now (lean/task-status.ts notesFor); null: none. */
+  taskNotes?: (text: string, viewer: { projectId: string | null; taskRef: string | null }) => Promise<string | null>;
   timeoutMs: number;
   askTimeoutMs?: number;
   /** Weemuu's agent tools a thread's run gets (agent-tools names.ts LEAN_CHAT_TOOLS). */
@@ -195,7 +202,7 @@ export interface ChatDeps {
    */
   chatWork?: (chat: { id: string; projectId: string | null }, agentId: string) => Promise<ChatWork>;
   /** Needs you (lean/items.ts): a thread's cards, and a done task's Allows ending. */
-  items?: Pick<LeanItems, "ofChat" | "endScope" | "raise"> | null;
+  items?: Pick<LeanItems, "ofChat" | "endScope" | "raise"> & Partial<Pick<LeanItems, "get">> | null;
   /** Whether this Weemuu's turn in this thread is its task's work (lean/gate.ts runFor). */
   runFor?: (chatId: string, agentId: string) => Promise<TurnRun | null>;
   /** How long resume() waits for a reply in flight before it gives up (ms). */
@@ -210,6 +217,13 @@ export interface ChatDeps {
   coffee?: { model: string; tools: readonly string[]; rested?: (chatId: string) => void; random?: () => number } | null;
   /** Attachments (lean/chat-files.ts, docs/plans/attachments.md); without it a post's files are refused. */
   files?: ChatFiles | null;
+  /**
+   * The owner's words in a shipped task's closed thread: a fix (work.ts reopenForFix, started by the
+   * gate). Returns the new part's ref, or null when the thread's task can't be fixed that way.
+   */
+  fix?: ((taskRef: string, words: string) => Promise<{ part: string } | null>) | null;
+  /** A task turn refused on an empty repo: true when Weemuu put it right and the turn comes again (wire/lean.ts healEmpty). */
+  heal?: ((taskRef: string) => Promise<boolean>) | null;
 }
 
 type AgentRow = { id: string; name: string; role: string; face: Face; mode: AgentMode; model: string | null; personality: string; values: string; skills: string[]; stage: string; paused: boolean };
@@ -255,21 +269,47 @@ const str = (v: unknown, field: string, max: number, min = 1): string => {
 export function resumeText(item: ItemView, outcome: "yes" | "no", taskRef: string | null = null): string {
   const a = item.answer ?? {};
   const said = a.note ? ` They said: "${clip(oneLine(a.note), 600)}"` : "";
+  // Answered by the lead in the owner's place (lean/lead-answers.ts).
+  const lead = typeof (a as { lead?: unknown }).lead === "string" ? (a as { lead: string }).lead : null;
+  const by = lead ? `${lead}, your lead,` : "The owner";
   const server = String(item.payload.server ?? "the server");
   const scope = scopeWords(String(item.payload.scope ?? ""));
   switch (item.kind) {
     case "access":
       return outcome === "yes"
-        ? `The owner allowed your changes on ${server} for ${scope}.${said} Go on now: run them with the ssh tool, then tell the owner in a line or two what you changed and how it went. Further changes on ${server} for ${scope} don't ask again.`
-        : `The owner said no to changes on ${server}.${said} Don't run them or try another way in. Tell the owner in one line what you'll do instead.`;
+        ? `${by} allowed your changes on ${server} for ${scope}.${said} Go on now: run them with the ssh tool, then tell the owner in a line or two what you changed and how it went. Further changes on ${server} for ${scope} don't ask again.`
+        : `${by} said no to changes on ${server}.${said} Don't run them or try another way in. Tell the owner in one line what you'll do instead.`;
+    case "for_you":
+      // The owner's part (process.md §For you): Done goes on through the gate; this is "I can't".
+      return outcome === "yes"
+        ? `The owner did ${item.taskRef ?? "their part"}: "${clip(item.title, 200)}". The parts that waited for it go on.`
+        : `The owner can't do ${item.taskRef ?? "their part"}: "${clip(item.title, 200)}".${said} Find another way: change the plan's steps, or ask the owner with ask_owner what they can do. End your turn after.`;
     case "git": {
       const done = item.payload.result as { ok?: boolean; words?: string } | undefined;
       return outcome === "yes"
-        ? `The owner allowed it: "${clip(item.title, 200)}".${said} ${done?.words ?? "Weemuu didn't say what happened."} ${done?.ok ? "Go on, and tell the owner in a line what you did." : "Tell the owner in one line what you'll do now."}`
-        : `The owner said no to "${clip(item.title, 200)}".${said} Don't push it another way. Tell the owner in one line what you'll do instead.`;
+        ? `${by} allowed it: "${clip(item.title, 200)}".${said} ${done?.words ?? "Weemuu didn't say what happened."} ${done?.ok ? "Go on, and tell the owner in a line what you did." : "Tell the owner in one line what you'll do now."}`
+        : `${by} said no to "${clip(item.title, 200)}".${said} Don't push it another way. Tell the owner in one line what you'll do instead.`;
     }
-    case "question":
+    case "question": {
+      // A command card (lean/command-asks.ts): an Allow lets the same command run from now on.
+      const cmd = commandAskOf(item.payload);
+      if (cmd) {
+        const allowed = !!a.choice && cmd.rules.some((r) => ((item.payload.options ?? []) as unknown[]).indexOf(a.choice) === r.option);
+        return allowed
+          ? `${by} allowed it (${clip(a.choice!, 80)}): ${clip(cmd.command, 300)}.${said} Run it again now, and go on.`
+          : `${by} didn't allow it: ${clip(cmd.command, 300)}.${a.text ? ` They said: "${clip(oneLine(a.text), 600)}"` : ""}${said} Don't run it or another way to do the same. Go on without it, or tell the owner in one line what you need.`;
+      }
       return `The owner answered your question "${clip(item.title, 200)}": ${clip(oneLine(a.choice ?? a.text ?? ""), 2000)}.${said} Go on with that.`;
+    }
+    case "tool": {
+      // A kit's Install (lean/kits.ts): its turn comes once the install ends, never at the answer.
+      const label = String(item.payload.label ?? item.payload.kit ?? "the kit");
+      const programs = Array.isArray(item.payload.programs) ? (item.payload.programs as unknown[]).map(String).join(", ") : "";
+      const failed = typeof item.payload.failed === "string" ? item.payload.failed : null;
+      return failed
+        ? `The owner gave you ${label}, but installing it failed: ${clip(oneLine(failed), 300)} Go on without it, and say in one line what you couldn't check.`
+        : `The owner gave you ${label}, and it is installed: ${programs ? `${programs} ${programs.includes(",") ? "are" : "is"}` : "it is"} on your PATH in this turn.${said} Go on with what you were waiting for.`;
+    }
     case "plan":
       return outcome === "yes" ? `The owner OK'd your plan "${clip(item.title, 200)}".${said} Go on with it.` : `The owner said no to your plan "${clip(item.title, 200)}".${said} Don't start it. Ask what they want instead, in one line.`;
     case "result_to_review":
@@ -285,6 +325,35 @@ export function resumeText(item: ItemView, outcome: "yes" | "no", taskRef: strin
     default:
       return `The owner answered "${clip(item.title, 200)}": ${outcome}.${said}`;
   }
+}
+
+/** Why a task turn was refused, in the owner's words: an empty repo says so plainly. */
+/**
+ * The question a reply leaves the owner with (9 Dec: Duuni asked where the logo goes in its reply,
+ * and nothing in Needs you said the team waited): the sentences ending in "?" in its last two
+ * paragraphs, outside code and quotes, or null. Earlier questions in a long reply are its working.
+ */
+export function askedIn(text: string): string | null {
+  const plain = text.replace(/```[\s\S]*?```/g, " ").replace(/`[^`\n]*`/g, (m) => m.replace(/\?/g, ""));
+  const paras = plain.split(/\n\s*\n/).map((p) => p.trim()).filter((p) => p && !p.startsWith(">"));
+  const qs: string[] = [];
+  for (const p of paras.slice(-2)) {
+    for (const m of p.replace(/\s+/g, " ").matchAll(/[^.!?]*\?(?=\s|$)/g)) {
+      const one = m[0].replace(/^[\s*_\-:)]+/, "").replace(/\*\*/g, "").trim();
+      if (one.length > 3) qs.push(one);
+    }
+  }
+  if (!qs.length) return null;
+  const all = qs.join(" ");
+  return all.length > 300 ? `${all.slice(0, 299)}…` : all;
+}
+
+export const isEmptyRepo = (why: string) => /Needed a single revision|does not have any commits|empty repository/i.test(why);
+
+export function refusedWords(why: string): string {
+  if (isEmptyRepo(why)) return "its repo has no commits yet, so there is nothing to copy into its folder. Add a first commit (such as a README) on GitHub.";
+  const line = why.replace(/^Weemuu couldn't get \S+ folder ready: /, "").split("\n")[0]!.trim();
+  return line.length > 200 ? `${line.slice(0, 199)}…` : line;
 }
 
 export function createLeanChats(d: ChatDeps) {
@@ -502,8 +571,10 @@ export function createLeanChats(d: ChatDeps) {
     const waiting = await q<{ id: string; kind: string; title: string }>(`SELECT id, kind, title FROM ${s}.item WHERE chat_id = $1 AND state IN ('open', 'undone') ORDER BY created_at`, [id]);
     const siblings = c.task_ref ? await rows("c.task_ref = $1 AND c.id <> $2 AND c.parent_chat_id IS NULL", [c.task_ref, id], viewer) : [];
     const running = (await q<{ id: string; name: string }>(`SELECT a.id, a.name FROM ${s}.run r JOIN ${s}.agent a ON a.id = r.agent_id WHERE r.chat_id = $1 AND r.status = 'running' ORDER BY r.started_at DESC LIMIT 1`, [id]))[0] ?? null;
+    // A shipped task's thread stays open to the owner: what they say there is a fix (fixFrom).
+    const fixable = !!c.closed_at && !!c.task_ref && !c.peer_agent_id && viewer.role === "owner" && !!d.fix && (await q(`SELECT 1 FROM ${s}.task t WHERE t.ref = $1 AND (t.state = 'done' OR EXISTS (SELECT 1 FROM ${s}.task p WHERE p.id = t.parent_id AND p.state = 'done'))`, [c.task_ref])).length > 0;
     return {
-      thread: { ...row, unread: false, mode: c.mode, agentMode: ms[0]?.mode ?? "manual", readOnly: !!c.closed_at || !!c.peer_agent_id, parent },
+      thread: { ...row, unread: false, mode: c.mode, agentMode: ms[0]?.mode ?? "manual", readOnly: (!!c.closed_at && !fixable) || !!c.peer_agent_id, parent },
       messages: await messagesOf(id, viewer),
       replying: replying.get(id) ?? null,
       running,
@@ -670,9 +741,23 @@ export function createLeanChats(d: ChatDeps) {
     return f;
   }
 
+  /**
+   * The owner writes in a shipped task's thread: their words stay in it, and they become a fix part
+   * (ChatDeps.fix). No one answers here: the part's own thread does the work.
+   */
+  async function fixFrom(c: ChatRow, text: string) {
+    const fix = await d.fix!(c.task_ref!, text);
+    if (!fix) throw new ChatError("read_only");
+    const m = await addMessage({ chatId: c.id, author: "owner", memberId: null, body: text });
+    await addMessage({ chatId: c.id, author: "weemuu", kind: "note", body: `${fix.part} is a fix from what you said. It goes through build, verify and Ship like any part.` });
+    await markSeen(c.id, OWNER);
+    return { message: { id: m.id, author: "owner" as const, agent: null, person: { id: null, name: await ownerName(), you: true } as Person, kind: "text" as const, text, stop: null, at: m.created_at.toISOString(), tools: null, ask: null } };
+  }
+
   /** A person's message (the owner's, or a member's or admin's under their own id); the Weemuu it is for answers in the background. */
   async function post(id: string, body: Record<string, unknown>, viewer: Viewer = OWNER) {
     const c = await chatRow(id, viewer);
+    if (c.closed_at && c.task_ref && !c.peer_agent_id && viewer.role === "owner" && d.fix && typeof body.text === "string" && body.text.trim() && !(Array.isArray(body.files) && body.files.length)) return fixFrom(c, str(body.text, "text", MAX_MESSAGE));
     if (c.closed_at || c.peer_agent_id) throw new ChatError("read_only");
     // A message may be only files (attachments, 134).
     const fileIds = Array.isArray(body.files) && body.files.length ? body.files : null;
@@ -685,11 +770,15 @@ export function createLeanChats(d: ChatDeps) {
       throw new ChatError("replying");
     }
     const ms = await members(id);
+    const holderId = c.task_ref ? ((await q<{ agent_id: string | null }>(`SELECT agent_id FROM ${s}.task WHERE ref = $1 AND state IN ('todo', 'doing', 'review')`, [c.task_ref]))[0]?.agent_id ?? null) : null;
     // to "host": the owner took "Duuni answers this one" away in the composer, so the thread's first Weemuu answers.
     // A coffee chat: the one named, else the one who has spoken least (C3).
     const coffee = c.kind === "coffee";
     const spoken = coffee ? new Map((await q<{ agent_id: string; n: number }>(`SELECT agent_id, count(*)::int AS n FROM ${s}.message WHERE chat_id = $1 AND author = 'agent' AND kind = 'text' GROUP BY agent_id`, [id])).map((r) => [r.agent_id, r.n])) : null;
-    const to = body.to === "host" ? (ms[0] ?? null) : coffee ? coffeeAddressee(text, ms, spoken!) : addressee(text, ms);
+    // A task's thread: no one named, the Weemuu that holds the task now answers (9 Dec: the owner's
+    // word on EAR-1 at Ship went to its designer, the thread's first member, who couldn't hand in).
+    const holder = c.task_ref && !coffee && body.to !== "host" && !namedIn(text, ms).length ? ms.find((m) => m.id === holderId) : undefined;
+    const to = holder ?? (body.to === "host" ? (ms[0] ?? null) : coffee ? coffeeAddressee(text, ms, spoken!) : addressee(text, ms));
     if (!to) throw new ChatError("no_member");
     replying.set(id, { id: to.id, name: to.name });
     // A new message from a person ends any discussion among the Weemuus still going on here.
@@ -701,6 +790,7 @@ export function createLeanChats(d: ChatDeps) {
       const by = owner ? null : (viewer.memberId ?? null);
       const sent = fileIds ? await postWithFiles(id, owner, by, text, fileIds) : { m: await addMessage({ chatId: id, author: owner ? "owner" : "member", memberId: by, body: text }), attachments: [] as Attachment[] };
       const m = sent.m;
+      await closeAsked(id, "answered in the conversation").catch((e: unknown) => d.log?.(`chat question close failed: ${errorLine(e)}`));
       if (!c.titled && firstPerson) await q(`UPDATE ${s}.chat SET title = $2 WHERE id = $1`, [id, titleFrom(text || sent.attachments.map((a) => a.name).join(", "))]);
       // A thread with no project joins the first project @-mentioned in it.
       if (!c.project_id && !c.task_ref) {
@@ -780,6 +870,32 @@ export function createLeanChats(d: ChatDeps) {
    *, whose answer resumes it in its thread. One open
    * at a time per thread.
    */
+  // A Weemuu's reply that ends on a question for the owner (askedIn): one card in Needs you while
+  // it waits, so the owner sees the team waits for them. Not in a coffee chat or a thread between
+  // Weemuus. A newer question in the thread, or the owner's own line in it, closes the card as
+  // covered (their touches count the line, not the card). Its answer is the owner's line in the
+  // thread (resume), so it reads as if they had written there.
+  const closeAsked = (chatId: string, why: string) =>
+    q(`UPDATE ${s}.item SET state = 'yes', answer = $2, answered_at = now(), answered_by = 'owner' WHERE chat_id = $1 AND kind = 'question' AND state IN ('open', 'undone') AND payload ? 'chatQuestion'`, [chatId, JSON.stringify({ covered: why })]);
+  async function chatQuestion(c: ChatRow, me: AgentRow, text: string, runId: string): Promise<void> {
+    if (!d.items || c.kind !== "work" || c.parent_chat_id || c.peer_agent_id) return;
+    const asked = askedIn(text);
+    await closeAsked(c.id, asked ? "asked again" : "went on");
+    if (!asked) return;
+    const where = c.task_ref ?? `"${c.title}"`;
+    await d.items.raise({
+      kind: "question",
+      title: `${me.name} asks in ${where}: ${asked}`.slice(0, 200),
+      why: `${me.name} waits for you in ${where}'s conversation. Answer here, or write in the conversation: either reaches ${me.name}.`,
+      agentId: me.id,
+      runId,
+      chatId: c.id,
+      projectId: c.project_id,
+      taskRef: c.task_ref,
+      payload: { options: [], chatQuestion: true, question: asked },
+    });
+  }
+
   async function stoppedAsk(c: ChatRow, me: AgentRow, stop: StopKind, runId: string): Promise<void> {
     if (!d.items || (stop !== "stuck" && stop !== "looping" && stop !== "failed")) return;
     const open = await q(`SELECT 1 FROM ${s}.item WHERE chat_id = $1 AND kind = 'question' AND state IN ('open', 'undone') AND payload ? 'stopped' LIMIT 1`, [c.id]);
@@ -796,6 +912,29 @@ export function createLeanChats(d: ChatDeps) {
       projectId: c.project_id,
       taskRef: c.task_ref,
       payload: { options: ["Go on as you were", "Stop and tell me where you are"], recommended: 0, stopped: stop },
+    });
+  }
+
+  /**
+   * A task turn Weemuu couldn't give: one line in the thread, and one card for the owner (once per
+   * thread while open) whose answer brings the Weemuu back to try again.
+   */
+  async function turnRefused(c: ChatRow, me: AgentRow, why: string): Promise<void> {
+    if (c.task_ref && d.heal && isEmptyRepo(why) && (await d.heal(c.task_ref).catch(() => false))) return;
+    const plain = refusedWords(why);
+    await addMessage({ chatId: c.id, author: "weemuu", kind: "note", body: `${me.name} can't work on ${c.task_ref ?? "this task"} yet: ${plain}` });
+    if (!d.items) return;
+    const open = await q(`SELECT 1 FROM ${s}.item WHERE chat_id = $1 AND state IN ('open', 'undone') AND payload ? 'refused' LIMIT 1`, [c.id]);
+    if (open.length) return;
+    await d.items.raise({
+      kind: "question",
+      title: `${me.name} can't work on ${c.task_ref ?? `"${c.title}"`}: ${plain}`.slice(0, 200),
+      why: `Weemuu couldn't give ${me.name} the task's folder, so ${me.name} didn't start. When it's put right, answer here and ${me.name} tries again.`,
+      agentId: me.id,
+      chatId: c.id,
+      projectId: c.project_id,
+      taskRef: c.task_ref,
+      payload: { options: ["Try again", "Leave it for now"], recommended: 0, refused: true },
     });
   }
 
@@ -969,10 +1108,16 @@ export function createLeanChats(d: ChatDeps) {
    * One member's turn: a run in the thread's mode, streamed live, stored as a reply or a stop
    * line. `from` is who said `text` ("You", or the asking Weemuu in a peer thread).
    */
-  async function reply(c: ChatRow, to: AgentRow, text: string, from: string, o: { timeoutMs?: number; second?: boolean; hold?: boolean } = {}): Promise<{ text: string | null; stop: StopKind | null }> {
+  /**
+   * One Weemuu's turn in a thread. `started` is false when no run began (the Weemuu was in another
+   * task run, the runner refused it): a resume (below) keeps its answer due and tries again.
+   * `quiet`: such a turn writes no "failed" line, since it is tried again.
+   */
+  async function reply(c: ChatRow, to: AgentRow, text: string, from: string, o: { timeoutMs?: number; second?: boolean; hold?: boolean; quiet?: boolean; onBusy?: () => Promise<void> } = {}): Promise<{ text: string | null; stop: StopKind | null; started: boolean }> {
     replying.set(c.id, { id: to.id, name: to.name });
     d.live.begin(key(c.id));
     let dir: string | null = null;
+    let ran = false;
     try {
       const ms = await members(c.id);
       const me = ms.find((m) => m.id === to.id);
@@ -980,17 +1125,25 @@ export function createLeanChats(d: ChatDeps) {
       if (me && isBob(me.name)) {
         const excuse = bobSays(`${c.id}:${text}`);
         await addMessage({ chatId: c.id, author: "agent", agentId: me.id, body: excuse });
-        return { text: excuse, stop: null };
+        return { text: excuse, stop: null, started: true };
       }
       if (!me || !d.runner || !d.runs) throw new Error("no member or runner");
       const fresh = (await q<ChatRow>(`SELECT ${CHAT_COLS} FROM ${s}.chat WHERE id = $1`, [c.id]))[0] ?? c;
       // A coffee chat (C3): its own run, short and small; nothing of the work turn below.
-      if (fresh.kind === "coffee") return await coffeeReply(fresh, me, ms, text, from, !!o.second);
+      if (fresh.kind === "coffee") return { ...(await coffeeReply(fresh, me, ms, text, from, !!o.second)), started: true };
       const first = !me.session_id;
       const context = await contextOf(fresh, ms, first);
       dir = await mkdtemp(join(tmpdir(), "weemuu-chat-"));
-      // The task's work, when this is its Weemuu in its thread while it is doing (part 7).
-      const work = runFor && !fresh.peer_agent_id ? await runFor(c.id, me.id).catch((e: unknown) => (d.log?.(`task turn refused: ${(e as Error).message}`), null)) : null;
+      // The task's work, when this is its Weemuu in its thread while it is doing (part 7). A task
+      // turn Weemuu can't give (its folder, its repo) is never a plain chat turn instead: without
+      // its tools the Weemuu can't move the task and says confusing things (EAR-1.2, 8 Dec). The
+      // thread says why, and the owner gets one card.
+      let refused: string | null = null;
+      const work = runFor && !fresh.peer_agent_id ? await runFor(c.id, me.id).catch((e: unknown) => ((refused = (e as Error).message), d.log?.(`task turn refused: ${refused}`), null)) : null;
+      if (refused !== null) {
+        await turnRefused(fresh, me, refused);
+        return { text: null, stop: "failed", started: false };
+      }
       const own = work || !d.chatWork ? null : await d.chatWork({ id: c.id, projectId: fresh.project_id }, me.id).catch((e: unknown) => (d.log?.(`chat folder refused: ${(e as Error).message}`), null));
       const files = work ? null : own ? own.files : fresh.project_id && d.cwdFor ? await d.cwdFor(fresh.project_id).catch(() => null) : null;
       const copies = own ? [] : (files?.repos ?? []).filter((r): r is { repo: string; dir: string } => !!r.dir);
@@ -1003,7 +1156,10 @@ export function createLeanChats(d: ChatDeps) {
       const session = { id: me.session_id ?? randomUUID(), resume: !!me.session_id };
       // The files people sent since this Weemuu last answered (attachments, 134): in its run's folder, said before the words.
       const sentFiles = d.files ? await d.files.forTurn(c.id, me.id).catch(() => []) : [];
-      const said = sentFiles.length ? `${attachmentsNote(sentFiles, ATTACHMENTS_TOKEN, !!work)}\n\n${text || "(No words: only the files.)"}` : text;
+      // Tasks the words name (EAR-3.3): their state now, before the words (docs/plans/stuck-work.md §5).
+      const noted = d.taskNotes && text ? await d.taskNotes(text, { projectId: fresh.project_id, taskRef: fresh.task_ref }).catch(() => null) : null;
+      const words = noted ? `${noted}\n\n${text}` : text;
+      const said = sentFiles.length ? `${attachmentsNote(sentFiles, ATTACHMENTS_TOKEN, !!work)}\n\n${words || "(No words: only the files.)"}` : words;
       // A session made under the other sandbox setting starts fresh in the runner: then it reads the whole context.
       const freshPrompt = me.session_id ? promptFor({ first: true, context: await contextOf(fresh, ms, true), from, text: said }) : undefined;
       const started = Date.now();
@@ -1039,6 +1195,7 @@ export function createLeanChats(d: ChatDeps) {
           }
         },
       });
+      ran = true;
       const r = await done;
       let out = "";
       for (let after = -1; ; ) {
@@ -1051,19 +1208,24 @@ export function createLeanChats(d: ChatDeps) {
       const stop = stopOf(r, got);
       if (stop) {
         await addMessage({ chatId: c.id, author: "weemuu", kind: "stop", body: stop, runId });
-        await stoppedAsk(fresh, me, stop, runId).catch((e: unknown) => d.log?.(`stop ask failed: ${(e as Error).name}`));
-        return { text: null, stop };
+        await stoppedAsk(fresh, me, stop, runId).catch((e: unknown) => d.log?.(`stop ask failed: ${errorLine(e)}`));
+        return { text: null, stop, started: ran };
       }
       // Claude keeps sessions per OS user: the sandbox switch made this one start fresh, and the thread says so, quietly.
       if (r.freshSession) await addMessage({ chatId: c.id, author: "weemuu", kind: "note", body: `${me.name} started fresh (sandbox switched)`, runId });
       await addMessage({ chatId: c.id, author: "agent", agentId: me.id, body: got.text!, runId, tools: got.tools, voice: got.voice });
+      await chatQuestion(fresh, me, got.text!, runId).catch((e: unknown) => d.log?.(`chat question card failed: ${errorLine(e)}`));
       if (r.freshSession) await q(`UPDATE ${s}.chat_member SET session_id = $3 WHERE chat_id = $1 AND agent_id = $2`, [c.id, me.id, r.freshSession]);
       else if (!me.session_id) await q(`UPDATE ${s}.chat_member SET session_id = $3 WHERE chat_id = $1 AND agent_id = $2`, [c.id, me.id, session.id]);
-      return { text: got.text, stop: null };
+      return { text: got.text, stop: null, started: ran };
     } catch (e) {
-      d.log?.(`chat turn failed: ${(e as Error).name}`);
-      await addMessage({ chatId: c.id, author: "weemuu", kind: "stop", body: "failed" }).catch(() => undefined);
-      return { text: null, stop: "failed" };
+      // The Weemuu's other task run took it first (the gate's check and the run's start race): the
+      // turn waits for it (onBusy), and the thread says nothing, since nothing failed.
+      const busy = !ran && e instanceof RunError && e.code === "busy" && !!o.onBusy;
+      d.log?.(`chat turn ${busy ? "waits, its Weemuu is busy" : `failed${ran ? "" : " to start"}`}: ${errorLine(e)}`);
+      if (busy) await o.onBusy!().catch((x: unknown) => d.log?.(`chat turn's wait failed: ${errorLine(x)}`));
+      else if (ran || !o.quiet) await addMessage({ chatId: c.id, author: "weemuu", kind: "stop", body: "failed" }).catch(() => undefined);
+      return { text: null, stop: "failed", started: ran };
     } finally {
       // A discussion keeps the thread busy between its turns (discuss), so the page keeps reading it.
       if (!o.hold) replying.delete(c.id);
@@ -1125,33 +1287,80 @@ export function createLeanChats(d: ChatDeps) {
 
   /**
    * The owner answered an ask from this thread: the Weemuu that asked goes on in its own
-   * session, told the answer in Weemuu's words. Waits for a reply in flight to end first.
+   * session, told the answer in Weemuu's words (docs/plans/stuck-work.md §1). The answer is kept
+   * due on the item (item.resume_due) until that turn really starts: when the Weemuu is in another
+   * run, or the thread is mid-reply, or the run doesn't start, it stays due and sweepResumes (the
+   * gate's tick) tries again. `retry`: a sweep's try, which says nothing new in the thread first.
    */
-  async function resume(item: ItemView, outcome: "yes" | "no"): Promise<void> {
-    if (!item.chatId) return;
+  async function resume(item: ItemView, outcome: "yes" | "no", o: { retry?: boolean } = {}): Promise<"delivered" | "waiting" | "none"> {
+    const settle = async (r: "delivered" | "none") => (await q(`UPDATE ${s}.item SET resume_due = false WHERE id = $1`, [item.id]), r);
+    if (!item.chatId) return settle("none");
     const c = await chatRow(item.chatId).catch(() => null);
-    if (!c || c.closed_at) return;
+    if (!c || c.closed_at) return settle("none");
     // A proposal's yes made a task (gate.ts onAnswer, which runs first): the thread names it, so
     // the owner can open it from here (WEEM-1), whatever the Weemuu says next.
     const task = item.kind === "proposal" && outcome === "yes" ? ((await q<{ ref: string; title: string }>(`SELECT ref, title FROM ${s}.task WHERE came_from->>'itemId' = $1 ORDER BY created_at LIMIT 1`, [item.id]))[0] ?? null) : null;
     const made = task?.ref ?? null;
-    if (task) await addMessage({ chatId: c.id, author: "weemuu", kind: "note", body: `${task.ref} is set up: ${clip(oneLine(task.title), 200)}.` });
-    if (!item.agent || !d.runner || !d.runs) return;
-    const deadline = Date.now() + (d.resumeWaitMs ?? 10 * 60_000);
-    while (replying.has(c.id)) {
-      if (Date.now() > deadline) return d.log?.("chat resume gave up: a reply stayed in flight");
+    if (task && !o.retry) await addMessage({ chatId: c.id, author: "weemuu", kind: "note", body: `${task.ref} is set up: ${clip(oneLine(task.title), 200)}.` });
+    if (!item.agent || !d.runner || !d.runs) return settle("none");
+    const me = (await members(c.id)).find((m) => m.id === item.agent!.id);
+    if (!me) return settle("none");
+    // The answer's first try marks it due; a sweep's try only takes one that is still due.
+    if (!o.retry) await q(`UPDATE ${s}.item SET resume_due = true WHERE id = $1`, [item.id]);
+    const deadline = Date.now() + (d.resumeWaitMs ?? 30_000);
+    while (replying.has(c.id) || (await inRun(me.id))) {
+      if (Date.now() > deadline) return "waiting";
       await new Promise((r) => setTimeout(r, 250));
     }
-    const me = (await members(c.id)).find((m) => m.id === item.agent!.id);
-    if (!me) return;
-    await reply(c, me, resumeText(item, outcome, made), "Weemuu");
+    // Taken once: two tries at the same time (the answer's and a sweep's) give one turn.
+    if (!(await q(`UPDATE ${s}.item SET resume_due = false WHERE id = $1 AND resume_due RETURNING id`, [item.id])).length) return "none";
+    // A question from a reply: the answer is the owner's own line in the thread, answered as one.
+    const said = item.payload.chatQuestion ? oneLine(String(item.answer?.choice ?? item.answer?.text ?? "")).slice(0, MAX_MESSAGE) : "";
+    if (said && !o.retry) await addMessage({ chatId: c.id, author: "owner", memberId: null, body: said });
+    const r = said ? await reply(c, me, said, "You", { quiet: true }) : await reply(c, me, resumeText(item, outcome, made), "Weemuu", { quiet: true });
+    if (r.started) return "delivered";
+    const tries = (await q<{ n: number }>(`UPDATE ${s}.item SET resume_due = true, resume_tries = resume_tries + 1 WHERE id = $1 RETURNING resume_tries AS n`, [item.id]))[0]?.n ?? MAX_RESUME_TRIES;
+    if (tries < MAX_RESUME_TRIES) return "waiting";
+    d.log?.(`chat resume gave up on item ${item.id} after ${tries} tries`);
+    await addMessage({ chatId: c.id, author: "weemuu", kind: "stop", body: "failed" }).catch(() => undefined);
+    return settle("none");
+  }
+
+  /** A Weemuu has a run open now (any kind): a resume waits for it. */
+  async function inRun(agentId: string): Promise<boolean> {
+    return (await q(`SELECT 1 FROM ${s}.run WHERE agent_id = $1 AND status = 'running' LIMIT 1`, [agentId])).length > 0;
+  }
+
+  /**
+   * The answers still due (resume above): each goes to its Weemuu once it is free, oldest first,
+   * one per Weemuu per sweep. Run by the gate's tick (wire/lean.ts), and once at start, so a
+   * restart between an answer and its turn loses nothing.
+   */
+  async function sweepResumes(): Promise<number> {
+    if (!d.items?.get) return 0;
+    const due = await q<{ id: string; agent_id: string | null }>(`SELECT id, agent_id FROM ${s}.item WHERE resume_due AND state IN ('yes', 'no') ORDER BY answered_at, id LIMIT 50`);
+    const taken = new Set<string>();
+    let n = 0;
+    for (const row of due) {
+      if (row.agent_id && (taken.has(row.agent_id) || (await inRun(row.agent_id)))) continue;
+      if (row.agent_id) taken.add(row.agent_id);
+      try {
+        const item = await d.items.get(row.id);
+        if ((await resume(item, item.state === "no" ? "no" : "yes", { retry: true })) === "delivered") n++;
+      } catch (e) {
+        d.log?.(`chat resume sweep: ${errorLine(e)}`);
+      }
+    }
+    return n;
   }
 
   /**
    * Weemuu's own word to a member (part 7: the gate starting a task, or going on after a
    * restart): that member's turn, in the background, once the thread's reply in flight is done.
+   * `onBusy`: the Weemuu turned out to be in another task run, so the turn didn't start; the
+   * caller keeps it owed (the gate: task.turn_due), instead of a "failed" line and a lost turn.
    */
-  async function turn(chatId: string, agentId: string, text: string): Promise<void> {
+  async function turn(chatId: string, agentId: string, text: string, o: { onBusy?: () => Promise<void> } = {}): Promise<void> {
     const c = await chatRow(chatId);
     if (c.closed_at) throw new ChatError("read_only");
     if (!d.runner || !d.runs) throw new ChatError("off");
@@ -1159,7 +1368,7 @@ export function createLeanChats(d: ChatDeps) {
     const me = (await members(chatId)).find((m) => m.id === agentId);
     if (!me) throw new ChatError("no_member");
     replying.set(chatId, { id: me.id, name: me.name });
-    void reply(c, me, clip(text, MAX_MESSAGE * 2), "Weemuu").catch((e: unknown) => d.log?.(`task turn failed: ${(e as Error).name}`));
+    void reply(c, me, clip(text, MAX_MESSAGE * 2), "Weemuu", o.onBusy ? { onBusy: o.onBusy } : {}).catch((e: unknown) => d.log?.(`task turn failed: ${errorLine(e)}`));
   }
 
   /**
@@ -1180,7 +1389,7 @@ export function createLeanChats(d: ChatDeps) {
   /** The live route's check: the thread's live key, if `viewer` may see it (else not_found). */
   const liveOf = async (id: string, viewer: Viewer = OWNER) => key((await chatRow(id, viewer)).id);
 
-  return { list, thread, create, patch, post, upload, fileOf, ask, closeTask, resume, turn, startForWeemuu, setRunFor, liveKey: key, liveOf, startCoffee, keep, sweepCoffee };
+  return { list, thread, create, patch, post, upload, fileOf, ask, closeTask, resume, sweepResumes, turn, startForWeemuu, setRunFor, liveKey: key, liveOf, startCoffee, keep, sweepCoffee };
 }
 
 export type LeanChats = ReturnType<typeof createLeanChats>;

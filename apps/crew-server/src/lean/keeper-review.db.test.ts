@@ -240,7 +240,7 @@ describe.skipIf(!testDatabaseUrl)("the keeper's review of a hand-in", { timeout:
     const ref = await task();
     const t = await work.get(ref);
     // As if the server stopped mid-look: the entry is there, no run will finish it.
-    await db.pool.query(`INSERT INTO ${s}.hand_in (task_id, agent_id, branch, commit, repo, files, report, keeper_review) VALUES ($1, $2, 'work', $3, 'ada/weemuu', '[]', '{"changed":"x","howToCheck":"y"}', $4)`, [
+    await db.pool.query(`INSERT INTO ${s}.hand_in (task_id, agent_id, branch, commit, repo, files, report, keeper_review, pushed_branch, pr_number, pr_url) VALUES ($1, $2, 'work', $3, 'ada/weemuu', '[]', '{"changed":"x","howToCheck":"y"}', $4, 'weemuu/feeni/x', 7, 'https://github.com/ada/weemuu/pull/7')`, [
       t.id,
       feeni,
       COMMIT,

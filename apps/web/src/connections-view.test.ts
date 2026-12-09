@@ -5,6 +5,7 @@ import { asTested, connectionError, isConnection, isConnectionsList, isNewServer
 import { appInstalled, appRemoveLinks, canReadWords, isApp, readAppReturn } from "./connections-view.ts";
 import { accessChoices, appWriteFix, mayWrite, tokenWarnings, WRITE_MEANS } from "./connections-view.ts";
 import { isLocalServer, LOCAL_WHERE, serverWhere, THIS_SERVER_ROW } from "./connections-view.ts";
+import { AMPLIFY_POLICY, AMPLIFY_REGIONS, AMPLIFY_ROW, amplifyDetail, awsKeyError, isAmplify } from "./connections-view.ts";
 
 const conn = (over: Partial<Connection> = {}): Connection => ({
   id: "c1",
@@ -389,3 +390,36 @@ describe("merging and servers, lean (part 2)", () => {
   });
 });
 
+
+describe("AWS Amplify (Weemuu's own key)", () => {
+  const key = conn({ id: "a1", kind: "api_key", provider: "amplify", label: "AWS Amplify", roles: [], secretHint: null, config: { region: "eu-north-1", accessKeyId: "AKIAIOSFODNN7EXAMPLE", sees: "Sees 2 apps: earnestio-app (example-org/earnestio-app, main), light-site (example-org/light-site, main)" } });
+
+  it("its row: named AWS Amplify, with what its last Test saw, else its region and key id", () => {
+    expect(isAmplify(key)).toBe(true);
+    expect(connectionRow(key)).toMatchObject({ name: "AWS Amplify", detail: "Sees 2 apps: earnestio-app (example-org/earnestio-app, main), light-site (example-org/light-site, main)", pill: { tone: "ok" } });
+    expect(amplifyDetail(conn({ ...key, config: { region: "eu-west-1", accessKeyId: "AKIAIOSFODNN7EXAMPLE" } }))).toBe("eu-west-1 · key AKIAIOSFODNN7EXAMPLE");
+    expect(savedWords({ connection: key, models: null })).toBe("Works. Sees 2 apps: earnestio-app (example-org/earnestio-app, main), light-site (example-org/light-site, main).");
+    expect(AMPLIFY_ROW).toMatchObject({ name: "AWS Amplify", action: { kind: "connect" } });
+  });
+
+  it("the two parts are checked before they go: an IAM user's key, never a temporary one", () => {
+    expect(awsKeyError("AKIAIOSFODNN7EXAMPLE", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY")).toBeNull();
+    expect(awsKeyError("ASIAIOSFODNN7EXAMPLE", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY")).toMatchObject({ field: "id", text: expect.stringMatching(/temporary/) });
+    expect(awsKeyError("AKIAIOSFODNN7EXAMPLE", "short")).toMatchObject({ field: "secret" });
+  });
+
+  it("the policy is Amplify's ten actions and nothing else; the regions start with eu-north-1", () => {
+    const p = JSON.parse(AMPLIFY_POLICY) as { Statement: { Effect: string; Action: string[]; Resource: string }[] };
+    expect(p.Statement).toHaveLength(1);
+    expect(p.Statement[0]!.Action).toEqual(["amplify:ListApps", "amplify:GetApp", "amplify:ListBranches", "amplify:GetBranch", "amplify:ListJobs", "amplify:GetJob", "amplify:ListDomainAssociations", "amplify:GetDomainAssociation", "amplify:StartJob", "amplify:CreateDomainAssociation"]);
+    expect(AMPLIFY_REGIONS[0]!.value).toBe("eu-north-1");
+  });
+
+  it("the add sends both parts in the body only, with the region beside them", async () => {
+    const sent: { path: string; init: unknown }[] = [];
+    const send: Send = async (path, init) => (sent.push({ path, init }), { status: 201, body: { connection: key } });
+    const r = await connectionsApi(send).addAmplify({ accessKeyId: "AKIAIOSFODNN7EXAMPLE", secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", region: "eu-north-1" });
+    expect(r.ok).toBe(true);
+    expect(sent).toEqual([{ path: "/api/connections", init: { method: "POST", body: { kind: "api_key", provider: "amplify", label: "AWS Amplify", secret: { accessKeyId: "AKIAIOSFODNN7EXAMPLE", secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY" }, config: { region: "eu-north-1" } } } }]);
+  });
+});

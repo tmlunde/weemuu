@@ -27,55 +27,7 @@
   outline: 2px solid var(--color-action);
   outline-offset: 2px;
 }
-/* A Weemuu's reply drawn from its markdown (rich-text.ts), as Claude, ChatGPT and Gemini show
-   one: paragraphs with air between them, real lists, bold lead-ins, code in mono. */
-.chat-msg__bubble.rich {
-  white-space: normal;
-}
-.rich > p,
-.rich > ul,
-.rich > ol,
-.rich > pre {
-  margin: 0;
-  white-space: pre-wrap;
-}
-.rich > * + * {
-  margin-top: 0.75em;
-}
-.rich ul,
-.rich ol {
-  padding-left: 1.4em;
-}
-.rich li + li {
-  margin-top: 0.35em;
-}
-.rich .rich-h {
-  font-weight: 600;
-}
-.rich > .rich-h:not(:first-child) {
-  margin-top: 1.1em;
-}
-.rich strong {
-  font-weight: 600;
-}
-.rich code {
-  padding: 1px 5px;
-  border-radius: 5px;
-  background: var(--color-sunken);
-  font-family: var(--font-mono);
-  font-size: 0.88em;
-}
-.rich pre {
-  overflow-x: auto;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: var(--color-sunken);
-}
-.rich pre code {
-  padding: 0;
-  background: none;
-  font-size: 14px;
-}
+/* .rich (a Weemuu's markdown, drawn) is in @workforce/ui styles.css, for every page. */
 /* Talk instead of type (voice.ts): a quiet round button beside send. */
 .chat__voice {
   flex: none;

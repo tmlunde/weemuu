@@ -7,13 +7,22 @@ import { Secret } from "../secret.ts";
 import { cloneRepo, GitHubError, parseRepo, pullRepo, type GitHub, type Repo } from "./github.ts";
 import { RECONNECT, type GitHubApp } from "./github-app.ts";
 import { EARTHGL_REASONS, EarthglError, type Earthgl } from "./earthgl.ts";
+import { AMPLIFY_REASONS, AmplifyError, DEFAULT_REGION, readAwsKey, REGION, type Amplify, type AmplifyApp } from "./amplify.ts";
 import { GEMINI_DOMAIN, GEMINI_REASONS, GeminiError, type Gemini, type ImageModel } from "./gemini.ts";
 import { authorizedKeysLine, generateKey, parseHost, parsePort, parseUser, SERVER_REASONS, ServerError, testServer, type Run } from "./servers.ts";
 import { CHECK_USER, cleanupScript, forcedKeyLine, parseFrom, setupScript } from "../servermap/server-script.ts";
 import { ConnectionError, type ConfigValue, type Connections, type ConnectionView, type RoleGrant } from "./store.ts";
 
 /** API key providers whose Test Weemuu knows: saving one tests it at once. */
-const KEY_TESTS = new Set(["gemini", "earthgl"]);
+const KEY_TESTS = new Set(["gemini", "earthgl", "amplify"]);
+
+/** What an AWS key's Test saw, in a line: "Sees 2 apps: earnestio-app (example-org/earnestio-app, main), …". */
+export function seesWords(apps: readonly AmplifyApp[], region: string): string {
+  if (!apps.length) return `Sees no Amplify apps in ${region}.`;
+  const each = apps.map((a) => `${a.name} (${[a.repo, a.productionBranch].filter(Boolean).join(", ") || "no repo"})`);
+  const line = `Sees ${apps.length} app${apps.length === 1 ? "" : "s"}: ${each.join(", ")}`;
+  return line.length > 480 ? `${line.slice(0, 479)}…` : line;
+}
 
 /** Plain sentences for a failed Test; never GitHub's own text, which could echo input. */
 const GITHUB_REASONS: Partial<Record<GitHubError["code"], string>> = {
@@ -30,6 +39,8 @@ export interface ActionsDeps {
   gemini: Gemini;
   /** earth.gl's light and weather (coffee C5), for an earthgl key's Test; none: the key shows as Not tested. */
   earthgl?: Earthgl;
+  /** AWS Amplify (connections/amplify.ts), for an AWS key's Test; none: the key shows as Not tested. */
+  amplify?: Pick<Amplify, "listApps">;
   /** Runs ssh-keygen and ssh (servers.ts runCommand). Required, so a test can't log in anywhere by accident. */
   run: Run;
   /** Where clones go (CREW_REPOS_DIR, default <data folder>/repos). */
@@ -203,6 +214,19 @@ export function createConnectionActions(deps: ActionsDeps) {
         return { connection: await connections.setStatus(id, "failed", EARTHGL_REASONS[e.code]) };
       }
     }
+    // An AWS key (Amplify): the apps it sees in its region. Weemuu's own: no Weemuu reaches AWS with it.
+    if (c.kind === "api_key" && c.provider === "amplify" && deps.amplify) {
+      const { secret } = await connections.forOwner(id, "test");
+      const region = typeof c.config.region === "string" ? c.config.region : DEFAULT_REGION;
+      try {
+        const apps = await deps.amplify.listApps({ key: secret, region });
+        await connections.updateConfig(id, { sees: seesWords(apps, region), domains: [] });
+        return { connection: await connections.setStatus(id, "ok") };
+      } catch (e) {
+        if (!(e instanceof AmplifyError)) throw e;
+        return { connection: await connections.setStatus(id, "failed", AMPLIFY_REASONS[e.code]) };
+      }
+    }
     // This server (provider local) has no key or address to test: Check now is its test.
     if (c.kind === "server" && c.provider === "local") throw new ActionError("no_test");
     if (c.kind === "server") {
@@ -309,6 +333,17 @@ export function createConnectionActions(deps: ActionsDeps) {
       delete config.monthlyCapUsd;
       // Which domains a connection reaches is the server's to say (a Test sets them).
       delete config.domains;
+      delete config.sees;
+      // An AWS key: its two parts as one secret (the store checks them), the region and the key's
+      // id (not secret: AWS shows it in the console) beside it; always "AWS Amplify", for no role.
+      if (provider === "amplify") {
+        const region = config.region === undefined ? DEFAULT_REGION : config.region;
+        if (typeof region !== "string" || !REGION.test(region)) throw new ConnectionError("bad_input", "region");
+        const key = readAwsKey(input.secret);
+        if (!key) throw new ConnectionError("bad_input", "secret");
+        const c = await connections.add({ kind: "api_key", provider, label: "AWS Amplify", secret: input.secret as string, config: { region, accessKeyId: key.accessKeyId }, roles: input.roles as RoleGrant[] | undefined });
+        return test(c.id);
+      }
       const c = await connections.add({ kind: "api_key", provider, label: input.label as string, secret: input.secret as string, config, roles: input.roles as RoleGrant[] | undefined });
       return KEY_TESTS.has(provider) ? test(c.id) : { connection: c };
     },

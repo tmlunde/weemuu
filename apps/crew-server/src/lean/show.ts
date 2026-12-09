@@ -18,6 +18,7 @@ import { architectureSummary, type Explained } from "./architecture-note.ts";
 import type { SiteRow } from "./made-of.ts";
 import type { LeanProjects, ProjectDetail } from "./projects.ts";
 import { withRepoFiles } from "./repo-files.ts";
+import { urlIn } from "../spaces/stack-doc.ts";
 
 export class ShowError extends Error {
   readonly code: "not_found" | "busy" | "no_lead" | "access_off";
@@ -56,8 +57,11 @@ export interface ShowDeps {
   withFiles?: <T>(dir: string, f: (root: string) => Promise<T>) => Promise<T>;
   readRepo?: (root: string, o: { readme: boolean }) => Promise<RepoRead>;
   log?: (line: string) => void;
+  now?: () => number;
 }
 
+/** About is written again after a merge at most this often per project. */
+export const REFRESH_MS = 24 * 60 * 60 * 1000;
 const FACT_LIMITS = { parts: 30, servers: 10, apis: 8, dbs: 6 } as const;
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const gh = (repo: string, branch: string | null, kind: "blob" | "tree", path: string) => `https://github.com/${repo}/${kind}/${encodeURIComponent(branch ?? "HEAD")}${path ? `/${path.split("/").map(encodeURIComponent).join("/")}` : ""}`;
@@ -109,7 +113,7 @@ export function createShow(d: ShowDeps) {
     if (cached?.key === key) return cached.facts;
     const [repos, parts, servers] = await Promise.all([
       pool.query<{ full_name: string; default_branch: string | null; dir: string | null }>(`SELECT full_name, default_branch, dir FROM ${s}.repo WHERE project_id = $1 ORDER BY position`, [projectId]),
-      pool.query<{ kind: string; title: string; about: string | null }>(`SELECT kind, title, about FROM ${s}.part WHERE project_id = $1 AND view = 'architecture' AND state <> 'retired' ORDER BY kind, title LIMIT $2`, [projectId, FACT_LIMITS.parts]),
+      pool.query<{ kind: string; title: string; about: string | null; facts: { label: string; value: string }[] }>(`SELECT kind, title, about, facts FROM ${s}.part WHERE project_id = $1 AND view = 'architecture' AND state <> 'retired' ORDER BY kind, title LIMIT $2`, [projectId, FACT_LIMITS.parts]),
       pool.query<{ label: string }>(`SELECT c.label FROM ${s}.project_server ps JOIN ${s}.connection c ON c.id = ps.server_id WHERE ps.project_id = $1 ORDER BY c.label LIMIT $2`, [projectId, FACT_LIMITS.servers]),
     ]);
     const apis: Facts["apis"] = [];
@@ -133,7 +137,11 @@ export function createShow(d: ShowDeps) {
       repos: repos.rows.map((r, i) => ({ id: `r${i + 1}`, repo: r.full_name, url: `https://github.com/${r.full_name}`, branch: r.default_branch })),
       servers: servers.rows.map((x, i) => ({ id: `s${i + 1}`, label: x.label, runs: [] })),
       // The address the read found (a CNAME, say): the only web address Weemuu saw itself.
-      sites: p.site?.hosting?.domain ? [{ id: "w1", url: `https://${p.site.hosting.domain}` }] : [],
+      // The address the read found (a CNAME, say), and the runs lines of the team's stack page
+      // (spaces/stack-doc.ts): the web addresses the repo itself gives.
+      sites: [...new Set([...(p.site?.hosting?.domain ? [`https://${p.site.hosting.domain}`] : []), ...parts.rows.flatMap((x) => (Array.isArray(x.facts) ? x.facts : []).filter((f) => f.label === "Runs at").map((f) => urlIn(f.value)).filter((u): u is string => !!u))])]
+        .slice(0, 4)
+        .map((url, i) => ({ id: `w${i + 1}`, url })),
       parts: parts.rows.map((x) => ({ kind: x.kind, title: clip(x.title, 80), about: x.about ? clip(x.about, 120) : null })),
       apis,
       databases,
@@ -153,7 +161,7 @@ export function createShow(d: ShowDeps) {
     return { description: text, writing: writing.has(projectId), error: errors.get(projectId) ?? r?.error ?? null, writer: l ? { id: l.id, name: l.name } : null, off: l ? null : "no_lead" };
   }
 
-  async function write(projectId: string, l: NonNullable<Awaited<ReturnType<typeof lead>>>, f: Facts): Promise<void> {
+  async function write(projectId: string, l: NonNullable<Awaited<ReturnType<typeof lead>>>, f: Facts, trigger: "owner" | "read" = "owner"): Promise<void> {
     const dir = await mkdtemp(join(tmpdir(), "weemuu-describe-"));
     let why: string | null = null;
     let runId: string | null = null;
@@ -194,10 +202,10 @@ export function createShow(d: ShowDeps) {
         }
         await pool.query(
           `INSERT INTO ${s}.project_description (project_id, text, fingerprint, written_at, read_at, writer_id, model, trigger, run_id, error)
-           VALUES ($1, $2, $3, now(), $4, $5, $6, 'owner', $7, NULL)
+           VALUES ($1, $2, $3, now(), $4, $5, $6, $8, $7, NULL)
            ON CONFLICT (project_id) DO UPDATE SET text = EXCLUDED.text, fingerprint = EXCLUDED.fingerprint, written_at = EXCLUDED.written_at, read_at = EXCLUDED.read_at,
              writer_id = EXCLUDED.writer_id, model = EXCLUDED.model, trigger = EXCLUDED.trigger, run_id = EXCLUDED.run_id, error = NULL`,
-          [projectId, JSON.stringify(got.text), fingerprint(f), f.read.at, l.id, d.model, r.runId],
+          [projectId, JSON.stringify(got.text), fingerprint(f), f.read.at, l.id, d.model, r.runId, trigger],
         );
         return;
       }
@@ -230,6 +238,28 @@ export function createShow(d: ShowDeps) {
         })
         .finally(() => writing.delete(projectId));
       writing.set(projectId, job);
+    },
+    /**
+     * After a merge (lean/ship.ts afterMerge, with the views read again): About is written again
+     * when what it was written from changed, at most once a day per project, never over one being
+     * written, and only by a live Tech Lead. One no-tools run, counted like every run. Answers
+     * whether it started one.
+     */
+    async refresh(projectId: string): Promise<boolean> {
+      if (writing.has(projectId) || !d.runClaude || !d.runs) return false;
+      const l = await lead();
+      if (!l) return false;
+      const r = (await pool.query<{ fingerprint: string | null; written_at: Date | null; example: boolean; access: string }>(`SELECT pd.fingerprint, pd.written_at, p.example, p.access FROM ${s}.project p LEFT JOIN ${s}.project_description pd ON pd.project_id = p.id WHERE p.id = $1`, [projectId])).rows[0];
+      if (!r || r.example || !atLeast(r.access as never, "read")) return false;
+      if (r.written_at && (d.now?.() ?? Date.now()) - r.written_at.getTime() < REFRESH_MS) return false;
+      factsCache.delete(projectId);
+      const f = await facts(projectId);
+      if (r.fingerprint === fingerprint(f)) return false;
+      const job = write(projectId, l, f, "read")
+        .catch((e: unknown) => d.log?.(`describe ${projectId} after a merge: ${e instanceof Error ? e.message : String(e)}`))
+        .finally(() => writing.delete(projectId));
+      writing.set(projectId, job);
+      return true;
     },
     settled: (projectId: string) => writing.get(projectId) ?? Promise.resolve(),
     async status(projectId: string): Promise<ProjectStatus> {

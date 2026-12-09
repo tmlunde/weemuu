@@ -422,11 +422,62 @@ const isGemini = (c: Pick<Connection, "kind" | "provider">) => c.kind === "api_k
 /** earth.gl's key (coffee C5): Weemuu itself reads the owner's weather and light with it; no Weemuu uses it. */
 export const isEarthgl = (c: Pick<Connection, "kind" | "provider">) => c.kind === "api_key" && c.provider === "earthgl";
 
+/** AWS Amplify's key (crew-server lean/amplify.ts): Weemuu itself reads Amplify with it, and changes it only on the owner's answer; no Weemuu uses it. */
+export const isAmplify = (c: Pick<Connection, "kind" | "provider">) => c.kind === "api_key" && c.provider === "amplify";
+
 /** The name on a connection's row and panel. */
 export function connectionName(c: Pick<Connection, "kind" | "provider" | "label" | "config">): string {
   if (c.kind === "github") return "GitHub";
   if (c.kind === "server") return c.provider === "local" ? c.label : `Server · ${c.label}`;
-  return isGemini(c) ? "Gemini API key" : isEarthgl(c) ? "earth.gl light and weather" : c.label;
+  return isGemini(c) ? "Gemini API key" : isEarthgl(c) ? "earth.gl light and weather" : isAmplify(c) ? "AWS Amplify" : c.label;
+}
+
+// ---- AWS Amplify (an IAM user's access key: Weemuu's own) -----------------------------------
+
+/** The regions the add panel lists, EU first; eu-north-1 (Stockholm) by default. */
+export const AMPLIFY_REGIONS: { value: string; label: string }[] = [
+  { value: "eu-north-1", label: "Europe (Stockholm) · eu-north-1" },
+  { value: "eu-west-1", label: "Europe (Ireland) · eu-west-1" },
+  { value: "eu-west-2", label: "Europe (London) · eu-west-2" },
+  { value: "eu-west-3", label: "Europe (Paris) · eu-west-3" },
+  { value: "eu-central-1", label: "Europe (Frankfurt) · eu-central-1" },
+  { value: "eu-south-1", label: "Europe (Milan) · eu-south-1" },
+  { value: "us-east-1", label: "US East (N. Virginia) · us-east-1" },
+  { value: "us-east-2", label: "US East (Ohio) · us-east-2" },
+  { value: "us-west-2", label: "US West (Oregon) · us-west-2" },
+];
+
+/** The IAM policy for Weemuu's user: Amplify's reads and its two changes, nothing else (crew-server connections/amplify.ts AMPLIFY_POLICY). */
+export const AMPLIFY_POLICY = JSON.stringify(
+  {
+    Version: "2012-10-17",
+    Statement: [
+      {
+        Sid: "WeemuuAmplify",
+        Effect: "Allow",
+        Action: ["amplify:ListApps", "amplify:GetApp", "amplify:ListBranches", "amplify:GetBranch", "amplify:ListJobs", "amplify:GetJob", "amplify:ListDomainAssociations", "amplify:GetDomainAssociation", "amplify:StartJob", "amplify:CreateDomainAssociation"],
+        Resource: "*",
+      },
+    ],
+  },
+  null,
+  2,
+);
+
+/** Where an IAM user is made, in the region's console. */
+export const IAM_USERS = "https://console.aws.amazon.com/iam/home#/users/create";
+
+/** Why the two parts the owner pasted can't be an IAM user's access key; null when they can. */
+export function awsKeyError(id: string, secret: string): { field: "id" | "secret"; text: string } | null {
+  if (!/^AKIA[A-Z0-9]{12,124}$/.test(id.trim())) return { field: "id", text: id.trim().startsWith("ASIA") ? "That's a temporary key. Make an access key for an IAM user: it starts with AKIA." : "Paste the access key ID: 20 letters and digits, starting with AKIA." };
+  if (!/^[A-Za-z0-9/+=]{30,128}$/.test(secret.trim())) return { field: "secret", text: "Paste the secret access key: 40 characters, shown once when the key is made." };
+  return null;
+}
+
+/** An AWS key's row: what its last Test saw, else its region and key id. */
+export function amplifyDetail(c: Pick<Connection, "config">): string {
+  if (isStr(c.config.sees)) return c.config.sees;
+  return [isStr(c.config.region) ? c.config.region : null, isStr(c.config.accessKeyId) ? `key ${c.config.accessKeyId}` : null].filter(Boolean).join(" · ") || "AWS access key";
 }
 
 /** user@host, with the port when it isn't 22. */
@@ -486,7 +537,7 @@ export function connectionRow(c: Connection, testing = false): Row {
 function rowOf(c: Connection, testing: boolean): Row {
   const icon = c.kind === "github" ? "GH" : c.kind === "server" ? "S" : (c.label.trim()[0] ?? "K").toUpperCase();
   const name = connectionName(c);
-  const base = c.kind === "github" ? githubDetail(c) : c.kind === "server" ? serverWhere(c) : keyWords(c);
+  const base = c.kind === "github" ? githubDetail(c) : c.kind === "server" ? serverWhere(c) : isAmplify(c) ? amplifyDetail(c) : keyWords(c);
   if (testing) return { icon, name, detail: c.kind === "server" ? `${base} · checking the key` : `${base} · testing`, pill: { tone: "testing", text: "Testing…" }, action: act("open") };
   if (!c.readable) return { icon, name, detail: "Weemuu can't read this one any more.", pill: { tone: "failed", text: "Failed" }, action: act("connect_again") };
   if (isApp(c) && !appInstalled(c) && c.status !== "expired") return { icon, name, detail: base, pill: { tone: "testing", text: "Not finished" }, action: act("open") };
@@ -629,6 +680,7 @@ export const ANOTHER_KEY_ROW: Row = { icon: "+", name: "Another API key", detail
 export const GITHUB_ROW: Row = { icon: "GH", name: "GitHub", detail: "Repos your Weemuus may read", pill: { tone: "none", text: "Not connected" }, action: act("connect") };
 export const SERVER_ROW: Row = { icon: "S", name: "A server", detail: "Weemuu makes the key; you add one line", pill: { tone: "none", text: "Not connected" }, action: act("connect") };
 export const EARTHGL_ROW: Row = { icon: "E", name: "earth.gl light and weather", detail: "Your city's weather and light, for the coffee machine", pill: { tone: "none", text: "Not connected" }, action: act("connect") };
+export const AMPLIFY_ROW: Row = { icon: "A", name: "AWS Amplify", detail: "Follow builds after Ship, add a site's domain", pill: { tone: "none", text: "Not connected" }, action: act("connect") };
 export const GEMINI_ROW: Row = { icon: "G", name: "Gemini API key", detail: "Images for your Designer", pill: { tone: "none", text: "Not connected" }, action: act("connect") };
 
 /** A server's address without a user: "203.0.113.40", "host.example.org:2222", "[2001:db8::1]:22". */
@@ -667,6 +719,7 @@ export function parseAddress(raw: string): { ok: true; user: string; host: strin
 export function savedWords(t: Tested): string {
   const c = t.connection;
   const as = c.secretHint ? ` as …${c.secretHint}` : "";
+  if (c.status === "ok" && isAmplify(c) && isStr(c.config.sees)) return `Works. ${c.config.sees.replace(/\.$/, "")}.`;
   if (c.status === "ok") return `Works. Saved${as}.`;
   if (c.status === "untested") return `Saved${as}. Weemuu can't test this kind of key itself, so it shows as Not tested.`;
   return `Saved${as}, but the test didn't work: ${failedWords(c)}`;

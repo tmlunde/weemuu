@@ -248,6 +248,8 @@ export class Creature {
   /** Until when a sip holds the eyes down (the coffee room): the pointer and a look target wait. */
   private sipUntil = -1;
   private time = 0;
+  /** How long a face that needs the owner attends between waves, in seconds: 8 by default; small faces on a board wait longer (renderer.ts), so a page left open stays calm. */
+  attendFor = 8;
 
   constructor(def: CreatureDef, rand: Rand = Math.random, temper?: Temperament) {
     this.def = def;
@@ -550,7 +552,7 @@ export class Creature {
           }
         } else if (h.phase === "attend") {
           tiltT = 0.04 * Math.sin(t * 1.1);
-          if (h.t > 8) {
+          if (h.t > this.attendFor) {
             h.phase = live && tp.needs === "lean" ? "lean" : "antic";
             h.t = 0;
           }

@@ -18,9 +18,18 @@ export const SAFETY_RULES: SafetyRule[] = [
       "apps/crew-server/src/hire/seccomp.test.ts",
       "apps/crew-server/src/hire/sandbox.test.ts",
       "apps/crew-server/src/hire/copygit.test.ts",
+      "apps/crew-server/src/hire/repo-of-origin.test.ts",
       "apps/crew-server/src/hire/integrate.test.ts",
       "apps/crew-server/src/hire/work-clone.test.ts",
       "apps/crew-server/src/kits/kits.test.ts",
+      // A run's permission prompt (docs/plans/stuck-work.md §3, §9): what runs without a card, what an
+      // Allow covers (the flag on every run but plan and auto, which run Claude Code's auto mode:
+      // runs/args.test.ts, under the runner). Each task's turns their own settings: runconfig.test.ts.
+      "apps/crew-server/src/lean/command-asks.test.ts",
+      "apps/crew-server/src/lean/command-asks.db.test.ts",
+      // The lead answers the team's Allow cards in the owner's place (stuck-work.md §11): which
+      // cards, never more than it may do itself, and the owner's Undo.
+      "apps/crew-server/src/lean/lead-answers.db.test.ts",
     ],
   },
   {
@@ -34,7 +43,7 @@ export const SAFETY_RULES: SafetyRule[] = [
     // The one Claude runner. No budget: a paused Weemuu's run is held back before
     // the spawn, and each run's cost is recorded; each run's tool token (WEEMUU_RUN_TOKEN) is stored
     // only as its sha256, only while the run is open, and identifyRun refuses it after; the agent's
-    // mode maps to --permission-mode, never bypassPermissions; stop is SIGINT, then SIGTERM; runs
+    // mode maps to --permission-mode (plan, or auto: the owner's policy, stuck-work.md §9), never bypassPermissions; stop is SIGINT, then SIGTERM; runs
     // left open by a restart are lost, and their claude processes stopped only while the recorded
     // pid's command line is still that run's (leftovers.ts). The run's mode is on its row (the
     // broker reads it); an agent's skills come only from the repo's library; its tools are its
@@ -111,6 +120,17 @@ export const SAFETY_RULES: SafetyRule[] = [
     files: ["apps/crew-server/src/lean/connections.db.test.ts", "apps/crew-server/src/lean/connection-routes.db.test.ts", "apps/crew-server/src/connections/github-app.db.test.ts", "apps/crew-server/src/connections/github-app.test.ts", "apps/crew-server/src/connections/vault.test.ts"],
   },
   {
+    // AWS Amplify Hosting ("Follow + ask", 9 Dec): the AWS key is Weemuu's own (provider amplify):
+    // no role is given it and no run uses it, whatever a grant says; its two parts sealed as one
+    // checked secret, in no view, log, URL or error. Weemuu reads by itself (the Test, the Hosting
+    // line, a merge's build, a domain's status); it changes AWS (startJob RELEASE,
+    // createDomainAssociation) only from the owner's own answer on a card: the lead never answers
+    // those cards, and no timer calls a change. The signer matches AWS's published examples.
+    rule: "AWS Amplify (reads by itself, changes on the owner's answer)",
+    dirs: [],
+    files: ["apps/crew-server/src/connections/amplify.test.ts", "apps/crew-server/src/lean/lead-answers.db.test.ts", "apps/crew-server/src/lean/amplify.db.test.ts", "apps/crew-server/src/lean/amplify-routes.db.test.ts"],
+  },
+  {
     // The SSH broker: an agent's command on a server runs here, with the key
     // from the vault in a private temp file for the one call, the pinned host key, a timeout and
     // an output cap. The run's own token says who. Every Weemuu may read every known server (only
@@ -149,9 +169,12 @@ export const SAFETY_RULES: SafetyRule[] = [
     // it: pass, send back, a slow or failed look, the author's own keep, a look a restart left.
     // The process (docs/plans/process.md): a task the owner gives starts in its step
     // owner's line; steps hand over in the thread; parts never hand in; only hand_in reaches the owner.
+    // The git tool (acts.md 3, stuck-work §13): exactly what the card showed, leased; from a task
+    // never the default branch; below Work every push the owner's own card, Auto too, with its
+    // screenshots from the Weemuu's folder only. ask_auto: the owner's one click, undone in one.
     rule: "Approval gate and ship",
     dirs: [],
-    files: ["apps/crew-server/src/lean/work.db.test.ts", "apps/crew-server/src/lean/work-flow.db.test.ts", "apps/crew-server/src/hire/handover.test.ts", "apps/crew-server/src/lean/keeper-review.db.test.ts", "apps/crew-server/src/lean/work-steps.db.test.ts", "apps/crew-server/src/lean/gate-steps.db.test.ts"],
+    files: ["apps/crew-server/src/lean/git-actions.db.test.ts", "apps/crew-server/src/lean/work.db.test.ts", "apps/crew-server/src/lean/work-flow.db.test.ts", "apps/crew-server/src/hire/handover.test.ts", "apps/crew-server/src/lean/keeper-review.db.test.ts", "apps/crew-server/src/lean/work-steps.db.test.ts", "apps/crew-server/src/lean/gate-steps.db.test.ts", "apps/crew-server/src/lean/task-setup.db.test.ts", "apps/crew-server/src/lean/fix-after-ship.db.test.ts", "apps/crew-server/src/lean/live-check.db.test.ts", "apps/crew-server/src/lean/library-team.db.test.ts", "apps/crew-server/src/lean/owner-checks.test.ts", "apps/crew-server/src/lean/build-pictures.db.test.ts", "apps/crew-server/src/lean/board-asks.db.test.ts", "apps/crew-server/src/lean/ship-all.db.test.ts", "apps/crew-server/src/lean/ship-state.test.ts", "apps/crew-server/src/hire/branch-push.test.ts", "apps/crew-server/src/hire/main-bundle.test.ts"],
   },
   {
     // Part 5, ask_agent: a thread's reply gets ask_agent (and ssh, through

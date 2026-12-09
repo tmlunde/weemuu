@@ -51,7 +51,7 @@ function setup(o: { grants?: "read" | "write"; pulls?: (method: string, path: st
       if ((o.grants ?? "write") === "read" && Object.values(perms).includes("write")) return json({ status: 422, body: { message: "The permissions requested are not granted to this installation." } });
       return json({ status: 201, body: { token: `ghs_fake_${++n}`, expires_at: new Date(clock + 60 * 60_000).toISOString() } });
     }
-    if ((path.startsWith("/repos/octo/crew-sandbox/pulls") || path.startsWith("/repos/octo/crew-sandbox/commits")) && o.pulls) return json(o.pulls(method, path, body));
+    if ((path.startsWith("/repos/octo/crew-sandbox/pulls") || path.startsWith("/repos/octo/crew-sandbox/commits") || path.startsWith("/repos/octo/crew-sandbox/branches") || path.startsWith("/repos/octo/crew-sandbox/contents")) && o.pulls) return json(o.pulls(method, path, body));
     return json({ status: 404 });
   };
   const app = createGitHubApp({
@@ -199,6 +199,20 @@ describe("GitHub app, write side", () => {
     const { app, asked } = setup();
     await expect(app.writeToken(view, "octo/../x")).rejects.toMatchObject({ code: "bad_repo" });
     expect(asked).toEqual([]);
+  });
+
+  it("makes an empty repo's first commit file by file, and leaves a repo with a branch alone", async () => {
+    let branches: unknown[] = [];
+    const { app, asked } = setup({ pulls: (m, path) => (path.includes("/branches") ? { status: 200, body: branches } : m === "PUT" ? { status: 201, body: { content: {} } } : { status: 404 }) });
+    const files = [{ path: "README.md", text: "# x" }, { path: "docs/README.md", text: "# docs" }];
+    expect(await app.seedEmpty(view, "octo/crew-sandbox", files, "EAR-1: README and docs from the brief")).toBe("seeded");
+    const puts = asked.filter((a) => a.method === "PUT");
+    expect(puts.map((a) => a.path)).toEqual(["/repos/octo/crew-sandbox/contents/README.md", "/repos/octo/crew-sandbox/contents/docs/README.md"]);
+    expect(puts[0]!.body).toEqual({ message: "EAR-1: README and docs from the brief", content: Buffer.from("# x").toString("base64") });
+    branches = [{ name: "main" }];
+    expect(await app.seedEmpty(view, "octo/crew-sandbox", files, "again")).toBe("not_empty");
+    expect(asked.filter((a) => a.method === "PUT")).toHaveLength(2);
+    await expect(app.seedEmpty(view, "octo/crew-sandbox", [{ path: ".github/workflows/x.yml", text: "" }], "no")).rejects.toMatchObject({ code: "bad_repo" });
   });
 
   it("opens a pull request with the write token and answers its address and number", async () => {

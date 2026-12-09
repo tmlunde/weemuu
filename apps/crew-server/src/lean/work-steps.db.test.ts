@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { freshSchema, testDatabaseUrl } from "../db/testdb.ts";
 import { leanSchema } from "../runs/schema.ts";
+import { workTask } from "./work-routes.ts";
 import { createWork, MAX_PARTS, nextStep, stepsOf, TASK_REF, WorkError } from "./work.ts";
 
 describe("steps, pure", () => {
@@ -77,13 +78,24 @@ describe.skipIf(!testDatabaseUrl)("task steps (lean)", () => {
     const p2 = await w.createPart(a.ref, { title: "Grey tile style", agentId: nuvi, goal: "Serve the greys." }, { actorType: "agent", agentId: duuni });
     expect([p1.ref, p2.ref]).toEqual(["EAR-1.1", "EAR-1.2"]);
     expect(p1).toMatchObject({ step: "build", parent: { ref: "EAR-1", title: "Fresh look" }, project: { id: project }, cameFrom: { kind: "part", chatId: a.chatId } });
+    // A done part of a whole task that hasn't shipped is handed over, and ships with it (stuck-work.md §6).
+    const set = (ref: string, state: string) => db.pool.query(`UPDATE ${s}.task SET state = $2, ended_at = CASE WHEN $2 IN ('done', 'dropped') THEN now() END WHERE ref = $1`, [ref, state]);
+    await set(p2.ref, "done");
+    const doneP2 = await w.get(p2.ref);
+    expect(doneP2.parent).toEqual({ ref: "EAR-1", title: "Fresh look", state: "todo" });
+    expect(workTask(doneP2).shipsWith).toBe("EAR-1");
+    expect(workTask(p1).shipsWith).toBeNull();
+    await set(a.ref, "done");
+    expect(workTask(await w.get(p2.ref)).shipsWith).toBeNull();
+    await set(a.ref, "todo");
+    await set(p2.ref, "todo");
     // Its own thread, with its builder; the whole task's thread says so.
     expect(p1.chatId).not.toBe(a.chatId);
     expect(await one(`SELECT task_ref FROM ${s}.chat WHERE id = $1`, [p1.chatId])).toEqual({ task_ref: "EAR-1.1" });
     expect((await one(`SELECT body FROM ${s}.message WHERE chat_id = $1 ORDER BY created_at LIMIT 1`, [a.chatId])).body).toBe("EAR-1.1: The new look in the app, Feeni has it");
     expect((await w.get("EAR-1")).parts).toEqual([
-      { ref: "EAR-1.1", title: "The new look in the app", step: "build", state: "todo", agent: "Feeni" },
-      { ref: "EAR-1.2", title: "Grey tile style", step: "build", state: "todo", agent: "Nuvi" },
+      { ref: "EAR-1.1", title: "The new look in the app", step: "build", state: "todo", agent: "Feeni", agentId: p1.agent!.id, running: false, forOwner: false },
+      { ref: "EAR-1.2", title: "Grey tile style", step: "build", state: "todo", agent: "Nuvi", agentId: p2.agent!.id, running: false, forOwner: false },
     ]);
     expect(await code(w.createPart("EAR-1.1", { title: "deeper" }, { actorType: "owner" }))).toBe("bad_state");
     for (let i = 3; i <= MAX_PARTS; i++) await w.createPart(a.ref, { title: `Part ${i}` }, { actorType: "owner" });

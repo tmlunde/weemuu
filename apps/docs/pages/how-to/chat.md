@@ -49,6 +49,8 @@ In a conversation a Weemuu works the way a developer at a terminal does. It has 
 - **Code.** It finds the repo it needs among your projects' repos and gets a copy in its folder. A repo in a project that is **Off** asks you first, with a link to the project.
 - **GitHub.** To push or open a pull request, it asks you with a **Push** card that says exactly what happens. See [Needs you cards](/reference/needs-you-cards/).
 - **Servers.** It reads freely, and a change asks you, as in a task.
+- **Commands.** Its own work in its folder runs; anything else, such as installing packages, asks you once with an Allow card. See [Modes](/reference/modes/).
+- **The board.** Ask *How is EAR-3.3 going?* and it looks: every Weemuu sees a task and its parts as they are now (their step, who has them, what waits for you, the last words in their thread). A task you name in a message is looked up before it answers.
 
 So when you ask for something it can do, it does it, and asks you only for the outward step.
 

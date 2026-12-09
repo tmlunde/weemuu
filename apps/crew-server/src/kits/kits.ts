@@ -136,9 +136,9 @@ export const KITS: Record<KitId, Kit> = {
   see: {
     id: "see",
     label: "See your work",
-    about: "look: a picture of a page, drawing or 3D model the Weemuu made, to check it before handing it in.",
+    about: "look: pictures of a page, a built app or a 3D model the Weemuu made: tapped through at phone or big-screen size, with real data, to check it before handing it in.",
     // The browser's version, then look.py's: bump the last part when look.py changes.
-    version: `${CHROME}-2`,
+    version: `${CHROME}-3`,
     sizeMb: 290,
     browser: { "linux-x64": "chrome-headless-shell-linux64/chrome-headless-shell", "darwin-arm64": "chrome-headless-shell-mac-arm64/chrome-headless-shell" },
     // Its zip is unpacked with the python kit (servers often lack unzip).

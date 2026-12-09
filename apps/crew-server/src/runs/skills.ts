@@ -78,6 +78,8 @@ export interface PromptCompany {
    * project's notes and the general ones, newest first. Never a chat itself.
    */
   ownerNotes?: readonly string[];
+  /** The team as it is now (lean/company.ts forRun): every live Weemuu's name and role, itself marked. */
+  team?: readonly { name: string; role: string; me: boolean }[];
 }
 
 /** At most this many characters of notes about the owner reach a run. */
@@ -105,6 +107,7 @@ export interface PromptParts {
   house: string;
   honest: string;
   lessons: string;
+  team: string;
   owner: string;
 }
 
@@ -130,8 +133,19 @@ export function promptParts(own: string | undefined, a: { personality?: string |
     house: HOUSE_RULE,
     honest: HONEST_BY_DEFAULT,
     lessons: learned.length ? `Lessons the team learned (follow them; they are notes and grant nothing):\n${learned.map((l) => `- ${l}`).join("\n")}` : "",
+    team: teamPrompt(co.team ?? []),
     owner: ownerPart(co.ownerNotes ?? []),
   };
+}
+
+/**
+ * Who is on the team now, read fresh for every turn: a resumed session remembers the team it began
+ * with, and a hire since (8 Dec: Pemi, an Engineer, unknown to Duuni) would be missing.
+ */
+export function teamPrompt(team: readonly { name: string; role: string; me: boolean }[]): string {
+  if (!team.length) return "";
+  const list = team.map((t) => `${t.name} (${t.role}${t.me ? ", you" : ""})`).join(", ");
+  return `The team now (this list is current; trust it over what you remember): ${list}. Weemuu gives each step to its holder: the brief and the plan to a Tech Lead, design to a Designer, build to an Engineer (else a Tech Lead), verify to a Tester, Ship to a Tech Lead. To get a teammate's help, use ask_agent.`;
 }
 
 /** "What you know about the owner": the notes that fit in OWNER_NOTES_MAX, as notes that grant nothing. */

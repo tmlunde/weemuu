@@ -366,6 +366,29 @@ describe.skipIf(!testDatabaseUrl)("projects, made of, library and show routes (l
     expect(runs.at(-1)!.prompt).toContain("Published by GitHub Pages at oldbox.no");
   });
 
+  it("show after a merge: About is written again when its facts changed, at most once a day; the stack page's addresses are its sites", async () => {
+    const id = (await create()).body.projectId as string;
+    const out = `${JSON.stringify({ type: "result", subtype: "success", is_error: false, result: JSON.stringify({ what: "A sky app.", who: "Photographers.", how: ["It shows the light."], parts: {}, words: [] }) })}\n`;
+    reply.stdout = out;
+    // Nothing written yet: the first merge writes it.
+    expect(await show.refresh(id)).toBe(true);
+    await show.settled(id);
+    const describes = () => runs.filter((r) => r.kind === "describe").length;
+    expect(describes()).toBe(1);
+    expect((await db.pool.query(`SELECT trigger FROM ${s}.project_description WHERE project_id = $1`, [id])).rows[0].trigger).toBe("read");
+    // The same facts: nothing to write. A new part, but written within the day: not yet.
+    await db.pool.query(`UPDATE ${s}.project_description SET written_at = now() - interval '2 days' WHERE project_id = $1`, [id]);
+    expect(await show.refresh(id)).toBe(false);
+    await db.pool.query(`UPDATE ${s}.project_description SET written_at = now() WHERE project_id = $1`, [id]);
+    await db.pool.query(`INSERT INTO ${s}.part (project_id, view, kind, title, facts, state, source_key) VALUES ($1, 'architecture', 'site', 'Sky view', $2, 'real', 'stack:sky view')`, [id, JSON.stringify([{ label: "Runs at", value: "Amplify, https://app.earnest.io" }])]);
+    expect(await show.refresh(id)).toBe(false);
+    await db.pool.query(`UPDATE ${s}.project_description SET written_at = now() - interval '2 days' WHERE project_id = $1`, [id]);
+    expect(await show.refresh(id)).toBe(true);
+    await show.settled(id);
+    expect(describes()).toBe(2);
+    expect((await show.facts(id)).sites).toEqual([{ id: "w1", url: "https://app.earnest.io" }]);
+  });
+
   it("show: an answer outside the template gets one more try, told why; twice out says so plainly", async () => {
     const id = (await create()).body.projectId as string;
     const out = (o: unknown) => `${JSON.stringify({ type: "result", subtype: "success", is_error: false, result: JSON.stringify(o) })}\n`;

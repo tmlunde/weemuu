@@ -186,7 +186,7 @@ export async function copyGitDir(copyDir: string): Promise<{ gitDir: string; obj
     if (!(await lstat(join(gitDir, f)).catch(() => null))) continue;
     // Empty, it points nowhere (SANDBOX_PLACEHOLDERS); the walk below refuses any symlink on the way.
     if (await emptyPlaceholder(join(gitDir, f))) continue;
-    throw new Error(`The copy's .git has ${f}, which points git at another repo or another history`);
+    throw new Error(`The copy's .git has ${f}, which points git at another repo or another history${f === "worktrees" ? ". Remove each worktree you made (git worktree list; git worktree remove --force <path>; then git worktree prune), keep your work on a branch in your folder itself, and hand in again" : ""}`);
   }
   let seen = 0;
   const walk = async (dir: string): Promise<void> => {
@@ -209,6 +209,22 @@ const REF = /^refs\/[A-Za-z0-9._/-]+$/;
 /** The commit a copy's HEAD names, read as files; null when it has none yet. */
 export async function copyHead(copyDir: string): Promise<string> {
   const { gitDir } = await copyGitDir(copyDir);
+  return headIn(gitDir);
+}
+
+/**
+ * The commit a copy's HEAD names, read as files, without copyGitDir's look at the whole .git: only
+ * to see whether a folder holds work not handed in (wire/lean.ts pendingRepos). Nothing is taken
+ * from it; the hand-in still goes through copyGitDir.
+ */
+export async function headOnly(copyDir: string): Promise<string> {
+  const gitDir = join(copyDir, ".git");
+  const s = await lstat(gitDir).catch(() => null);
+  if (!s || s.isSymbolicLink() || !s.isDirectory()) throw new Error("The copy's .git isn't a plain folder");
+  return headIn(gitDir);
+}
+
+async function headIn(gitDir: string): Promise<string> {
   const readSmall = async (p: string) => {
     const s = await lstat(p).catch(() => null);
     if (!s) return null;
@@ -591,3 +607,19 @@ export async function worktreeChanges(copyDir: string, lsTree: string): Promise<
   return [...changed].sort();
 }
 
+
+/**
+ * The owner/name a copy's origin names, from its .git/config read as text (never git in the copy):
+ * https://github.com/o/n(.git), git@github.com:o/n.git, or a path ending in o/n(.git). Null when
+ * there is no origin or it doesn't end in two names.
+ */
+export function repoOfOrigin(config: string): string | null {
+  const at = config.search(/^\[remote "origin"\]\s*$/m);
+  if (at < 0) return null;
+  const section = config.slice(at).split(/\n(?=\[)/)[0] ?? "";
+  const url = /^\s*url\s*=\s*(\S+)\s*$/m.exec(section)?.[1];
+  if (!url) return null;
+  const parts = url.replace(/\.git\/?$/, "").replace(/\/+$/, "").split(/[/:]/).filter(Boolean);
+  const [owner, name] = parts.slice(-2);
+  return owner && name && /^[\w.-]+$/.test(owner) && /^[\w.-]+$/.test(name) ? `${owner}/${name}` : null;
+}

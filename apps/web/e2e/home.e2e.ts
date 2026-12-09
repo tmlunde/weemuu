@@ -97,7 +97,11 @@ async function fakeServer(page: Page, fake: Fake): Promise<void> {
     const brands = () => [...new Set(fake.projects.flatMap((p) => (p.brand ? [p.brand] : [])))];
     // GET /api/shell: the nav of every page, in one answer (crew-server lean/shell.ts).
     if (path === "/api/shell") {
-      const row = (p: FakeProject) => ({ id: p.id, name: p.name, state: word(p) });
+      const row = (p: FakeProject) => {
+        const s = projectStatus(p, fake.waiting);
+        // The nav's activity, as the shell sends it: nobody's face here (the fake team is empty), the cards, an hour ago.
+        return { id: p.id, name: p.name, state: word(p), working: [], waiting: s.waiting.count, lastActiveAt: new Date(Date.now() - 3_600_000).toISOString() };
+      };
       return json(route, 200, {
         brands: brands().map((b) => ({ id: b, name: b, projects: fake.projects.filter((p) => p.brand === b).map(row) })),
         projects: fake.projects.filter((p) => !p.brand).map(row),
@@ -444,9 +448,9 @@ test("the sidebar lists every project, each saying whether it needs you, moves o
   await openSide(page);
   const other = nav(page).getByRole("button", { name: /^Other/ });
   await expect(other).toHaveAttribute("aria-expanded", "true");
-  await expect(nav(page).getByRole("link", { name: "earnest.io (needs you)" })).toHaveAttribute("href", "/conversations.html?id=earth");
-  await expect(nav(page).getByRole("link", { name: "Photon Map (resting)" })).toBeVisible();
-  await expect(nav(page).getByRole("link", { name: "Print shop (resting)" })).toBeVisible();
+  await expect(nav(page).getByRole("link", { name: "earnest.io, waits for you" })).toHaveAttribute("href", "/conversations.html?id=earth");
+  await expect(nav(page).getByRole("link", { name: "Photon Map, active 1 hour ago" })).toBeVisible();
+  await expect(nav(page).getByRole("link", { name: "Print shop, active 1 hour ago" })).toBeVisible();
 });
 
 test("the queue page marks Needs you in the sidebar, with the count", async ({ page }) => {
@@ -491,5 +495,5 @@ test("the sidebar groups projects under their main projects; each folds, and hom
   await expect(earth).toHaveAccessibleName("earnest.io (something waits for you)");
   await foundations(page);
   await earth.click();
-  await expect(nav(page).getByRole("link", { name: "earnest.io (needs you)" })).toHaveAttribute("href", "/conversations.html?id=earth");
+  await expect(nav(page).getByRole("link", { name: "earnest.io, waits for you" })).toHaveAttribute("href", "/conversations.html?id=earth");
 });

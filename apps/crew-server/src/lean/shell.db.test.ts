@@ -57,8 +57,8 @@ describe.skipIf(!testDatabaseUrl)("part 1: shell, home and names over the lean t
     it("GET /api/shell: brands → projects with state, the loose ones, waiting, lesson, team with faces and ways, lead", async () => {
       const shell = await createShell({ pool: db.pool, schema: s, rulesOff: async () => 2 }).shell();
       expect(shell).toEqual({
-        brands: [{ id: ids.brand, name: "Photon", projects: [{ id: ids.scan, name: "Photon Scan", state: "needs" }] }],
-        projects: [{ id: ids.loose, name: "Light", state: "resting" }],
+        brands: [{ id: ids.brand, name: "Photon", projects: [{ id: ids.scan, name: "Photon Scan", state: "needs", working: [], waiting: 1, lastActiveAt: expect.any(String) }] }],
+        projects: [{ id: ids.loose, name: "Light", state: "resting", working: [], waiting: 0, lastActiveAt: expect.any(String) }],
         waiting: 2,
         lessonWaits: true,
         team: [
@@ -72,6 +72,42 @@ describe.skipIf(!testDatabaseUrl)("part 1: shell, home and names over the lean t
       // What nav-view.ts makes of it.
       expect(navGroups(200, shell)).toEqual({ groups: [{ id: ids.brand, name: "Photon", projects: [{ id: ids.scan, name: "Photon Scan" }] }], loose: [{ id: ids.loose, name: "Light" }] });
       expect(teamOf({ members: shell.team }).map((m) => m.id)).toEqual([ids.lead, ids.ops]);
+    });
+
+    it("GET /api/shell: each project's activity: who works there now, what waits, and when it last moved", async () => {
+      const ago = (days: number) => new Date(Date.now() - days * 86_400_000);
+      const make = async (name: string, made: Date) => (await one(`INSERT INTO ${s}.project (brand_id, name, created_at) VALUES ($1, $2, $3) RETURNING id`, [ids.brand, name, made])).id;
+      // Made two months ago; a card there was answered 35 days ago, and nothing since.
+      const still = await make("Still", ago(60));
+      // A chat in it with an open run by Duuni (moving), and an older message; seen today (not activity).
+      const busy = await make("Busy", ago(60));
+      const chat = (await one(`INSERT INTO ${s}.chat (project_id, last_activity_at, seen_at) VALUES ($1, $2, now()) RETURNING id`, [busy, ago(10)])).id;
+      const runAt = ago(0.01);
+      await db.pool.query(`INSERT INTO ${s}.run (agent_id, kind, chat_id, started_at) VALUES ($1, 'chat', $2, $3)`, [ids.lead, chat, runAt]);
+      // A Weemuu that left has no face in the nav: its open run is no one working.
+      await db.pool.query(`INSERT INTO ${s}.run (agent_id, kind, chat_id, started_at) VALUES ($1, 'chat', $2, $3)`, [ids.gone, chat, ago(0.02)]);
+      // A task changed 9 days ago, whose run ended 3 days ago, and a card answered 5 days ago.
+      const tasked = await make("Tasked", ago(60));
+      const task = (await one(`INSERT INTO ${s}.task (ref, project_id, n, title, updated_at) VALUES ('TSK-1', $1, 1, 'Do it', $2) RETURNING id`, [tasked, ago(9)])).id;
+      await db.pool.query(`INSERT INTO ${s}.run (agent_id, kind, task_id, status, started_at, ended_at) VALUES ($1, 'task', $2, 'done', $3, $4)`, [ids.ops, task, ago(3.1), ago(3)]);
+      await db.pool.query(`INSERT INTO ${s}.item (kind, project_id, title, created_at, state, answered_at, answered_by) VALUES ('proposal', $1, 'Old', $2, 'yes', $3, 'owner')`, [still, ago(40), ago(35)]);
+      const shell = await createShell({ pool: db.pool, schema: s }).shell();
+      const by = Object.fromEntries(shell.brands[0]!.projects.map((p) => [p.name, p]));
+      expect(by.Busy).toMatchObject({ state: "moving", waiting: 0, working: [{ agentId: ids.lead, since: runAt.toISOString() }], lastActiveAt: runAt.toISOString() });
+      expect(by.Tasked).toMatchObject({ state: "resting", working: [], waiting: 0 });
+      expect(Date.parse(by.Tasked!.lastActiveAt!)).toBeCloseTo(ago(3).getTime(), -4);
+      expect(Date.parse(by.Still!.lastActiveAt!)).toBeCloseTo(ago(35).getTime(), -4);
+      // Nothing at all since it was made: its making.
+      const bare = await make("Bare", ago(50));
+      const fresh = (await createShell({ pool: db.pool, schema: s }).shell()).brands[0]!.projects.find((p) => p.id === bare);
+      expect(Date.parse(fresh!.lastActiveAt!)).toBeCloseTo(ago(50).getTime(), -4);
+      expect(by["Photon Scan"]).toMatchObject({ state: "needs", waiting: 1, working: [] });
+      // An open run that is in no project (a chat with no project) moves none.
+      expect(shell.projects[0]).toMatchObject({ name: "Light", working: [] });
+      // Waiting wins over moving: a card in Busy makes it need you, with Duuni still working there.
+      await db.pool.query(`INSERT INTO ${s}.item (kind, project_id, title) VALUES ('question', $1, 'Which?')`, [busy]);
+      const again = (await createShell({ pool: db.pool, schema: s }).shell()).brands[0]!.projects.find((p) => p.id === busy);
+      expect(again).toMatchObject({ state: "needs", waiting: 1, working: [{ agentId: ids.lead }] });
     });
 
     it("GET /api/shell: a paused Weemuu sleeps; rules that can't be read count as none off", async () => {

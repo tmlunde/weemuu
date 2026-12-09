@@ -29,7 +29,7 @@ async function foundations(page: Page): Promise<void> {
 const isPhone = (page: Page) => page.viewportSize()!.width < 760;
 const card = (page: Page, title: string | RegExp) => page.getByRole("article", { name: title });
 
-test("one request: GET /api/items, and the Allow card as the hero, as the thread shows it", async ({ page }) => {
+test("one request for the asks: GET /api/items, and the Allow card as the hero, as the thread shows it", async ({ page }) => {
   const asked: string[] = [];
   page.on("request", (r) => asked.push(new URL(r.url()).pathname));
   await open(page, freshItems([{ ...ALLOW }]));
@@ -40,7 +40,8 @@ test("one request: GET /api/items, and the Allow card as the hero, as the thread
   await expect(allow.getByRole("button", { name: "Allow for this task" })).toHaveClass(/pill--your-turn/);
   await expect(allow.getByRole("button", { name: "No" })).toBeVisible();
   await expect(allow).toContainText("Asked once for PHS-41, then remembered until it's done. Reads on photon02 never ask.");
-  expect(asked.filter((p) => p.startsWith("/api/") && !["/api/shell", "/api/session", "/api/names"].includes(p))).toEqual(["/api/items"]);
+  // Beside it only the parties waiting (a task gone live), asked at the same time.
+  expect(asked.filter((p) => p.startsWith("/api/") && !["/api/shell", "/api/session", "/api/names"].includes(p)).sort()).toEqual(["/api/items", "/api/party"]);
   for (const old of ["/api/queue", "/api/team", "/api/questions"]) expect(asked.some((p) => p.startsWith(old)), old).toBe(false);
   await foundations(page);
 });
@@ -131,4 +132,19 @@ test("signed out links to sign in; a Weemuu's words are text, never HTML", async
   fake.signedIn = false;
   await page.reload();
   await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+});
+
+test("a task gone live waits under the title with its party until watched", async ({ page }) => {
+  const fake = freshItems([{ ...ALLOW }]);
+  await fakeItems(page, fake);
+  await page.route("**/api/party", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ waiting: [{ ref: "EAR-1", title: "Tonight's light", project: "earnest.io web", liveAt: "2026-12-09T14:20:00.000Z", url: "https://app.earnest.io/" }] }) }),
+  );
+  await page.goto("/queue.html");
+  const live = page.getByRole("region", { name: "Tonight's light is live" });
+  await expect(live).toContainText("EAR-1 in earnest.io web, at app.earnest.io. The team made you a party.");
+  await expect(live.getByRole("link", { name: "Watch the party" })).toHaveAttribute("href", "/party.html?task=EAR-1");
+  // The asks stay as they were, under it.
+  await expect(card(page, "Olli wants to make changes on server photon02 for this task")).toBeVisible();
+  await foundations(page);
 });

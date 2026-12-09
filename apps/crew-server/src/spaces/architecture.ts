@@ -18,6 +18,7 @@ import { isInside } from "@workforce/shared/sandbox";
 import { basename, dirname, join, posix, relative, sep } from "node:path";
 import { isMap, isSeq, parseDocument, type Document } from "yaml";
 import { readSite, type Hosting, type Outside } from "./static-site.ts";
+import { parseStackDoc, STACK_DOC, urlIn, type StackKind } from "./stack-doc.ts";
 
 export type ArchFact = { label: string; value: string };
 /** How a part connects: it needs the other running, sends it traffic, or uses its code. */
@@ -665,6 +666,49 @@ export async function scanRepo(root: string): Promise<ArchScan> {
   for (const it of site.items) {
     items.push({ ...it, links: [] });
     for (const l of it.links) link(it.key, l);
+  }
+
+  // The team's stack page (spaces/stack-doc.ts): each block is a part, by its own words; a block
+  // named like a part read above adds its lines to that part. Its needs link to another block or
+  // part by name, else to an outside stub.
+  const stackText = all.includes(STACK_DOC) ? await readInside(root, STACK_DOC) : null;
+  if (stackText !== null) {
+    files.push(STACK_DOC);
+    const doc = parseStackDoc(stackText);
+    for (const p of doc.problems) differs.push({ key: null, sentence: p });
+    const byName = (n: string) => items.find((i) => i.title.toLowerCase() === n.toLowerCase());
+    const SHOWN: Record<StackKind, string> = { frontend: "Frontend", api: "API", machine: "Machine", worker: "Worker", data: "Data" };
+    const keyOf = new Map<string, string>();
+    for (const b of doc.blocks) {
+      const facts: ArchFact[] = [{ label: "Kind", value: SHOWN[b.kind] }];
+      if (b.runs) facts.push({ label: "Runs at", value: b.runs });
+      if (b.deploy) facts.push({ label: "Deploy", value: b.deploy });
+      if (b.config.length) facts.push({ label: "Settings", value: clip(`${list(b.config)} (names only)`, 200) });
+      if (b.check) facts.push({ label: "Check", value: b.check });
+      facts.push({ label: "File", value: `${STACK_DOC}:${b.line}` });
+      const same = byName(b.name);
+      if (same) {
+        same.about ??= b.what;
+        same.facts = [...facts.filter((f) => f.label !== "File"), ...same.facts.filter((f) => !facts.some((x) => x.label === f.label))].slice(0, 12);
+        keyOf.set(b.name.toLowerCase(), same.key);
+      } else {
+        const key = `stack:${b.name.toLowerCase()}`;
+        items.push({ key, kind: b.kind === "frontend" ? "site" : "service", title: b.name, about: b.what, facts, links: [] });
+        keyOf.set(b.name.toLowerCase(), key);
+      }
+    }
+    for (const b of doc.blocks) {
+      const from = keyOf.get(b.name.toLowerCase())!;
+      for (const n of b.needs) {
+        const to = keyOf.get(n.toLowerCase()) ?? byName(n)?.key;
+        const why = `${STACK_DOC}:${b.line}`;
+        if (to && to !== from) link(from, { to, how: "needs", why });
+        else if (!to) {
+          const name = urlIn(n)?.replace(/^https?:\/\//i, "").replace(/\/$/, "") ?? n;
+          link(from, { to: `outside:${name}`, how: "needs", why, outside: clip(name, 120) });
+        }
+      }
+    }
   }
 
   const seen = new Set<string>();

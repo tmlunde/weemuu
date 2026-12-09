@@ -11,7 +11,7 @@ A new agent tool adds a TOOLS entry in mcp.ts and a handler route in crew-server
 | `apps/crew-server/migrations/001_audit_event.sql` | 54 | 6 | 0 | 3 | The task log table: append-only, hash-chained record of every owner, agent and system action, including an old install's imported events. | no — migration |
 | `apps/crew-server/migrations/002_inbox_item.sql` | 26 | 0 | 0 | 1 | The Waiting for you queue table, from before the lean schema (088); kept, applied. | no — migration |
 | `apps/crew-server/migrations/003_task_contract.sql` | 23 | 0 | 0 | 1 | Crew's old task contract per issue: goal, done-when lines, stage and counters; the approval gate reads it. | no — migration |
-| `apps/crew-server/migrations/004_settings_budget_limits.sql` | 23 | 30 | 0 | 5 | Settings table read at run time, seeded with the budget limits so they change without code. | no — migration |
+| `apps/crew-server/migrations/004_settings_budget_limits.sql` | 23 | 32 | 0 | 5 | Settings table read at run time, seeded with the budget limits so they change without code. | no — migration |
 | `apps/crew-server/migrations/005_watchdog.sql` | 21 | 0 | 0 | 1 | Watchdog cursor table: the last task-log seq the watchdog handled while scanning for breaks. | no — migration |
 | `apps/crew-server/migrations/006_watchdog_start.sql` | 5 | 0 | 0 | 1 | Watchdog start time, so breaks from before Crew was watching are left as history. | no — migration |
 | `apps/crew-server/migrations/007_agent_tools.sql` | 9 | 0 | 0 | 1 | Contract columns for agent tools: who proposed a task, and close_task's proof and closing report. | no — migration |
@@ -20,18 +20,18 @@ A new agent tool adds a TOOLS entry in mcp.ts and a handler route in crew-server
 | `apps/crew-server/migrations/010_task_flow.sql` | 15 | 0 | 0 | 1 | Queue decisions move a task's contract stage in the same transaction as the owner's decision. | no — migration |
 | `apps/crew-server/migrations/011_chat_message.sql` | 19 | 0 | 0 | 1 | Chat message table: owner and agent chat; an agent reply may link the one queue item it raised. | no — migration |
 | `apps/crew-server/migrations/011_inbox_item_company.sql` | 7 | 0 | 0 | 1 | Scopes each old queue item to one company. | no — migration |
-| `apps/crew-server/migrations/012_hire.sql` | 21 | 40 | 0 | 5 | Hire table from the hiring studio: role, name, personality, model and stage of each agent Crew hired. | no — migration |
+| `apps/crew-server/migrations/012_hire.sql` | 21 | 42 | 0 | 5 | Hire table from the hiring studio: role, name, personality, model and stage of each agent Crew hired. | no — migration |
 | `apps/crew-server/migrations/013_hire_trial.sql` | 6 | 0 | 0 | 1 | Trial result and time on a hire; going live needs a passed trial. | no — migration |
 | `apps/crew-server/migrations/014_hire_trial_report.sql` | 4 | 0 | 0 | 1 | JSON trial report on a hire: each test's progress and result, shown live. | no — migration |
 | `apps/crew-server/migrations/015_task_waiting.sql` | 9 | 0 | 0 | 1 | Marks a task waiting on an agent's ask_owner question, so the gate pauses runs until answered. | no — migration |
-| `apps/crew-server/migrations/016_plan.sql` | 34 | 60 | 0 | 5 | Plan table for Plan first: the Tech Lead's plan for a goal, approved once as a whole. | no — migration |
+| `apps/crew-server/migrations/016_plan.sql` | 34 | 65 | 0 | 5 | Plan table for Plan first: the Tech Lead's plan for a goal, approved once as a whole. | no — migration |
 | `apps/crew-server/migrations/017_plan_steps.sql` | 34 | 0 | 0 | 1 | Links task contracts to an approved plan's steps, run one at a time in order. | no — migration |
 | `apps/crew-server/migrations/018_item_options.sql` | 7 | 0 | 0 | 1 | Answer options (2 to 4, one recommended) on an agent's ask_owner queue item. | no — migration |
-| `apps/crew-server/migrations/019_project_spaces.sql` | 124 | 74 | 0 | 5 | Project spaces: brands, projects, teams and one view per role with its keeper and items. | no — migration |
+| `apps/crew-server/migrations/019_project_spaces.sql` | 124 | 87 | 0 | 5 | Project spaces: brands, projects, teams and one view per role with its keeper and items. | no — migration |
 | `apps/crew-server/migrations/020_sessions.sql` | 8 | 1 | 0 | 1 | Owner sign-in sessions, stored as token hashes so a restart keeps the owner signed in. | no — migration |
 | `apps/crew-server/migrations/021_setup_claim.sql` | 18 | 3 | 0 | 2 | First-run claim codes (MUU-XXXX-XXXX), hashed, one-hour, that make the first visitor the owner. | no — migration |
 | `apps/crew-server/migrations/022_handoff.sql` | 9 | 1 | 0 | 1 | One-time handoff tokens that carry the owner's sign-in to setup's new https address. | no — migration |
-| `apps/crew-server/migrations/023_connection.sql` | 30 | 29 | 0 | 5 | Connections table: GitHub, server and API sign-ins with vault-sealed secrets and per-role access. | no — migration |
+| `apps/crew-server/migrations/023_connection.sql` | 30 | 31 | 0 | 5 | Connections table: GitHub, server and API sign-ins with vault-sealed secrets and per-role access. | no — migration |
 | `apps/crew-server/migrations/024_project_github.sql` | 14 | 0 | 0 | 1 | Links a project to its GitHub repo, connection and read-only clone folder. | no — migration |
 | `apps/crew-server/migrations/025_connection_spend.sql` | 17 | 0 | 0 | 1 | Spend ledger for paid API calls through a connection, reserved against the monthly cap. | no — migration |
 | `apps/crew-server/migrations/026_project_server.sql` | 23 | 6 | 0 | 3 | Per-project, per-role server access, read-only by default; writes wait for the owner. | no — migration |
@@ -49,7 +49,7 @@ A new agent tool adds a TOOLS entry in mcp.ts and a handler route in crew-server
 | `apps/crew-server/migrations/038_lead_chat.sql` | 17 | 0 | 0 | 1 | Project chats with the Tech Lead: project id on messages and the resumable lead session. | no — migration |
 | `apps/crew-server/migrations/039_handover.sql` | 5 | 0 | 0 | 1 | Hand-over part 1: the commit an agent closed its task with, as Weemuu checked it. | no — migration |
 | `apps/crew-server/migrations/040_connection_role_write.sql` | 8 | 0 | 0 | 1 | Brings back GitHub write for the hand-over push to a weemuu/ branch and pull request. | no — migration |
-| `apps/crew-server/migrations/041_lead_answer.sql` | 14 | 1 | 0 | 1 | Lead answer table: each agent question the Tech Lead looked at, answered or left to the owner. | no — migration |
+| `apps/crew-server/migrations/041_lead_answer.sql` | 14 | 2 | 0 | 1 | Lead answer table: each agent question the Tech Lead looked at, answered or left to the owner. | no — migration |
 | `apps/crew-server/migrations/042_hire_roles.sql` | 6 | 0 | 0 | 1 | Drops the hire role CHECK so roles come from src/roles.ts; keeps ids lower-case words. | no — migration |
 | `apps/crew-server/migrations/043_plan_project.sql` | 6 | 0 | 0 | 1 | The project a plan is for, as a label for status line and chat. | no — migration |
 | `apps/crew-server/migrations/044_project_autonomy.sql` | 16 | 0 | 0 | 1 | Per-project autonomy switches: what the Tech Lead may do without asking, all off by default. | no — migration |
@@ -96,21 +96,21 @@ A new agent tool adds a TOOLS entry in mcp.ts and a handler route in crew-server
 | `apps/crew-server/migrations/085_library_items.sql` | 54 | 0 | 0 | 1 | Library items: a preview, an origin, a slot each; brand rows may have a source key; read and template rows real without Approve; synced. | no — one migration |
 | `apps/crew-server/migrations/086_project_description.sql` | 21 | 3 | 0 | 2 | A project's description for Show: the Tech Lead's words, the facts they came from, when, from which read, by whom. | no — migration |
 | `apps/crew-server/migrations/087_work_yes.sql` | 15 | 0 | 0 | 1 | The old work yes per GitHub repo (Let the team work here) and a plan's work repo; nothing reads it now. | no — migration |
-| `apps/crew-server/migrations/088_lean_core.sql` | 95 | 150 | 0 | 5 | Lean core schema: owner, agent (mode, skills, values), run with its token hash, and run_log. | no — one migration |
-| `apps/crew-server/migrations/089_lean_shell.sql` | 64 | 83 | 0 | 5 | Lean brand, project (access off/read/work/ship) and item (Needs you) tables, for the nav and Home. | no — one migration |
-| `apps/crew-server/migrations/090_lean_connections.sql` | 122 | 82 | 0 | 5 | Lean part 2 tables: connection (all kinds), grant (role or agent), spend, server_check (check or survey), map_proposal, repo, project_server; owner's team and plan. | no — one migration |
-| `apps/crew-server/migrations/091_lean_projects.sql` | 155 | 80 | 0 | 5 | Lean part 3 tables: project_member, onboarding, description fingerprint, view, part, part_link, flag, design_item, design_picture, comment; who and when with a level. | no — one migration |
+| `apps/crew-server/migrations/088_lean_core.sql` | 95 | 169 | 0 | 5 | Lean core schema: owner, agent (mode, skills, values), run with its token hash, and run_log. | no — one migration |
+| `apps/crew-server/migrations/089_lean_shell.sql` | 64 | 100 | 0 | 5 | Lean brand, project (access off/read/work/ship) and item (Needs you) tables, for the nav and Home. | no — one migration |
+| `apps/crew-server/migrations/090_lean_connections.sql` | 122 | 95 | 0 | 5 | Lean part 2 tables: connection (all kinds), grant (role or agent), spend, server_check (check or survey), map_proposal, repo, project_server; owner's team and plan. | no — one migration |
+| `apps/crew-server/migrations/091_lean_projects.sql` | 155 | 93 | 0 | 5 | Lean part 3 tables: project_member, onboarding, description fingerprint, view, part, part_link, flag, design_item, design_picture, comment; who and when with a level. | no — one migration |
 | `apps/crew-server/migrations/092_lean_team.sql` | 31 | 1 | 0 | 1 | Lean part 4: agent.trial report, face and hand shape checks, length checks, and memory_note (notes a Weemuu reads first). | no — one migration |
 | `apps/crew-server/migrations/093_lean_run_mode.sql` | 12 | 0 | 0 | 1 | Lean run.mode: the mode a run runs in, so the SSH broker holds plan-mode runs to read-only commands. | no — one migration |
-| `apps/crew-server/migrations/094_lean_chat.sql` | 71 | 99 | 0 | 5 | Lean part 5: chat (title, project, task_ref, mode, pinned, closed, peer threads), chat_member with sessions, and message with tool folds and ask cards. | no — one migration |
+| `apps/crew-server/migrations/094_lean_chat.sql` | 71 | 111 | 0 | 5 | Lean part 5: chat (title, project, task_ref, mode, pinned, closed, peer threads), chat_member with sessions, and message with tool folds and ask cards. | no — one migration |
 | `apps/crew-server/migrations/095_lean_items.sql` | 58 | 0 | 0 | 1 | lean.item as the one ask table: payload, state open/yes/no/undone, task_ref, known kinds; grant gets a task scope, its item, ended_at. | no — migration |
-| `apps/crew-server/migrations/096_lean_work.sql` | 99 | 103 | 0 | 5 | lean.task (ref per project, state todo/doing/review/done/dropped, mode, trial, thread), plan, step, hand_in; item kind ship. | no — migration |
-| `apps/crew-server/migrations/097_lean_rules.sql` | 65 | 41 | 0 | 5 | lean.tool (agent tools, MCP servers), tool_grant per agent, lesson (proposed, active, declined, retired; per project or every). | no — migration |
+| `apps/crew-server/migrations/096_lean_work.sql` | 99 | 122 | 0 | 5 | lean.task (ref per project, state todo/doing/review/done/dropped, mode, trial, thread), plan, step, hand_in; item kind ship. | no — migration |
+| `apps/crew-server/migrations/097_lean_rules.sql` | 65 | 46 | 0 | 5 | lean.tool (agent tools, MCP servers), tool_grant per agent, lesson (proposed, active, declined, retired; per project or every). | no — migration |
 | `apps/crew-server/migrations/098_lean_no_budget.sql` | 15 | 0 | 0 | 1 | No budgets: drops agent.monthly_cap_usd and the budget_warning item kind; spend is SUM(run.cost_usd). | no — migration |
 | `apps/crew-server/migrations/099_lean_watchdog_stop.sql` | 11 | 0 | 0 | 1 | A thread's stop line may say the watchdog stopped its run: stuck or looping. | no — migration |
 | `apps/crew-server/migrations/100_lean_agent_sandbox.sql` | 10 | 0 | 0 | 1 | agent.sandbox, the sandbox switch per Weemuu, off by default. | no — migration |
 | `apps/crew-server/migrations/101_lean_run_sandbox.sql` | 21 | 0 | 0 | 1 | run.sandboxed (a session from the other setting starts fresh), the quiet note message kind, and the team_signed_out stop line. | no — migration |
-| `apps/crew-server/migrations/102_lean_members.sql` | 68 | 23 | 0 | 5 | Members, invites (hash and claims), the install's sealed invite key; owner_session.member_id; today's owner becomes the owner member. | no — one migration |
+| `apps/crew-server/migrations/102_lean_members.sql` | 68 | 25 | 0 | 5 | Members, invites (hash and claims), the install's sealed invite key; owner_session.member_id; today's owner becomes the owner member. | no — one migration |
 | `apps/crew-server/migrations/103_lean_chat_started_by.sql` | 12 | 0 | 0 | 1 | chat.started_by: the member who started a thread (null: the owner's or Weemuu's); who-may.ts shows a member only their own threads. | no — migration |
 | `apps/crew-server/migrations/104_lean_drop_push_roles.sql` | 9 | 0 | 0 | 1 | Drops project.push_roles: who may push is the access level alone (Work or Ship and a live Weemuu). | no — migration |
 | `apps/crew-server/migrations/110_lean_project_people.sql` | 39 | 3 | 0 | 2 | Project people: lean.project_person (project, member, who added them), the one link who-may.ts projectWhere reads. | no — one migration |
@@ -128,7 +128,7 @@ A new agent tool adds a TOOLS entry in mcp.ts and a handler route in crew-server
 | `apps/crew-server/migrations/122_lean_kits.sql` | 43 | 2 | 0 | 1 |  |  |
 | `apps/crew-server/migrations/123_lean_architecture_note.sql` | 20 | 0 | 0 | 1 |  |  |
 | `apps/crew-server/migrations/124_lean_design_picture_read.sql` | 15 | 0 | 0 | 1 |  |  |
-| `apps/crew-server/migrations/125_lean_boards.sql` | 54 | 17 | 0 | 4 |  |  |
+| `apps/crew-server/migrations/125_lean_boards.sql` | 54 | 25 | 0 | 5 |  |  |
 | `apps/crew-server/migrations/126_lean_coffee_day.sql` | 18 | 1 | 0 | 1 |  |  |
 | `apps/crew-server/migrations/127_lean_coffee_settings.sql` | 17 | 0 | 0 | 1 |  |  |
 | `apps/crew-server/migrations/128_lean_coffee_light.sql` | 12 | 0 | 0 | 1 |  |  |
@@ -144,9 +144,16 @@ A new agent tool adds a TOOLS entry in mcp.ts and a handler route in crew-server
 | `apps/crew-server/migrations/139_design_sound.sql` | 13 | 0 | 0 | 1 | Lets a design item sit in the sound section: Weemuu's own voices, signature and tune in its design library. | no — migration |
 | `apps/crew-server/migrations/140_voice.sql` | 12 | 0 | 0 | 1 | Adds agent.voice (the voice picked at hire) and message.voice (each reply's sentences, moods and weighted words); only adds. | no — migration |
 | `apps/crew-server/migrations/141_repo_checks.sql` | 20 | 0 | 0 | 1 |  |  |
+| `apps/crew-server/migrations/142_resume_due.sql` | 19 | 0 | 0 | 1 |  |  |
+| `apps/crew-server/migrations/143_command_grants.sql` | 23 | 3 | 0 | 2 |  |  |
+| `apps/crew-server/migrations/144_owner_parts.sql` | 15 | 0 | 0 | 1 |  |  |
+| `apps/crew-server/migrations/145_task_setup.sql` | 12 | 0 | 0 | 1 |  |  |
+| `apps/crew-server/migrations/146_task_ship_left.sql` | 11 | 0 | 0 | 1 |  |  |
+| `apps/crew-server/migrations/147_task_party_seen.sql` | 9 | 0 | 0 | 1 | task.party_seen_at: when the owner first watched a live task's release party. | no — migration |
+| `apps/crew-server/migrations/148_amplify.sql` | 16 | 0 | 0 | 1 | repo.amplify (the Amplify app and branch that build a repo) and task.amplify (a merge's build being followed). | no — migration |
 | `packages/agent-tools/src/main.ts` | 31 | 0 | 1 | 1 | Entry point: runs Crew's agent tools as a stdio MCP server for Claude Code, reading CREW_URL, WEEMUU_RUN_TOKEN and CREW_TOOLS. | no — small entry point |
-| `packages/agent-tools/src/mcp.ts` | 838 | 1 | 1 | 1 | Agent tool definitions (TOOLS: propose_task, ask_owner, close_task and more) and the JSON-RPC MCP handler that forwards calls to crew-server. | no — safety rule; names live in names.ts |
-| `packages/agent-tools/src/names.ts` | 126 | 7 | 0 | 3 | The one list of agent tool names (TOOL_NAMES, ToolName) and who is offered which: task runs, chats, Tech Lead, guests. Safety rule. | no — one list by design |
+| `packages/agent-tools/src/mcp.ts` | 973 | 1 | 1 | 1 | Agent tool definitions (TOOLS: propose_task, ask_owner, close_task and more) and the JSON-RPC MCP handler that forwards calls to crew-server. | no — safety rule; names live in names.ts |
+| `packages/agent-tools/src/names.ts` | 148 | 7 | 0 | 3 | The one list of agent tool names (TOOL_NAMES, ToolName) and who is offered which: task runs, chats, Tech Lead, guests. Safety rule. | no — one list by design |
 | `packages/shared/src/common-words.ts` | 60 | 1 | 0 | 1 | COMMON_WORDS: English and Norwegian words that count as a name only after @ or with a capital. | no — data list |
 | `packages/shared/src/index.ts` | 16 | 3 | 0 | 2 | Browser-safe shared exports: health path, HealthResponse type and guard. | no — tiny |
 | `packages/shared/src/names-find.ts` | 379 | 5 | 1 | 3 | Pure @ name matcher shared by browser and server: fold, NAME_KINDS, NameEntry and finding names in text. | no — under 500 lines, one matcher |

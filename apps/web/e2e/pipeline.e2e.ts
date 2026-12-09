@@ -38,6 +38,16 @@ const VIEW = {
   doneTotal: 0,
   proposals: { perWeek: 2, agents: [] },
   choices: CHOICES,
+  lanes: {
+    now: [
+      { agentId: "rev", name: "Test Reviewer", role: "reviewer", roleWord: "Reviewer", dri: null, heldBy: null, task: null },
+      { agentId: "lead", name: "Test Tech Lead", role: "tech_lead", roleWord: "Tech Lead", dri: null, heldBy: null, task: null },
+      { agentId: "designer", name: "Test Designer", role: "designer", roleWord: "Designer", dri: null, heldBy: null, task: null },
+    ],
+    lanes: [],
+    stuck: [],
+    summary: { working: 2, waiting: 1 },
+  },
 };
 
 async function open(page: Page): Promise<void> {
@@ -47,18 +57,19 @@ async function open(page: Page): Promise<void> {
   await page.evaluate(() => document.fonts.ready);
 }
 
-test("the Pipeline is Work's first tab: the summary line, and where each task is", async ({ page }) => {
+test("the Pipeline is Work's first tab: the floor, and where each task is", async ({ page }) => {
   await open(page);
   await expect(page.getByRole("tab", { name: /^Pipeline/ })).toHaveAttribute("aria-selected", "true");
-  await expect(page.locator(".pipe-summary")).toHaveText("1 waits for you. 3 are moving, 1 is in line.");
+  await expect(page.locator(".floor__say")).toHaveText("Test Designer waits for you. Test Tech Lead and Test Reviewer are at work.");
+  await expect(page.locator(".mate__name")).toHaveText(["Test Tech Lead", "Test Designer", "Test Reviewer"]);
   const phone = page.viewportSize()!.width < 1280;
   if (!phone) {
     await expect(page.locator(".pipe-col__head")).toHaveText(["Brief2", "Design1", "Plan0", "Build1", "Verify1", "Ship0"]);
     const ear = page.getByRole("link", { name: /^EAR-1/ });
     await expect(ear).toHaveClass(/pipe-card--you/);
-    await expect(ear).toContainText("Your turn: look at it");
-    await expect(page.getByRole("link", { name: /^PHO-15/ })).toContainText("In line for Test Reviewer, after PHO-14");
-    await expect(page.getByRole("link", { name: /^HAR-8/ })).toContainText("Test Tech Lead · next, when free");
+    await expect(ear).toContainText("Hand-in waits for your look");
+    await expect(page.getByRole("link", { name: /^PHO-15/ })).toContainText("Starts after PHO-14");
+    await expect(page.getByRole("link", { name: /^HAR-8/ })).toContainText("In line: Test Tech Lead is on EGW-3");
   } else {
     const tabs = page.getByRole("tablist", { name: "Steps" }).getByRole("tab");
     await expect(tabs.first()).toHaveText("Your turn1");
@@ -66,7 +77,7 @@ test("the Pipeline is Work's first tab: the summary line, and where each task is
     await expect(page.locator(".pipe-phone .pipe-card")).toHaveCount(1);
     await page.getByRole("tab", { name: /^Brief/ }).click();
     await expect(page.locator(".pipe-phone .pipe-card")).toHaveCount(2);
-    await expect(page.getByRole("link", { name: /^PHO-15/ })).toContainText("In line for Test Reviewer, after PHO-14");
+    await expect(page.getByRole("link", { name: /^PHO-15/ })).toContainText("Starts after PHO-14");
   }
   await page.screenshot({ path: test.info().outputPath(`app-${page.viewportSize()!.width}-pipeline.png`), fullPage: true });
   await expect(page.getByRole("link", { name: /^EAR-1/ }).or(page.getByRole("link", { name: /^PHO-15/ })).first()).toHaveAttribute("href", /\/n\.html\?/);
@@ -83,8 +94,10 @@ test("the Pipeline passes the Foundations rules", async ({ page }) => {
 
 test("a task with parts is one card: the whole task on top, a row per part, the part that waits for you in weight", async ({ page }) => {
   const parts = [1, 2, 3].map((n) => ({ name: `EAR-1.${n}`, title: `Part ${n}`, step: "build", done: false, agent: "Duuni" }));
+  // No Now rows: the floor shows the Weemuus that hold open work.
   const view = {
     ...VIEW,
+    lanes: undefined,
     inProgress: [
       row({ id: "w", name: "EAR-1", title: "Fresh look for the earnest.io main app", project: { id: "a", name: "earnest.io app" }, agent: null, agentId: null, step: "build", running: false, parts }),
       row({ id: "p1", name: "EAR-1.1", title: "Rarity data: how rare the light is here", project: { id: "a", name: "earnest.io app" }, agent: "Duuni", agentId: "duuni", step: "build", running: false, parent: "EAR-1", asks: 2 }),
@@ -95,13 +108,15 @@ test("a task with parts is one card: the whole task on top, a row per part, the 
   await page.route("**/api/**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(view) }));
   await page.goto("/work.html");
   await page.locator(".pipe").waitFor();
-  await expect(page.locator(".pipe-summary")).toHaveText("1 waits for you. 1 is moving.");
+  await expect(page.locator(".floor__say")).toHaveText("Duuni waits for you. Nobody is at work.");
   const phone = page.viewportSize()!.width < 1280;
   if (phone) await expect(page.getByRole("tablist", { name: "Steps" }).getByRole("tab").first()).toHaveText("Your turn1");
   else await expect(page.locator(".pipe-col__head")).toHaveText(["Brief0", "Design0", "Plan0", "Build1", "Verify0", "Ship0"]);
   const rows = page.getByRole("list", { name: "EAR-1's parts" }).getByRole("link");
   await expect(rows).toHaveCount(3);
-  await expect(rows.first()).toContainText("Your turn: 2 asks");
+  await expect(rows.first()).toContainText("2 asks wait for you");
+  await expect(rows.nth(1)).toContainText("In line: Duuni is on EAR-1.1");
+  await expect(page.getByRole("link", { name: /^EAR-1 / })).toContainText("3 parts · 0 working · 0 in");
   await expect(rows.first()).toHaveAttribute("href", /\/n\.html\?EAR-1\.1/);
   await expect(page.locator(".pipe-group")).toHaveClass(/pipe-group--you/);
   await page.screenshot({ path: test.info().outputPath(`app-${page.viewportSize()!.width}-pipeline-grouped.png`), fullPage: true });

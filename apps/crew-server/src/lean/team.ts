@@ -77,6 +77,7 @@ type Row = {
   working: boolean;
   waiting: boolean;
   task: string | null;
+  task_step: string | null;
   usd: string;
   runs: number;
   seconds: number;
@@ -90,6 +91,8 @@ export interface Member {
   roleId: string;
   status: "waiting" | "working" | "asleep";
   doing: string | null;
+  /** The step of the task it is doing (Team says "Testing EAR-1.2", not "Working"). */
+  doingStep: string | null;
   paused: boolean;
   model: { id: string; name: string } | null;
   mode: AgentMode;
@@ -115,6 +118,7 @@ export function createLeanTeam(d: { pool: pg.Pool; schema: string; defaultModel:
       EXISTS (SELECT 1 FROM ${s}.run r WHERE r.agent_id = a.id AND r.status = 'running') AS working,
       EXISTS (SELECT 1 FROM ${s}.item i WHERE i.agent_id = a.id AND i.state IN ('open', 'undone')) AS waiting,
       (SELECT t.ref || ' ' || t.title FROM ${s}.task t WHERE t.agent_id = a.id AND t.state IN ('doing', 'review') ORDER BY (t.state = 'doing') DESC, t.updated_at DESC LIMIT 1) AS task,
+      (SELECT t.step FROM ${s}.task t WHERE t.agent_id = a.id AND t.state IN ('doing', 'review') ORDER BY (t.state = 'doing') DESC, t.updated_at DESC LIMIT 1) AS task_step,
       coalesce(m.usd, 0)::text AS usd, coalesce(m.runs, 0)::int AS runs, coalesce(m.seconds, 0)::float8 AS seconds
     FROM ${s}.agent a
     LEFT JOIN LATERAL (SELECT sum(cost_usd) AS usd, count(*) AS runs, sum(duration_ms) / 1000.0 AS seconds
@@ -139,6 +143,7 @@ export function createLeanTeam(d: { pool: pg.Pool; schema: string; defaultModel:
     status: r.paused_at || isBob(r.name) ? "asleep" : r.working ? "working" : r.waiting ? "waiting" : "asleep",
     // What it is on now: its task in Doing (else in Review), "PHS-4 Sign-up page".
     doing: r.task,
+    doingStep: r.task_step ?? null,
     paused: r.paused_at !== null,
     model: modelRef(r.model ?? d.defaultModel),
     mode: r.mode,

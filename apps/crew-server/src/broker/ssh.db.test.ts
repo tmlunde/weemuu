@@ -327,6 +327,21 @@ esac
       expect((await as(r1b, "systemctl restart catalog-api")).waiting).toBeDefined();
     });
 
+    it("at a task's Verify no write runs, in any mode, with an Allow or a standing grant; reads still run (8 Dec)", async () => {
+      const atVerify = createSshBroker({ pool: db.pool, connections: store, identify: runIdentity(runs), ssh: fake, items: items(), runContext: async (runId) => ({ ...(await ctx(runId)), step: "verify" }) });
+      await store.setGrants(server, [{ agentId: manual.id, level: "write" }], async () => true);
+      for (const mode of ["auto", "manual"] as const) {
+        const r = await newRun("EAR-12", mode);
+        expect(await refusal(as(r, "git checkout main && systemctl restart earnestio-api", atVerify))).toBe("read_only");
+        expect(ran()).toBe(false);
+        expect(await as(r, READ_LINE, atVerify)).toMatchObject({ exitCode: 0 });
+        rmSync(join(dir, "args"));
+      }
+      // Nothing asked the owner: it isn't theirs to allow at Verify.
+      expect((await db.pool.query(`SELECT count(*)::int AS n FROM ${s}.item WHERE kind = 'access'`)).rows[0].n).toBe(0);
+      expect((await audit()).filter((e) => e.action === "server.command_refused").map((e) => (e.details as { why: string }).why)).toEqual(["verify", "verify"]);
+    });
+
     it("auto with a standing write grant never asks; without one it asks once per task, like manual; plan mode reads only even with an Allow", async () => {
       const it = items();
       const r = await newRun("PHS-41");

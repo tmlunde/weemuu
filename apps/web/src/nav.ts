@@ -14,7 +14,7 @@ import { request } from "./request.ts";
 import { toast } from "./shell-parts.ts";
 import "./nav.css";
 import "./palette.css";
-import { face, type FaceElement, LINE_ICONS, setFaceWays, setSavedFaces, setVoices, type SavedFace } from "@workforce/ui";
+import { face, lookFor, savedFace, type FaceElement, LINE_ICONS, setFaceWays, setSavedFaces, setVoices, type SavedFace } from "@workforce/ui";
 import {
   PAGE_TITLES,
   projectHref,
@@ -30,7 +30,11 @@ import {
   sideModel,
   shellOf,
   badgeText,
+  momentsOf,
   type FoldState,
+  type Moment,
+  type QuietItem,
+  type SideProject,
   type IconName,
   type NavCache,
   type NavId,
@@ -140,6 +144,8 @@ function writeStore(store: () => Storage, key: string, value: string): void {
 }
 
 const PHONE = "(max-width: 759px)";
+/** How often the nav reads the shell again while the page is in view. */
+const SHELL_POLL_MS = 15_000;
 let mounted: Nav | null = null;
 
 /** Tells crew-server the browser's time zone, so a chat reply gives times on the owner's clock (chat/times.ts). */
@@ -256,30 +262,100 @@ export function mountNav(current: NavId, opts: { fetchWaiting?: boolean; viewer?
     });
     return b;
   };
+  // What changed since the shell was last read, played once on the next draw (nav-view.ts momentsOf).
+  let moments: Record<string, Moment> = {};
+  let countHop = false;
+  /** One breath for every working face: its phase comes from the clock, so they all breathe together. */
+  const BREATH_MS = 3200;
+  const faceColour = (id: string) => savedFace(id)?.colour ?? lookFor({ name: data.team.find((m) => m.id === id)?.name ?? "", id }).colour;
+  const workingFace = (f: { id: string; name: string; role: string }, size: number): HTMLElement => {
+    const el = face({ name: f.name, role: f.role, id: f.id, size, decorative: true });
+    el.classList.add("app-side__face");
+    el.style.animationDelay = `${-(Date.now() % BREATH_MS)}ms`;
+    return el;
+  };
+  /**
+   * A project's row (the nav's activity states): working now is the face of who works there,
+   * breathing; waits for you the yellow dot; recent a solid dot; earlier a ring; quiet a dashed
+   * ring. The words a screen reader hears say the same, and the time since shows on hover.
+   */
+  const projectRow = (p: SideProject): HTMLLIElement => {
+    const tier = p.tier ?? (p.state === "needs" ? "waits" : null);
+    const mark = h("span", "app-side__pmark");
+    if (p.tier === "now") {
+      mark.classList.add("app-side__pmark--faces");
+      mark.append(...p.faces.map((f, n) => workingFace(f, n ? 13 : 16)));
+      if (p.alsoWaits) mark.append(h("span", "app-side__pdot app-side__pdot--also"));
+    } else {
+      // The old state's dot when the shell sent no activity (moving fills it).
+      const dot = h("span", `app-side__pdot app-side__pdot--${p.tier ?? p.state}`);
+      mark.append(dot);
+    }
+    mark.setAttribute("aria-hidden", "true");
+    const a = h("a", `row app-side__project${tier ? ` is-${tier}` : ""}${p.state === "needs" ? " is-waiting" : ""}`, [mark, h("span", "app-side__label", [p.name])]);
+    a.href = p.href;
+    // Its name and its state in words, heard as one: "earnest.io web, Duuni working now".
+    if (p.said) a.setAttribute("aria-label", `${p.name}, ${p.said}`);
+    if (p.current) a.setAttribute("aria-current", "page");
+    const li = h("li", "app-side__prow", [a]);
+    // The time since, beside the link rather than in it: the link's visible words stay its name's start.
+    if (p.ago) {
+      const ago = h("span", "app-side__ago", [p.ago]);
+      ago.setAttribute("aria-hidden", "true");
+      li.classList.add("has-ago");
+      li.append(ago);
+    }
+    const m = moments[p.id];
+    if (m) {
+      a.classList.add(`fx-${m.kind}`);
+      if (m.kind === "settle") a.style.setProperty("--fx-colour", faceColour(m.agentId));
+    }
+    return li;
+  };
+  const libraryRow = (b: SideBrand): HTMLLIElement | null => {
+    if (!b.library) return null;
+    const a = h("a", "row app-side__project app-side__lib", [h("span", "app-side__pmark", [icon("library", 12)]), h("span", "app-side__label", ["Design library"])]);
+    a.href = b.library.href;
+    a.setAttribute("aria-label", `${b.name} design library`);
+    if (b.library.current) a.setAttribute("aria-current", "page");
+    return h("li", "", [a]);
+  };
   const brandGroup = (b: SideBrand, i: number): HTMLElement => {
     const listId = `app-side-brand-${i}`;
     const list = h("ul", "app-side__list app-side__sub");
     list.id = listId;
     list.hidden = b.folded;
-    for (const p of b.projects) {
-      // A small ring per project, filled while someone works on it (the design's project dot).
-      const dot = h("span", `app-side__pdot app-side__pdot--${p.state}`);
-      dot.setAttribute("aria-hidden", "true");
-      const a = h("a", `row app-side__project${p.state === "needs" ? " is-waiting" : ""}`, [h("span", "app-side__pmark", [dot]), h("span", "app-side__label", [p.name])]);
-      a.href = p.href;
-      if (p.current) a.setAttribute("aria-current", "page");
-      if (p.stateText) a.append(sr(` (${p.stateText})`));
-      list.append(h("li", "", [a]));
-    }
+    list.append(...b.projects.map(projectRow));
     // The brand's design library, one row after its projects (change 15).
-    if (b.library) {
-      const a = h("a", "row app-side__project app-side__lib", [h("span", "app-side__pmark", [icon("library", 12)]), h("span", "app-side__label", ["Design library"])]);
-      a.href = b.library.href;
-      a.setAttribute("aria-label", `${b.name} design library`);
-      if (b.library.current) a.setAttribute("aria-current", "page");
-      list.append(h("li", "", [a]));
+    const lib = libraryRow(b);
+    if (lib) list.append(lib);
+    const label: (Node | string)[] = [h("span", "app-side__label", [b.name])];
+    // Folded: the faces of whoever works inside, on its head.
+    if (b.faces.length) {
+      const faces = h("span", "app-side__faces app-side__grp-faces", b.faces.map((f) => workingFace(f, 16)));
+      faces.setAttribute("aria-hidden", "true");
+      label.push(faces, sr(` (${b.faces.map((f) => f.name).join(", ")} working inside)`));
     }
-    return h("div", "app-side__brand", [foldButton(b.foldKey, [h("span", "app-side__label", [b.name])], b.folded, b.dot, listId, "app-side__grp"), list]);
+    return h("div", "app-side__brand", [foldButton(b.foldKey, label, b.folded, b.dot, listId, "app-side__grp"), list]);
+  };
+  /** Quiet · n: projects untouched for four weeks, out of their brands, folded at the end of Projects. */
+  const quietGroup = (q: { folded: boolean; count: number; items: QuietItem[] }): HTMLElement => {
+    const list = h("ul", "app-side__list app-side__sub app-side__quiet-list");
+    list.id = "app-side-quiet";
+    list.hidden = q.folded;
+    for (const it of q.items) {
+      if (it.kind === "project") list.append(projectRow(it.project));
+      else {
+        // A brand whose projects are all quiet comes whole: its name, its projects, its library.
+        const head = h("li", "app-side__quiet-brand", [it.brand.name]);
+        head.setAttribute("aria-hidden", "true");
+        list.append(head, ...it.brand.projects.map(projectRow));
+        const lib = libraryRow(it.brand);
+        if (lib) list.append(lib);
+      }
+    }
+    const label = [h("span", "app-side__label", ["Quiet ", h("span", "app-side__quiet-n", [`· ${q.count}`])]), sr(" (projects untouched for 4 weeks or more)")];
+    return h("div", "app-side__brand app-side__quiet", [foldButton("quiet", label, q.folded, false, list.id, "app-side__grp app-side__quiet-head"), list]);
   };
 
   // Chat's collapsed pane (part 5): the sidebar becomes an icon rail, with the faces of the most
@@ -327,8 +403,10 @@ export function mountNav(current: NavId, opts: { fetchWaiting?: boolean; viewer?
   let projectsMenu = false;
   const groups = () => (data.projects ? sideGroups(data.projects) : []);
   function draw(): void {
-    model = sideModel({ current, projectId, brandId, waiting: data.waiting, lessonWaits: data.lessonWaits, groups: groups(), states: data.states, team: data.team, fold, ...(data.role ? { role: data.role } : {}) });
+    model = sideModel({ current, projectId, brandId, waiting: data.waiting, lessonWaits: data.lessonWaits, groups: groups(), states: data.states, ...(data.activity ? { activity: data.activity } : {}), now: Date.now(), team: data.team, fold, ...(data.role ? { role: data.role } : {}) });
     const topList = h("ul", "app-side__list", model.top.map(linkRow));
+    // The Needs you count hops in once when it grows.
+    if (countHop) topList.querySelector(".app-side__count")?.classList.add("is-hop");
     // Projects: a folding section with each brand's group, its projects and its library.
     const projectsBody = h("div", "app-side__group");
     projectsBody.id = "app-side-projects";
@@ -342,6 +420,7 @@ export function mountNav(current: NavId, opts: { fetchWaiting?: boolean; viewer?
       projectsBody.append(h("div", "app-side__empty", [h("span", "", ["No projects yet."]), ...(owner ? [map] : [])]));
     } else {
       projectsBody.append(...model.groups.map(brandGroup));
+      if (model.quiet) projectsBody.append(quietGroup(model.quiet));
       // A proposal not created yet stays in reach once there are projects.
       if (waits) {
         const a = h("a", "row app-side__project app-side__map", [h("span", "app-side__pmark", [icon("servers", 12)]), h("span", "app-side__label", [waits])]);
@@ -409,6 +488,9 @@ export function mountNav(current: NavId, opts: { fetchWaiting?: boolean; viewer?
     menuButton.setAttribute("aria-label", b ? `Menu, ${b} waiting for you` : "Menu");
     menuBadge.textContent = b ?? "";
     menuBadge.hidden = !b;
+    // Each moment plays once: a later draw (a fold, a title) doesn't play it again.
+    moments = {};
+    countHop = false;
   }
 
   // The panel and its header row -----------------------------------------------------------
@@ -636,7 +718,10 @@ export function mountNav(current: NavId, opts: { fetchWaiting?: boolean; viewer?
     setSavedFaces(sh.faces as Record<string, SavedFace>);
     setFaceWays(sh.ways);
     setVoices(sh.voices);
-    data = { ...data, faces: sh.faces as Record<string, SavedFace>, ways: sh.ways, voices: sh.voices, projects: sh.projects, states: sh.states, team: sh.team, role: sh.role, ...((opts.fetchWaiting ?? true) ? { waiting: sh.waiting, lessonWaits: sh.lessonWaits } : {}) };
+    // What changed since the last read (or the last page's): played once on this draw.
+    moments = momentsOf(data.activity, sh.activity);
+    countHop = (opts.fetchWaiting ?? true) && data.waiting !== null && sh.waiting > data.waiting;
+    data = { ...data, faces: sh.faces as Record<string, SavedFace>, ways: sh.ways, voices: sh.voices, projects: sh.projects, states: sh.states, activity: sh.activity, team: sh.team, role: sh.role, ...((opts.fetchWaiting ?? true) ? { waiting: sh.waiting, lessonWaits: sh.lessonWaits } : {}) };
     rulesOff = sh.rulesOff;
     mapWaiting = sh.mapWaiting;
     draw();
@@ -645,6 +730,21 @@ export function mountNav(current: NavId, opts: { fetchWaiting?: boolean; viewer?
   };
   const teamRead = readShell();
   const refreshProjects = readShell;
+  // Live: the shell is read again every 15 s while the page is in view (as Needs you reads its
+  // list), and at once when the page comes back, so a run that starts or ends, or a card that
+  // opens, shows in the nav without a reload.
+  let reading = false;
+  const readAgain = () => {
+    if (reading || document.visibilityState !== "visible") return;
+    reading = true;
+    void readShell()
+      .catch(() => undefined)
+      .finally(() => {
+        reading = false;
+      });
+  };
+  setInterval(readAgain, SHELL_POLL_MS);
+  document.addEventListener("visibilitychange", readAgain);
   // A tap outside the Projects head's menu closes it.
   document.addEventListener("click", (e) => {
     if (!projectsMenu || (e.target instanceof Node && (e.target as Element).closest?.(".app-side__sec-row"))) return;

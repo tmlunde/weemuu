@@ -24,6 +24,15 @@ import {
   toggleFold,
   TOP_LINKS,
   waitingCount,
+  activityOf,
+  agoLong,
+  agoShort,
+  momentsOf,
+  QUIET_DAYS,
+  RECENT_DAYS,
+  rowSaid,
+  tierOf,
+  type Activity,
   type SideInput,
   type TeamFace,
 } from "./nav-view.ts";
@@ -69,7 +78,7 @@ describe("the sidebar's groups", () => {
       ["Weemuu", []],
       ["Other", ["Old one"]],
     ]);
-    expect(m.groups[0]!.projects[0]).toMatchObject({ href: "/conversations.html?id=scan", state: "needs", stateText: "needs you" });
+    expect(m.groups[0]!.projects[0]).toMatchObject({ href: "/conversations.html?id=scan", state: "needs", said: "needs you", tier: null });
     expect(m.groups.map((g) => g.library?.href ?? null)).toEqual(["/library.html?brand=photon", "/library.html?brand=earnestio", "/library.html?brand=weemuu", null]);
     expect(sideModel(input({ current: "library", brandId: "earnestio" })).groups.map((g) => g.library?.current ?? null)).toEqual([false, true, false, null]);
   });
@@ -267,6 +276,7 @@ describe("shellOf (GET /api/shell)", () => {
       rulesOff: 1,
       mapWaiting: null,
       role: "owner",
+      activity: {},
     });
   });
   it("is null for anything but a 200 with projects; bad parts fall back", () => {
@@ -300,5 +310,123 @@ describe("what each role's nav shows (part 8b)", () => {
     expect(shellOf(200, { brands: [], projects: [], me: { role: "root" } })?.role).toBe("owner");
     expect(parseCache(JSON.stringify({ role: "admin" })).role).toBe("admin");
     expect(parseCache(JSON.stringify({ role: "god" })).role).toBeUndefined();
+  });
+});
+
+describe("activity: working now, waits for you, recent, earlier, quiet", () => {
+  const NOW = Date.parse("2026-12-09T12:00:00.000Z");
+  const daysAgo = (d: number) => new Date(NOW - d * 86_400_000).toISOString();
+  const act = (o: Partial<Activity> = {}): Activity => ({ working: [], waiting: 0, lastActiveAt: daysAgo(1), ...o });
+
+  it("keeps the thresholds at 7 and 28 days", () => {
+    expect([RECENT_DAYS, QUIET_DAYS]).toEqual([7, 28]);
+  });
+
+  it("puts working now before waits for you, and both before the time since", () => {
+    expect(tierOf(act({ working: [{ agentId: "d", since: daysAgo(0) }], waiting: 2, lastActiveAt: daysAgo(90) }), NOW)).toBe("now");
+    expect(tierOf(act({ waiting: 1, lastActiveAt: daysAgo(90) }), NOW)).toBe("waits");
+    expect(tierOf(act({ lastActiveAt: daysAgo(0) }), NOW)).toBe("recent");
+    expect(tierOf(act({ lastActiveAt: daysAgo(7) }), NOW)).toBe("recent");
+    expect(tierOf(act({ lastActiveAt: daysAgo(7.01) }), NOW)).toBe("earlier");
+    expect(tierOf(act({ lastActiveAt: daysAgo(28) }), NOW)).toBe("earlier");
+    expect(tierOf(act({ lastActiveAt: daysAgo(28.01) }), NOW)).toBe("quiet");
+    // Nothing known is never quiet: nothing folds away on a guess.
+    expect(tierOf(act({ lastActiveAt: null }), NOW)).toBe("earlier");
+  });
+
+  it("says how long ago, short on hover and in words for a screen reader", () => {
+    expect([30_000, 12 * 60_000, 3 * 3_600_000, 4 * 86_400_000, 35 * 86_400_000].map(agoShort)).toEqual(["now", "12 min", "3 h", "4 d", "5 wk"]);
+    expect([30_000, 60_000, 3_600_000, 16 * 86_400_000, 35 * 86_400_000].map(agoLong)).toEqual(["just now", "1 minute ago", "1 hour ago", "16 days ago", "5 weeks ago"]);
+    expect(agoLong(28 * 86_400_000)).toBe("28 days ago");
+    expect(agoShort(30 * 86_400_000)).toBe("4 wk");
+  });
+
+  it("gives every row words as well as marks", () => {
+    const w = act({ working: [{ agentId: "d", since: daysAgo(0) }] });
+    expect(rowSaid(w, "now", ["Duuni"], NOW)).toBe("Duuni working now");
+    expect(rowSaid({ ...w, waiting: 1 }, "now", ["Duuni", "Kooti"], NOW)).toBe("Duuni and Kooti working now, and 1 card waiting for you");
+    expect(rowSaid(act({ waiting: 2 }), "waits", [], NOW)).toBe("waits for you, 2 cards");
+    expect(rowSaid(act({ lastActiveAt: new Date(NOW - 3 * 3_600_000).toISOString() }), "recent", [], NOW)).toBe("active 3 hours ago");
+    expect(rowSaid(act({ lastActiveAt: daysAgo(35) }), "quiet", [], NOW)).toBe("quiet, last active 5 weeks ago");
+  });
+
+  it("reads activity from the shell and keeps it in the cache; anything malformed is left out", () => {
+    expect(activityOf({ working: [{ agentId: "d", since: daysAgo(0) }, { agentId: 3 }], waiting: 1, lastActiveAt: null })).toEqual({ working: [{ agentId: "d", since: daysAgo(0) }], waiting: 1, lastActiveAt: null });
+    expect(activityOf({ working: [], waiting: -1, lastActiveAt: null })).toBeNull();
+    expect(activityOf({ working: [], waiting: 0, lastActiveAt: "yesterday" })).toBeNull();
+    expect(activityOf({ id: "x", state: "resting" })).toBeNull();
+    const sh = shellOf(200, { brands: [], projects: [{ id: "p", name: "P", state: "moving", working: [{ agentId: "d", since: daysAgo(0) }], waiting: 0, lastActiveAt: daysAgo(0) }, { id: "q", name: "Q", state: "resting" }] })!;
+    expect(sh.states).toEqual({ p: "moving", q: "resting" });
+    expect(Object.keys(sh.activity)).toEqual(["p"]);
+    expect(parseCache(JSON.stringify({ activity: { ...sh.activity, bad: { working: "no" } } })).activity).toEqual(sh.activity);
+  });
+
+  describe("in the sidebar", () => {
+    // Photon: Scan (working), Map (quiet). earnest.io: Light API (quiet): the whole brand is quiet. Other: Old one (earlier).
+    const activity: Record<string, Activity> = {
+      scan: act({ working: [{ agentId: "d", since: new Date(NOW - 12 * 60_000).toISOString() }], waiting: 1, lastActiveAt: daysAgo(0) }),
+      map: act({ lastActiveAt: daysAgo(35) }),
+      light: act({ lastActiveAt: daysAgo(40) }),
+      old: act({ lastActiveAt: daysAgo(16) }),
+    };
+    const m = (o: Partial<SideInput> = {}) => sideModel(input({ activity, now: NOW, ...o }));
+
+    it("keeps brands and projects in their order: a state changes a row, never its place", () => {
+      const busy = m();
+      expect(busy.groups.map((g) => [g.name, g.projects.map((p) => p.name)])).toEqual([
+        ["Photon", ["Photon Scan"]],
+        ["Weemuu", []],
+        ["Other", ["Old one"]],
+      ]);
+      const calm = m({ activity: { ...activity, scan: act({ lastActiveAt: daysAgo(2) }) } });
+      expect(calm.groups.map((g) => g.projects.map((p) => p.name))).toEqual(busy.groups.map((g) => g.projects.map((p) => p.name)));
+    });
+
+    it("shows who works there, with words, and how long on hover", () => {
+      const scan = m().groups[0]!.projects[0]!;
+      expect(scan).toMatchObject({ tier: "now", faces: [{ id: "d", name: "Duuni", role: "Tech Lead" }], alsoWaits: true, ago: "Duuni · 12 min", said: "Duuni working now, and 1 card waiting for you" });
+      expect(m().groups[2]!.projects[0]).toMatchObject({ tier: "earlier", faces: [], ago: "16 d", said: "active 16 days ago" });
+    });
+
+    it("folds quiet projects into Quiet at the end, a wholly quiet brand with its library; folded until opened", () => {
+      const q = m().quiet!;
+      expect(q.folded).toBe(true);
+      expect(q.count).toBe(2);
+      expect(q.items.map((x) => (x.kind === "brand" ? `brand ${x.brand.name}: ${x.brand.projects.map((p) => p.name).join()} + ${x.brand.library!.href}` : `project ${x.project.name}`))).toEqual(["project Photon Map", "brand earnest.io: Light API + /library.html?brand=earnestio"]);
+      expect(q.items[0]).toMatchObject({ project: { said: "quiet, last active 5 weeks ago", ago: "5 wk" } });
+      expect(m({ fold: { quiet: false } }).quiet!.folded).toBe(false);
+      expect(m({ activity: {} }).quiet).toBeNull();
+    });
+
+    it("never folds away the project or library on screen; it comes back the moment anything happens", () => {
+      const on = m({ current: "projects", projectId: "map" });
+      expect(on.groups[0]!.projects.map((p) => p.id)).toEqual(["scan", "map"]);
+      expect(on.quiet!.count).toBe(1);
+      expect(m({ current: "library", brandId: "earnestio" }).groups.map((g) => g.name)).toContain("earnest.io");
+      const woke = m({ activity: { ...activity, map: act({ lastActiveAt: daysAgo(0) }) } });
+      expect(woke.groups[0]!.projects.map((p) => p.id)).toEqual(["scan", "map"]);
+    });
+
+    it("a folded brand shows the faces of who works inside and the yellow dot on its head", () => {
+      const f = m({ fold: { [brandFoldKey("photon")]: true } });
+      expect(f.groups[0]).toMatchObject({ folded: true, dot: true, faces: [{ id: "d", name: "Duuni" }] });
+      expect(m().groups[0]!.faces).toEqual([]);
+    });
+
+    it("an old cache with no activity draws the state's dot as before, and nothing is quiet", () => {
+      const old = sideModel(input());
+      expect(old.quiet).toBeNull();
+      expect(old.groups[0]!.projects[0]).toMatchObject({ tier: null, said: "needs you", faces: [], ago: null });
+    });
+  });
+
+  it("plays each change once: a run starts or ends, a card comes or is answered", () => {
+    const d = { agentId: "d", since: daysAgo(0) };
+    const k = { agentId: "k", since: daysAgo(0) };
+    const before = { a: act(), b: act({ working: [d, k] }), c: act(), e: act({ waiting: 1 }), f: act({ working: [d] }) };
+    const after = { a: act({ working: [d] }), b: act({ working: [] }), c: act({ waiting: 1 }), e: act(), f: act({ working: [d] }), g: act({ working: [k] }) };
+    expect(momentsOf(before, after)).toEqual({ a: { kind: "enter" }, b: { kind: "settle", agentId: "d" }, c: { kind: "ask" }, e: { kind: "calm" } });
+    expect(momentsOf({ b: act({ working: [d, k] }) }, { b: act({ working: [k] }) })).toEqual({});
+    expect(momentsOf(undefined, after)).toEqual({});
   });
 });

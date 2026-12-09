@@ -27,7 +27,7 @@ describe("kits, pure", () => {
   it("a role's default kits are its profile's (roles.ts), offered ones only", () => {
     expect(roleKits("designer")).toEqual(["see", "imagemagick"]);
     expect(roleKits("ops")).toEqual(["jq"]);
-    expect(roleKits("engineer")).toEqual([]);
+    expect(roleKits("engineer")).toEqual(["see"]);
   });
   it("finds the kit a program is in", () => {
     expect(kitOfProgram("magick", "linux-x64")).toBe("imagemagick");
@@ -192,6 +192,49 @@ describe.skipIf(!testDatabaseUrl)("kits (lean)", () => {
     // Not now: nothing given, nothing installed.
     await items.answer(item.id, { choice: "no" }, "web");
     expect(await kits.kitsOf(otso)).toEqual(["jq"]);
+  });
+
+  it("the Weemuu who asked goes on once its kit is ready (or failed), once; an Install of one that's there wakes it at once", async () => {
+    const ready: [KitId, boolean, string | null][] = [];
+    let kits: ReturnType<typeof make> | null = null;
+    const items = createItems({ pool: db.pool, schema: s, resume: async (item, outcome) => (item.kind === "tool" && outcome === "yes" ? kits!.approved(item.payload.kit) : undefined) });
+    kits = make({ raise: (o) => items.raise(o), onReady: (k, ok, why) => void ready.push([k, ok, why]) });
+    const run = (await db.pool.query<{ id: string }>(`INSERT INTO ${s}.run (agent_id, kind, cwd, model, status) VALUES ($1, 'task', '/x', 'm', 'running') RETURNING id`, [otso])).rows[0]!.id;
+    const chat = (await db.pool.query<{ id: string }>(`INSERT INTO ${s}.chat (title) VALUES ('EAR-1') RETURNING id`)).rows[0]!.id;
+    const asked = await kits.request({ runId: run, agentId: otso }, { kit: "see", why: "To tap through the screens." }, { chatId: chat, taskRef: null, projectId: null });
+    expect(asked.message).toContain("Weemuu wakes you here once it is ready");
+    await items.answer(asked.itemId!, { choice: "yes" }, "web");
+    await until(() => started.includes("see"));
+    expect(ready).toEqual([]);
+    go!.ok();
+    await until(() => ready.length === 1);
+    expect(ready).toEqual([["see", true, null]]);
+    expect(await kits.wake("see")).toEqual([asked.itemId]);
+    expect(await kits.wake("see")).toEqual([]);
+    // A failed install says why.
+    const again = await kits.request({ runId: run, agentId: lena }, { kit: "pandoc", why: "Docs to PDF." }, { chatId: chat, taskRef: null, projectId: null });
+    await items.answer(again.itemId!, { choice: "yes" }, "web");
+    await until(() => started.includes("pandoc"));
+    go!.fail(new Error("checksum mismatch"));
+    await until(() => ready.length === 2);
+    expect(ready[1]).toEqual(["pandoc", false, "checksum mismatch"]);
+    // There already: woken at the answer.
+    there.add("ffmpeg");
+    const third = await kits.request({ runId: run, agentId: lena }, { kit: "ffmpeg", why: "Cut the clip." }, { chatId: chat, taskRef: null, projectId: null });
+    await items.answer(third.itemId!, { choice: "yes" }, "web");
+    await until(() => ready.length === 3);
+    expect(ready[2]).toEqual(["ffmpeg", true, null]);
+  });
+
+  it("a kit installed at an older pinned version installs its new one at start; the current one is left (stuck-work §13)", async () => {
+    await db.pool.query(`INSERT INTO ${s}.kit_install (kit, version, state) VALUES ('see', 'old-2', 'installed'), ('jq', $1, 'installed')`, [KITS.jq.version]);
+    there.add("jq");
+    const kits = make();
+    await kits.resume();
+    await until(() => started.includes("see"));
+    expect(started).toEqual(["see"]);
+    go!.ok();
+    await until(async () => (await db.pool.query<{ version: string; state: string }>(`SELECT version, state FROM ${s}.kit_install WHERE kit = 'see'`)).rows[0]!.version === KITS.see.version);
   });
 
   it("an install a restart broke off says so", async () => {

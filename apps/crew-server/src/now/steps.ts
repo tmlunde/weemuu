@@ -59,7 +59,7 @@ const firstLine = (s: string) => s.split("\n").map((l) => l.trim()).find(Boolean
 const lines = (s: unknown) => (typeof s === "string" && s ? s.split("\n").length : 0);
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
-const TESTS = /^(?:npm|pnpm|yarn)\s+(?:run\s+)?test\b|^(?:npx\s+)?(?:vitest|jest|pytest|mocha)\b|^go\s+test\b|^cargo\s+test\b/;
+export const TESTS = /^(?:npm|pnpm|yarn)\s+(?:run\s+)?test\b|^(?:npx\s+)?(?:vitest|jest|pytest|mocha)\b|^go\s+test\b|^cargo\s+test\b/;
 const COMMIT = /\bgit\s+commit\b[\s\S]*?-m\s+(?:"([^"]*)"|'([^']*)')/;
 
 interface Pending {

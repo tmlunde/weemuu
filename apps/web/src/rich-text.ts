@@ -137,3 +137,6 @@ export function richText(src: string, links: (text: string) => Node[] = (t) => [
     return el;
   });
 }
+
+/** Text long enough to read rather than glance at (a plan, a brief): drawn as .rich .prose. */
+export const longRead = (s: string): boolean => s.length > 280 || /\n\s*\n|\n\s*(?:[-*]|\d+[.)])\s/.test(s);

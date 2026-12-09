@@ -669,6 +669,19 @@ a.record-steps__name:focus-visible {
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+/* Start over: the new brief, then back at Brief. */
+.record-start-over {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  max-width: 40rem;
+}
+.record-start-over__text {
+  width: 100%;
+  min-height: 48px;
+  font: inherit;
+}
 .record-asks {
   display: flex;
   flex-direction: column;
@@ -748,6 +761,12 @@ a.record-steps__name:focus-visible {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+}
+/* A finger needs 48 px: "Part of PHS-41" on a phone. */
+@media (pointer: coarse) {
+  .record-links a {
+    min-height: 48px;
+  }
 }
 .record-steps__row > a {
   display: inline-flex;

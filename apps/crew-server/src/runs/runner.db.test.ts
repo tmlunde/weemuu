@@ -150,7 +150,7 @@ describe.skipIf(!testDatabaseUrl)("runClaude", () => {
     // The profile's args, this run's own MCP file, the agent's mode, the session resumed.
     expect(first.argv.slice(0, 6)).toEqual(["-p", "--output-format", "stream-json", "--verbose", "--model", "claude-ada"]);
     expect(first.argv).toContain("--restricted");
-    expect(first.argv.join(" ")).toContain("--permission-mode acceptEdits --resume 11111111-1111-4111-8111-111111111111");
+    expect(first.argv.join(" ")).toContain("--permission-mode auto --resume 11111111-1111-4111-8111-111111111111");
     expect(first.argv).not.toContain("/agent/mcp.json");
     expect(first.mcp.mcpServers.crew.env.CREW_TOOLS).toBe("ask_owner,close_task");
     // Only the sha256 was stored, and it was this run's token.
@@ -270,6 +270,18 @@ describe.skipIf(!testDatabaseUrl)("runClaude", () => {
     const boxed = await runner(deps({ sandboxed: async () => true, agentUser: { name: "weemuu-agent", home: "/home/weemuu-agent" } })).runClaude(spec("auth"));
     expect(boxed).toMatchObject({ signedOut: true, signedOutAs: "server" });
     expect((await runner(deps()).runClaude(spec("success"))).signedOutAs).toBeNull();
+  });
+
+  it("marks an agent user's run, and stops what it left running when it ends; a boxed run has no marker", async () => {
+    const envs: Record<string, string | undefined>[] = [];
+    const viaSudo = ((command: string, args: string[], o: { env?: Record<string, string> }) => (envs.push({ WEEMUU_RUN: o.env?.WEEMUU_RUN }), command === "sudo" ? spawn(args[args.indexOf("--") + 1]!, args.slice(args.indexOf("--") + 2), o as never) : spawn(command, args, o as never))) as unknown as typeof spawn;
+    const stopped: [string, string][] = [];
+    const stopLeftovers = async (user: string, marker: string) => void stopped.push([user, marker]);
+    await runner(deps({ sandboxed: async () => false, agentUser: { name: "weemuu-agent", home: "/home/weemuu-agent" }, agentRunRoot: dir, spawn: viaSudo, stopLeftovers })).runClaude(spec("success", { profile: { args: ["--strict-mcp-config"] } }));
+    expect(stopped).toEqual([["weemuu-agent", expect.stringMatching(/^weemuu-run-[A-Za-z0-9]{6}$/)]]);
+    expect(envs[0]!.WEEMUU_RUN).toBe(stopped[0]![1]);
+    await runner(deps({ sandboxed: async () => true, stopLeftovers })).runClaude(spec("success"));
+    expect(stopped).toHaveLength(1);
   });
 
   describe("a session made under the other sandbox setting (Claude keeps sessions per OS user)", () => {

@@ -23,6 +23,7 @@ import { keysLine, pageKey, tabRow } from "./shell-parts.ts";
 import { signInHref } from "./home-view.ts";
 import { select as selectUrl } from "./history.ts";
 import { h } from "./work-parts.ts";
+import { partiesWaiting, partyNotice } from "./party-link.ts";
 
 const main = document.getElementById("queue")!;
 const nav = mountNav("queue", { fetchWaiting: false });
@@ -105,6 +106,9 @@ function pickOne(id: string | null): void {
 }
 
 const title = () => h("h1", "t28 needs__title", ["Needs you"]);
+/** A task gone live whose party the owner hasn't watched: a notice under the title, until watched. */
+let parties: Awaited<ReturnType<typeof partiesWaiting>> = [];
+const live = () => parties.map(partyNotice);
 
 /** What was answered lately: one line each, with Undo. */
 function answeredSection(): HTMLElement[] {
@@ -118,7 +122,7 @@ function draw(): void {
   if (!open.length) {
     main.replaceChildren(
       h("div", "page-col", [
-        title(),
+        title(), ...live(),
         h("div", "needs-empty crew-rise", [face({ name: "Weemuu", size: 96, state: "idle", decorative: true }), h("p", "t17", ["Nothing needs you."]), h("p", "t13", ["The team is working. We'll tell you when it's your turn."])]),
         ...answeredSection(),
       ]),
@@ -132,7 +136,7 @@ function draw(): void {
     const rest = all.filter((i) => i !== hero);
     const heroBox = h("div", "needs-hero needs-hero--item crew-rise", [card(hero, 2)]);
     heroBox.dataset.id = hero.id;
-    const parts: HTMLElement[] = [title(), heroBox];
+    const parts: HTMLElement[] = [title(), ...live(), heroBox];
     if (rest.length) {
       const list = h("div", "needs-group__rows", rest.map(rowView));
       list.setAttribute("role", "list");
@@ -167,7 +171,7 @@ function draw(): void {
   });
   const rows = h("div", "needs-list", groups.length ? groups : [h("p", "needs-list__none", [`Nothing under ${NEEDS_TABS.find((t) => t.id === tab)!.label} right now.`])]);
   const listBox = h("div", "needs-list__box", [h("p", "needs-sum", [needsSummary(open.length)]), rows, h("p", "needs-list__foot", ["Nothing changes on a server without your yes."]), ...answeredSection()]);
-  main.replaceChildren(h("div", "needs-many__head", [title()]), tabs, h("div", "needs", [listBox, side]));
+  main.replaceChildren(h("div", "needs-many__head", [title(), ...live()]), tabs, h("div", "needs", [listBox, side]));
   keepPlace();
   drawDetail();
   main.querySelector<HTMLElement>(".needs-row.is-on")?.scrollIntoView({ block: "nearest" });
@@ -178,7 +182,7 @@ function failed(status: number, body: unknown): void {
   const p = h("p", "setup__alert", [text]);
   p.setAttribute("role", "alert");
   const next = signIn ? button({ label: "Sign in", href: signInHref(location) }) : button({ label: "Try again", variant: "quiet", onClick: () => void load() });
-  main.replaceChildren(h("div", "page-col needs-failed", [title(), p, h("div", "setup__nav", [next])]));
+  main.replaceChildren(h("div", "page-col needs-failed", [title(), ...live(), p, h("div", "setup__nav", [next])]));
 }
 
 async function read(): Promise<boolean | { status: number; body: unknown }> {
@@ -192,9 +196,13 @@ async function read(): Promise<boolean | { status: number; body: unknown }> {
 }
 
 async function load(): Promise<void> {
+  // The parties waiting are asked beside the asks; they redraw the page only when there are some.
+  const waiting = partiesWaiting().catch(() => []);
   const r = await read();
   if (typeof r === "object") return failed(r.status, r.body);
   draw();
+  parties = await waiting;
+  if (parties.length) draw();
 }
 
 phone.addEventListener("change", () => draw());

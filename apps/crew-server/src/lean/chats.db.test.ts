@@ -10,7 +10,7 @@ import { createLive, type LiveState } from "../chat/live.ts";
 import { freshSchema, testDatabaseUrl } from "../db/testdb.ts";
 import { runner } from "../runs/runner.ts";
 import { leanSchema } from "../runs/schema.ts";
-import { runStore } from "../runs/store.ts";
+import { RunError, runStore } from "../runs/store.ts";
 import { ChatError, createLeanChats, resumeText, type LeanChats } from "./chats.ts";
 import { createItems } from "./items.ts";
 import { createWork } from "./work.ts";
@@ -107,7 +107,7 @@ describe.skipIf(!testDatabaseUrl)("chats (lean)", () => {
     off?.();
     expect(ms.map((m) => [m.author, m.agent?.name ?? null, m.text])).toEqual([
       ["owner", null, "map.photon.example gives 502"],
-      ["agent", "Olli", "Echo [acceptEdits fresh] You: map.photon.example gives 502 +project"],
+      ["agent", "Olli", "Echo [auto fresh] You: map.photon.example gives 502 +project"],
     ]);
     expect(ms[1]!.tools).toMatchObject({ calls: 1, what: "Looked at photon02", items: [{ t: "step", tool: "ssh", arg: "photon02, uptime" }] });
     // It streamed: thinking, the text, what it was doing, then the end.
@@ -255,12 +255,12 @@ describe.skipIf(!testDatabaseUrl)("chats (lean)", () => {
     expect(ms.slice(2).map((m) => [m.author, m.kind, m.text])).toEqual([
       ["owner", "text", "and the logs"],
       ["weemuu", "note", "Olli started fresh (sandbox switched)"],
-      ["agent", "text", "Echo [acceptEdits fresh] You: and the logs +earlier"],
+      ["agent", "text", "Echo [auto fresh] You: and the logs +earlier"],
     ]);
     // Its new session is the thread's now: the next turn resumes it, with no second note.
     await switched.post(thread.id, { text: "thanks" });
     const after = await once(7);
-    expect(after.slice(5).map((m) => [m.kind, m.text])).toEqual([["text", "thanks"], ["text", "Echo [acceptEdits resumed] You: thanks"]]);
+    expect(after.slice(5).map((m) => [m.kind, m.text])).toEqual([["text", "thanks"], ["text", "Echo [auto resumed] You: thanks"]]);
   });
 
   it("stores the reply of a run whose result has \"type\" mid-line, and the live view gives way to it: each thing once", async () => {
@@ -286,6 +286,39 @@ describe.skipIf(!testDatabaseUrl)("chats (lean)", () => {
     expect(reply.voice?.some((v) => v.stress.includes("works"))).toBe(true);
     // The owner's own line is never said, so it keeps no voice.
     expect(ms[0]!.voice).toBeUndefined();
+  });
+
+  it("a task turn Weemuu can't give is never a chat turn without the task's tools: a line in the thread and one card", async () => {
+    const store = await runStore(db.pool, s);
+    const r = runner({ store, paused: async () => false, onSignedOut: () => undefined, authRefused: /x^/, bin, defaultModel: "fake", crewUrl: "http://127.0.0.1:1", mcpServer: { command: process.execPath, args: ["x.js"] }, env: { PATH: process.env.PATH }, tmpRoot: dir });
+    const items = createItems({ pool: db.pool, schema: s });
+    const refusing = createLeanChats({ pool: db.pool, schema: s, runner: r, runs: store, live, timeoutMs: 10_000, tools: [], items, runFor: async () => { throw new Error("Weemuu couldn't get EAR-1.2's folder ready: Weemuu couldn't read the shared clone: fatal: Needed a single revision"); } });
+    const { thread } = await refusing.create({ members: [kooti], task: "EAR-1.2", projectId: project });
+    const before = (await db.pool.query(`SELECT count(*)::int AS n FROM ${s}.run`)).rows[0].n;
+    const notes = async () => (await refusing.thread(thread.id)).messages.filter((m) => m.kind === "note").length;
+    await refusing.turn(thread.id, kooti, "Your turn at verify.");
+    await until(async () => (await notes()) === 1 && !(await refusing.thread(thread.id)).replying);
+    await refusing.turn(thread.id, kooti, "Your turn again.");
+    await until(async () => (await notes()) === 2 && !(await refusing.thread(thread.id)).replying);
+    expect((await db.pool.query(`SELECT count(*)::int AS n FROM ${s}.run`)).rows[0].n).toBe(before);
+    expect((await refusing.thread(thread.id)).messages.filter((m) => m.kind === "note").map((m) => m.text)).toEqual(Array(2).fill("Kooti can't work on EAR-1.2 yet: its repo has no commits yet, so there is nothing to copy into its folder. Add a first commit (such as a README) on GitHub."));
+    const cards = await items.ofChat(thread.id);
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toMatchObject({ kind: "question", taskRef: "EAR-1.2", title: "Kooti can't work on EAR-1.2: its repo has no commits yet, so there is nothing to copy into its folder. Add a first commit (such as a README) on GitHub.", payload: { options: ["Try again", "Leave it for now"], refused: true } });
+  });
+
+  it("a task turn refused on an empty repo that Weemuu puts right says nothing and asks no one: the turn comes again", async () => {
+    const store = await runStore(db.pool, s);
+    const r = runner({ store, paused: async () => false, onSignedOut: () => undefined, authRefused: /x^/, bin, defaultModel: "fake", crewUrl: "http://127.0.0.1:1", mcpServer: { command: process.execPath, args: ["x.js"] }, env: { PATH: process.env.PATH }, tmpRoot: dir });
+    const items = createItems({ pool: db.pool, schema: s });
+    const healed: string[] = [];
+    const healing = createLeanChats({ pool: db.pool, schema: s, runner: r, runs: store, live, timeoutMs: 10_000, tools: [], items, heal: async (ref) => (healed.push(ref), true), runFor: async () => { throw new Error("Weemuu couldn't read the shared clone: fatal: Needed a single revision"); } });
+    const { thread } = await healing.create({ members: [kooti], task: "EAR-1.3", projectId: project });
+    await healing.turn(thread.id, kooti, "Your turn.");
+    await until(async () => healed.length === 1 && !(await healing.thread(thread.id)).replying);
+    expect(healed).toEqual(["EAR-1.3"]);
+    expect((await healing.thread(thread.id)).messages.filter((m) => m.kind === "note")).toEqual([]);
+    expect(await items.ofChat(thread.id)).toEqual([]);
   });
 
   it("a Weemuu whose run failed waits for the owner in Needs you: one question, whose answer resumes it", async () => {
@@ -341,6 +374,31 @@ describe.skipIf(!testDatabaseUrl)("chats (lean)", () => {
     expect(signedOut).toBe(1);
     // The pane shows the stop's words as the last line.
     expect((await chats.list()).threads.find((t) => t.id === b.id)!.last).toMatchObject({ who: "Weemuu", text: expect.stringMatching(/usage limit/) });
+  });
+
+  it("a shipped task's closed thread stays open to the owner, and their words there become a fix, with no reply", async () => {
+    await db.pool.query(`INSERT INTO ${s}.task (ref, project_id, n, title, state, created_by, ended_at) VALUES ('PHO-42', $1, 42, 'Shipped', 'done', 'owner', now()), ('PHO-43', $1, 43, 'Dropped', 'dropped', 'owner', now())`, [project]);
+    const asked: [string, string][] = [];
+    const store = await runStore(db.pool, s);
+    const r = runner({ store, paused: async () => false, onSignedOut: () => undefined, authRefused: /x^/, bin, defaultModel: "fake", crewUrl: "http://127.0.0.1:1", mcpServer: { command: process.execPath, args: ["x.js"] }, env: { PATH: process.env.PATH }, tmpRoot: dir });
+    const fixing = createLeanChats({ pool: db.pool, schema: s, runner: r, runs: store, live, timeoutMs: 10_000, tools: [], fix: async (ref, words) => (asked.push([ref, words]), { part: `${ref}.1` }) });
+    const shipped = (await fixing.create({ members: [olli], task: "PHO-42", projectId: project })).thread;
+    const dropped = (await fixing.create({ members: [olli], task: "PHO-43", projectId: project })).thread;
+    await fixing.closeTask("PHO-42");
+    await fixing.closeTask("PHO-43");
+    expect((await fixing.thread(shipped.id)).thread).toMatchObject({ closed: true, readOnly: false });
+    expect((await fixing.thread(dropped.id)).thread).toMatchObject({ closed: true, readOnly: true });
+    const runsBefore = (await db.pool.query(`SELECT count(*)::int AS n FROM ${s}.run`)).rows[0].n;
+    const sent = await fixing.post(shipped.id, { text: "The strip is too thin on my phone." });
+    expect(sent.message).toMatchObject({ author: "owner", text: "The strip is too thin on my phone." });
+    expect(asked).toEqual([["PHO-42", "The strip is too thin on my phone."]]);
+    const said = (await fixing.thread(shipped.id)).messages.map((m) => [m.author, m.text]);
+    expect(said.slice(-2)).toEqual([["owner", "The strip is too thin on my phone."], ["weemuu", expect.stringMatching(/^PHO-42\.1 is a fix from what you said/)]]);
+    expect((await db.pool.query(`SELECT count(*)::int AS n FROM ${s}.run`)).rows[0].n).toBe(runsBefore);
+    // Without the fix (or when it says no), a closed thread is read-only, as before.
+    expect(await code(chats.post(shipped.id, { text: "hi" }))).toBe("read_only");
+    const refusing = createLeanChats({ pool: db.pool, schema: s, runner: r, runs: store, live, timeoutMs: 10_000, tools: [], fix: async () => null });
+    expect(await code(refusing.post(dropped.id, { text: "hi" }))).toBe("read_only");
   });
 
   it("lists threads for the pane: needs you from a waiting item, unread replies, closed task threads read-only", async () => {
@@ -518,12 +576,115 @@ describe.skipIf(!testDatabaseUrl)("chats (lean)", () => {
     expect((await wired.thread(top.id)).items).toEqual([expect.objectContaining({ id: item.id, kind: "access", state: "open" })]);
     await items.answer(item.id, { choice: "yes" }, "web");
     const said = await until(async () => (await wired!.thread(top.id)).messages.find((m) => m.author === "agent" && /allowed your changes/.test(m.text)));
-    expect(said.text).toMatch(/^Echo \[manual resumed\] Weemuu: The owner allowed your changes on photon02 for PHO-41\./);
+    expect(said.text).toMatch(/^Echo \[auto resumed\] Weemuu: The owner allowed your changes on photon02 for PHO-41\./);
     expect((await wired.thread(top.id)).items[0]).toMatchObject({ state: "yes" });
     // The task is done: the Allow ends with it.
     await wired.closeTask("PHO-41");
     expect(await items.taskGrant(kooti, server, "PHO-41")).toBe(false);
     expect(resumeText({ ...item, answer: { choice: "no" } }, "no")).toMatch(/said no to changes on photon02/);
+  });
+
+  it("a reply that ends on a question waits in Needs you; the owner's line, a new question or the card's answer closes it", async () => {
+    let wired: LeanChats | null = null;
+    const items = createItems({ pool: db.pool, schema: s, resume: (i, o) => wired!.resume(i, o) });
+    wired = createLeanChats({ pool: db.pool, schema: s, runner: runner({ store: await runStore(db.pool, s), paused: async () => false, onSignedOut: () => undefined, authRefused: /x^/, bin, defaultModel: "fake", crewUrl: "http://127.0.0.1:1", mcpServer: { command: process.execPath, args: ["x.js"] }, env: { PATH: process.env.PATH }, tmpRoot: dir }), runs: await runStore(db.pool, s), live, timeoutMs: 10_000, tools: [], items });
+    const { thread } = await wired.create({ members: [duuni], projectId: project, text: "The logo is in src/img/logo.svg. Where should it go?" });
+    const open = async () => (await items.ofChat(thread.id)).filter((i) => i.state === "open");
+    const [card] = await until(async () => { const o = await open(); return o.length === 1 && o; });
+    expect(card).toMatchObject({ kind: "question", agent: { name: "Duuni" }, payload: { chatQuestion: true, options: [], question: "Where should it go?" } });
+    expect(card!.title).toBe('Duuni asks in "The logo is in src/img/logo.svg. Where should it go?": Where should it go?');
+    // The owner writes in the thread: the card is covered, and a reply with no question raises none.
+    await wired.post(thread.id, { text: "On the favicon." });
+    await replyIn(thread.id, 4);
+    expect(await open()).toEqual([]);
+    const covered = (await db.pool.query(`SELECT answer FROM ${s}.item WHERE id = $1`, [card!.id])).rows[0].answer;
+    expect(covered).toEqual({ covered: "answered in the conversation" });
+    // A new question; its card's answer is the owner's line in the thread, answered as one.
+    await wired.post(thread.id, { text: "Or both?" });
+    const [again] = await until(async () => { const o = await open(); return o.length === 1 && o; });
+    await items.answer(again!.id, { text: "Both, please." }, "web");
+    const ms = await until(async () => { const m = (await wired!.thread(thread.id)).messages; return m.some((x) => x.author === "agent" && /You: Both, please\./.test(x.text)) && m; });
+    expect(ms.filter((m) => m.author === "owner").map((m) => m.text)).toEqual(["The logo is in src/img/logo.svg. Where should it go?", "On the favicon.", "Or both?", "Both, please."]);
+    expect(await open()).toEqual([]);
+  });
+
+  it("in a task's thread, a message naming no one goes to the Weemuu that holds the task, not the thread's first member", async () => {
+    await db.pool.query(`INSERT INTO ${s}.task (ref, project_id, n, title, agent_id, state) VALUES ('PHO-77', $1, 77, 'Ship it', $2, 'review')`, [project, kooti]);
+    const top = (await chats.create({ members: [duuni, kooti], projectId: project, task: "PHO-77", text: "@Duuni hello" })).thread;
+    await replyIn(top.id, 2);
+    await chats.post(top.id, { text: "Hand in the app too." });
+    const ms = await replyIn(top.id, 4);
+    expect(ms.at(-1)).toMatchObject({ author: "agent", agent: { name: "Kooti" } });
+  });
+
+  it("an answer while the Weemuu is in another run stays due, and reaches it once when that run ends (stuck-work §1)", async () => {
+    const top = (await chats.create({ members: [kooti], projectId: project, task: "PHO-41", text: "Fix the pool" })).thread;
+    await until(async () => (await chats.thread(top.id)).messages.length === 2);
+    const server = (await db.pool.query<{ id: string }>(`INSERT INTO ${s}.connection (id, kind, provider, label, sealed_secret) VALUES (gen_random_uuid(), 'server', 'ssh', 'photon02', 'v1.000000000000.x') RETURNING id`)).rows[0]!.id;
+    let wired: LeanChats | null = null;
+    const items = createItems({ pool: db.pool, schema: s, resume: (i, o) => wired!.resume(i, o) });
+    wired = createLeanChats({ pool: db.pool, schema: s, runner: runner({ store: await runStore(db.pool, s), paused: async () => false, onSignedOut: () => undefined, authRefused: /x^/, bin, defaultModel: "fake", crewUrl: "http://127.0.0.1:1", mcpServer: { command: process.execPath, args: ["x.js"] }, env: { PATH: process.env.PATH }, tmpRoot: dir }), runs: await runStore(db.pool, s), live, timeoutMs: 10_000, tools: [], items, resumeWaitMs: 50 });
+    // Kooti is busy with another task's run when the owner answers.
+    const other = (await db.pool.query<{ id: string }>(`INSERT INTO ${s}.run (agent_id, kind) VALUES ($1, 'chat') RETURNING id`, [kooti])).rows[0]!.id;
+    const { item } = await items.raiseAccess({ agentId: kooti, runId: null, chatId: top.id, projectId: project, taskRef: "PHO-41", scope: "PHO-41", server: { id: server, label: "photon02" }, command: "systemctl restart x" });
+    await items.answer(item.id, { choice: "yes" }, "web");
+    const due = async () => (await db.pool.query<{ resume_due: boolean }>(`SELECT resume_due FROM ${s}.item WHERE id = $1`, [item.id])).rows[0]!.resume_due;
+    await until(async () => due());
+    await new Promise((r) => setTimeout(r, 200));
+    const told = async () => (await wired!.thread(top.id)).messages.filter((m) => m.author === "agent" && /allowed your changes/.test(m.text)).length;
+    expect(await told()).toBe(0);
+    // Not while it is still busy.
+    expect(await wired.sweepResumes()).toBe(0);
+    expect(await due()).toBe(true);
+    // Its run ends: the next sweep gives Kooti the answer, once.
+    await db.pool.query(`UPDATE ${s}.run SET status = 'done', ended_at = now() WHERE id = $1`, [other]);
+    expect(await wired.sweepResumes()).toBe(1);
+    await until(async () => (await told()) === 1);
+    expect(await due()).toBe(false);
+    expect(await wired.sweepResumes()).toBe(0);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(await told()).toBe(1);
+  });
+
+  it("Weemuu's own turn for a Weemuu that turned out busy waits (onBusy), with no failed line; without onBusy it says failed", async () => {
+    const top = (await chats.create({ members: [kooti], projectId: project, task: "PHO-41", text: "Fix the pool" })).thread;
+    await until(async () => (await chats.thread(top.id)).messages.length === 2);
+    const busy = { start: async () => Promise.reject(new RunError("busy", "This agent already has a task run open")) };
+    const wired = createLeanChats({ pool: db.pool, schema: s, runner: busy, runs: await runStore(db.pool, s), live, timeoutMs: 10_000, tools: [] });
+    let waited = 0;
+    await wired.turn(top.id, kooti, "PHO-41 is yours at Verify", { onBusy: async () => void waited++ });
+    await until(async () => waited === 1);
+    await new Promise((r) => setTimeout(r, 100));
+    expect((await wired.thread(top.id)).messages.filter((m) => m.kind === "stop")).toHaveLength(0);
+    // Another failure, or no one to keep it owed: the thread says so, as before.
+    await wired.turn(top.id, kooti, "PHO-41 is yours at Verify");
+    await until(async () => (await wired.thread(top.id)).messages.filter((m) => m.kind === "stop").length === 1);
+    expect(waited).toBe(1);
+  });
+
+  it("a kit's turn says it is on the PATH now, or that it failed", () => {
+    const item = { kind: "tool", answer: { choice: "yes" }, payload: { kit: "see", label: "See your work", programs: ["look"] } } as unknown as Parameters<typeof resumeText>[0];
+    expect(resumeText(item, "yes")).toBe("The owner gave you See your work, and it is installed: look is on your PATH in this turn. Go on with what you were waiting for.");
+    expect(resumeText({ ...item, payload: { ...item.payload, failed: "checksum mismatch" } }, "yes")).toMatch(/^The owner gave you See your work, but installing it failed: checksum mismatch Go on without it/);
+  });
+
+  it("an answer whose turn never starts is tried again, then given up once with one line (stuck-work §1)", async () => {
+    const top = (await chats.create({ members: [kooti], projectId: project, task: "PHO-41", text: "Fix the pool" })).thread;
+    await until(async () => (await chats.thread(top.id)).messages.length === 2);
+    let wired: LeanChats | null = null;
+    const items = createItems({ pool: db.pool, schema: s, resume: (i, o) => wired!.resume(i, o) });
+    const refusing = { start: async () => Promise.reject(new Error("This agent already has a task run open")) };
+    wired = createLeanChats({ pool: db.pool, schema: s, runner: refusing, runs: await runStore(db.pool, s), live, timeoutMs: 10_000, tools: [], items, resumeWaitMs: 50 });
+    const q = await items.raise({ kind: "question", title: "Which colour?", agentId: kooti, chatId: top.id, projectId: project, taskRef: "PHO-41", payload: { options: ["Red", "Blue"] } });
+    await items.answer(q.id, { choice: "Red" }, "web");
+    const row = async () => (await db.pool.query<{ resume_due: boolean; resume_tries: number }>(`SELECT resume_due, resume_tries FROM ${s}.item WHERE id = $1`, [q.id])).rows[0]!;
+    await until(async () => (await row()).resume_tries === 1);
+    expect((await row()).resume_due).toBe(true);
+    // No "failed" line for a turn that is tried again.
+    expect((await wired.thread(top.id)).messages.filter((m) => m.kind === "stop")).toHaveLength(0);
+    for (let i = 0; i < 10; i++) await wired.sweepResumes();
+    expect(await row()).toEqual({ resume_due: false, resume_tries: 6 });
+    expect((await wired.thread(top.id)).messages.filter((m) => m.kind === "stop")).toHaveLength(1);
   });
 
   it("a proposal's yes: the thread names the new task, and the Weemuu is told its name (WEEM-1)", async () => {
@@ -532,7 +693,11 @@ describe.skipIf(!testDatabaseUrl)("chats (lean)", () => {
     await until(async () => (await chats.thread(top.id)).messages.length === 2);
     const live2 = createLive();
     const wired = createLeanChats({ pool: db.pool, schema: s, runner: runner({ store: await runStore(db.pool, s), paused: async () => false, onSignedOut: () => undefined, authRefused: /x^/, bin, defaultModel: "fake", crewUrl: "http://127.0.0.1:1", mcpServer: { command: process.execPath, args: ["x.js"] }, env: { PATH: process.env.PATH }, tmpRoot: dir }), runs: await runStore(db.pool, s), live: live2, timeoutMs: 10_000, tools: [] });
-    const itemId = "00000000-0000-4000-8000-0000000000ab";
+    // The proposal, answered (its resume is this test's own call below).
+    const asked = createItems({ pool: db.pool, schema: s });
+    const raised = await asked.raise({ kind: "proposal", title: "Kooti proposes: Fix the broken picture preview", agentId: kooti, chatId: top.id, projectId: project });
+    await asked.answer(raised.id, { choice: "yes" }, "web");
+    const itemId = raised.id;
     // What gate.ts onAnswer does first: the task, saying where it came from.
     await createWork({ pool: db.pool, schema: s }).create({ projectId: project, title: "Fix the broken picture preview", goal: "Allow blob:", agentId: kooti, queued: true, cameFrom: { kind: "proposal", itemId, chatId: top.id } }, { actorType: "owner" });
     const item = { id: itemId, kind: "proposal", state: "yes", title: "Kooti proposes: Fix the broken picture preview", why: "", agent: { id: kooti, name: "Kooti", role: "tester" }, chatId: top.id, taskRef: null, payload: {}, answer: { choice: "yes" } } as unknown as Parameters<LeanChats["resume"]>[0];

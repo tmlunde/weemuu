@@ -455,6 +455,34 @@ export function createGitHubApp(deps: AppDeps) {
       return { fullName: q.fullName, private: r.private === true, defaultBranch: r.default_branch, description: typeof r.description === "string" ? r.description.slice(0, 300) : "", ...sizeOf(r.size) };
     },
 
+    /**
+     * The first commit of an empty repo (no branch at all), file by file through the contents
+     * API, the first of which makes its default branch: only for a repo the owner made for an OK'd
+     * brief (lean/task-setup.ts seedFiles). A repo with any branch is left alone: "not_empty".
+     */
+    async seedEmpty(c: ConnectionView, fullName: string, files: { path: string; text: string }[], message: string): Promise<"seeded" | "not_empty"> {
+      const p = parseRepo(fullName);
+      // Plain paths only, and never .github/ (CI is the owner's): checked before GitHub is asked anything.
+      if (!p || !files.length || files.some((f) => !/^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/.test(f.path) || f.path.includes("..") || f.path.startsWith(".github"))) throw new GitHubError("bad_repo");
+      const token = await writeToken(c, p.fullName);
+      const at = `/repos/${encodeURIComponent(p.owner)}/${encodeURIComponent(p.name)}`;
+      const branches = await api("GET", `${at}/branches?per_page=1`, token.reveal());
+      if (!Array.isArray(branches) || branches.length) return "not_empty";
+      for (const f of files) {
+        await api("PUT", `${at}/contents/${f.path.split("/").map(encodeURIComponent).join("/")}`, token.reveal(), { message, content: Buffer.from(f.text, "utf8").toString("base64") });
+      }
+      return "seeded";
+    },
+
+    /** Whether the repo has a branch (a first commit): an empty one has none, so nothing can be cloned from it. */
+    async hasBranch(c: ConnectionView, fullName: string): Promise<boolean> {
+      const p = parseRepo(fullName);
+      if (!p) throw new GitHubError("bad_repo");
+      const token = await installationToken(c, `read ${p.fullName}`, [p.fullName]);
+      const b = await api("GET", `/repos/${encodeURIComponent(p.owner)}/${encodeURIComponent(p.name)}/branches?per_page=1`, token.reveal());
+      return Array.isArray(b) && b.length > 0;
+    },
+
     /** Forgets this connection's token (Remove). */
     forget: (id: string) => void tokens.delete(id),
   };

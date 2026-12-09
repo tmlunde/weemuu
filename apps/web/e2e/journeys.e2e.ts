@@ -401,7 +401,8 @@ test("7. A task from to do to done, with no stage strip: its state in words", as
   t.state = "done";
   await page.reload();
   await expect(page.locator(".record-state")).toContainText("Done and merged.");
-  await expect(page.locator(".record-actions")).toHaveCount(0);
+  // Done: nothing to start or push again; only Delete for good (task-delete.ts).
+  await expect(page.locator(".record-actions").getByRole("button")).toHaveText(["Delete for good"]);
   await shot(page, "07-done");
 });
 

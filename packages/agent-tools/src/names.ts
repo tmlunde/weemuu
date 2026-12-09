@@ -7,6 +7,9 @@ export const TOOL_NAMES = [
   "propose_task",
   "propose_plan",
   "propose_brief",
+  "propose_setup",
+  "went_live",
+  "add_to_library",
   "hand_in_design",
   "tick_check",
   "take_stack_shots",
@@ -36,6 +39,9 @@ export const TOOL_NAMES = [
   "request_repo",
   "use_repo",
   "git",
+  "permission",
+  "task_status",
+  "ask_auto",
 ] as const;
 export type ToolName = (typeof TOOL_NAMES)[number];
 
@@ -49,7 +55,7 @@ export const isToolName = (v: string): v is ToolName => (TOOL_NAMES as readonly 
  * a plan run (crew-server broker/ssh.ts planOnly). Anything that moves a task, hands in, saves a
  * note or changes a view stays out: Plan mode refuses it, as before.
  */
-export const PLAN_SAFE_TOOLS = ["propose_task", "propose_plan", "propose_brief", "propose_lesson", "ask_owner", "submit_plan", "ask_agent", "read_design_system", "show_board", "look", "progress", "ssh"] as const satisfies readonly ToolName[];
+export const PLAN_SAFE_TOOLS = ["propose_task", "propose_plan", "propose_brief", "propose_setup", "propose_lesson", "ask_owner", "submit_plan", "ask_agent", "read_design_system", "show_board", "look", "progress", "ssh", "task_status"] as const satisfies readonly ToolName[];
 
 /**
  * A Weemuu's task run (crew-server hire/runconfig.ts). ssh goes to the
@@ -85,9 +91,21 @@ export const LEAD_TOOLS = ["propose_task", "ask_owner", "propose_brief", "propos
  * git (acts.md 3): asks weemuu to push the thread's copy of a repo, or to open a pull request. Weemuu
  * checks it and asks the owner with exactly what will happen; on the Allow weemuu does it with its own
  * token, leased on what the owner saw. The default branch and force pushes ask every time
- * (crew-server lean/git-actions.ts). A safety rule: .
+ * (crew-server lean/git-actions.ts). In a task (stuck-work §13) it pushes the task's copy to any
+ * branch but the default one (that ships with hand_in), such as test; pictures (look's screens) go on
+ * the card. Below Work every push asks the owner, Auto too. A safety rule.
+ * permission (docs/plans/stuck-work.md §3): not for the Weemuu to call. Claude Code asks it, as the
+ * run's --permission-prompt-tool, about a command the run's allow list neither allows nor denies;
+ * Weemuu answers: local work in the run's own folder runs, an earlier Allow of the owner's covers it,
+ * or one Allow card and no for now (crew-server lean/command-asks.ts). A safety rule.
+ * ask_auto (stuck-work.md §13): when the owner's Allow cards keep stopping work the Weemuu would do
+ * anyway, it asks once to work in Auto, with why: one card, the owner's only (never the lead's);
+ * its yes puts the Weemuu (and the task it asked from) in Auto, and Undo puts them back
+ * (crew-server lean/items.ts modeOption). A safety rule.
+ * task_status (stuck-work.md §5): reads the board, changes nothing: a task and its parts, each with
+ * its state, step, holder, branch, what waits for the owner and its last words (lean/task-status.ts).
  */
-export const LEAN_CHAT_TOOLS = ["ask_agent", "ssh", "propose_task", "read_design_system", "show_board", "server_fine", "use_repo", "git"] as const satisfies readonly ToolName[];
+export const LEAN_CHAT_TOOLS = ["ask_agent", "ssh", "propose_task", "read_design_system", "show_board", "server_fine", "use_repo", "git", "permission", "task_status", "ask_auto"] as const satisfies readonly ToolName[];
 
 /**
  * A lean task run (part 7: crew-server lean/gate.ts, a turn in the task's thread): the thread's
@@ -101,11 +119,15 @@ export const LEAN_CHAT_TOOLS = ["ask_agent", "ssh", "propose_task", "read_design
  * a thread's run has no shell to run a program in.
  * show_board here may also take files the run made, read by crew-server from the task's own folder
  * only (a path inside it, a plain file, no link).
+ * propose_setup (process.md §The setup in the brief): at the brief, the brief and what the work needs
+ * (a new project and the repo the owner makes, the repos it reads, its site, the server changes it
+ * knows of) as one Brief card; the owner's OK keeps it on the task and puts the task in Auto, and a
+ * plan inside it is OK'd for the owner (crew-server lean/task-setup.ts). It makes nothing itself.
  * hand_over and split_task (the process; docs/plans/process.md W2): the step's holder ends its
  * step and Weemuu's gate picks the next step and its owner; at plan, the holder splits the work
  * into parts. Neither reaches past Weemuu: no push, no server, nothing the owner hasn't said yes to.
  */
-export const LEAN_TASK_TOOLS = ["ask_agent", "ssh", "propose_task", "submit_plan", "ask_owner", "hand_in", "close_task", "read_design_system", "request_tool", "show_board", "server_fine", "hand_over", "split_task", "add_part", "move_task", "request_repo"] as const satisfies readonly ToolName[];
+export const LEAN_TASK_TOOLS = ["ask_agent", "ssh", "propose_task", "submit_plan", "propose_setup", "ask_owner", "hand_in", "close_task", "went_live", "add_to_library", "read_design_system", "request_tool", "show_board", "server_fine", "hand_over", "split_task", "add_part", "move_task", "request_repo", "permission", "task_status", "git", "ask_auto"] as const satisfies readonly ToolName[];
 
 /**
  * A coffee chat's reply (coffee C3): small talk, so nothing that reads, runs, asks a teammate or touches a

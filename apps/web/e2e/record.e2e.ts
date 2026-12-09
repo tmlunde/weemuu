@@ -160,7 +160,7 @@ test("a task waiting for its plan's OK: the plan card on the record, its steps, 
   await expect(page.getByRole("region", { name: "Asked and answered" })).toContainText("You OK'd the plan.");
 });
 
-test("a task in the process: the step strip, who has it and for how long, its parts and where it came from", async ({ page }) => {
+test("a task in the process: the step strip, one status line, its parts in a line each, and where it came from behind ⋯", async ({ page }) => {
   const fake = freshItems([]);
   fake.thread = { ...fake.thread, members: [DUUNI] };
   const t = freshTask({
@@ -186,11 +186,13 @@ test("a task in the process: the step strip, who has it and for how long, its pa
   await expect(strip.getByRole("button")).toHaveCount(6);
   await expect(strip.getByRole("button", { pressed: true })).toHaveAccessibleName("Build, now");
   await expect(strip.getByRole("button", { name: "Design, done" })).toBeVisible();
-  await expect(page.locator(".record-holder")).toHaveText("Duuni has it at Build, 3 h in it. The full path: all six steps.");
-  await expect(page.locator(".record-links")).toHaveText("Came from a coffee chat");
-  const parts = page.getByRole("region", { name: "Parts · 1 of 2 in" });
-  await expect(parts.getByRole("link")).toHaveText(["PHS-41.1", "PHS-41.2"]);
-  await expect(parts.locator(".record-steps__state")).toHaveText(["In", "Feeni · Build"]);
+  // The task page (part 7): one status line; the parts one line each; where it came from behind ⋯.
+  await expect(page.locator(".tp-status-line")).toHaveText("Build · 1 of 2 parts in · Feeni is on it · 3 h in it");
+  const parts = page.getByRole("region", { name: "Parts" });
+  await expect(parts.locator(".tp-part__ref")).toHaveText(["1", "2"].map((n) => `41.${n}`));
+  await expect(parts.locator(".tp-part__state")).toHaveText(["Handed in", "Feeni · Build"]);
+  await page.locator(".tp-more > summary").click();
+  await expect(page.locator(".tp-more__panel .record-links")).toHaveText("Came from a coffee chat");
   await foundations(page);
   await page.screenshot({ path: test.info().outputPath(`app-${page.viewportSize()!.width}-record-process.png`), fullPage: true });
 });
@@ -459,4 +461,18 @@ test("a part made from the picked design shows what it builds: its story, the de
   await expect(spec.getByRole("list", { name: "Test criteria" }).getByRole("listitem")).toHaveText(["Shows today's golden hour for my spot", "Reads in 2 seconds on a phone"]);
   await foundations(page);
   await page.screenshot({ path: test.info().outputPath(`app-${page.viewportSize()!.width}-record-spec.png`), fullPage: true });
+});
+
+test("a done part of a task that hasn't shipped says Handed over, and ships with its whole task (stuck-work §6)", async ({ page }) => {
+  const fake = planFake();
+  const t = freshTask({ ref: "PHS-41.2", state: "done", process: { step: "ship", path: "full", stepAt: "2026-12-06T10:00:00.000Z", inLine: false, parent: { ref: "PHS-41", title: "Fresh look", shipped: false }, parts: [], shipped: true, waitsFor: null, cameFrom: "part" } });
+  await fakeItems(page, fake);
+  await fakeTask(page, fake, t);
+  await page.goto("/n.html?PHS-41.2");
+  await expect(page.locator(".tp-status-line")).toHaveText("Handed over · it ships with PHS-41");
+  await expect(page.locator(".record__of")).toHaveText("Part of PHS-41 · Fresh look");
+  // Nowhere does it say Done or Shipped.
+  await expect(page.locator("body")).not.toContainText(/\bDone\b|Shipped/);
+  await foundations(page);
+  await page.screenshot({ path: test.info().outputPath(`app-${page.viewportSize()!.width}-record-handed-over.png`) });
 });

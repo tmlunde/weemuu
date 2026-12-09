@@ -1,7 +1,7 @@
 // Work's pipeline (docs/plans/process.md W3; design https://claude.ai/artifact/1xmfjBitSmsENti5bo8smK,
 // boards Main, Phone and Record): where every task is in the process and who has it. Six steps, brief to
-// ship; the board moves itself (Weemuus hand over), so nothing here is dragged. Only the owner's turn is in
-// weight and yellow; everything else is calm words. Pure, so it is unit-tested; work.ts and record.ts draw it.
+// ship; the board moves itself (Weemuus hand over). Only the owner's turn is in weight and yellow; what each
+// card's face and line say is alive-view.ts's. Pure, so it is unit-tested; pipeline.ts and record.ts draw it.
 import type { WorkTask } from "./work-view.ts";
 import type { StripStage } from "./stage-strip-view.ts";
 
@@ -43,6 +43,8 @@ export interface ProcessFields {
   waitsFor?: { name: string; handedIn: boolean } | null;
   /** Asks of this task that wait for the owner (an Allow, a plan, a question): the owner's turn too. */
   asks?: number;
+  /** A part the owner does themselves (no Weemuu): theirs until they hand it in. */
+  forOwner?: boolean;
 }
 export type PipelineTask = WorkTask & ProcessFields;
 
@@ -60,41 +62,16 @@ export function ageOf(since: string | undefined, now: number): string {
   return hours < 48 ? `${hours} h` : `${Math.floor(hours / 24)} d`;
 }
 
-/** The owner's turn on it: a hand-in to look at, or an ask (a pick, a plan's OK) that waits. */
-export const isYours = (t: PipelineTask) => (t.stage === "review" && !t.shipping) || t.stage === "proposed" || t.stage === "stuck" || (t.asks ?? 0) > 0;
-const asksWords = (n: number) => `${n} ${n === 1 ? "ask" : "asks"}`;
+/**
+ * The owner's turn on it: a hand-in to look at, an ask (a pick, a plan's OK) that waits, a part that is theirs.
+ * Not while Weemuu ships it, and not a stop: a stop is broken ink, and yellow only when it asks (alive-view.ts).
+ */
+export const isYours = (t: PipelineTask) => !t.shipping && (!!t.forOwner || t.stage === "review" || t.stage === "proposed" || (t.asks ?? 0) > 0);
 
 /** Its steps as dots: done, now, not yet; design and plan skipped on a small path. */
 export function dotsOf(t: PipelineTask): Dot[] {
   const at = STEP_LIST.indexOf(t.step ?? "brief");
   return STEP_LIST.map((s, i) => (t.path === "small" && (s === "design" || s === "plan") ? "skip" : i < at ? "past" : i === at ? (isYours(t) ? "you" : "now") : "later"));
-}
-
-/** Who has it and what they're doing, in a few words: "Nuvi · designing", "Duuni · next, when free". */
-export function doingOf(t: PipelineTask): string {
-  const step = t.step ?? "brief";
-  if (t.parts?.length && !t.agent) return `Waiting for its parts: ${t.parts.filter((p) => p.done).length} of ${t.parts.length} in`;
-  const who = t.agent ?? "Nobody yet";
-  if (t.shipping) return `${who} handed it in · shipping`;
-  if (t.stage === "review") return `${who} handed it in`;
-  if (t.stage === "approved") return t.inLine ? `${who} · in line` : `${who} · not started`;
-  if (t.stage === "stuck") return `${who} · stopped`;
-  if (t.running) return `${who} · ${DOING[step]}`;
-  if ((t.asks ?? 0) > 0) return `${who} · waiting for you`;
-  if (t.turnDue) return `${who} · next, when free`;
-  return `${who} · waiting`;
-}
-
-/** The one line under a card that matters most: the owner's turn, the line, a part, its parts. */
-export function noteOf(t: PipelineTask): string | null {
-  if (t.shipping) return "Shipping: Weemuu merges when the checks pass";
-  if (t.stage === "review") return t.step === "ship" || !t.step ? "Your turn: Ship it?" : "Your turn: look at it";
-  if (t.stage === "stuck") return "Your turn: it stopped";
-  if ((t.asks ?? 0) > 0) return `Your turn: ${asksWords(t.asks!)}`;
-  if (t.stage === "approved" && t.inLine) return t.waitsFor && !t.waitsFor.handedIn ? `In line for ${t.agent ?? "its Weemuu"}, after ${t.waitsFor.name}` : `In line for ${t.agent ?? "its Weemuu"}`;
-  if (t.parent) return `Part of ${t.parent}`;
-  if (t.parts?.length) return `${t.parts.length} parts, ${t.parts.filter((p) => p.done).length} in`;
-  return null;
 }
 
 export interface Card {
@@ -103,10 +80,8 @@ export interface Card {
   project: string | null;
   title: string;
   yours: boolean;
-  doing: string;
   dots: Dot[];
   age: string;
-  note: string | null;
   agent: string | null;
   agentId: string | null;
   step: StepId;
@@ -117,12 +92,12 @@ export interface Card {
 }
 
 export function cardOf(t: PipelineTask, now: number): Card {
-  return { id: t.id, ref: t.name ?? "", project: t.project?.name ?? null, title: t.title, yours: isYours(t), doing: doingOf(t), dots: dotsOf(t), age: ageOf(t.stepAt ?? t.updatedAt, now), note: noteOf(t), agent: t.agent, agentId: t.agentId ?? null, step: t.step ?? "brief", part: !!t.parent };
+  return { id: t.id, ref: t.name ?? "", project: t.project?.name ?? null, title: t.title, yours: isYours(t), dots: dotsOf(t), age: ageOf(t.stepAt ?? t.updatedAt, now), agent: t.agent, agentId: t.agentId ?? null, step: t.step ?? "brief", part: !!t.parent };
 }
 
 /**
  * One card per task: a part is a row on its whole task's card, not a card of its own. The card stands at its earliest open part's
- * step, is the owner's turn when any part is, and says how its parts are doing. A part whose whole
+ * step and is the owner's turn when any part is. A part whose whole
  * task isn't shown keeps its own card.
  */
 export function groupCards(tasks: readonly PipelineTask[], now: number): Card[] {
@@ -136,16 +111,9 @@ export function groupCards(tasks: readonly PipelineTask[], now: number): Card[] 
       const rows = mine.map((p) => cardOf(p, now));
       const open = mine.filter((p) => p.stage !== "done" && p.stage !== "dropped");
       const first = open.length ? STEP_LIST.find((s) => open.some((p) => (p.step ?? "brief") === s)) : undefined;
-      const working = mine.filter((p) => p.running).length;
-      const line = mine.filter((p) => p.stage === "approved" && p.inLine).length;
-      const yours = rows.filter((r) => r.yours).length;
-      const total = t.parts?.length ?? mine.length;
-      const done = t.parts?.filter((p) => p.done).length ?? 0;
       card.parts = rows;
       card.step = first ?? card.step;
-      card.yours = card.yours || yours > 0;
-      card.doing = [`${total} parts`, ...(working ? [`${working} working`] : []), ...(line ? [`${line} in line`] : []), ...(done ? [`${done} in`] : [])].join(" · ");
-      card.note = yours ? `Your turn: ${yours === 1 ? "1 part waits" : `${yours} parts wait`} for you` : card.note && !card.note.startsWith(`${total} parts`) ? card.note : null;
+      card.yours = card.yours || rows.some((r) => r.yours);
     }
     out.push(card);
   }
@@ -193,19 +161,6 @@ export function phoneTabs(cols: readonly Column[]): { id: "you" | StepId; label:
 /** The cards a phone tab shows. */
 export const cardsFor = (cols: readonly Column[], tab: "you" | StepId): Card[] => (tab === "you" ? cols.flatMap((c) => c.cards.filter((x) => x.yours)) : (cols.find((c) => c.step === tab)?.cards ?? []));
 
-/** The line under Work's title: "2 wait for you. 4 are moving, 1 is in line." */
-export function pipelineSummary(tasks: readonly PipelineTask[]): { you: string | null; rest: string } {
-  // Counted by task, as the board shows them: a task with parts is one, moving while any part moves.
-  const cards = groupCards(tasks, 0);
-  const of = (c: Card) => tasks.find((t) => t.id === c.id)!;
-  const own = (c: Card) => (c.parts?.length ? c.parts.map(of) : [of(c)]);
-  const you = cards.filter((c) => c.yours).length;
-  const moving = cards.filter((c) => own(c).some((t) => t.stage === "working")).length;
-  const line = cards.filter((c) => !own(c).some((t) => t.stage === "working") && own(c).some((t) => t.stage === "approved" && t.inLine)).length;
-  const rest = [moving ? `${moving} ${moving === 1 ? "is" : "are"} moving` : "Nothing is moving", ...(line ? [`${line} ${line === 1 ? "is" : "are"} in line`] : [])].join(", ");
-  return { you: you ? `${you} ${you === 1 ? "waits" : "wait"} for you.` : null, rest: `${rest}.` };
-}
-
 // ---- The record (board Record): the step strip, who has it, its parts and links.
 
 export interface RecordProcess {
@@ -213,8 +168,11 @@ export interface RecordProcess {
   path: "full" | "small";
   stepAt: string;
   inLine: boolean;
-  parent: { ref: string; title: string } | null;
-  parts: { name: string; title: string; step: StepId; done: boolean; agent: string | null }[];
+  /** shipped: the whole task is done (a done part ships with it: stuck-work.md §6); older servers leave it out. */
+  parent: { ref: string; title: string; shipped?: boolean } | null;
+  parts: { name: string; title: string; step: StepId; done: boolean; agent: string | null; you?: boolean }[];
+  /** This task is done (shipped); older servers leave it out. */
+  shipped?: boolean;
   waitsFor: { name: string; title: string; handedIn: boolean } | null;
   cameFrom: "coffee" | "proposal" | "check" | "owner" | "part" | null;
 }
@@ -226,11 +184,11 @@ const FROM = ["coffee", "proposal", "check", "owner", "part"];
 /** The record's process, checked; null from an older server. */
 export function processOf(v: unknown): RecordProcess | null {
   if (!isObj(v) || !isStepId(v.step) || (v.path !== "full" && v.path !== "small") || !isS(v.stepAt) || !Array.isArray(v.parts)) return null;
-  const parts = v.parts.filter((p): p is RecordProcess["parts"][number] => isObj(p) && isS(p.name) && isS(p.title) && isStepId(p.step) && typeof p.done === "boolean" && (p.agent === null || isS(p.agent)));
-  const parent = isObj(v.parent) && isS(v.parent.ref) && isS(v.parent.title) ? { ref: v.parent.ref, title: v.parent.title } : null;
+  const parts = v.parts.filter((p): p is RecordProcess["parts"][number] => isObj(p) && isS(p.name) && isS(p.title) && isStepId(p.step) && typeof p.done === "boolean" && (p.agent === null || isS(p.agent)) && (p.you === undefined || typeof p.you === "boolean"));
+  const parent = isObj(v.parent) && isS(v.parent.ref) && isS(v.parent.title) ? { ref: v.parent.ref, title: v.parent.title, ...(typeof v.parent.shipped === "boolean" ? { shipped: v.parent.shipped } : {}) } : null;
   const w = v.waitsFor;
   const waitsFor = isObj(w) && isS(w.name) && isS(w.title) && typeof w.handedIn === "boolean" ? { name: w.name, title: w.title, handedIn: w.handedIn } : null;
-  return { step: v.step, path: v.path, stepAt: v.stepAt, inLine: v.inLine === true, parent, parts, waitsFor, cameFrom: FROM.includes(v.cameFrom as string) ? (v.cameFrom as RecordProcess["cameFrom"]) : null };
+  return { step: v.step, path: v.path, stepAt: v.stepAt, inLine: v.inLine === true, parent, parts, ...(typeof v.shipped === "boolean" ? { shipped: v.shipped } : {}), waitsFor, cameFrom: FROM.includes(v.cameFrom as string) ? (v.cameFrom as RecordProcess["cameFrom"]) : null };
 }
 
 /** The step strip's stages: the path's steps, done, now (or the owner's turn), not yet. */
@@ -243,7 +201,7 @@ export function stripOf(p: RecordProcess, o: { yours: boolean; done: boolean }):
 /** Under the strip: who has it, at which step, for how long, and the path it takes. */
 export function holderLine(p: RecordProcess, o: { agent: string | null; state: string; running: boolean; now: number }): string {
   const path = p.path === "small" ? "A small task: brief, build, verify, ship." : "The full path: all six steps.";
-  if (o.state === "done") return `Shipped. ${path}`;
+  if (o.state === "done") return p.parent?.shipped === false ? `Handed over to ${p.parent.ref}; it ships with it. ${path}` : `Shipped. ${path}`;
   if (o.state === "dropped") return `Dropped at ${stepWord(p.step)}. ${path}`;
   if (p.parts.length && !o.agent && o.state === "doing") return `Waiting for its parts at ${stepWord(p.step)}: ${p.parts.filter((x) => x.done).length} of ${p.parts.length} in. ${path}`;
   const age = ageOf(p.stepAt, o.now);

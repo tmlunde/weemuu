@@ -8,6 +8,8 @@ import "@workforce/ui/styles.css";
 import "./base.css";
 import "./board.css";
 import { actionPill, button } from "@workforce/ui";
+import { boardMark } from "./task-page.ts";
+import { archivedVersions, markWords, type MarkedBoard } from "./task-page-view.ts";
 import { BOARD_REF, boardError, boardName, csvRows, fileHref, isBoard, KIND_WORDS, safeColour, sizeText, tapsFrom, type Board, type Section } from "./board-view.ts";
 import { mountNav } from "./nav.ts";
 import { request } from "./request.ts";
@@ -19,6 +21,8 @@ nav.plainHead();
 const main = document.getElementById("board")!;
 const ref = (new URLSearchParams(location.search).get("ref") ?? "").toUpperCase();
 let board: Board | null = null;
+/** What this board is for its task now (being built, archived, to pick from); null for a project's own. */
+let mark: MarkedBoard | null = null;
 // #screen-4 opens the player at that screen (a question's look, item-card.ts).
 let screen = Math.max(0, Number(/^#screen-(\d{1,2})$/.exec(location.hash)?.[1] ?? 1) - 1);
 let saying: { text: string; alert: boolean } | null = null;
@@ -142,6 +146,8 @@ function draw(): void {
   const head = h("header", "board-head", [
     h("p", "board-head__line", [h("span", "bcard__id", [boardName(b)]), `${kind[0]!.toUpperCase()}${kind.slice(1)}${b.label ? "" : ` · v${b.version}`}${b.by ? ` · by ${b.by.name}` : ""}`]),
     h("h1", "", [b.title]),
+    // What this design is for its task now: the one being built, an archived one, or one to pick from.
+    ...(mark && mark.mark !== "build" ? [h("p", "board-head__mark", [h("span", `tp-mark tp-mark--${mark.mark}`, [markWords(mark)]), mark.mark === "archived" ? " Not the design being built." : mark.mark === "building" && archivedVersions(mark) ? ` Its ${archivedVersions(mark)} are archived.` : ""])] : []),
     ...(b.about ? [h("p", "board-about", [b.about])] : []),
   ]);
   const body: Node[] = [];
@@ -176,7 +182,15 @@ function draw(): void {
   const where: Node[] = [h("dt", "", ["Project"]), h("dd", "", [Object.assign(h("a", "", [b.project.name]), { href: `/project.html?id=${encodeURIComponent(b.project.id)}` })])];
   if (b.chat) where.push(h("dt", "", ["Made in"]), h("dd", "", [Object.assign(h("a", "", [b.chat.title || "a conversation"]), { href: threadHref(b.chat.id) })]));
   if (b.by) where.push(h("dt", "", ["By"]), h("dd", "", [b.by.name]));
-  const versions = h("ul", "board-rows", b.versions.map((v) => h("li", "", [h("span", "", [h("strong", "", [`v${v.v}`]), v.note ? ` · ${v.note}` : ""]), h("span", "setup__muted", [new Date(v.at).toLocaleString()])])));
+  const versionMark = (v: number) => (!mark || mark.mark === "build" || mark.mark === "option" ? null : mark.mark === "building" && v === mark.picked ? "building" : "archived");
+  const versions = h(
+    "ul",
+    "board-rows",
+    b.versions.map((v) => {
+      const m = versionMark(v.v);
+      return h("li", "", [h("span", "", [h("strong", "", [`v${v.v}`]), v.note ? ` · ${v.note}` : "", ...(m ? [" ", h("span", `tp-mark tp-mark--${m}`, [m === "building" ? "Being built" : "Archived"])] : [])]), h("span", "setup__muted", [new Date(v.at).toLocaleString()])]);
+    }),
+  );
   const extra = b.kind === "prototype" || b.kind === "library" ? b.files.filter((f) => f.show !== "screen") : [];
   const files = extra.length
     ? [
@@ -211,6 +225,9 @@ async function load(): Promise<void> {
   }
   board = b;
   draw();
+  // A design under a task: whether it is the one being built (task-page.ts), drawn once known.
+  mark = await boardMark(ref).catch(() => null);
+  if (mark) draw();
 }
 
 void load();

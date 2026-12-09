@@ -22,6 +22,8 @@ import { appendInTransaction, type NewEntry } from "../tasklog/store.ts";
 import type { Level } from "./access.ts";
 import type { MachineCheck } from "./checks.ts";
 import type { ItemView, LeanItems } from "./items.ts";
+import type { TaskSetup } from "./task-setup.ts";
+import type { AmplifyFollowView } from "./amplify.ts";
 import { taskTrail } from "./task-trail.ts";
 
 export const TASK_STATES = ["todo", "doing", "review", "done", "dropped"] as const;
@@ -46,6 +48,8 @@ export interface CameFrom {
   kind: "coffee" | "proposal" | "check" | "owner" | "part";
   chatId?: string | null;
   itemId?: string | null;
+  /** The task whose thread it was proposed in: its copy starts from that task's work (stuck-work.md §7). */
+  taskRef?: string | null;
 }
 export type TaskState = (typeof TASK_STATES)[number];
 export const MAX_TITLE = 200;
@@ -130,16 +134,27 @@ export interface TaskView {
   running: boolean;
   /** Its latest run, from the run table: how it ended and when; null before its first. */
   lastRun: { status: "running" | "done" | "failed" | "stopped" | "lost"; endedAt: string | null } | null;
+  /** Its latest run ended without its Weemuu's say (the watchdog, a restart, a failure, the time limit): why, in the owner's words; null otherwise. */
+  stop: TaskStop | null;
+  /** Turns the gate gave it since it last stood still at this step (gate.ts stalls, at most MAX_NUDGES). */
+  nudges: number;
+  /** The gate's stall clock (gate.ts stalls): its step's start, its thread's last word or its last run's end, whichever is latest. */
+  quietSince: string;
   plan: { revision: number; summary: string; steps: string[]; itemId: string | null; state: "open" | "yes" | "no" | "undone" | null } | null;
   handIn: HandInView | null;
+  /**
+   * The latest hand-in of each other repo the task changed and hasn't merged (a task may change
+   * several, EAR-1 the app and its backend): Ship pushes and merges them with handIn, oldest first.
+   */
+  others: HandInView[];
   /** Where it is in the process (migration 131): its step, its path, since when. */
   step: Step;
   path: TaskPath;
   stepAt: string;
-  /** A part's whole task; null for a whole task. */
-  parent: { ref: string; title: string } | null;
-  /** A whole task's parts, in order: where each is and who has it. */
-  parts: { ref: string; title: string; step: Step; state: TaskState; agent: string | null }[];
+  /** A part's whole task, and where it is (a done part ships with it: stuck-work.md §6); null for a whole task. */
+  parent: { ref: string; title: string; state: TaskState } | null;
+  /** A whole task's parts, in order: where each is, who has it, and whether a run of it is open. */
+  parts: { ref: string; title: string; step: Step; state: TaskState; agent: string | null; agentId: string | null; running: boolean; forOwner?: boolean }[];
   /** It starts when this one is handed in. */
   waitsFor: { ref: string; title: string; state: TaskState } | null;
   cameFrom: CameFrom | null;
@@ -147,19 +162,92 @@ export interface TaskView {
   turnDue: boolean;
   /** A part's spec from the plan (135): its story, the design it builds, its APIs, its test criteria. */
   spec: PartSpec | null;
+  /** A part the owner does (144): no Weemuu, no run; its For you card's Done finishes it. */
+  forOwner: boolean;
+  /** What the owner OK'd with the brief (lean/task-setup.ts); null until then, and on a part. */
+  setup: TaskSetup | null;
+  /** The Amplify build of its merge Weemuu follows (148, lean/amplify.ts); never its log. */
+  amplify?: AmplifyFollowView | null;
 }
 
-/** What a part made from the picked design carries (migration 135). */
+/** Where a whole task goes live: the site in its brief, else where its Amplify app serves it. */
+export const siteOf = (t: { setup?: TaskView["setup"]; amplify?: TaskView["amplify"] }): { url: string; host: string } | null => t.setup?.site ?? t.amplify?.site ?? null;
+
+/** Why a run ended without its Weemuu's say: the watchdog (stuck, looping), its time limit, a restart (lost), a failure, a sign-out. */
+export type StopCode = "stuck" | "looping" | "time_limit" | "lost" | "failed" | "signed_out";
+export interface TaskStop {
+  code: StopCode;
+  /** In the owner's words, after "Stopped: ": "no progress for 45 min". */
+  words: string;
+  at: string | null;
+}
+
+/**
+ * Why a task's latest run stopped, from its status and exit reason (runs/runner.ts, lean/watchdog.ts,
+ * runs/store.ts markLost); null when it ran to its end, runs still, or the owner stopped or paused it.
+ * The exit reason itself never leaves the server: only these fixed words do.
+ */
+export function stopOf(run: { status: string; endedAt: string | null; reason: string | null } | null): TaskStop | null {
+  if (!run) return null;
+  const why = run.reason ?? "";
+  const at = run.endedAt;
+  if (run.status === "lost") return { code: "lost", words: "the server restarted", at };
+  if (run.status === "failed") return /signed out/i.test(why) ? { code: "signed_out", words: "Claude is signed out", at } : { code: "failed", words: "its run failed", at };
+  if (run.status !== "stopped") return null;
+  if (why.includes("watchdog: stuck")) {
+    const m = /no progress for (\d+) minutes?/.exec(why);
+    return { code: "stuck", words: `no progress for ${m ? m[1] : "45"} min`, at };
+  }
+  if (why.includes("watchdog: looping")) {
+    const m = /the same step (\d+) times/.exec(why);
+    return { code: "looping", words: `the same step ${m ? m[1] : "6"} times`, at };
+  }
+  if (why.includes("time limit")) return { code: "time_limit", words: "it ran past its time limit", at };
+  return null;
+}
+
+/**
+ * What Weemuu checks when the owner says a part for them is done (process.md §For you): the repo is
+ * one Weemuu's GitHub App sees, or the site answers. Weemuu checks; the Weemuu never does.
+ */
+export type OwnerCheck = { kind: "repo_ready"; repo: string } | { kind: "site_up"; url: string };
+/** What a part made from the picked design carries (migration 135); a part for the owner (144) its steps and check. */
 export interface PartSpec {
   story: string;
   design: string | null;
   api: string | null;
   tests: string[];
+  steps?: string[];
+  check?: OwnerCheck | null;
 }
-/** One part as the plan names it: its title, spec and who builds it. */
+/** One part as the plan names it: its title, spec and who builds it ("owner": the owner does it); after: the part (1-based, earlier in the list) it waits for. */
 export interface PlannedPart extends PartSpec {
   title: string;
   who: string | null;
+  after: number | null;
+}
+
+/** "owner" or "you" in a plan's who: a part the owner does. */
+export const forOwner = (who: string | null): boolean => !!who && ["owner", "you", "the owner"].includes(who.trim().toLowerCase());
+const REPO_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
+
+/** A check as a plan names it: {repo_ready: "owner/name"} or {site_up: "https://…"}; null when none. */
+export function ownerCheckOf(v: unknown, title: string): OwnerCheck | null {
+  if (v === undefined || v === null) return null;
+  const o = (typeof v === "object" ? v : {}) as Record<string, unknown>;
+  // As the Weemuu sends it ({repo_ready: …}), or as a stored plan keeps it ({kind, repo}), read back at its OK.
+  const repo = o.repo_ready ?? (o.kind === "repo_ready" ? o.repo : undefined);
+  const site = o.site_up ?? (o.kind === "site_up" ? o.url : undefined);
+  if (typeof repo === "string" && REPO_NAME.test(repo.trim())) return { kind: "repo_ready", repo: repo.trim() };
+  if (typeof site === "string") {
+    try {
+      const u = new URL(site.trim());
+      if (u.protocol === "https:" && !u.username && !u.password) return { kind: "site_up", url: u.toString() };
+    } catch {
+      // Not a URL: said below.
+    }
+  }
+  throw new WorkError("bad_input", "parts", `${title}: check is {"repo_ready": "owner/name"} or {"site_up": "https://…"}.`);
 }
 
 const line = (v: unknown, max: number): string | null => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
@@ -174,20 +262,33 @@ export function readParts(raw: unknown): PlannedPart[] {
     const o = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
     const title = line(o.title, 200);
     if (!title) throw new WorkError("bad_input", "parts", `Part ${i + 1} needs a title.`);
+    const who = line(o.who, 100);
+    const after = o.after === undefined || o.after === null ? null : Number(o.after);
+    if (after !== null && (!Number.isInteger(after) || after < 1 || after > i)) throw new WorkError("bad_input", "parts", `${title}: after is the number of an earlier part (1 to ${i}), the one it waits for.`);
+    if (forOwner(who)) {
+      // A part the owner does: why, the steps they take, and what Weemuu checks on their Done.
+      const why = line(o.story, 600) ?? line(o.why, 600) ?? line(o.goal, 600);
+      if (!why) throw new WorkError("bad_input", "parts", `${title}: say why the owner does it, in story.`);
+      const steps = Array.isArray(o.steps) ? o.steps.map((v) => line(v, 300)).filter((v): v is string => !!v).slice(0, 10) : [];
+      if (!steps.length) throw new WorkError("bad_input", "parts", `${title}: give the owner's steps in steps, an array of strings, one thing to do each, with the exact names and values ("Make the repo example-org/earnestio-web on GitHub, private, empty").`);
+      return { title, story: why, design: null, api: null, tests: [], steps, check: ownerCheckOf(o.check, title), who: "owner", after };
+    }
     const story = line(o.story, 600) ?? line(o.goal, 600);
     if (!story) throw new WorkError("bad_input", "parts", `${title}: give its user story in its own field, story ("As a …, I want …, so that …").`);
     const tests = Array.isArray(o.tests) ? o.tests.map((v) => line(v, 300)).filter((v): v is string => !!v).slice(0, 10) : [];
     // Not in goal or story as text: each criterion its own string in tests, so the tester ticks them one by one.
     if (!tests.length) throw new WorkError("bad_input", "parts", `${title}: give its test criteria in its own field, tests: an array of strings, one check each (["Shows today's golden hour", "Reads in 2 seconds on a phone"]). Not inside goal or story.`);
-    return { title, story, design: line(o.design, 300), api: line(o.api, 1500), tests, who: line(o.who, 100) };
+    return { title, story, design: line(o.design, 300), api: line(o.api, 1500), tests, who, after };
   });
 }
 
 /** A part's spec as words, for its goal and its Weemuu's turn. */
 export function specWords(s: PartSpec): string {
+  if (s.steps?.length) return [`Why: ${s.story}`, `The owner's steps:\n${s.steps.map((x, i) => `${i + 1}. ${x}`).join("\n")}`, ...(s.check ? [`Weemuu checks on Done: ${s.check.kind === "repo_ready" ? `its GitHub App sees ${s.check.repo}` : `${s.check.url} answers`}`] : [])].join("\n");
   return [`User story: ${s.story}`, ...(s.design ? [`Design: ${s.design}`] : []), ...(s.api ? [`APIs and data: ${s.api}`] : []), `Test criteria:\n${s.tests.map((x) => `- ${x}`).join("\n")}`].join("\n");
 }
 export interface HandInView {
+  id: string;
   branch: string | null;
   commit: string | null;
   repo: string | null;
@@ -216,12 +317,14 @@ type Row = {
   id: string; ref: string; title: string; goal: string; state: TaskState; mode: AgentMode | null; trial: boolean; project_id: string | null; project_name: string | null; access: Level | null;
   agent_id: string | null; agent_name: string | null; agent_role: string | null; agent_face: Face; agent_mode: AgentMode | null; agent_stage: string | null; agent_paused: boolean | null;
   chat_id: string | null; note: string | null; created_by: "owner" | "agent"; created_at: Date; updated_at: Date; ended_at: Date | null; running: boolean;
-  last_run: { status: NonNullable<TaskView["lastRun"]>["status"]; ended_at: string | null } | null;
+  last_run: { status: NonNullable<TaskView["lastRun"]>["status"]; ended_at: string | null; exit_reason: string | null } | null;
+  nudges: number; quiet_since: Date;
   plan: { revision: number; summary: string; steps: string[] | null; item_id: string | null; state: "open" | "yes" | "no" | "undone" | null } | null;
-  hand_in: { branch: string | null; commit: string | null; repo: string | null; files: HandInView["files"]; more_files: boolean; report: HandInView["report"]; pushed_branch: string | null; pr_number: number | null; pr_url: string | null; failed: HandInView["failed"]; machine_check: MachineCheck | null; merged_at: string | null; created_at: string } | null;
-  step: Step; path: TaskPath; step_at: Date; came_from: CameFrom | null; turn_due: boolean; spec: PartSpec | null;
-  parent: { ref: string; title: string } | null;
-  parts: { ref: string; title: string; step: Step; state: TaskState; agent: string | null }[] | null;
+  others: NonNullable<Row["hand_in"]>[] | null;
+  hand_in: { id: string; branch: string | null; commit: string | null; repo: string | null; files: HandInView["files"]; more_files: boolean; report: HandInView["report"]; pushed_branch: string | null; pr_number: number | null; pr_url: string | null; failed: HandInView["failed"]; machine_check: MachineCheck | null; merged_at: string | null; created_at: string } | null;
+  step: Step; path: TaskPath; step_at: Date; came_from: CameFrom | null; turn_due: boolean; spec: PartSpec | null; for_owner: boolean; setup: TaskSetup | null; amplify: (AmplifyFollowView & Record<string, unknown>) | null;
+  parent: { ref: string; title: string; state: TaskState } | null;
+  parts: { ref: string; title: string; step: Step; state: TaskState; agent: string | null; agentId: string | null; running: boolean; forOwner?: boolean }[] | null;
   waits_for: { ref: string; title: string; state: TaskState } | null;
 };
 
@@ -240,7 +343,8 @@ function cameFromOf(v: unknown): CameFrom | null {
   const kinds: CameFrom["kind"][] = ["coffee", "proposal", "check", "owner", "part"];
   if (!kinds.includes(o.kind as CameFrom["kind"])) return null;
   const id = (x: unknown) => (typeof x === "string" && UUID.test(x) ? x : null);
-  return { kind: o.kind as CameFrom["kind"], ...(id(o.chatId) ? { chatId: id(o.chatId) } : {}), ...(id(o.itemId) ? { itemId: id(o.itemId) } : {}) };
+  const ref = typeof o.taskRef === "string" && TASK_REF.test(o.taskRef) ? o.taskRef : null;
+  return { kind: o.kind as CameFrom["kind"], ...(id(o.chatId) ? { chatId: id(o.chatId) } : {}), ...(id(o.itemId) ? { itemId: id(o.itemId) } : {}), ...(ref ? { taskRef: ref } : {}) };
 }
 
 export function createWork(d: WorkDeps) {
@@ -251,19 +355,42 @@ export function createWork(d: WorkDeps) {
             t.agent_id, a.name AS agent_name, a.role AS agent_role, a.face AS agent_face, a.mode AS agent_mode, a.stage AS agent_stage, a.paused_at IS NOT NULL AS agent_paused,
             t.chat_id, t.note, t.created_by, t.created_at, t.updated_at, t.ended_at,
             EXISTS (SELECT 1 FROM ${s}.run r WHERE r.task_id = t.id AND r.status = 'running') AS running,
-            (SELECT json_build_object('status', r.status, 'ended_at', r.ended_at) FROM ${s}.run r WHERE r.task_id = t.id ORDER BY r.started_at DESC LIMIT 1) AS last_run,
+            (SELECT json_build_object('status', r.status, 'ended_at', r.ended_at, 'exit_reason', r.exit_reason) FROM ${s}.run r WHERE r.task_id = t.id ORDER BY r.started_at DESC LIMIT 1) AS last_run,
+            t.nudges,
+            greatest(t.step_at, coalesce((SELECT max(m.created_at) FROM ${s}.message m WHERE m.chat_id = t.chat_id), t.step_at),
+                     coalesce((SELECT max(r.ended_at) FROM ${s}.run r WHERE r.task_id = t.id), t.step_at)) AS quiet_since,
             (SELECT json_build_object('revision', pl.revision, 'summary', pl.summary, 'item_id', pl.item_id, 'state', i.state,
                     'steps', (SELECT json_agg(st.title ORDER BY st.n) FROM ${s}.step st WHERE st.plan_id = pl.id))
                FROM ${s}.plan pl LEFT JOIN ${s}.item i ON i.id = pl.item_id WHERE pl.task_id = t.id ORDER BY pl.revision DESC LIMIT 1) AS plan,
-            (SELECT row_to_json(h) FROM (SELECT branch, commit, repo, files, more_files, report, pushed_branch, pr_number, pr_url, failed, machine_check, merged_at, created_at
+            (SELECT row_to_json(h) FROM (SELECT id, branch, commit, repo, files, more_files, report, pushed_branch, pr_number, pr_url, failed, machine_check, merged_at, created_at
                FROM ${s}.hand_in WHERE task_id = t.id ORDER BY created_at DESC LIMIT 1) h) AS hand_in,
-            t.step, t.path, t.step_at, t.came_from, t.turn_due, t.spec,
-            (SELECT json_build_object('ref', pt.ref, 'title', pt.title) FROM ${s}.task pt WHERE pt.id = t.parent_id) AS parent,
-            (SELECT json_agg(json_build_object('ref', c.ref, 'title', c.title, 'step', c.step, 'state', c.state, 'agent', ca.name) ORDER BY c.part_n)
+            (SELECT json_agg(o ORDER BY o.created_at) FROM (SELECT DISTINCT ON (lower(hi.repo)) hi.id, hi.branch, hi.commit, hi.repo, hi.files, hi.more_files, hi.report, hi.pushed_branch, hi.pr_number, hi.pr_url, hi.failed, hi.machine_check, hi.merged_at, hi.created_at
+               FROM ${s}.hand_in hi WHERE hi.task_id = t.id AND hi.commit IS NOT NULL
+                 AND lower(hi.repo) IS DISTINCT FROM (SELECT lower(l.repo) FROM ${s}.hand_in l WHERE l.task_id = t.id ORDER BY l.created_at DESC LIMIT 1)
+               ORDER BY lower(hi.repo), hi.created_at DESC) o WHERE o.merged_at IS NULL) AS others,
+            t.step, t.path, t.step_at, t.came_from, t.turn_due, t.spec, t.for_owner, t.setup, t.amplify,
+            (SELECT json_build_object('ref', pt.ref, 'title', pt.title, 'state', pt.state) FROM ${s}.task pt WHERE pt.id = t.parent_id) AS parent,
+            (SELECT json_agg(json_build_object('ref', c.ref, 'title', c.title, 'step', c.step, 'state', c.state, 'agent', ca.name, 'agentId', c.agent_id, 'forOwner', c.for_owner,
+                    'running', EXISTS (SELECT 1 FROM ${s}.run cr WHERE cr.task_id = c.id AND cr.status = 'running')) ORDER BY c.part_n)
                FROM ${s}.task c LEFT JOIN ${s}.agent ca ON ca.id = c.agent_id WHERE c.parent_id = t.id) AS parts,
             (SELECT json_build_object('ref', w.ref, 'title', w.title, 'state', w.state) FROM ${s}.task w WHERE w.id = t.waits_for_id) AS waits_for
        FROM ${s}.task t LEFT JOIN ${s}.project p ON p.id = t.project_id LEFT JOIN ${s}.agent a ON a.id = t.agent_id`;
 
+  const handInOf = (h: NonNullable<Row["hand_in"]>): HandInView => ({
+    id: h.id,
+    branch: h.branch,
+    commit: h.commit,
+    repo: h.repo,
+    files: h.files,
+    moreFiles: h.more_files,
+    report: h.report,
+    pushedBranch: h.pushed_branch,
+    pr: h.pr_number && h.pr_url ? { number: h.pr_number, url: h.pr_url } : null,
+    failed: h.failed,
+    machineCheck: h.machine_check ?? null,
+    mergedAt: h.merged_at ? new Date(h.merged_at).toISOString() : null,
+    at: new Date(h.created_at).toISOString(),
+  });
   const view = (r: Row): TaskView => ({
     id: r.id,
     ref: r.ref,
@@ -282,23 +409,12 @@ export function createWork(d: WorkDeps) {
     endedAt: r.ended_at?.toISOString() ?? null,
     running: r.running,
     lastRun: r.last_run ? { status: r.last_run.status, endedAt: r.last_run.ended_at ? new Date(r.last_run.ended_at).toISOString() : null } : null,
+    stop: r.last_run ? stopOf({ status: r.last_run.status, endedAt: r.last_run.ended_at ? new Date(r.last_run.ended_at).toISOString() : null, reason: r.last_run.exit_reason }) : null,
+    nudges: r.nudges ?? 0,
+    quietSince: new Date(r.quiet_since).toISOString(),
     plan: r.plan ? { revision: r.plan.revision, summary: r.plan.summary, steps: r.plan.steps ?? [], itemId: r.plan.item_id, state: r.plan.state ?? null } : null,
-    handIn: r.hand_in
-      ? {
-          branch: r.hand_in.branch,
-          commit: r.hand_in.commit,
-          repo: r.hand_in.repo,
-          files: r.hand_in.files,
-          moreFiles: r.hand_in.more_files,
-          report: r.hand_in.report,
-          pushedBranch: r.hand_in.pushed_branch,
-          pr: r.hand_in.pr_number && r.hand_in.pr_url ? { number: r.hand_in.pr_number, url: r.hand_in.pr_url } : null,
-          failed: r.hand_in.failed,
-          machineCheck: r.hand_in.machine_check ?? null,
-          mergedAt: r.hand_in.merged_at ? new Date(r.hand_in.merged_at).toISOString() : null,
-          at: new Date(r.hand_in.created_at).toISOString(),
-        }
-      : null,
+    handIn: r.hand_in ? handInOf(r.hand_in) : null,
+    others: (r.others ?? []).map(handInOf),
     step: r.step,
     path: r.path,
     stepAt: r.step_at.toISOString(),
@@ -308,6 +424,9 @@ export function createWork(d: WorkDeps) {
     cameFrom: r.came_from,
     turnDue: r.turn_due,
     spec: r.spec ?? null,
+    forOwner: r.for_owner,
+    setup: r.setup,
+    amplify: r.amplify && typeof r.amplify.status === "string" ? { status: r.amplify.status, jobId: r.amplify.jobId ?? null, appName: r.amplify.appName, branch: r.amplify.branch, site: r.amplify.site } : null,
   });
 
   async function rows(where: string, args: unknown[], c: Pick<pg.Pool, "query"> = d.pool): Promise<TaskView[]> {
@@ -437,6 +556,34 @@ export function createWork(d: WorkDeps) {
   }
 
   /**
+   * The owner's words in a shipped task's thread (EAR-1, 8 Dec: "after that, what I say in this
+   * thread is a fix you make"): the whole task opens again at build, waiting for one new part,
+   * "EAR-1.7: what you said", which starts at build with the owner's words as its goal and goes
+   * through verify and Ship as any part does. The one way out of done, and only the owner's: the
+   * Allows that ended with the task stay ended, so a server write asks again.
+   */
+  async function reopenForFix(ref: string, words: string, builderId: string | null): Promise<{ task: TaskView; part: TaskView }> {
+    const said = str(words, "words", MAX_GOAL);
+    const first = await get(ref);
+    const rootRef = first.parent?.ref ?? first.ref;
+    await inTx(async (c) => {
+      const t = await get(rootRef, c);
+      await c.query(`SELECT 1 FROM ${s}.task WHERE id = $1 FOR UPDATE`, [t.id]);
+      const cur = (await c.query<{ state: TaskState }>(`SELECT state FROM ${s}.task WHERE id = $1`, [t.id])).rows[0]!.state;
+      if (cur !== "done") throw new WorkError("bad_state", "state", `${t.ref} is ${cur}: say it in its thread as it is.`);
+      if (t.trial || !t.project) throw new WorkError("bad_state", null, "A trial isn't fixed after it ends.");
+      const at = new Date(now());
+      await c.query(`UPDATE ${s}.task SET state = 'doing', ended_at = NULL, note = NULL, step = 'build', step_at = $2, agent_id = NULL, turn_due = false, nudges = 0, updated_at = $2 WHERE id = $1`, [t.id, at]);
+      if (t.chatId) await c.query(`UPDATE ${s}.chat SET closed_at = NULL, last_activity_at = $2 WHERE id = $1`, [t.chatId, at]);
+      await appendInTransaction(c, [entry("task.reopened", t, `${t.ref} done → doing: the owner asked for a fix after it shipped`, { from: "done", to: "doing", words: said.slice(0, 600) }, { actorType: "owner" })]);
+    });
+    const plain = said.replace(/\s+/g, " ").trim();
+    const title = `What you said: ${plain.length > 60 ? `${plain.slice(0, 57).trimEnd()}…` : plain}`;
+    const part = await createPart(rootRef, { title, goal: said, agentId: builderId, step: "build", queued: true, said: "A fix from what the owner said after it shipped" }, { actorType: "owner" });
+    return { task: await get(rootRef), part };
+  }
+
+  /**
    * A handoff (docs/plans/process.md): the task moves to `step`, held by `agentId` (the step's owner,
    * who joins its thread), logged as task.step, with one quiet line in the thread saying who has it
    * now and what was passed on. `path` may change at the brief (small skips design and plan).
@@ -452,7 +599,7 @@ export function createWork(d: WorkDeps) {
       const who = to ? (await c.query<{ name: string; stage: string }>(`SELECT name, stage FROM ${s}.agent WHERE id = $1`, [to])).rows[0] : null;
       if (to && (!who || who.stage !== "live")) throw new WorkError("no_agent", "agentId");
       const same = t.step === step;
-      await c.query(`UPDATE ${s}.task SET step = $2, step_at = CASE WHEN $6 THEN step_at ELSE $3 END, agent_id = $4, updated_at = $3, turn_due = $5${o.path ? ", path = $7" : ""} WHERE id = $1`, [t.id, step, new Date(now()), to, o.due ?? t.turnDue, same, ...(o.path ? [o.path] : [])]);
+      await c.query(`UPDATE ${s}.task SET step = $2, step_at = CASE WHEN $6 THEN step_at ELSE $3 END, agent_id = $4, updated_at = $3, turn_due = $5, nudges = CASE WHEN $6 THEN nudges ELSE 0 END${o.path ? ", path = $7" : ""} WHERE id = $1`, [t.id, step, new Date(now()), to, o.due ?? t.turnDue, same, ...(o.path ? [o.path] : [])]);
       if (to && t.chatId) await c.query(`INSERT INTO ${s}.chat_member (chat_id, agent_id, position) VALUES ($1, $2, (SELECT coalesce(max(position), -1) + 1 FROM ${s}.chat_member WHERE chat_id = $1)) ON CONFLICT DO NOTHING`, [t.chatId, to]);
       const from = t.step;
       const words = `${t.ref}: ${same ? cap(step) : `${cap(from)} → ${cap(step)}`}${who ? `, ${who.name} has it` : to === null ? ", waiting for its parts" : ""}${note ? `. "${note}"` : ""}`;
@@ -475,8 +622,10 @@ export function createWork(d: WorkDeps) {
     const spec = body.spec ?? null;
     // A part made from the plan: its goal is its user story (the rest of its spec is on the record).
     const goal = opt(body.goal, "goal", MAX_GOAL) ?? spec?.story ?? "";
-    const agentId = body.agentId ?? null;
+    const owner = body.forOwner === true;
+    const agentId = owner ? null : (body.agentId ?? null);
     if (agentId !== null && (typeof agentId !== "string" || !UUID.test(agentId))) throw new WorkError("bad_input", "agentId");
+    const waitsForRef = typeof body.waitsFor === "string" && TASK_REF.test(body.waitsFor) ? body.waitsFor : null;
     const step = body.step === undefined ? "build" : body.step;
     if (!isStep(step)) throw new WorkError("bad_input", "step");
     const id = await inTx(async (c) => {
@@ -497,16 +646,34 @@ export function createWork(d: WorkDeps) {
       if (agentId) await c.query(`INSERT INTO ${s}.chat_member (chat_id, agent_id, position) VALUES ($1, $2, 0)`, [chat, agentId]);
       const name = agentId ? ((await c.query<{ name: string }>(`SELECT name FROM ${s}.agent WHERE id = $1`, [agentId])).rows[0]?.name ?? null) : null;
       const said = typeof body.said === "string" && body.said.trim() ? `. ${body.said.trim()}` : "";
-      if (p.chatId) await c.query(`INSERT INTO ${s}.message (chat_id, author, kind, body) VALUES ($1, 'weemuu', 'note', $2)`, [p.chatId, `${ref}: ${title}${name ? `, ${name} has it` : ""}${said}`.slice(0, 1000)]);
+      if (p.chatId) await c.query(`INSERT INTO ${s}.message (chat_id, author, kind, body) VALUES ($1, 'weemuu', 'note', $2)`, [p.chatId, `${ref}: ${title}${owner ? ", for the owner" : name ? `, ${name} has it` : ""}${said}`.slice(0, 1000)]);
       const tid = (await c.query<{ id: string }>(
-        `INSERT INTO ${s}.task (ref, project_id, n, title, goal, agent_id, mode, chat_id, created_by, path, step, parent_id, part_n, came_from, turn_due, spec)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING id`,
-        [ref, p.project.id, n, title, goal, agentId, p.mode, chat, by.actorType === "agent" ? "agent" : "owner", p.path, step, p.id, k, JSON.stringify({ kind: "part", ...(p.chatId ? { chatId: p.chatId } : {}) }), body.queued === true, spec ? JSON.stringify(spec) : null],
+        `INSERT INTO ${s}.task (ref, project_id, n, title, goal, agent_id, mode, chat_id, created_by, path, step, parent_id, part_n, came_from, turn_due, spec, for_owner, waits_for_id, state)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, (SELECT id FROM ${s}.task WHERE ref = $18 AND parent_id = $12), $19) RETURNING id`,
+        [ref, p.project.id, n, title, goal, agentId, p.mode, chat, by.actorType === "agent" ? "agent" : "owner", p.path, step, p.id, k, JSON.stringify({ kind: "part", ...(p.chatId ? { chatId: p.chatId } : {}) }), !owner && body.queued === true, spec ? JSON.stringify(spec) : null, owner, waitsForRef, owner ? "doing" : "todo"],
       )).rows[0]!.id;
       await appendInTransaction(c, [entry("task.created", { id: tid, ref }, `${ref} made: ${title} (part of ${p.ref})`, { projectId: p.project.id, agentId, parent: p.ref }, by)]);
       return tid;
     });
     return byId(id);
+  }
+
+  /** A part for the owner, done: its For you card's Done passed its check (lean/gate.ts onAnswer). */
+  async function ownerDid(ref: string): Promise<TaskView> {
+    return inTx(async (c) => {
+      const t = await get(ref, c);
+      if (!t.forOwner) throw new WorkError("bad_state", null, `${t.ref} isn't a part for the owner.`);
+      if (t.state === "done") return t;
+      const at = new Date(now());
+      await c.query(`UPDATE ${s}.task SET state = 'done', updated_at = $2, ended_at = $2 WHERE id = $1`, [t.id, at]);
+      await c.query(`UPDATE ${s}.chat SET closed_at = $2 WHERE task_ref = $1 AND closed_at IS NULL`, [t.ref, at]);
+      if (t.parent) {
+        const parent = (await c.query<{ chat_id: string | null }>(`SELECT chat_id FROM ${s}.task WHERE ref = $1`, [t.parent.ref])).rows[0];
+        if (parent?.chat_id) await c.query(`INSERT INTO ${s}.message (chat_id, author, kind, body) VALUES ($1, 'weemuu', 'note', $2)`, [parent.chat_id, `${t.ref}: the owner did it. ${t.title}`.slice(0, 1000)]);
+      }
+      await appendInTransaction(c, [entry("task.done", t, `The owner did ${t.ref}: ${t.title}`, { from: t.state, to: "done", forOwner: true }, { actorType: "owner" })]);
+      return get(ref, c);
+    });
   }
 
   /** Whether the gate owes the task a turn (lean/gate.ts tick). */
@@ -525,11 +692,13 @@ export function createWork(d: WorkDeps) {
 
   return {
     get,
+    ownerDid,
     byId,
     create,
     setState,
     setStep,
     createPart,
+    reopenForFix,
     due,
     ofRun,
 
@@ -556,6 +725,20 @@ export function createWork(d: WorkDeps) {
         [k, Math.max(1, Math.min(limit, 20))],
       );
       return r.rows.map((x) => ({ ref: x.ref, title: x.title, projectId: x.project_id }));
+    },
+
+    /**
+     * What each open ask waits for, oldest first, by task ref (Work's faces say it: "Plan waits for
+     * your OK"): the item's kind, a plan with a setup as "brief", a stop's question as "stopped".
+     */
+    async askKinds(): Promise<Map<string, string[]>> {
+      const out = new Map<string, string[]>();
+      const r = await d.pool.query<{ ref: string; kind: string }>(
+        `SELECT task_ref AS ref, CASE WHEN kind = 'plan' AND payload ? 'setup' THEN 'brief' WHEN kind = 'question' AND payload ? 'stopped' THEN 'stopped' ELSE kind END AS kind
+           FROM ${s}.item WHERE state IN ('open', 'undone') AND task_ref IS NOT NULL ORDER BY created_at, id`,
+      );
+      for (const x of r.rows) out.set(x.ref, [...(out.get(x.ref) ?? []), x.kind]);
+      return out;
     },
 
     /** A hire's trials, newest first. */
@@ -592,6 +775,25 @@ export function createWork(d: WorkDeps) {
         items,
         t.agent?.name ?? "Its Weemuu",
       );
+    },
+
+    /**
+     * The times the owner stepped in on a task and its parts since it started (or started over;
+     * EAR-1, 8 Dec: success is four): their answers on its cards (not the lead's, not a plan OK'd
+     * for them inside the brief) and their messages in its threads, but the first one, the brief.
+     */
+    async touches(ref: string): Promise<{ answers: number; messages: number; total: number }> {
+      const t = await get(ref);
+      // Since the brief: the owner's first message in the task's own thread (Start over writes the
+      // new brief there), else the task's start. The brief itself isn't a step-in.
+      const r = (await d.pool.query<{ answers: number; messages: number }>(
+        `WITH tree AS (SELECT ref, chat_id FROM ${s}.task WHERE id = $1 OR parent_id = $1),
+              since AS (SELECT coalesce((SELECT min(created_at) FROM ${s}.message WHERE chat_id = $2 AND author = 'owner' AND kind = 'text'), $3::timestamptz) AS at)
+         SELECT (SELECT count(*)::int FROM ${s}.item i, since WHERE i.task_ref IN (SELECT ref FROM tree) AND i.answered_by = 'owner' AND i.state IN ('yes', 'no') AND i.answer->>'covered' IS NULL AND i.answered_at >= since.at) AS answers,
+                (SELECT count(*)::int FROM ${s}.message m, since WHERE m.chat_id IN (SELECT chat_id FROM tree) AND m.author = 'owner' AND m.kind = 'text' AND m.created_at > since.at) AS messages`,
+        [t.id, t.chatId, new Date(t.createdAt)],
+      )).rows[0]!;
+      return { answers: r.answers, messages: r.messages, total: r.answers + r.messages };
     },
 
     /**
@@ -640,11 +842,46 @@ export function createWork(d: WorkDeps) {
      * Tasks in review whose latest hand-in has the owner's Ship yes and a merge that waits for
      * one of these failure codes (CI still running, GitHub down): lean/ship.ts tries them again.
      */
+    /**
+     * Whole tasks sent back to Ship's holder to hand in the rest (doing at Ship, a hand-in not
+     * merged) whose turn is over: none owed, the holder in no run, nothing asked for it (an open Ship
+     * card from before stays and is the owner's ask again), and its
+     * last run on it ended a minute ago or more.
+     */
+    async handInTurnsOver(now: Date): Promise<string[]> {
+      const r = await d.pool.query<{ ref: string }>(
+        `SELECT t.ref FROM ${s}.task t
+          WHERE t.state = 'doing' AND t.step = 'ship' AND t.parent_id IS NULL AND NOT t.trial AND NOT t.turn_due AND t.agent_id IS NOT NULL
+            AND (SELECT h.merged_at IS NULL FROM ${s}.hand_in h WHERE h.task_id = t.id ORDER BY h.created_at DESC LIMIT 1)
+            AND NOT EXISTS (SELECT 1 FROM ${s}.run r WHERE r.agent_id = t.agent_id AND r.status = 'running')
+            AND NOT EXISTS (SELECT 1 FROM ${s}.item i WHERE i.task_ref = t.ref AND i.kind NOT IN ('ship', 'result_to_review') AND (i.state = 'open' OR i.resume_due))
+            AND coalesce((SELECT max(r.ended_at) FROM ${s}.run r WHERE r.task_id = t.id), t.step_at) < $1
+          ORDER BY t.ref`,
+        [new Date(now.getTime() - 60_000)],
+      );
+      return r.rows.map((x) => x.ref);
+    },
+
+    /** Notes work in a task's folders as not the task's (146), so Ship doesn't ask for it again. */
+    async leaveOut(ref: string, left: { repo: string; commit: string; why: string }[]): Promise<void> {
+      const at = new Date(now()).toISOString();
+      await d.pool.query(`UPDATE ${s}.task SET ship_left = ship_left || $2::jsonb WHERE ref = $1`, [ref, JSON.stringify(left.map((l) => ({ ...l, at })))]);
+    },
+
+    /** Whole tasks (not trials, not parts) waiting in review with a hand-in not merged: Ship's sweep for work not handed in. */
+    async atReview(): Promise<string[]> {
+      const r = await d.pool.query<{ ref: string }>(
+        `SELECT t.ref FROM ${s}.task t WHERE t.state = 'review' AND t.parent_id IS NULL AND NOT t.trial AND EXISTS (SELECT 1 FROM ${s}.hand_in h WHERE h.task_id = t.id AND h.merged_at IS NULL) ORDER BY t.ref`,
+      );
+      return r.rows.map((x) => x.ref);
+    },
+
     async waitingMerges(codes: string[]): Promise<string[]> {
       const r = await d.pool.query<{ ref: string }>(
         `SELECT t.ref FROM ${s}.task t
-           JOIN LATERAL (SELECT failed, created_at FROM ${s}.hand_in WHERE task_id = t.id ORDER BY created_at DESC LIMIT 1) h ON true
-          WHERE t.state = 'review' AND h.failed->>'code' = ANY($1::text[])
+           JOIN LATERAL (SELECT created_at FROM ${s}.hand_in WHERE task_id = t.id ORDER BY created_at DESC LIMIT 1) h ON true
+          WHERE t.state = 'review'
+            AND EXISTS (SELECT 1 FROM ${s}.hand_in w WHERE w.task_id = t.id AND w.merged_at IS NULL AND w.failed->>'code' = ANY($1::text[]))
             AND EXISTS (SELECT 1 FROM ${s}.item i WHERE i.task_ref = t.ref AND i.kind = 'ship' AND i.state = 'yes' AND i.created_at >= h.created_at)
           ORDER BY t.ref`,
         [codes],
@@ -652,10 +889,23 @@ export function createWork(d: WorkDeps) {
       return r.rows.map((x) => x.ref);
     },
 
+    /**
+     * The commit Weemuu itself last pushed for this task to this weemuu/ branch, or null: the only
+     * tip a later hand-in of the same task may replace (hire/branch-push.ts replace).
+     */
+    async lastPushed(t: Pick<TaskView, "id">, repo: string, branch: string): Promise<string | null> {
+      const r = await d.pool.query<{ pushed_commit: string }>(`SELECT pushed_commit FROM ${s}.hand_in WHERE task_id = $1 AND lower(repo) = lower($2) AND pushed_branch = $3 AND pushed_commit IS NOT NULL ORDER BY created_at DESC LIMIT 1`, [t.id, repo, branch]);
+      return r.rows[0]?.pushed_commit ?? null;
+    },
+
     /** What the push, the pull request or the merge did to the latest hand-in. */
-    async noteHandIn(t: Pick<TaskView, "id" | "ref">, set: { pushedBranch?: string; pushedCommit?: string; pr?: { number: number; url: string }; failed?: HandInView["failed"] | null; merged?: { commit: string | null } }, line?: string): Promise<void> {
+    async noteHandIn(t: Pick<TaskView, "id" | "ref">, set: { pushedBranch?: string; pushedCommit?: string; pr?: { number: number; url: string }; failed?: HandInView["failed"] | null; merged?: { commit: string | null } }, line?: string, handInId?: string): Promise<void> {
       await inTx(async (c) => {
-        const h = (await c.query<{ id: string }>(`SELECT id FROM ${s}.hand_in WHERE task_id = $1 ORDER BY created_at DESC LIMIT 1 FOR UPDATE`, [t.id])).rows[0];
+        // The one named (another repo's, Ship merges each), else the latest.
+        const h = (handInId
+          ? await c.query<{ id: string }>(`SELECT id FROM ${s}.hand_in WHERE task_id = $1 AND id = $2 FOR UPDATE`, [t.id, handInId])
+          : await c.query<{ id: string }>(`SELECT id FROM ${s}.hand_in WHERE task_id = $1 ORDER BY created_at DESC LIMIT 1 FOR UPDATE`, [t.id])
+        ).rows[0];
         if (!h) return;
         const sets: string[] = [];
         const args: unknown[] = [h.id];
@@ -675,8 +925,9 @@ export function createWork(d: WorkDeps) {
           put("merge_commit", set.merged.commit);
         }
         if (sets.length) await c.query(`UPDATE ${s}.hand_in SET ${sets.join(", ")} WHERE id = $1`, args);
-        // The open Ship or review card shows the push as it is now: Ship it only once it is pushed.
-        if (sets.length)
+        // The open Ship or review card shows the latest hand-in's push as it is now: Ship it only once it is pushed.
+        const latest = handInId ? (await c.query<{ id: string }>(`SELECT id FROM ${s}.hand_in WHERE task_id = $1 ORDER BY created_at DESC LIMIT 1`, [t.id])).rows[0]?.id === h.id : true;
+        if (sets.length && latest)
           await c.query(
             `UPDATE ${s}.item i SET payload = i.payload || jsonb_build_object('pushedBranch', h.pushed_branch, 'failed', h.failed,
                     'pr', CASE WHEN h.pr_number IS NULL THEN NULL ELSE jsonb_build_object('number', h.pr_number, 'url', h.pr_url) END)

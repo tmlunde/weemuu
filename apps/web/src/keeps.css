@@ -108,3 +108,52 @@
   color: var(--color-ink);
   overflow-wrap: anywhere;
 }
+/* Where a codebase is hosted (hosting-picker.ts): a full-width line under its row, and the DNS records still to add. */
+.hosting-slot {
+  flex-basis: 100%;
+  order: 10;
+}
+.hosting-slot:empty {
+  display: none;
+}
+.hosting__label {
+  color: var(--color-ink3);
+}
+.hosting__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.hosting .kp-who__line {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hosting__label {
+  margin-right: 4px;
+  white-space: nowrap;
+}
+.hosting__dns-line {
+  margin: 8px 0 4px;
+  color: var(--color-ink2);
+  font-size: var(--size-small);
+}
+.hosting__records {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+.hosting__record {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) auto minmax(0, 3fr);
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  font-size: var(--size-small);
+  overflow-wrap: anywhere;
+}

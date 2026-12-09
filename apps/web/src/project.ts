@@ -8,6 +8,7 @@
 // with POST /api/projects/:id/scan, sets the level with PUT /api/projects/:id/access, all through
 // request(). Agent and repo text goes in with textContent only.
 import { howChecked } from "./checks-picker.ts";
+import { hostingRow, loadHosting } from "./hosting-picker.ts";
 import { boardCard } from "./board-card.ts";
 import { isBoard, type Board, type BoardCard } from "./board-view.ts";
 import "@workforce/ui/styles.css";
@@ -498,10 +499,15 @@ function codebases(d: ViewDetail): Node[] {
   if (!d.repos?.length) return [];
   const title = h("h2", "spaces-shelf__title", [d.repos.length === 1 ? "Codebase" : "Codebases"]);
   title.id = "codebases-title";
+  // Where each is hosted (AWS Amplify, lean/amplify.ts): read once, for the owner, then filled in.
+  const slots = new Map<string, { slot: HTMLElement; name: string }>();
   const rows = d.repos.map((r) => {
     const name = r.fullName.split("/").at(-1) ?? r.fullName;
+    const slot = h("div", "hosting-slot");
+    slots.set(r.id, { slot, name });
     return h("li", "kp-repos__item", [
       h("span", "kp-repos__name", [name]),
+      slot,
       whoKeeps({ keeper: r.keeper, what: `the ${name} codebase`, path: `/api/repos/${encodeURIComponent(r.id)}/keeper`, owner: isOwner, onSaved: (k) => ((r.keeper = k), void reload().then(() => toast(keptSaid(`the ${name} codebase`, k)))) }),
       // How Weemuu checks it before it merges: CI on GitHub, a command on this machine, or none (part 3).
       howChecked({ repoId: r.id, name, checks: { checkBy: r.checkBy ?? "github", checkCmd: r.checkCmd ?? null }, owner: isOwner, onSaved: (c) => ((r.checkBy = c.checkBy), (r.checkCmd = c.checkCmd)) }),
@@ -509,6 +515,13 @@ function codebases(d: ViewDetail): Node[] {
   });
   const s = h("section", "spaces-codebases", [title, h("ul", "kp-repos", rows)]);
   s.setAttribute("aria-labelledby", title.id);
+  if (isOwner)
+    void loadHosting(d.project.id).then((hosting) => {
+      for (const repo of hosting?.repos ?? []) {
+        const at = slots.get(repo.repoId);
+        if (at) at.slot.replaceChildren(hostingRow({ hosting: hosting!, repo, name: at.name, onSaved: () => void reload() }));
+      }
+    });
   return [s];
 }
 

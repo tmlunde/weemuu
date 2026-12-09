@@ -5,7 +5,7 @@
 import { githubFacts, githubFrom } from "./github-facts.ts";
 import { stampText } from "./chats-view.ts";
 import { planFrom, type Plan } from "./plan-view.ts";
-import { handInOf, isTaskDetail, type TaskDetail } from "./work-view.ts";
+import { handedOver, handInOf, isTaskDetail, type TaskDetail } from "./work-view.ts";
 
 /** PHO-12 and PHO-12.2 in running text; a key of 2–5 letters or digits, starting with a letter. */
 export const NAME_IN_TEXT = /\b([A-Z][A-Z0-9]{1,4}-\d{1,6}(?:\.d?\d{1,2})?)\b/g;
@@ -263,7 +263,7 @@ export function recordFrom(body: unknown, now = Date.now()): RecordView | null {
     about: t.goal,
     yes: null,
     // After the Ship yes, a merge that waits for CI is Weemuu's to finish (WEEM-1).
-    state: t.shipping ? { text: "Shipping", tone: "moving" } : { text: TASK_STATE[t.stage] ?? t.stage, tone: TONES[t.stage] ?? "moving" },
+    state: t.shipping ? { text: "Shipping", tone: "moving" } : t.stage === "done" && t.shipsWith ? { text: handedOver(t.shipsWith), tone: "quiet" } : { text: TASK_STATE[t.stage] ?? t.stage, tone: TONES[t.stage] ?? "moving" },
     steps: [],
     doneWhen: t.doneWhen,
     cost: null,

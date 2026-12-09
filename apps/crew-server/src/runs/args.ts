@@ -4,7 +4,7 @@
 // runner adds the stream-json output, the model, the mode and the session, and points
 // --mcp-config at this run's own file, so the token lives exactly as long as the run.
 import type { RunConfig } from "../hire/runconfig.ts";
-import { permissionMode, type AgentMode } from "./mode.ts";
+import { asksOwner, permissionMode, type AgentMode } from "./mode.ts";
 
 /** The parts of hire/runconfig.ts's RunConfig a run uses; a chat-like run may pass only args. */
 export type RunProfile = {
@@ -18,7 +18,10 @@ export type RunProfile = {
 export type McpServer = { command: string; args: string[] };
 
 /** Flags the runner sets itself; a profile that sets one is refused, so it can't loosen the mode. */
-const OWN_FLAGS = new Set(["--disallowedTools", "--disallowed-tools", "--allowedTools", "--allowed-tools", "--plugin-dir", "-p", "--print", "--permission-mode", "--dangerously-skip-permissions", "--allow-dangerously-skip-permissions", "--resume", "--session-id", "--continue", "-c", "-r", "--model", "--output-format", "--system-prompt"]);
+const OWN_FLAGS = new Set(["--permission-prompt-tool", "--permission-prompts", "--disallowedTools", "--disallowed-tools", "--allowedTools", "--allowed-tools", "--plugin-dir", "-p", "--print", "--permission-mode", "--dangerously-skip-permissions", "--allow-dangerously-skip-permissions", "--resume", "--session-id", "--continue", "-c", "-r", "--model", "--output-format", "--system-prompt"]);
+
+/** Weemuu's permission tool as Claude Code names it: the crew MCP server's permission. */
+export const PROMPT_TOOL = "mcp__crew__permission";
 
 export function claudeArgs(o: {
   profile: RunProfile;
@@ -34,6 +37,13 @@ export function claudeArgs(o: {
    * MCP servers (mcp__<server>), allowed without an ask, like the run's built-ins.
    */
   granted?: readonly string[];
+  /**
+   * The run has Weemuu's permission tool (agent-tools names.ts permission): what its allow list
+   * neither allows nor denies is asked there (lean/command-asks.ts), not refused in silence
+   * (docs/plans/stuck-work.md §3, §9). Only in the modes that ask (mode.ts ASKING_MODES): never in
+   * plan (it would let plan mode act) or auto (no asks).
+   */
+  promptTool?: boolean;
 }): string[] {
   const own = o.profile.args.filter((a) => OWN_FLAGS.has(a.split("=")[0]!));
   if (own.length) throw new Error(`The run profile sets ${own.join(", ")}, which only the runner sets`);
@@ -60,6 +70,7 @@ export function claudeArgs(o: {
     ...(allowed.length ? ["--allowedTools", allowed.join(",")] : []),
     "--permission-mode",
     permissionMode(o.mode),
+    ...(o.promptTool && asksOwner(o.mode) ? ["--permission-prompt-tool", PROMPT_TOOL] : []),
     o.session.resume ? "--resume" : "--session-id",
     o.session.id,
   ];

@@ -59,7 +59,9 @@ The command runs as it is: no shell and no secrets. Runs have no internet, so th
 
 A Weemuu can ask for a program while it works. A **Program** card comes to [Needs you](/how-to/answer-needs-you/).
 
-- Press **Install and give to Kooti** (or **Give it to Kooti** when it is installed already). Kooti has it from the next run.
+- Press **Install and give to Kooti** (or **Give it to Kooti** when it is installed already). Once it is installed, Kooti goes on in the same thread with it. If the install fails, Kooti is told why and goes on without it.
 - Press **Not now**, and Kooti goes on without it.
+
+**See your work** gives a Weemuu `look`. With it, a Weemuu opens what it built in a browser on your server, at phone or big-screen size. It taps through the screens, takes a picture of each and checks them against the design. It can load real data from the services you name. It only reads from them, and it never sends your sign-in.
 
 Remove it later on **Tools**.

@@ -40,6 +40,7 @@ const SAMPLES = [
   "/api/telegram", "/api/telegram/pair", "/api/telegram/test",
   "/api/team", "/api/team/people", "/api/team/you", "/api/agents/faces", `/api/agents/${U}`, `/api/agents/${U}/pause`, `/api/agents/${U}/face`, `/api/agents/${U}/knows`, "/api/hires", "/api/hires/draft", "/api/hires/sample", "/api/hires/try", `/api/hires/${U}/trial`, "/api/memory", `/api/memory/${U}/remove`, "/api/usage", "/api/budgets", "/api/watchdog/rules",
   "/api/tools", `/api/tools/${U}/grants`, `/api/tools/${U}/remove`, "/api/tools/search", "/api/kits", "/api/kits/jq/install", "/api/kits/jq/cancel", "/api/kits/jq/remove", "/api/kits/jq/agents",
+  "/api/party", "/api/party/PHO-12", "/api/party/PHO-12/seen",
   "/api/work", "/api/tasks", "/api/tasks/PHO-12/start", "/api/tasks/PHO-12/merge", "/api/next-up", "/api/work-items", "/api/plans",
   "/api/company/culture", "/api/company/you", "/api/company", "/api/company/noticed", "/api/company/settings", "/api/company/acts", "/api/company/week", `/api/company/weemuus/${U}`, "/api/coffee/settings", "/api/coffee/room", "/api/coffee/chats", `/api/chats/${U}/keep`, `/api/agents/${U}/notes`, `/api/agents/${U}/notes/${U}`,
   "/api/members", "/api/members/invites", `/api/members/invites/${INV}`, `/api/members/invites/${INV}/link`, `/api/members/${U}`,
@@ -135,6 +136,12 @@ describe("who may reach which route", () => {
     expect(mayReach("owner", "PUT", "/api/company/culture")).toBe(true);
   });
 
+  it("the release party is the owner's only: a member or admin may neither watch one nor mark it watched", () => {
+    for (const role of ["member", "admin"] as const)
+      for (const [method, path] of [["GET", "/api/party"], ["GET", "/api/party/PHO-12"], ["POST", "/api/party/PHO-12/seen"]] as const) expect(mayReach(role, method, path), `${role} ${method} ${path}`).toBe(false);
+    expect(mayReach("owner", "GET", "/api/party/PHO-12")).toBe(true);
+  });
+
   it("mayReach agrees, and HEAD is GET", () => {
     expect(mayReach("member", "HEAD", "/api/shell")).toBe(true);
     // A member may PATCH a thread she sees (title, her pin, Add a Weemuu); its mode stays the owner's (chat-routes.db.test.ts).
@@ -168,15 +175,21 @@ describe("who may reach which route", () => {
 });
 
 describe("what a member's nav and Home leave out", () => {
-  const shell = { brands: [{ id: "b", name: "B", projects: [{ id: "p", name: "P", state: "needs" as const }] }], projects: [], waiting: 3, lessonWaits: true, team: [{ id: "a", name: "Olli", role: "dev", status: "waiting" as const, face: null, way: null }], leadId: null, mapWaiting: { open: 1, lead: null }, rulesOff: 1 };
+  const act = { working: [] as { agentId: string; since: string }[], waiting: 0, lastActiveAt: "2026-12-01T10:00:00.000Z" };
+  const shell = { brands: [{ id: "b", name: "B", projects: [{ id: "p", name: "P", state: "needs" as const, ...act, waiting: 2 }] }], projects: [], waiting: 3, lessonWaits: true, team: [{ id: "a", name: "Olli", role: "dev", status: "waiting" as const, face: null, way: null }], leadId: null, mapWaiting: { open: 1, lead: null }, rulesOff: 1 };
   it("no Needs-you count, lessons, map proposal or waiting states; the owner's is unchanged with me.role", () => {
     expect(shellFor({ role: "member", memberId: "m" }, shell, new Set(["p"]))).toMatchObject({ waiting: 0, lessonWaits: false, mapWaiting: null, me: { role: "member" }, brands: [{ projects: [{ state: "resting" }] }], team: [{ status: "asleep" }] });
     expect(shellFor({ role: "owner", memberId: null }, shell)).toEqual({ ...shell, me: { role: "owner" } });
   });
+  it("a member sees who works on their projects and when they last moved, never how many cards wait there", () => {
+    const busy = { ...shell, brands: [{ id: "b", name: "B", projects: [{ id: "p", name: "P", state: "needs" as const, working: [{ agentId: "a", since: "2026-12-09T08:00:00.000Z" }], waiting: 2, lastActiveAt: "2026-12-09T08:00:00.000Z" }] }] };
+    expect(shellFor({ role: "member", memberId: "m" }, busy, new Set(["p"])).brands[0]!.projects[0]).toEqual({ id: "p", name: "P", state: "moving", working: [{ agentId: "a", since: "2026-12-09T08:00:00.000Z" }], waiting: 0, lastActiveAt: "2026-12-09T08:00:00.000Z" });
+    expect(shellFor({ role: "member", memberId: "m" }, shell, new Set(["p"])).brands[0]!.projects[0]).toMatchObject({ state: "resting", waiting: 0, lastActiveAt: act.lastActiveAt });
+  });
   it("only the projects they are on: the nav drops the others and brands left empty, Home and Find too", () => {
-    const two = { ...shell, brands: [{ id: "b", name: "B", projects: [{ id: "p", name: "P", state: "resting" as const }, { id: "q", name: "Q", state: "resting" as const }] }, { id: "c", name: "C", projects: [{ id: "r", name: "R", state: "resting" as const }] }], projects: [{ id: "o", name: "O", state: "resting" as const }] };
+    const two = { ...shell, brands: [{ id: "b", name: "B", projects: [{ id: "p", name: "P", state: "resting" as const, ...act }, { id: "q", name: "Q", state: "resting" as const, ...act }] }, { id: "c", name: "C", projects: [{ id: "r", name: "R", state: "resting" as const, ...act }] }], projects: [{ id: "o", name: "O", state: "resting" as const, ...act }] };
     const got = shellFor({ role: "member", memberId: "m" }, two, new Set(["p"]));
-    expect(got.brands).toEqual([{ id: "b", name: "B", projects: [{ id: "p", name: "P", state: "resting" }] }]);
+    expect(got.brands).toEqual([{ id: "b", name: "B", projects: [{ id: "p", name: "P", state: "resting", ...act }] }]);
     expect(got.projects).toEqual([]);
     expect(shellFor({ role: "admin", memberId: "m" }, two, new Set()).brands).toEqual([]);
     expect(shellFor({ role: "owner", memberId: null }, two, null).brands).toHaveLength(2);

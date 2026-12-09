@@ -64,7 +64,7 @@ export function parseNumstat(out: string): HandInFile[] {
  * Takes the agent's commit into `keepDir` (a bare repo Weemuu owns, borrowing the shared clone's
  * objects) and checks it. `main` is the shared clone's main commit.
  */
-export async function handIn(o: { shared: string; copyDir: string; keepDir: string; branch: string; commit: string; maxBytes?: number }): Promise<HandInResult> {
+export async function handIn(o: { shared: string; copyDir: string; keepDir: string; branch: string; commit: string; maxBytes?: number; /** How the agent brings today's main in (wire/lean.ts mainBundle). */ mainHint?: string }): Promise<HandInResult> {
   const no = (reason: string): HandInResult => ({ ok: false, reason });
   if (badBranch(o.branch)) return no(`"${o.branch.slice(0, 100)}" isn't a branch name Weemuu can use.`);
   if (!SHA.test(o.commit)) return no("The commit must be the full 40-character id (git rev-parse HEAD).");
@@ -82,6 +82,18 @@ export async function handIn(o: { shared: string; copyDir: string; keepDir: stri
   const base = mb.out.trim();
   if (mb.code !== 0 || !SHA.test(base)) return no("Your commit doesn't share history with the repo's main branch.");
   if (base === o.commit) return no("Your commit has no changes beyond main. Commit your work on your branch, then close the task again.");
+  // Main moved on since the work started (9 Dec: EGW-4 and EGW-6 reached Ship and GitHub couldn't
+  // merge them): it must still merge cleanly, or it goes back to its maker now, not to the owner.
+  // merge-tree in Weemuu's own repo, which borrows the shared clone's objects; nothing is written.
+  if (base !== mainRef) {
+    const m = await gitIn(repo, ["merge-tree", "--write-tree", "--name-only", "--no-messages", mainRef, o.commit]);
+    if (m.code === 1) {
+      const clash = m.out.split("\n").filter(Boolean).slice(1).sort();
+      const shown = clash.slice(0, 8).join(", ") + (clash.length > 8 ? ` and ${clash.length - 8} more` : "");
+      return no(`Main moved on since you started (it is at ${mainRef.slice(0, 7)} now), and your work conflicts with it in ${shown || "some files"}. ${o.mainHint ?? "Bring today's main into your folder"}, rebase your commits onto it, fix those files so both changes still work, check it, commit, then hand in again.`);
+    }
+    if (m.code !== 0) return no("Weemuu can't check your work against today's main.");
+  }
   const tree = await gitIn(repo, ["diff-tree", "-r", "-z", "--no-renames", base, o.commit]);
   if (tree.code !== 0) return no("Weemuu can't read your commit's changes.");
   const raw = tree.out.split("\0").filter((x) => x !== "");

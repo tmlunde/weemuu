@@ -2,7 +2,7 @@
 // run's own MCP file, the token only in the MCP server's environment, and the result read.
 import { describe, expect, it } from "vitest";
 import { claudeArgs, runEnv, runMcpConfig } from "./args.ts";
-import { AGENT_MODES, permissionMode, PERMISSION_MODE } from "./mode.ts";
+import { AGENT_MODES, asksOwner, permissionMode, PERMISSION_MODE } from "./mode.ts";
 import { leanSchemaFor } from "./schema.ts";
 import { readStream, signedOut, StreamReader } from "./stream.ts";
 
@@ -11,19 +11,23 @@ const base = { profile, mcpConfigPath: "/run/mcp.json", model: "m", session: { i
 
 describe("modes", () => {
   it("maps each mode to a permission mode claude knows, never bypassPermissions", () => {
-    expect(PERMISSION_MODE).toEqual({ plan: "plan", design: "manual", manual: "manual", accept_edits: "acceptEdits", auto: "auto" });
+    expect(PERMISSION_MODE).toEqual({ plan: "plan", design: "auto", manual: "auto", accept_edits: "auto", auto: "auto" });
     for (const m of AGENT_MODES) expect(permissionMode(m)).not.toMatch(/bypass|dontAsk/);
   });
-  it("runs an unknown mode as manual", () => {
-    expect(permissionMode("yolo")).toBe("manual");
-    expect(permissionMode(undefined)).toBe("manual");
+  it("runs an unknown mode as manual: auto mode, with Allow cards", () => {
+    expect(permissionMode("yolo")).toBe("auto");
+    expect(permissionMode(undefined)).toBe("auto");
+    expect(asksOwner("yolo")).toBe(true);
+    expect(asksOwner(undefined)).toBe(true);
+    expect(asksOwner("auto")).toBe(false);
+    expect(asksOwner("plan")).toBe(false);
   });
 });
 
 describe("claudeArgs", () => {
   it("adds stream-json, the model, the mode and the session to the profile, with this run's MCP file", () => {
     const a = claudeArgs({ ...base, mode: "manual" });
-    expect(a).toEqual(["-p", "--output-format", "stream-json", "--verbose", "--model", "m", "--restricted", "--tools", "Bash,Read", "--settings", "/a/settings.json", "--mcp-config", "/run/mcp.json", "--strict-mcp-config", "--permission-mode", "manual", "--session-id", "s1"]);
+    expect(a).toEqual(["-p", "--output-format", "stream-json", "--verbose", "--model", "m", "--restricted", "--tools", "Bash,Read", "--settings", "/a/settings.json", "--mcp-config", "/run/mcp.json", "--strict-mcp-config", "--permission-mode", "auto", "--session-id", "s1"]);
   });
   it("resumes a session, adds the system prompt, and keeps MCP strict when the profile has no config", () => {
     const a = claudeArgs({ ...base, profile: { args: ["--tools", ""] }, mode: "auto", system: "You are Ada", session: { id: "s2", resume: true } });
@@ -31,11 +35,18 @@ describe("claudeArgs", () => {
   });
   it("adds the skills plugin, the Skill tool and its allow only when the run has skills", () => {
     const a = claudeArgs({ ...base, mode: "manual", pluginDir: "/run/weemuu-skills" });
-    expect(a.join(" ")).toContain("--tools Bash,Read,Skill --settings /a/settings.json --mcp-config /run/mcp.json --strict-mcp-config --plugin-dir /run/weemuu-skills --allowedTools Skill --permission-mode manual");
+    expect(a.join(" ")).toContain("--tools Bash,Read,Skill --settings /a/settings.json --mcp-config /run/mcp.json --strict-mcp-config --plugin-dir /run/weemuu-skills --allowedTools Skill --permission-mode auto");
     expect(claudeArgs({ ...base, profile: { args: ["--tools", ""] }, mode: "manual", pluginDir: "/p" }).join(" ")).toContain("--tools Skill ");
   });
+  it("a run with Weemuu's permission tool works in auto mode and asks the owner what auto mode would ask; never in plan or auto (stuck-work §3, §9)", () => {
+    expect(claudeArgs({ ...base, mode: "manual", promptTool: true }).join(" ")).toContain("--permission-mode auto --permission-prompt-tool mcp__crew__permission --session-id s1");
+    expect(claudeArgs({ ...base, mode: "design", promptTool: true }).join(" ")).toContain("--permission-mode auto --permission-prompt-tool mcp__crew__permission");
+    expect(claudeArgs({ ...base, mode: "accept_edits", promptTool: true }).join(" ")).toContain("--permission-mode auto --permission-prompt-tool mcp__crew__permission");
+    for (const mode of ["plan", "auto"] as const) expect(claudeArgs({ ...base, mode, promptTool: true })).not.toContain("--permission-prompt-tool");
+    expect(claudeArgs({ ...base, mode: "manual" })).not.toContain("--permission-prompt-tool");
+  });
   it("refuses a profile that sets the runner's own flags, so it can't loosen the mode", () => {
-    for (const f of ["--disallowedTools", "--plugin-dir", "--allowedTools", "--permission-mode", "--dangerously-skip-permissions", "--resume", "--model", "--mcp-config=/x"]) {
+    for (const f of ["--permission-prompt-tool", "--permission-prompts", "--disallowedTools", "--plugin-dir", "--allowedTools", "--permission-mode", "--dangerously-skip-permissions", "--resume", "--model", "--mcp-config=/x"]) {
       expect(() => claudeArgs({ ...base, profile: { args: [...profile.args, f] }, mode: "manual" }), f).toThrow();
     }
   });

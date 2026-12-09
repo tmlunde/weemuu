@@ -13,6 +13,8 @@ export interface Member {
   role: string;
   status: MemberStatus;
   doing: string | null;
+  /** The step of that task (crew-server lean/team.ts): what the Weemuu does on it. */
+  doingStep?: string | null;
   /** The stage it is DRI for, on which task (step 13): "Build on PHO-11". Older servers leave it out. */
   dri?: string | null;
   paused: boolean;
@@ -243,11 +245,14 @@ export function mixLine(members: readonly Member[], you: Way | null | readonly P
   return `${first[0]!.toUpperCase()}${first.slice(1)}. Nobody ${missing.length > 1 ? `${missing.slice(0, -1).join(", ")} or ${missing.at(-1)}` : missing[0]} yet.`;
 }
 
+/** What a Weemuu does at a task's step, for the Team line (8 Dec: a tester at Verify said "Working"). */
+const STEP_DOING: Record<string, string> = { brief: "Writing the brief", design: "Designing", plan: "Planning", build: "Building", verify: "Testing", ship: "Handing in" };
+
 /** A row's "now": what it is on, in a few words. */
 export function nowText(m: Member): string {
   if (m.paused && m.stage === "hired") return "Not live yet";
   if (m.paused) return "Paused";
-  if (m.status === "working") return m.doing ? `Working: ${m.doing}` : (m.activity?.label ? `Working: ${m.activity.label}` : "Working");
+  if (m.status === "working") return m.doing ? `${STEP_DOING[m.doingStep ?? ""] ?? "Working"}: ${m.doing}` : (m.activity?.label ? `Working: ${m.activity.label}` : "Working");
   if (m.status === "waiting") return m.doing ?? "Waiting for you";
   return m.doing ?? "Resting";
 }

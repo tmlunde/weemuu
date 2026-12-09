@@ -3,7 +3,7 @@
 // `note` (the owner's own words and the keeper's explanation), checked before use, and the words
 // the page says about them. Pure: no DOM; project.ts draws it.
 
-export type HostKind = "github_pages" | "vercel" | "netlify" | "cloudflare" | "fly";
+export type HostKind = "github_pages" | "vercel" | "netlify" | "cloudflare" | "fly" | "amplify";
 export interface Hosting {
   host: HostKind;
   name: string;

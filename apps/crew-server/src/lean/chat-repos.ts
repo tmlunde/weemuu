@@ -73,12 +73,12 @@ export function createChatRepos(d: ChatReposDeps) {
       const item = await d.items.raise({
         kind: "question",
         title: `${who} wants to use ${got.full_name} here, but ${got.pname} is Off.`,
-        why: `${why ? `${why} ` : ""}Give ${got.pname} Read at the top of its page (Work or Ship to push), then answer here.`,
+        why: `${why ? `${why} ` : ""}Give it Read sets ${got.pname} to Read now (Undo sets it back); to push it needs Work or Ship, on its page.`,
         agentId: caller.agentId,
         runId: caller.runId,
         chatId: ctx.chatId,
         projectId: got.pid,
-        payload: { options: ["Done, it's on", "Not now"], recommended: 0, link: { label: `Open ${got.pname}`, href: `/project.html?id=${encodeURIComponent(got.pid)}` }, repoRequest: { repo: got.full_name } },
+        payload: { options: ["Give it Read", "Not now"], recommended: 0, level: { projectId: got.pid, option: 0, to: "read" }, link: { label: `Open ${got.pname}`, href: `/project.html?id=${encodeURIComponent(got.pid)}` }, repoRequest: { repo: got.full_name } },
       });
       return { itemId: item.id, shown: `${got.full_name}: asked you`, message: `${got.pname} is Off, so Weemuu asked the owner in Needs you to give it Read. End your turn: Weemuu brings you back here with their answer; then call use_repo again.` };
     }

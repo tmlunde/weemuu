@@ -19,6 +19,8 @@
 //                                   for the owner's yes; the thread's Weemuu is resumed on the
 //                                   answer (lean/chats.ts resume). With the Allow, it runs.
 //      A mode never widens a grant; a standing write grant doesn't skip the ask in manual.
+//      At a task's Verify step no write runs, in any mode, with any grant: Verify checks, Ship
+//      puts it on a server.
 //   3. How: the server's key, opened from the vault here, goes to a 0700 temp folder for this one
 //      call and is removed after; ssh runs with the pinned host key only (servers.ts sshArgs,
 //      StrictHostKeyChecking=yes), no pty, no forwarding, a timeout and an output cap. An unpinned
@@ -77,7 +79,8 @@ export interface BrokerDeps {
   /** Needs you (lean/items.ts): the Allow for this task. Without it a write in manual is refused. */
   items?: Pick<LeanItems, "raiseAccess" | "taskGrant"> | null;
   /** The run's thread: its id, task and project (the ask's scope and where its card goes). */
-  runContext?: (runId: string) => Promise<{ chatId: string | null; taskRef: string | null; projectId: string | null }>;
+  /** step: the step of the run's task, when it has one (a write at verify is refused). */
+  runContext?: (runId: string) => Promise<{ chatId: string | null; taskRef: string | null; projectId: string | null; step?: string | null }>;
   /**
    * This server's commands: the agent OS user and the clean env they run with (runs/agent-user.ts),
    * or null when CREW_AGENT_USER is unset or the start-up self-check refused it. Null or missing:
@@ -183,6 +186,16 @@ export function createSshBroker(d: BrokerDeps) {
       const c = key.connection;
       const read = isAllowed(command);
       const planOnly = who.mode === null || who.mode === "plan" || !MODES.includes(who.mode);
+      // At Verify a Weemuu checks the work, it never changes a server: not on an Allow, not in Auto
+      // on a standing grant. Putting it on a server comes with Ship, after the owner's yes (8 Dec:
+      // a tester asked to deploy to a live server to test). A safety rule.
+      if (!read && d.runContext) {
+        const at = await d.runContext(who.runId);
+        if (at.step === "verify") {
+          await log({ ...actor, action: "server.command_refused", targetId: c.id, summary: `${c.label}: at Verify nothing changes a server, so not run`, details: { command, mode: who.mode, why: "verify", taskRef: at.taskRef } });
+          throw new BrokerError("read_only", `At Verify you check the work; you don't change ${c.label}. Test it in your own folder (run it there, with stand-ins for keys and outside calls), and say what you could only check on the server. Putting it on ${c.label} comes with Ship, after the owner's yes.`);
+        }
+      }
       let level: "read" | "write" = "read";
       let why: "plan_mode" | "read_only" | null = null;
       if (!read && planOnly) why = key.level === "write" ? "plan_mode" : "read_only";

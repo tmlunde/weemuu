@@ -10,7 +10,7 @@ covers:
   - apps/crew-server/src/lean/servers.ts
 ---
 
-Open **Servers** under **Setup** in the sidebar. Weemuus read your servers freely; a change asks you once per task.
+Open **Servers** under **Setup** in the sidebar. Weemuus read your servers freely; a change asks you once per task. At a task's Verify step, nothing changes a server.
 
 
 ![Servers: the list, with one server open beside it](/shots/servers.png)

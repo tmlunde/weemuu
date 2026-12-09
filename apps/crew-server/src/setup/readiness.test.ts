@@ -20,7 +20,7 @@ describe("readiness", () => {
   it("says every role is ready when nothing is missing", async () => {
     const r = await readiness(deps());
     expect(r.memory).toEqual({ availableMb: 2000, totalMb: 3800 });
-    expect(r.roles.map((x) => x.id)).toEqual(["designer", "tech_lead", "writer", "ops", "industrial_designer", "tester"]);
+    expect(r.roles.map((x) => x.id)).toEqual(["designer", "tech_lead", "writer", "ops", "industrial_designer", "tester", "engineer"]);
     for (const role of r.roles)
       expect(role).toMatchObject({ ready: true, missing: [], fix: null });
   });

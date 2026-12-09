@@ -251,12 +251,191 @@ body.has-app-nav {
 .app-side__pdot--moving {
   background: var(--lichen);
 }
-.app-side__pdot--needs {
+.app-side__pdot--needs,
+.app-side__pdot--waits {
+  width: 8px;
+  height: 8px;
   background: var(--your-turn);
   border-color: var(--spruce);
 }
 .app-side__lib {
   color: var(--lichen);
+}
+
+/* The nav's activity states: a state changes the row, never its place.
+   Working now: the face of who works there, 16 px, breathing from its feet (the one repeating
+   motion; every face shares the clock's phase, nav.ts). Waits for you: the yellow dot (above),
+   semibold. Recent: a solid Slate dot. Earlier: the ring, the name a little lighter. Quiet: a
+   dashed ring, in Quiet at the end of Projects. Colour is never alone: the words say it too. */
+.app-side__pmark {
+  position: relative;
+  align-items: center;
+  height: 20px;
+}
+.app-side__pdot--recent {
+  background: var(--slate);
+  border-color: var(--slate);
+}
+.app-side__pdot--quiet {
+  width: 8px;
+  height: 8px;
+  border-style: dashed;
+  border-color: var(--decor);
+}
+.app-side__project.is-now,
+.app-side__project.is-waits {
+  font-weight: 600;
+}
+.app-side__project.is-earlier .app-side__label {
+  color: var(--slate);
+}
+.app-side__project.is-quiet .app-side__label {
+  color: var(--lichen);
+}
+.app-side__face {
+  transform-origin: 50% 100%;
+  animation: app-side-breathe 3.2s ease-in-out infinite;
+}
+/* The wrapper breathes; the still inside holds, so it breathes once, not twice. */
+.app-side__face .wf-still {
+  animation: none;
+}
+/* Two at work: the second face sits a little behind and below the first. */
+.app-side__pmark--faces .app-side__face + .app-side__face {
+  position: absolute;
+  left: 7px;
+  top: 6px;
+}
+/* Working, and a card waits there too: a small yellow dot by the face. */
+.app-side__pdot--also {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  width: 7px;
+  height: 7px;
+  border: 0;
+  background: var(--your-turn);
+  box-shadow: 0 0 0 1.5px var(--spruce);
+}
+/* How long since, or who and for how long: on hover and focus; always in Quiet. It sits over
+   the row's right end (beside the link, so the link's visible words are its name), and the
+   name makes room while it shows. */
+.app-side__prow {
+  position: relative;
+}
+.app-side__ago {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
+  pointer-events: none;
+  font-size: var(--size-meta);
+  font-weight: 400;
+  color: var(--lichen);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 120ms var(--motion-ease);
+}
+.app-side__prow:hover .app-side__ago,
+.app-side__project:focus-visible + .app-side__ago,
+.app-side__quiet-list .app-side__ago {
+  opacity: 1;
+}
+.app-side__prow.has-ago:hover .app-side__project,
+.app-side__prow.has-ago .app-side__project:focus-visible,
+.app-side__quiet-list .has-ago .app-side__project {
+  padding-right: 52px;
+}
+.app-side__prow.has-ago:has(.is-now):hover .app-side__project,
+.app-side__prow.has-ago .app-side__project.is-now:focus-visible {
+  padding-right: 104px;
+}
+.app-side__grp-faces {
+  margin-right: 2px;
+}
+/* Quiet · n: after the brands, a hairline above. */
+.app-side__quiet {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--lines);
+}
+.app-side__quiet-n {
+  font-weight: 400;
+}
+.app-side__quiet-list:not([hidden]) {
+  animation: app-side-qin var(--motion-fold) var(--motion-ease);
+}
+.app-side__quiet-brand {
+  padding: 6px 10px 2px 40px;
+  color: var(--lichen);
+  font-size: var(--size-meta);
+  font-weight: 600;
+}
+
+/* Moments, each once. A run starts: the face pops in (the kit's spring). A run ends: the dot
+   lands in that Weemuu's colour and settles to Slate, and a tint of it fades from the row. A card
+   comes: the yellow dot hops, with Needs you's count. Answered: yellow calms to Slate. */
+.app-side__project.fx-enter .app-side__pmark {
+  animation: app-side-enter 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.app-side__project.fx-settle {
+  animation: app-side-wash 1400ms ease-out;
+}
+.app-side__project.fx-settle .app-side__pdot {
+  animation: app-side-settle var(--motion-cause) var(--motion-settle);
+}
+.app-side__project.fx-ask .app-side__pdot,
+.app-side__count.is-hop {
+  animation: app-side-hop 620ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.app-side__project.fx-calm .app-side__pdot {
+  animation: app-side-calm var(--motion-duration) var(--motion-ease);
+}
+@keyframes app-side-breathe {
+  0%, 100% { transform: none; }
+  50% { transform: scale(1.035, 0.965); }
+}
+@keyframes app-side-enter {
+  from { transform: translateX(-6px) scale(0.6); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes app-side-settle {
+  0% { transform: scale(2.4); background: var(--fx-colour, var(--slate)); border-color: var(--fx-colour, var(--slate)); opacity: 0; }
+  35% { opacity: 1; }
+  100% { transform: none; }
+}
+@keyframes app-side-wash {
+  0% { background: color-mix(in srgb, var(--fx-colour, var(--slate)) 18%, transparent); }
+  100% { background: transparent; }
+}
+@keyframes app-side-hop {
+  0% { transform: scale(0); }
+  45% { transform: scale(1.35); }
+  75% { transform: scale(0.9); }
+  100% { transform: none; }
+}
+@keyframes app-side-calm {
+  from { background: var(--your-turn); border-color: var(--spruce); transform: scale(1.15); }
+  to { transform: none; }
+}
+@keyframes app-side-qin {
+  from { transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+/* Reduced motion: nothing breathes or hops; states change at once, and the words still say it. */
+@media (prefers-reduced-motion: reduce) {
+  .app-side__face,
+  .app-side__project[class*="fx-"],
+  .app-side__project[class*="fx-"] .app-side__pmark,
+  .app-side__project[class*="fx-"] .app-side__pdot,
+  .app-side__count.is-hop,
+  .app-side__quiet-list {
+    animation: none !important;
+  }
+  .app-side__ago {
+    transition: none;
+  }
 }
 .app-side__empty {
   display: flex;

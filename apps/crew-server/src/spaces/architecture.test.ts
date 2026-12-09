@@ -336,3 +336,28 @@ describe("scanRepo", () => {
     });
   });
 });
+
+describe("the team's stack page (docs/README.md)", () => {
+  it("makes each block a part, joins a part of the same name, and links what it needs", async () => {
+    put("package.json", JSON.stringify({ name: "sky-view", scripts: { dev: "vite", build: "vite build" } }));
+    put(
+      "docs/README.md",
+      "# earnest.io app\n\nOne line.\n\n## sky-view\nkind: frontend\nwhat: The painted sky\nruns: https://app.earnest.io\ndeploy: Amplify, from main\nneeds: Sign-in, lumen-api\nconfig: VITE_API_URL\n\n## Sign-in\nkind: api\nruns: usr.earnest.io\nThis talks to Google.\n",
+    );
+    const sc = await scanRepo(root);
+    expect(sc.files).toContain("docs/README.md");
+    const sky = sc.items.find((i) => i.title === "sky-view")!;
+    expect(sky.key).toBe("package:package.json");
+    expect(sky.about).toBe("The painted sky");
+    expect(sky.facts).toEqual(expect.arrayContaining([{ label: "Kind", value: "Frontend" }, { label: "Runs at", value: "https://app.earnest.io" }, { label: "Deploy", value: "Amplify, from main" }, { label: "Settings", value: "VITE_API_URL (names only)" }]));
+    const signIn = sc.items.find((i) => i.title === "Sign-in")!;
+    expect(signIn).toMatchObject({ key: "stack:sign-in", kind: "service" });
+    expect(sky.links).toEqual(
+      expect.arrayContaining([
+        { to: "stack:sign-in", how: "needs", why: "docs/README.md:5" },
+        { to: "outside:lumen-api", how: "needs", why: "docs/README.md:5", outside: "lumen-api" },
+      ]),
+    );
+    expect(sc.differs.map((d) => d.sentence).join(" ")).toMatch(/isn't a template line/);
+  });
+});

@@ -47,7 +47,7 @@ describe.skipIf(!testDatabaseUrl)("project people (lean)", () => {
       if (!t) throw new Error("no task");
       return t;
     };
-    const shell: Shell = { brands: [], projects: [{ id: ids.p, name: "Photon Scan", state: "resting" }, { id: ids.q, name: "Quay", state: "resting" }], waiting: 0, lessonWaits: false, team: [], leadId: null, mapWaiting: null, rulesOff: 0 };
+    const shell: Shell = { brands: [], projects: [{ id: ids.p, name: "Photon Scan", state: "resting", working: [], waiting: 0, lastActiveAt: null }, { id: ids.q, name: "Quay", state: "resting", working: [], waiting: 0, lastActiveAt: null }], waiting: 0, lessonWaits: false, team: [], leadId: null, mapWaiting: null, rulesOff: 0 };
     const sessions = createSessionStore();
     app = await listen(
       createApp({
@@ -67,7 +67,7 @@ describe.skipIf(!testDatabaseUrl)("project people (lean)", () => {
               allowedOrigins: [ORIGIN],
             }),
             ...workRoutes({
-              work: { list: async () => ({ open: tasks.filter((t) => t.state !== "done"), finished: tasks.filter((t) => t.state === "done"), finishedTotal: 1 }), get: byRef, byId: byRef, create: async () => tasks[0]!, setState: async () => tasks[0]!, trail: async () => [] } as unknown as Parameters<typeof workRoutes>[0]["work"],
+              work: { list: async () => ({ open: tasks.filter((t) => t.state !== "done"), finished: tasks.filter((t) => t.state === "done"), finishedTotal: 1 }), get: byRef, byId: byRef, create: async () => tasks[0]!, setState: async () => tasks[0]!, trail: async () => [], touches: async () => ({ answers: 0, messages: 0, total: 0 }) } as unknown as Parameters<typeof workRoutes>[0]["work"],
               gate: { start: async () => tasks[0]!, startProblems: async () => [] } as unknown as Parameters<typeof workRoutes>[0]["gate"],
               ship: {} as Parameters<typeof workRoutes>[0]["ship"],
               items: {} as Parameters<typeof workRoutes>[0]["items"],

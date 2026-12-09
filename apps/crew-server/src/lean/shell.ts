@@ -16,7 +16,18 @@ export type MemberStatus = "waiting" | "working" | "asleep";
 export interface ShellProject {
   id: string;
   name: string;
+  /** needs: a card waits for the owner; moving: a Weemuu has a run open there; resting: neither. */
   state: ProjectState;
+  /** The runs open there (run.status 'running', through task.project_id or chat.project_id), oldest first. */
+  working: { agentId: string; since: string }[];
+  /** Its open and undone items (Needs you's cards). */
+  waiting: number;
+  /**
+   * When anything last happened there: a run started or ended, a message in one of its chats,
+   * a task changed, a card opened or answered; its making counts too, so a new project isn't
+   * quiet. The web's nav-view.ts turns it into recent, earlier or quiet.
+   */
+  lastActiveAt: string | null;
 }
 export interface ShellMember {
   id: string;
@@ -154,8 +165,42 @@ export function createShell(d: ShellDeps) {
       [hidden],
     );
   }
-  // Moving needs tasks, which come with Work (part 7): until then a project needs you or rests.
-  const stateOf = (waiting: number): ProjectState => (waiting > 0 ? "needs" : "resting");
+  const stateOf = (waiting: number, working: number): ProjectState => (waiting > 0 ? "needs" : working > 0 ? "moving" : "resting");
+
+  /**
+   * Who works where now, and when each project last moved: the nav's activity states (working
+   * now, waits for you, recent, earlier, quiet). Two queries for every project at once: the open
+   * runs (run_open_runs index), one row per Weemuu per project; and the latest of each kind of
+   * activity. Opening a page yourself (chat.seen_at) is not activity.
+   */
+  async function activity() {
+    const [open, last] = await Promise.all([
+      q<{ project_id: string; agent_id: string; since: Date }>(
+        `SELECT coalesce(t.project_id, c.project_id) AS project_id, r.agent_id, min(r.started_at) AS since
+           FROM ${s}.run r
+           JOIN ${s}.agent a ON a.id = r.agent_id AND a.stage = 'live'
+           LEFT JOIN ${s}.task t ON t.id = r.task_id
+           LEFT JOIN ${s}.chat c ON c.id = r.chat_id
+          WHERE r.status = 'running' AND coalesce(t.project_id, c.project_id) IS NOT NULL
+          GROUP BY 1, 2
+          ORDER BY 3, 2`,
+      ),
+      q<{ project_id: string; at: Date }>(
+        `SELECT project_id, max(at) AS at FROM (
+           SELECT p.id AS project_id, p.created_at AS at FROM ${s}.project p
+           UNION ALL SELECT t.project_id, max(t.updated_at) FROM ${s}.task t WHERE t.project_id IS NOT NULL GROUP BY 1
+           UNION ALL SELECT c.project_id, max(c.last_activity_at) FROM ${s}.chat c WHERE c.project_id IS NOT NULL GROUP BY 1
+           UNION ALL SELECT i.project_id, max(greatest(i.created_at, i.answered_at)) FROM ${s}.item i WHERE i.project_id IS NOT NULL GROUP BY 1
+           UNION ALL SELECT coalesce(t.project_id, c.project_id), max(coalesce(r.ended_at, r.started_at))
+             FROM ${s}.run r LEFT JOIN ${s}.task t ON t.id = r.task_id LEFT JOIN ${s}.chat c ON c.id = r.chat_id
+            WHERE coalesce(t.project_id, c.project_id) IS NOT NULL GROUP BY 1
+         ) a GROUP BY 1`,
+      ),
+    ]);
+    const working = new Map<string, ShellProject["working"]>();
+    for (const r of open) working.set(r.project_id, [...(working.get(r.project_id) ?? []), { agentId: r.agent_id, since: r.since.toISOString() }]);
+    return { working, last: new Map(last.map((r) => [r.project_id, r.at.toISOString()])) };
+  }
 
   async function waitingItems() {
     return q<{ id: string; kind: string; agent_id: string | null; task_id: string | null; title: string; why: string; created_at: Date; note: string | null; ask: { options?: unknown; recommended?: unknown }; project_id: string | null; project_name: string | null }>(
@@ -167,7 +212,7 @@ export function createShell(d: ShellDeps) {
 
   return {
     async shell(): Promise<Shell> {
-      const [brands, projects, counts, members, rulesOff] = await Promise.all([
+      const [brands, projects, counts, members, rulesOff, act] = await Promise.all([
         q<{ id: string; name: string }>(
           `SELECT b.id, b.name FROM ${s}.brand b
             WHERE NOT EXISTS (SELECT 1 FROM ${s}.project p WHERE p.brand_id = b.id) OR EXISTS (SELECT 1 FROM ${s}.project p WHERE p.brand_id = b.id AND p.hidden_at IS NULL)
@@ -177,8 +222,12 @@ export function createShell(d: ShellDeps) {
         q<{ n: number; lesson: boolean }>(`SELECT count(*)::int AS n, coalesce(bool_or(kind = 'lesson'), false) AS lesson FROM ${s}.item WHERE state IN ('open', 'undone')`),
         team(),
         orNull(d.rulesOff),
+        activity(),
       ]);
-      const row = (p: (typeof projects)[number]): ShellProject => ({ id: p.id, name: p.name, state: stateOf(p.waiting) });
+      const row = (p: (typeof projects)[number]): ShellProject => {
+        const working = act.working.get(p.id) ?? [];
+        return { id: p.id, name: p.name, state: stateOf(p.waiting, working.length), working, waiting: p.waiting, lastActiveAt: act.last.get(p.id) ?? null };
+      };
       return {
         brands: brands.map((b) => ({ id: b.id, name: b.name, projects: projects.filter((p) => p.brand_id === b.id).map(row) })),
         projects: projects.filter((p) => p.brand_id === null).map(row),

@@ -7,7 +7,10 @@
 import type { Ears, FaceState } from "../face.ts";
 import { Creature, CREATURE_STATE, defFor, type Uniforms } from "./brain.ts";
 import { temperamentFor, type GestureKind, type Way } from "./temperament.ts";
-import { frameFor, LIVE_MAX, pickLive, pixelsFor, smallness, spriteKey } from "./select.ts";
+import { ATTEND_SMALL_UNDER, frameFor, LIVE_MAX, pickLive, pixelsFor, smallness, spriteKey } from "./select.ts";
+
+/** The states a face shows while a run of it is open: after the owner's turn, these are drawn live first. */
+const RUNNING_STATES = new Set<FaceState>(["think", "read", "write"]);
 import { FS, VS } from "./shader.ts";
 
 const UNIFORMS = ["uG0", "uG1", "uG2", "uG3", "uRes", "uOff", "uTime", "uCol", "uBelly", "uCheek", "uCoatA", "uCoatB", "uCoat", "uBody", "uPose", "uLook", "uEye", "uLid", "uLidTilt", "uBrL", "uBrR", "uMouth", "uMouth2", "uFace", "uTeeth", "uTuft", "uTuftA", "uArm", "uFx", "uFrame"] as const;
@@ -247,7 +250,7 @@ function tick(now: number): void {
   }
   const shown = [...entries].filter((e) => e.node.isConnected && e.onScreen);
   const live = pickLive(
-    shown.map((e) => ({ id: e.id, size: e.size, onScreen: true, needs: e.state === "needs" })),
+    shown.map((e) => ({ id: e.id, size: e.size, onScreen: true, needs: e.state === "needs", running: RUNNING_STATES.has(e.state) })),
     reducedQuery()?.matches ?? false,
     liveMax,
   );
@@ -358,6 +361,8 @@ export function attachCreature(node: HTMLElement, o: CreatureFace): CreatureCont
   const def = defFor({ key: o.key, colour: o.colour, ears: o.ears, seed: o.seed });
   const creature = new Creature(def, Math.random, temperamentFor({ key: o.key, seed: o.seed, way: o.way, energy: def.energy, calm: def.calm }));
   creature.setState(CREATURE_STATE[o.state]);
+  // The alive Work page (8 Dec): a small face that waits for the owner waves, then attends 30 s, not 8, so a board left open is calm.
+  creature.attendFor = o.size < ATTEND_SMALL_UNDER ? 30 : 8;
   const e: Entry = {
     id: nextId++,
     node,

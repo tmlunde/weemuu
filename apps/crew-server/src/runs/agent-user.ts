@@ -137,3 +137,26 @@ export function boxServer(s: Server, o: { platform: NodeJS.Platform; hidden: rea
   }
   return null;
 }
+
+/**
+ * What a run left running as the agent user (9 Dec: Kiko's runs left a headless Chrome, a static
+ * server and vite preview up for hours): every process the run started carries its marker,
+ * WEEMUU_RUN=<its run folder's name>, in its environment; when the run ends, those are stopped. Only
+ * processes with that exact marker: another run's, or the agent user's own, never.
+ */
+export const LEFTOVERS_SCRIPT = 'm="WEEMUU_RUN=$1"; for p in "${2:-/proc}"/[0-9]*; do n="${p##*/}"; [ "$n" = "$$" ] && continue; { tr "\\0" "\\n" < "$p/environ"; } 2>/dev/null | grep -qxF "$m" && kill -TERM "$n" 2>/dev/null; done; exit 0';
+
+export function runMarker(dir: string): string | null {
+  const m = /(weemuu-run-[A-Za-z0-9]{6})$/.exec(dir);
+  return m ? m[1]! : null;
+}
+
+/** Stops what the run with this marker left running, as the agent user (sudoers allows /bin/bash). */
+export function stopLeftovers(user: string, marker: string): Promise<void> {
+  if (!/^weemuu-run-[A-Za-z0-9]{6}$/.test(marker)) return Promise.resolve();
+  return new Promise((resolve) => {
+    const child = spawn("sudo", ["-n", "-u", user, "/bin/bash", "-c", LEFTOVERS_SCRIPT, "bash", marker], { stdio: "ignore", timeout: 20_000 });
+    child.on("error", () => resolve());
+    child.on("exit", () => resolve());
+  });
+}

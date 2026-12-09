@@ -135,6 +135,18 @@ export function createAccess(d: { pool: pg.Pool; schema: string; now?: () => num
       return o.client ? run(o.client) : inTx(run);
     },
     /** Weemuu may push weemuu/ branches for this agent: the level is Work or Ship and the agent is live. */
+    /**
+     * The owner's yes on an option that asks for at least `level` (lean/items.ts levelOption):
+     * raised to it when below, else left as it is (never lowered). `from` is what it was.
+     */
+    async raiseTo(projectId: string, level: Level, o: { by: "owner"; via: Via; client?: pg.PoolClient }): Promise<{ level: Level; from: Level }> {
+      if (o.by !== "owner") throw new AccessError("owner_only");
+      const now = o.client ? (await o.client.query<{ access: string }>(`SELECT access FROM ${s}.project WHERE id = $1 FOR UPDATE`, [projectId])).rows[0]?.access : await levelOf(projectId);
+      if (!isLevel(now)) throw new AccessError("not_found");
+      if (atLeast(now, level)) return { level: now, from: now };
+      return this.setLevel(projectId, level, o);
+    },
+
     async mayPush(projectId: string, agentId: string): Promise<boolean> {
       const r = await row(pool, projectId);
       if (!r || !atLeast(r.access as Level, "work") || !UUID.test(agentId)) return false;

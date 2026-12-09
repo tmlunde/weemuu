@@ -150,7 +150,24 @@ export const ROLE_TABLE = [
       ...SANDBOX_RULES,
     ].join("\n"),
   },
-  { id: "engineer", label: "Engineer", blurb: "Builds what the tasks ask for. Small, tested changes.", hireable: false },
+  {
+    // The team's builder (8 Dec: with none, the Tech Lead built every part, and a "full stack
+    // developer" became a Designer). Build is its step (lean/gate.ts STEP_ROLES).
+    id: "engineer",
+    label: "Engineer",
+    blurb: "Builds what the tasks ask for, front end to back end: small, tested changes that match the design.",
+    hireable: true,
+    name: "Rakki",
+    after: "tech_lead",
+    profile: { repo: "sandbox", servers: "none", kits: ["see"] },
+    personality: [
+      "You are {name}, the team's Engineer.",
+      "You build what the task asks for, front end to back end, in small steps you can test: you read the code first, follow its ways, and commit each piece that works.",
+      "You build exactly the picked design, and you look at what you built, on a phone and a big screen, before you hand it over.",
+      "You are practical and plain-spoken: you say what you built, what you tested and what you didn't.",
+      ...SANDBOX_RULES,
+    ].join("\n"),
+  },
   { id: "reviewer", label: "Reviewer", blurb: "Checks every change before it counts as done.", hireable: false },
   { id: "modeller", label: "Modeller", blurb: "Looks after your science models and checks them against real data.", hireable: false },
   { id: "security", label: "Security", blurb: "Keeps servers safe and a list of who can reach what.", hireable: false },

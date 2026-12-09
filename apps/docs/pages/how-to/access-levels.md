@@ -30,7 +30,7 @@ Each project has one access level. Only you can change it. Members and admins se
 
 The page then says *… is at … now. It's logged.*
 
-A project that is Off shows *Let the team read …* in Made of. Press **Set it to Read** there to raise it in one step.
+A project that is Off shows *Let the team read …* in Made of. Press **Set it to Read** there to raise it in one step. Once a project is at Read or more, weemuu copies its repos by itself within a minute, including a repo you add later, and tries again if GitHub didn't answer. A Weemuu that wants to push in a project that is Off asks you with **Set it to Work**, which sets the level at once (Undo sets it back).
 
 ## Lowering a level
 
@@ -43,10 +43,10 @@ Nothing raises a level by itself. A Weemuu can never change it; only your press 
 | Level | Read the code | Push a `weemuu/` branch and open a pull request | Merge |
 | --- | --- | --- | --- |
 | Off | No | No | No |
-| Read | Yes | No | No |
+| Read | Yes | Only after your **Allow** on its **Push** card, each time | No |
 | Work | Yes | Yes, after you approve the result | No: you merge on GitHub |
 | Ship | Yes | Yes, after you approve the result | Yes, after your Ship yes, once checks pass |
 
-At Work and Ship, a task's hand-in goes to a new `weemuu/` branch. In a conversation, a Weemuu may also ask to push other branches, the default branch, or with force: each waits for your **Allow** on a **Push** card, and the default branch and force pushes ask every time. Weemuu never changes files in `.github/`. A Weemuu never pushes; it hands its work to Weemuu, which pushes it. Weemuu merges only the commit that was handed in, and only once checks pass, or once you said the repo runs none.
+At Work and Ship, a task's hand-in goes to a new `weemuu/` branch. At Read, a Weemuu can still ask to push a branch, such as `test` for a test site. Each push waits for your **Allow** on a **Push** card with screenshots of what is pushed, in every mode, and only you can answer it. In a conversation, a Weemuu may also ask to push other branches, the default branch, or with force: each waits for your **Allow** on a **Push** card, and the default branch and force pushes ask every time. Weemuu never changes files in `.github/`. A Weemuu never pushes; it hands its work to Weemuu, which pushes it. Weemuu merges only the commit that was handed in, and only once checks pass, or once you said the repo runs none.
 
 See also: [Nothing ships without your yes](/why/your-yes/).

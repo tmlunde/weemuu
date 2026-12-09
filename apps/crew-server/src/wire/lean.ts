@@ -3,7 +3,7 @@
 // chat, Needs you, projects, Work, rules and members), the runner, and the SSH broker for agents.
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { chmod, mkdir, mkdtemp, readdir, rename, rm } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, rename, rm } from "node:fs/promises";
 import { homedir, tmpdir, userInfo } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import type pg from "pg";
@@ -18,13 +18,19 @@ import { createGemini } from "../connections/gemini.ts";
 import { createGitHub } from "../connections/github.ts";
 import { createGitHubApp } from "../connections/github-app.ts";
 import { repoAccess } from "../connections/actions.ts";
+import { createOwnerChecks, siteUp } from "../lean/owner-checks.ts";
+import { createAmplify } from "../connections/amplify.ts";
+import { createAmplifyHosting, type AmplifyHosting } from "../lean/amplify.ts";
+import { amplifyRoutes } from "../lean/amplify-routes.ts";
+import { createTaskDelete } from "../lean/task-delete.ts";
+import { createTaskScreens } from "../lean/task-screens.ts";
 import { createWorkClones, openWorkFolders } from "../hire/work-clone.ts";
 import { createReadFiles } from "../lean/read-files.ts";
 import { Secret } from "../secret.ts";
 import { atLeast, createAccess, type Level } from "../lean/access.ts";
 import { askRoutes, chatRoutes } from "../lean/chat-routes.ts";
 import { createLeanChats, type LeanChats, type ProjectFiles } from "../lean/chats.ts";
-import { createItems } from "../lean/items.ts";
+import { createItems, type ItemView } from "../lean/items.ts";
 import { kitRoutes } from "../lean/kit-routes.ts";
 import { createLeanKits, type LeanKits } from "../lean/kits.ts";
 import { platformOf } from "../kits/kits.ts";
@@ -33,15 +39,22 @@ import { createLive } from "../chat/live.ts";
 import { LEAN_CHAT_TOOLS, LEAN_COFFEE_TOOLS, LEAN_TASK_TOOLS } from "@workforce/agent-tools/names";
 import { checkSandbox, sandboxPath, type SandboxDir } from "../hire/sandbox.ts";
 import { handInDir } from "../hire/handover.ts";
+import { MAIN_BUNDLE, mainFetch, putMainBundle } from "../hire/main-bundle.ts";
 import { githubRepoOf } from "../connections/github.ts";
-import { gitEnv, runGit } from "../hire/copygit.ts";
+import { gitEnv, headOnly, repoOfOrigin, runGit } from "../hire/copygit.ts";
 import { startStepCopy } from "../hire/integrate.ts";
-import { runConfig, writeRunConfig } from "../hire/runconfig.ts";
+import { runConfig, runKeyOf, writeRunConfig } from "../hire/runconfig.ts";
 import { createGate, type Gate } from "../lean/gate.ts";
+import { createCommandAsks } from "../lean/command-asks.ts";
+import { createTaskStatus } from "../lean/task-status.ts";
+import { startedFromLine, startFrom } from "../lean/follow-on.ts";
+import { builtScreen } from "../lean/built-screens.ts";
 import { createShip, type ShipGitHub } from "../lean/ship.ts";
 import { fakeGitHub } from "../lean/fake-github.ts";
 import { taskToolRoutes } from "../lean/task-tools.ts";
 import { createWork, type TaskView } from "../lean/work.ts";
+import { createParty } from "../lean/party.ts";
+import { partyRoutes } from "../lean/party-routes.ts";
 import { createRepoRequests } from "../lean/repo-requests.ts";
 import { copyName, createChatRepos } from "../lean/chat-repos.ts";
 import { createGitActions, type GitActions } from "../lean/git-actions.ts";
@@ -65,7 +78,7 @@ import { projectRoutes } from "../lean/project-routes.ts";
 import { designReadRoutes } from "../lean/design-read-routes.ts";
 import { boardRoutes } from "../lean/board-routes.ts";
 import { boardFileRoutes } from "../lean/board-files.ts";
-import { createBoards } from "../lean/boards.ts";
+import { createBoards, type Boards } from "../lean/boards.ts";
 import { createChatFiles } from "../lean/chat-files.ts";
 import { createProjectPeople } from "../lean/people.ts";
 import { createLeanProjects } from "../lean/projects.ts";
@@ -73,6 +86,10 @@ import { createKeeps } from "../lean/keeps.ts";
 import { keepsRoutes } from "../lean/keeps-routes.ts";
 import { checkRoutes } from "../lean/check-routes.ts";
 import { createChecks, type CheckBy } from "../lean/checks.ts";
+import { createLeadAnswers, type LeadAnswers } from "../lean/lead-answers.ts";
+import { createTaskSetup, type TaskSetups } from "../lean/task-setup.ts";
+import { designCopy } from "../lean/design-copy.ts";
+import { createBoardAsks, type BoardAsks } from "../lean/board-asks.ts";
 import { createKeeperReview } from "../lean/keeper-review.ts";
 import { createShow } from "../lean/show.ts";
 import { createHireDraft } from "../lean/hire-draft.ts";
@@ -231,6 +248,9 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
     const connections = createLeanConnections({ pool, schema, vault, roles: HIRE_ROLES.map((r) => r.id) });
     // earth.gl's light and weather (coffee C5): the key's Test and the coffee machine's reading.
     const earthgl = createEarthgl();
+    // AWS Amplify Hosting (lean/amplify.ts): Weemuu's own key, reads by itself, changes on the owner's answer.
+    const amplify = createAmplify();
+    let hostingRef: AmplifyHosting | null = null;
     coffeeWeather = createCoffeeWeather({ pool, schema, connections, earthgl, log: (l) => console.error(`crew-server: ${l}`) });
     const weather = coffeeWeather;
     // This server's agent user (CREW_AGENT_USER): ready once the start-up self-check below passed.
@@ -245,6 +265,7 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
       github: createGitHub(),
       gemini: createGemini(),
       earthgl,
+      amplify,
       run: runCommand,
       reposDir: config.reposDir ?? join(d.dataDir, "repos"),
       // Projects are lean (part 3): the old project tables are never read or written from here.
@@ -255,9 +276,19 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
     // Telegram; an answer resumes the thread's Weemuu (chats, built below).
     let chatsRef: LeanChats | null = null;
     let gateRef: Gate | null = null;
+    let shipRef: { onAnswer(item: ItemView): Promise<boolean> } | null = null;
+    /** Where a task's hand-in of one repo is kept (lean/ship.ts keepDir): one keep repo per repo. */
+    const keepOf = (ref: string, repo: string) => handInDir(d.dataDir, `${ref}--${repo.toLowerCase().replace(/[^a-z0-9._-]+/g, "__")}`);
+    let healRef: ((ref: string) => Promise<boolean>) | null = null;
+    let boardsRef: Boards | null = null;
+    let boardAsksRef: BoardAsks | null = null;
     let telegramRef: ReturnType<typeof createLeanTelegram> | null = null;
     let kitsRef: LeanKits | null = null;
     let gitRef: GitActions | null = null;
+    // The lead answers the team's Allow cards in the owner's place (lean/lead-answers.ts): made once the runner is.
+    let leadAnswersRef: LeadAnswers | null = null;
+    // The setup in the brief (lean/task-setup.ts): a plan inside an OK'd brief is OK'd for the owner.
+    let taskSetupRef: TaskSetups | null = null;
     const access0 = createAccess({ pool, schema });
     const items = createItems({
       pool,
@@ -265,8 +296,28 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
       access: access0,
       // Part 7: an answer on a task's ask moves the task first (a hand-in's yes is done, or the
       // merge at Ship; a no sends it back), then the Weemuu that asked goes on.
+      // A For you card's Done: Weemuu checks the repo or the site first (lean/owner-checks.ts).
+      checkForYou: (item) =>
+        createOwnerChecks({
+          appRepos: async () => {
+            const out: string[] = [];
+            for (const c of (await connections.list()) as unknown as ConnectionView[]) if (githubApp.isApp(c)) out.push(...(await githubApp.repos(c)).map((r) => r.fullName));
+            return out;
+          },
+          hasBranch: async (repo) => {
+            if (fakeDir) return true;
+            const c = await shipGitHub.connectionFor(repo).catch(() => null);
+            return c ? githubApp.hasBranch(c, repo) : null;
+          },
+        }).check(item),
       resume: async (item, outcome) => {
-        // A kit's Install (request_tool): it installs now; the Weemuu didn't wait, so no run starts.
+        // A For you card: its Done finishes the owner's part and the parts after it go on; "I can't" goes to the Weemuu that planned it.
+        if (item.kind === "for_you") return outcome === "yes" ? gateRef?.onAnswer(item, outcome) : chatsRef?.resume(item, outcome);
+        // A board's question (lean/board-asks.ts): the answer goes on the board, and to its maker once all are in; no turn here.
+        if (item.kind === "question" && typeof item.payload.board === "string" && boardAsksRef && boardsRef && (await boardAsksRef.fromItem(item, boardsRef))) return;
+        // A task Weemuu couldn't start or give a turn (its folder): Try again makes its turn due; no chat turn.
+        if (item.payload.refused === true) return gateRef?.onAnswer(item, outcome);
+        // A kit's Install (request_tool): it installs now, and its Weemuu goes on once it is ready (kits onReady below).
         if (item.kind === "tool") return outcome === "yes" ? kitsRef?.approved(item.payload.kit) : undefined;
         // The git tool's Allow (lean/git-actions.ts): Weemuu pushes now, then the Weemuu goes on with what happened.
         if (item.kind === "git") {
@@ -275,6 +326,10 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
           if (result) await pool.query(`UPDATE ${schema}.item SET payload = payload || jsonb_build_object('result', $2::jsonb) WHERE id = $1`, [item.id, JSON.stringify(result)]).catch(() => undefined);
           return chatsRef?.resume(result ? { ...item, payload: { ...item.payload, result } } : item, outcome);
         }
+        // An Amplify build's card (lean/amplify.ts): Send back, Build again (the owner's only), Leave it; no chat turn.
+        if (item.kind === "question" && item.payload.amplifyBuild !== undefined) return void (await hostingRef?.onBuildAnswer(item));
+        // Ship's own cards (lean/ship.ts): Push again, and how a repo with no CI is checked; no chat turn.
+        if (item.kind === "question" && (item.payload.pushFailed === true || item.payload.shipBlocked === true || typeof item.payload.noCi === "string")) return void (await shipRef?.onAnswer(item));
         await gateRef?.onAnswer(item, outcome);
         // A plan with parts: its OK made them, and each part's Weemuu starts; its planner is done.
         if (item.kind === "plan" && outcome === "yes" && Array.isArray((item.payload as { parts?: unknown }).parts)) return;
@@ -282,13 +337,26 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
         if (item.kind === "lesson" && !item.answer?.note) return;
         await chatsRef?.resume(item, outcome);
       },
-      notify: async (item) => telegramRef?.notify(item),
+      notify: async (item) => {
+        if (taskSetupRef && (await taskSetupRef.cover(item).catch((e: unknown) => (console.error(`crew-server: a plan inside a brief: ${(e as Error).message}`), false)))) return;
+        if (leadAnswersRef && (await leadAnswersRef.take(item).catch(() => false))) return;
+        return telegramRef?.notify(item);
+      },
       log: (l) => console.error(`crew-server: ${l}`),
     });
-    routes.push(...itemRoutes({ items, allowedOrigins: config.allowedOrigins }));
+    routes.push(...itemRoutes({ items, allowedOrigins: config.allowedOrigins, picturesRoot: join(d.dataDir, "item-pictures") }));
     // Kits: programs Weemuu installs in <data>/kits for the Weemuus that have them,
     // on Tools; request_tool asks for one in Needs you. An install a restart broke off says so.
-    const kits = createLeanKits({ pool, schema, dataDir: d.dataDir, platform: platformOf(), locksDir: resolve(import.meta.dirname, "../../kits"), raise: (o) => items.raise(o), log: (l) => console.log(`crew-server: ${l}`) });
+    const kits = createLeanKits({ pool, schema, dataDir: d.dataDir, platform: platformOf(), locksDir: resolve(import.meta.dirname, "../../kits"), raise: (o) => items.raise(o),
+      // The Weemuus who asked for it go on in their threads, told whether it is there (chats resumeText "tool").
+      onReady: (kit, ok, why) =>
+        void (async () => {
+          for (const id of await kits.wake(kit)) {
+            const item = await items.get(id);
+            await chatsRef?.resume(ok ? item : { ...item, payload: { ...item.payload, failed: why ?? "the install failed" } }, "yes");
+          }
+        })().catch((e: unknown) => console.error(`crew-server: kits: waking who asked for ${kit}: ${(e as Error).message}`)),
+      log: (l) => console.log(`crew-server: ${l}`) });
     kitsRef = kits;
     await kits.resume();
     routes.push(...kitRoutes({ kits, allowedOrigins: config.allowedOrigins }));
@@ -405,6 +473,11 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
       isGithub: async (id) => (await connections.list()).some((c) => c.id === id && c.kind === "github"),
       log: (l) => console.error(`crew-server: ${l}`),
     });
+    // A project at Read or more gets its code: one the map made (no onboarding), a repo added later,
+    // a clone or scan that failed and waited (docs/plans/stuck-work.md §4). At start, then each minute.
+    const sweepProjects = () => void projects.sweep().catch((e: unknown) => console.error(`crew-server: project sweep: ${(e as Error).message}`));
+    sweepProjects();
+    setInterval(sweepProjects, 60_000).unref();
     const crewHost = config.host === "0.0.0.0" || config.host === "::" ? "127.0.0.1" : config.host;
     // Dev only: CREW_CLAUDE_BIN points a click-through at a fake claude, so it spends no tokens.
     const claudeBin = process.env.CREW_CLAUDE_BIN || "claude";
@@ -434,7 +507,12 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
     const checks = createChecks({
       pool,
       schema,
-      keepDir: (ref) => handInDir(d.dataDir, ref),
+      // The keep repo of the hand-in with that commit: its repo's own (a task may hand in several), else the task's.
+      keepDir: async (ref, commit) => {
+        const repo = (await pool.query<{ repo: string | null }>(`SELECT h.repo FROM ${schema}.hand_in h JOIN ${schema}.task t ON t.id = h.task_id WHERE t.ref = $1 AND h.commit = $2 ORDER BY h.created_at DESC LIMIT 1`, [ref, commit])).rows[0]?.repo;
+        const own = repo ? keepOf(ref, repo) : null;
+        return own && existsSync(own) ? own : handInDir(d.dataDir, ref);
+      },
       checkDir: (ref) => join(d.dataDir, "tasks", ".checks", ref.toLowerCase()),
       runAs: () => (agentUser ? (unsandboxedRefused ? "refused" : agentUser) : null),
       env: (user) => agentEnv({ env: process.env, crewUrl, user, nodeDir: dirname(process.execPath) }),
@@ -503,18 +581,24 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
     // Read the repo again from a project's own design library.
     routes.push(...designReadRoutes({ madeOf, allowedOrigins: config.allowedOrigins }));
     // Boards (docs/plans/boards.md): what a Weemuu makes, with an ID in the project's numbers.
-    const boards = createBoards({ pool, schema, dataDir: d.dataDir });
+    // The owner's answers, as the owner's line in the board's thread; an ask between Weemuus is
+    // read only, so its answers go to the thread it was asked from.
+    const boardTold = async (chatId: string, text: string): Promise<void> => {
+      const c = (await pool.query<{ peer_agent_id: string | null; parent_chat_id: string | null }>(`SELECT peer_agent_id, parent_chat_id FROM ${schema}.chat WHERE id = $1`, [chatId])).rows[0];
+      const target = c?.peer_agent_id ? c.parent_chat_id : chatId;
+      if (target && chatsRef) await chatsRef.post(target, { text });
+    };
+    // A board's questions as Needs you cards, kept in step with the board (lean/board-asks.ts).
+    const boardAsks = createBoardAsks({ pool, schema, items, told: boardTold });
+    const boards = createBoards({ pool, schema, dataDir: d.dataDir, asks: boardAsks });
+    boardsRef = boards;
+    boardAsksRef = boardAsks;
+    void boardAsks.backfill(boards).then((n) => n && console.error(`crew-server: ${n} board question${n === 1 ? "" : "s"} put in Needs you`), (e: unknown) => console.error(`crew-server: board questions weren't put in Needs you: ${(e as Error).message}`));
     routes.push(
       ...boardRoutes({
         boards,
         allowedOrigins: config.allowedOrigins,
-        // The owner's answers, as the owner's line in the board's thread; an ask between Weemuus is
-        // read only, so its answers go to the thread it was asked from.
-        told: async (chatId, text) => {
-          const c = (await pool.query<{ peer_agent_id: string | null; parent_chat_id: string | null }>(`SELECT peer_agent_id, parent_chat_id FROM ${schema}.chat WHERE id = $1`, [chatId])).rows[0];
-          const target = c?.peer_agent_id ? c.parent_chat_id : chatId;
-          if (target && chatsRef) await chatsRef.post(target, { text });
-        },
+        told: boardTold,
       }),
       ...boardFileRoutes({ boards }),
     );
@@ -604,13 +688,19 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
       const files = c.projectId ? await projectFiles(c.projectId).catch(() => null) : null;
       const shared = (files?.repos ?? []).flatMap((r) => (r.dir ? [r.dir] : []));
       const ownKits = await kits.forRun(agentId, boxed).catch((e: unknown) => (console.error(`crew-server: a chat's kits: ${(e as Error).message}`), undefined));
-      const rc = runConfig({ agentId, runKey: `c${c.id.replace(/-/g, "").slice(0, 16)}`, trust, cwd, dataDir: d.dataDir, home: homedir(), repoRoot, crewUrl: `http://${crewHost.includes(":") ? `[${crewHost}]` : crewHost}:${config.port}`, node: process.execPath, agentToolsMain: AGENT_TOOLS_MAIN, freedom: "free", tools: LEAN_CHAT_TOOLS, sandbox: boxed, shared, ...(ownKits ? { kits: ownKits } : {}) });
+      const rc = runConfig({ agentId, runKey: runKeyOf("chat", c.id), trust, cwd, dataDir: d.dataDir, home: homedir(), repoRoot, crewUrl: `http://${crewHost.includes(":") ? `[${crewHost}]` : crewHost}:${config.port}`, node: process.execPath, agentToolsMain: AGENT_TOOLS_MAIN, freedom: "free", tools: LEAN_CHAT_TOOLS, sandbox: boxed, shared, ...(ownKits ? { kits: ownKits } : {}) });
       await writeRunConfig(rc);
       return { cwd, files, profile: { args: [...rc.args, "--include-partial-messages"], env: rc.env, mcp: rc.mcp, bin: rc.bin?.dir ?? null } };
     };
     const chats = createLeanChats({
+      // Called on a turn, long after the board below is made.
+      taskNotes: (text, viewer) => taskStatus.notesFor(text, viewer),
       chatWork,
       files: chatFiles,
+      // The owner's words in a shipped task's thread become a fix part (the gate, made below).
+      fix: (ref, words) => (gateRef ? gateRef.fix(ref, words) : Promise.resolve(null)),
+      // A task turn refused on an empty repo: its brief's repo gets its first commit, and the turn comes again.
+      heal: (ref) => (healRef ? healRef(ref) : Promise.resolve(false)),
       pool,
       schema,
       runner: claudeRuns,
@@ -638,11 +728,13 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
 
     // Part 7, Work: tasks over lean.task; the gate starts their runs as turns in their threads.
     const work = createWork({ pool, schema, items });
+    // The board as words for a run: task_status, and the tasks a turn names (stuck-work.md §5).
+    const taskStatus = createTaskStatus({ pool, schema, work });
     const sandboxDir = sandboxPath(process.env.CREW_SANDBOX_DIR, repoRoot, process.env, homedir());
     // A part (EAR-1.1) works in its whole task's copy, so the whole task ships one branch (docs/plans/process.md).
     const taskCopy = (t: TaskView) => join(d.dataDir, "tasks", t.ref.split(".")[0]!.toLowerCase());
     /** The repo a task works in: its project's first, cloned by Weemuu; crew-sandbox for a trial. */
-    const repoOf = async (t: TaskView, named?: string | null): Promise<{ repo: string; shared: string; defaultBranch: string | null; noCi: boolean; access?: Level; checkBy?: CheckBy; checkCmd?: string | null } | null> => {
+    const repoOf = async (t: TaskView, named?: string | null): Promise<{ repo: string; shared: string; defaultBranch: string | null; noCi: boolean; access?: Level; checkBy?: CheckBy; checkCmd?: string | null; project?: { id: string; name: string } } | null> => {
       if (t.trial) {
         const c = await checkSandbox(sandboxDir, { forbidden: [repoRoot] });
         if (!c.ok) return null;
@@ -651,17 +743,17 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
       }
       if (!t.project) return null;
       // A named repo must be one of its project's (its copy is beside its own); else its project's first.
-      const r = (await pool.query<{ full_name: string; default_branch: string | null; no_ci: boolean; access: Level; check_by: CheckBy; check_cmd: string | null }>(
+      const r = (await pool.query<{ full_name: string; default_branch: string | null; no_ci: boolean; access: Level; check_by: CheckBy; check_cmd: string | null; project_id: string; project_name: string }>(
         named
-          ? `SELECT r.full_name, r.default_branch, r.no_ci_at IS NOT NULL AS no_ci, r.check_by, r.check_cmd, p.access FROM ${schema}.repo r JOIN ${schema}.project p ON p.id = r.project_id WHERE (r.project_id = $1 OR lower(r.full_name) = ANY($3::text[])) AND lower(r.full_name) = lower($2) LIMIT 1`
-          : `SELECT r.full_name, r.default_branch, r.no_ci_at IS NOT NULL AS no_ci, r.check_by, r.check_cmd, p.access FROM ${schema}.repo r JOIN ${schema}.project p ON p.id = r.project_id WHERE r.project_id = $1 ORDER BY r.position LIMIT 1`,
+          ? `SELECT r.full_name, r.default_branch, r.no_ci_at IS NOT NULL AS no_ci, r.check_by, r.check_cmd, p.access, p.id AS project_id, p.name AS project_name FROM ${schema}.repo r JOIN ${schema}.project p ON p.id = r.project_id WHERE (r.project_id = $1 OR lower(r.full_name) = ANY($3::text[])) AND lower(r.full_name) = lower($2) LIMIT 1`
+          : `SELECT r.full_name, r.default_branch, r.no_ci_at IS NOT NULL AS no_ci, r.check_by, r.check_cmd, p.access, p.id AS project_id, p.name AS project_name FROM ${schema}.repo r JOIN ${schema}.project p ON p.id = r.project_id WHERE r.project_id = $1 ORDER BY r.position LIMIT 1`,
         named ? [t.project.id, named, (await grantedRepos(t)).map((g) => g.toLowerCase())] : [t.project.id],
       )).rows[0];
       if (!r && named) throw new Error(`${named} isn't one of ${t.project.name}'s repos. Ask for it with request_repo.`);
       if (!r) return null;
       const got = await clones.ready(r.full_name.toLowerCase());
       if (!got.ok) throw new Error(`Weemuu couldn't clone ${r.full_name}: ${got.reason}`);
-      return { repo: r.full_name, shared: clones.path(r.full_name), defaultBranch: r.default_branch, noCi: r.no_ci, access: r.access, checkBy: r.check_by, checkCmd: r.check_cmd };
+      return { repo: r.full_name, shared: clones.path(r.full_name), defaultBranch: r.default_branch, noCi: r.no_ci, access: r.access, checkBy: r.check_by, checkCmd: r.check_cmd, project: { id: r.project_id, name: r.project_name } };
     };
     /** Where a task's copy of one more repo of its project lives: beside its own, in <data>/tasks. */
     const repoCopy = (t: TaskView, repo: string) => `${taskCopy(t)}-repos/${repo.toLowerCase().replace(/[^a-z0-9._-]+/g, "__")}`;
@@ -670,7 +762,34 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
      * and the read copies of every other project at Read or more. A repo Weemuu can't copy is left
      * out, and said in its lines.
      */
-    const taskRepos = async (t: TaskView, cwd: string): Promise<{ works: string[]; reads: string[]; lines: string[] }> => {
+    // GitHub's main into Weemuu's clone at most every 10 minutes per repo, then a bundle per folder.
+    const fetchedAt = new Map<string, number>();
+    const todaysMain = async (t: TaskView, copies: { dir: string; repo: string }[]): Promise<string | null> => {
+      const scratch = join(d.dataDir, "scratch");
+      await mkdir(scratch, { recursive: true, mode: 0o700 });
+      const branches = new Set<string>();
+      for (const c of copies) {
+        const key = c.repo.toLowerCase();
+        try {
+          if (!localRemote && Date.now() - (fetchedAt.get(key) ?? 0) > 10 * 60_000) {
+            fetchedAt.set(key, Date.now());
+            await clones.ready(key, { fetch: true });
+          }
+          const r = await repoOf(t, c.repo).catch(() => null);
+          if (!r) continue;
+          const shared = r.shared;
+          const branch = r?.defaultBranch ?? "main";
+          const got = await putMainBundle({ shared, copyDir: c.dir, branch, scratch });
+          if (got.ok) branches.add(branch);
+          else console.error(`crew-server: today's ${branch} of ${c.repo} wasn't put in ${c.dir}: ${got.reason}`);
+        } catch (e) {
+          console.error(`crew-server: today's main of ${c.repo}: ${(e as Error).message}`);
+        }
+      }
+      const b = [...branches][0];
+      return b ? `- Today's ${b} of each repo above is in its folder's .git/${MAIN_BUNDLE}, put there this turn. \`${mainFetch(b)}\` brings it in. GitHub's ${b} moves on while you work: before you hand in, rebase onto it if it moved, so your work merges cleanly.` : null;
+    };
+    const taskRepos = async (t: TaskView, cwd: string): Promise<{ works: string[]; workRepos: { dir: string; repo: string }[]; reads: string[]; lines: string[] }> => {
       const own = (await pool.query<{ full_name: string }>(`SELECT full_name FROM ${schema}.repo WHERE project_id = $1 ORDER BY position`, [t.project!.id])).rows.map((x) => x.full_name);
       // Another project's repo the owner said yes to (request_repo), while that project is at Read or more.
       for (const g of await grantedRepos(t)) {
@@ -679,6 +798,7 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
       }
       const lines: string[] = own[0] ? [`- ${own[0]}: your folder (${cwd}), read and write`] : [];
       const works: string[] = [];
+      const workRepos: { dir: string; repo: string }[] = [];
       for (const repo of own.slice(1)) {
         const dir = repoCopy(t, repo);
         try {
@@ -692,6 +812,7 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
           }
           await chmod(dir, 0o770).catch(() => undefined);
           works.push(dir);
+          workRepos.push({ dir, repo });
           lines.push(`- ${repo}: ${dir}, read and write (hand it in with hand_in repo "${repo}")`);
         } catch (e) {
           lines.push(`- ${repo}: not here (${(e as Error).message.slice(0, 120)})`);
@@ -708,7 +829,7 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
           }
         }
       }
-      return { works, reads, lines };
+      return { works, workRepos, reads, lines };
     };
     // request_repo and the repos the owner said yes to (lean/repo-requests.ts).
     const repoRequests = createRepoRequests({ pool, schema, items });
@@ -736,18 +857,40 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
           const shared = t.trial ? (r.shared as SandboxDir) : await checkSandbox(r.shared, { forbidden: [repoRoot], repo: r.repo }).then((c) => (c.ok ? c.dir : Promise.reject(new Error(c.reason))));
           await startStepCopy({ shared, copyDir: cwd, branch: `plan/${t.id.replace(/-/g, "").slice(0, 8)}`, agentId: t.agent.id, workRepo: t.trial ? null : r.repo });
         }
+        // Proposed in another task's thread: start from that task's work, not the default branch (stuck-work.md §7).
+        const from = t.cameFrom?.taskRef;
+        if (r && from && !t.trial && from !== t.ref) {
+          const src = await work.get(from).catch(() => null);
+          const srcRepo = src && src.project?.id === t.project?.id ? await repoOf(src).catch(() => null) : null;
+          if (src && srcRepo?.repo.toLowerCase() === r.repo.toLowerCase()) {
+            const got = await startFrom(cwd, taskCopy(src), src.ref);
+            console.error(`crew-server: ${t.ref} ${got.ok ? `starts from ${src.ref}'s work at ${got.commit}` : `starts from the default branch: ${got.reason}`}`);
+          }
+        }
       }
       // As the agent user, its copy is writable through the group/ACL scripts/agent-user.sh set on tasks/
       // (an ACL's mask follows the folder's group bits).
       if (!boxed && agentUser) await chmod(cwd, 0o770);
       // Every repo it may use: a copy of each of its
       // project's other repos to work in, beside its own; every other project at Read or more, read only.
-      const { works, reads: shared, lines: repoLines } = t.trial || !t.project ? { works: [], reads: [], lines: [] } : await taskRepos(t, cwd);
+      const { works, workRepos, reads: shared, lines: repoLines } = t.trial || !t.project ? { works: [], workRepos: [], reads: [], lines: [] } : await taskRepos(t, cwd);
+      // The design a part builds: the picked board's files beside its folder, read only (lean/design-copy.ts).
+      const design = t.trial ? null : await designCopy({ pool, schema, dataDir: d.dataDir }, t).catch((e: unknown) => (console.error(`crew-server: ${t.ref}'s design wasn't copied: ${(e as Error).message}`), null));
+      if (design) {
+        shared.push(design.dir);
+        repoLines.push(design.line);
+      }
+      // Today's main in each folder it may change, to rebase on when main moved (hire/main-bundle.ts).
+      if (!t.trial && r) {
+        const fresh = await todaysMain(t, [{ dir: cwd, repo: r.repo }, ...workRepos]);
+        if (fresh) repoLines.push(fresh);
+      }
+      const startedFrom = await startedFromLine(cwd);
       // Its kits' programs, first on its PATH (lean/kits.ts forRun): the installed kits it has, now.
       const ownKits = await kits.forRun(t.agent.id, boxed).catch((e: unknown) => (console.error(`crew-server: a run's kits: ${(e as Error).message}`), undefined));
-      const rc = runConfig({ agentId: t.agent.id, cwd, dataDir: d.dataDir, home: homedir(), repoRoot, crewUrl: `http://${crewHost.includes(":") ? `[${crewHost}]` : crewHost}:${config.port}`, node: process.execPath, agentToolsMain: AGENT_TOOLS_MAIN, freedom: "free", tools: LEAN_TASK_TOOLS, sandbox: boxed, works, shared, ...(ownKits ? { kits: ownKits } : {}) });
+      const rc = runConfig({ agentId: t.agent.id, runKey: runKeyOf("task", t.id), cwd, dataDir: d.dataDir, home: homedir(), repoRoot, crewUrl: `http://${crewHost.includes(":") ? `[${crewHost}]` : crewHost}:${config.port}`, node: process.execPath, agentToolsMain: AGENT_TOOLS_MAIN, freedom: "free", tools: LEAN_TASK_TOOLS, sandbox: boxed, works, shared, ...(ownKits ? { kits: ownKits } : {}) });
       await writeRunConfig(rc);
-      return { cwd, profile: { args: [...rc.args, "--include-partial-messages"], env: rc.env, mcp: rc.mcp, bin: rc.bin?.dir ?? null }, repo: r?.repo ?? null, repos: repoLines };
+      return { cwd, profile: { args: [...rc.args, "--include-partial-messages"], env: rc.env, mcp: rc.mcp, bin: rc.bin?.dir ?? null }, repo: r?.repo ?? null, repos: repoLines, ...(startedFrom ? { startedFrom } : {}) };
     };
     // GitHub for the push and the merge: the repo's own GitHub App connection. Dev only:
     // CREW_LEAN_FAKE_GITHUB=<folder> answers from a fake (local bare repos, no network), and a
@@ -770,8 +913,68 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
           mergePullRequest: (c, repo, n, sha, title) => githubApp.mergePullRequest(c, repo, n, sha, title),
         };
     // The keeper of what a hand-in touches looks first, in one short no-tools run (docs/plans/keepers.md §4).
+    leadAnswersRef = createLeadAnswers({ pool, schema, items, company, runClaude: (spec) => claudeRuns.runClaude(spec), runs, model: lead.model, notify: async (item) => telegramRef?.notify(item), log: (l) => console.error(`crew-server: ${l}`) });
     const keeperReview = createKeeperReview({ pool, schema, keeps, work, company, runClaude: (spec) => claudeRuns.runClaude(spec), runs, model: lead.model, turn: (chatId, agentId, text) => chats.turn(chatId, agentId, text), log: (l) => console.error(`crew-server: ${l}`) });
-    const ship = createShip({ work, items, repoOf, copyDir: (t, repo) => (repo && existsSync(join(repoCopy(t, repo), ".git")) ? repoCopy(t, repo) : taskCopy(t)), keepDir: (t) => handInDir(d.dataDir, t.ref), github: shipGitHub, keeperReview, checks, ...(fakeDir ? { remoteUrl: (repo: string) => join(fakeDir, "remotes", `${repo.toLowerCase()}.git`) } : {}) });
+    // After a merge, the project's pages follow its code: the clone fetched, Architecture and
+    // Designs read again (no agent), and Show's About written again when its facts changed (once a
+    // day at most). In the background: the merge never waits on it.
+    const followMerge = async (t: TaskView): Promise<void> => {
+      const pid = t.project?.id;
+      if (!pid) return;
+      const say = (what: string) => (e: unknown) => console.error(`crew-server: after ${t.ref}'s merge, ${what}: ${(e as Error).message}`);
+      if (t.handIn?.repo) await clones.ready(t.handIn.repo.toLowerCase(), { fetch: true }).catch(say("the fetch"));
+      await madeOf.scan(pid).catch(say("the architecture read"));
+      await madeOf.readDesign(pid).catch(say("the design read"));
+      await show.refresh(pid).catch(say("Show's About"));
+    };
+    /**
+     * The repos a task changed and hasn't handed in (lean/ship.ts pending): its own copy and each
+     * copy beside it whose HEAD isn't on the repo's main branch in Weemuu's clone and isn't a
+     * commit handed in already. HEAD is read as files (headOnly), never with git in the copy.
+     */
+    const pendingRepos = async (t: TaskView): Promise<{ repo: string; why: string; commit: string }[]> => {
+      if (t.trial || !t.project) return [];
+      // What its Ship holder left out as not this task's (146): never asked for again.
+      const left = new Set(((await pool.query<{ ship_left: { repo: string; commit: string }[] }>(`SELECT ship_left FROM ${schema}.task WHERE id = $1`, [t.id])).rows[0]?.ship_left ?? []).map((l) => `${l.repo.toLowerCase()} ${l.commit}`));
+      // Each copy's repo is the one its own origin names (the task's folder may hold another
+      // project's repo after a move); a copy put aside (before-<project>) is old work, not this task's.
+      const base = taskCopy(t);
+      const aside = `${base}-repos`;
+      const dirs = [base, ...(await readdir(aside).catch(() => [] as string[])).filter((n) => !n.startsWith("before-") && !n.startsWith(".")).map((n) => join(aside, n))];
+      const out: { repo: string; why: string; commit: string }[] = [];
+      for (const dir of dirs) {
+        const config = await readFile(join(dir, ".git", "config"), "utf8").catch(() => null);
+        const repo = config ? repoOfOrigin(config) : null;
+        if (!repo || out.some((o) => o.repo.toLowerCase() === repo.toLowerCase())) continue;
+        const head = await headOnly(dir).catch(() => null);
+        if (!head || left.has(`${repo.toLowerCase()} ${head}`)) continue;
+        // Handed in by this task or any other (a task proposed in another's thread starts from its work).
+        if ((await pool.query(`SELECT 1 FROM ${schema}.hand_in WHERE lower(repo) = lower($1) AND commit = $2 LIMIT 1`, [repo, head])).rows.length) continue;
+        const r = await repoOf(t, repo).catch(() => null);
+        // Only a repo the task may change: one read only has nothing to hand in.
+        if (!r || (r.access && !atLeast(r.access, "work"))) continue;
+        const git = (args: string[]) => runGit(["-C", r.shared, ...args], { cwd: r.shared, env: gitEnv() });
+        const main = (await git(["rev-parse", "--verify", "--quiet", "refs/remotes/origin/HEAD^{commit}"])).out.trim() || (await git(["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])).out.trim();
+        const known = (await git(["cat-file", "-e", `${head}^{commit}`])).code === 0;
+        if (known && main && (await git(["merge-base", "--is-ancestor", head, main])).code === 0) continue;
+        out.push({ repo: r.repo, commit: head, why: `its folder's HEAD ${head.slice(0, 7)} isn't on main or handed in` });
+      }
+      return out;
+    };
+    // After a merge, a repo linked to its Amplify app: its build is followed first, then the live check (lean/amplify.ts).
+    const hosting = createAmplifyHosting({ pool, schema, connections, amplify, items, work, liveCheck: (t) => (gateRef ? gateRef.liveCheck(t) : Promise.resolve(false)), siteUp: (url) => siteUp(url), log: (l) => console.error(`crew-server: ${l}`) });
+    hostingRef = hosting;
+    routes.push(...amplifyRoutes({ hosting, allowedOrigins: config.allowedOrigins }));
+    const followBuilds = () =>
+      void hosting
+        .follow()
+        .then(async (r) => [...r, ...(await hosting.refreshDomains())].forEach((x) => console.log(`crew-server: ${x.ref}: ${x.did}`)))
+        .catch((e: unknown) => console.error(`crew-server: amplify: ${(e as Error).message}`));
+    setInterval(followBuilds, 60_000).unref();
+    const ship = createShip({ afterMerge: async (t) => (void followMerge(t), (await hosting.begin(t).catch((e: unknown) => (console.error(`crew-server: amplify: ${(e as Error).message}`), false))) || (gateRef ? gateRef.liveCheck(t) : false)), hosting, work, items, repoOf, copyDir: (t, repo) => (repo && existsSync(join(repoCopy(t, repo), ".git")) ? repoCopy(t, repo) : taskCopy(t)), keepDir: (t, repo) => (repo ? keepOf(t.ref, repo) : handInDir(d.dataDir, t.ref)), keptAt: (t, repo) => (repo && existsSync(keepOf(t.ref, repo)) ? keepOf(t.ref, repo) : handInDir(d.dataDir, t.ref)), pending: (t) => pendingRepos(t), lastWords: async (t) => (t.chatId && t.agent ? ((await pool.query<{ body: string }>(`SELECT body FROM ${schema}.message WHERE chat_id = $1 AND agent_id = $2 AND author = 'agent' AND kind = 'text' ORDER BY created_at DESC, id DESC LIMIT 1`, [t.chatId, t.agent.id])).rows[0]?.body ?? null) : null), setChecks: async (repo, v) => {
+        const id = (await pool.query<{ id: string }>(`SELECT id FROM ${schema}.repo WHERE lower(full_name) = lower($1) ORDER BY position LIMIT 1`, [repo])).rows[0]?.id;
+        if (id) await checks.setRepo(id, v);
+      }, github: shipGitHub, keeperReview, checks, ...(fakeDir ? { remoteUrl: (repo: string) => join(fakeDir, "remotes", `${repo.toLowerCase()}.git`) } : {}) });
     // The git tool (docs/plans/acts.md 3): a chat's push or pull request, after the owner's Allow.
     const gitActions = createGitActions({
       pool,
@@ -784,6 +987,9 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
         return got.dir;
       },
       keepRoot: join(d.dataDir, "handover"),
+      // A task's push (stuck-work §13): the task run's own folder, and the card's pictures' store.
+      taskFolder: async (runId) => (await pool.query<{ cwd: string | null }>(`SELECT cwd FROM ${schema}.run WHERE id = $1 AND kind = 'task' AND task_id IS NOT NULL AND status = 'running'`, [runId])).rows[0]?.cwd ?? null,
+      picturesRoot: join(d.dataDir, "item-pictures"),
       github: shipGitHub,
       afterPush: (repo) => clones.fetchAfterMerge(repo.toLowerCase()),
       ...(fakeDir ? { remoteUrl: (repo: string) => join(fakeDir, "remotes", `${repo.toLowerCase()}.git`) } : {}),
@@ -801,10 +1007,79 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
         .catch((e: unknown) => console.error(`crew-server: merge sweep: ${(e as Error).message}`));
     sweepMerges();
     setInterval(sweepMerges, 60_000).unref();
-    const gate = createGate({ pool, schema, work, chats, workspace, merge: async (t) => void (await ship.merge(t)), timeoutMs: Math.max(lead.timeoutMs, 30 * 60_000), log: (l) => console.error(`crew-server: ${l}`) });
+    // Work a task left in its folders, not handed in, while it waits at Ship: back to Ship's holder (9 Dec, EAR-1).
+    const sweepUnhanded = () => void ship.sweepUnhanded().then((refs) => refs.forEach((r) => console.log(`crew-server: ${r} goes back to its Ship holder: work not handed in`))).catch((e: unknown) => console.error(`crew-server: hand-in sweep: ${(e as Error).message}`));
+    sweepUnhanded();
+    setInterval(sweepUnhanded, 5 * 60_000).unref();
+    // A "hand in the rest" turn that ended with work left: what is left is noted as not this task's, and the Ship card comes.
+    // Every task waiting at Ship has the one card it needs, and no stale one (ship.ts ensureCards).
+    const ensureCards = () => void ship.ensureCards().then((r) => r.forEach((x) => console.log(`crew-server: ${x.ref}: ${x.did}`))).catch((e: unknown) => console.error(`crew-server: ship cards: ${(e as Error).message}`));
+    ensureCards();
+    setInterval(ensureCards, 60_000).unref();
+    const sweepLeft = () => void ship.sweepLeft().then((refs) => refs.forEach((r) => console.log(`crew-server: ${r} is back with the owner for Ship; its holder left the rest out`))).catch((e: unknown) => console.error(`crew-server: left-out sweep: ${(e as Error).message}`));
+    setInterval(sweepLeft, 60_000).unref();
+    const taskSetup = createTaskSetup({ pool, schema, items });
+    taskSetupRef = taskSetup;
+    /**
+     * The owner's part saw the setup's repo: Weemuu makes the project (taskSetup.makeProject), and
+     * the task's folder, a copy of the old project's repo, is put aside so its next turn copies the
+     * new one. Not under a run going now: then it stays, and says so.
+     */
+    // The new repo's first commit, from the OK'd brief (task-setup.ts seed), through the GitHub App.
+    const seedGit = {
+      seedEmpty: async (repo: string, files: { path: string; text: string }[], message: string): Promise<"seeded" | "not_empty"> => {
+        if (fakeDir) return "not_empty";
+        const c = await shipGitHub.connectionFor(repo);
+        if (!c) throw new Error(`No GitHub App connection may write ${repo}.`);
+        return githubApp.seedEmpty(c, repo, files, message);
+      },
+    };
+    /** A task whose folder failed on an empty repo: its brief's repo gets its first commit, and its turn is due again. */
+    const healed = new Set<string>();
+    const healEmpty = async (ref: string): Promise<boolean> => {
+      const root = ref.split(".")[0]!;
+      const got = await taskSetup.seed(root, seedGit).catch((e: unknown) => (console.error(`crew-server: ${root}'s repo wasn't seeded: ${(e as Error).message}`), "none" as const));
+      if (got === "none") return false;
+      // Weemuu's clone was made while the repo was empty: fetched, its default branch follows GitHub's.
+      // A repo that had a branch already is tried once (per start), so a clone that still fails asks the owner.
+      if (got === "not_empty" && healed.has(root)) return false;
+      healed.add(root);
+      const repo = (await work.get(root)).setup?.repo;
+      if (repo) await clones.ready(repo.toLowerCase(), { fetch: true }).catch(() => undefined);
+      await work.due(ref, true);
+      return true;
+    };
+    healRef = healEmpty;
+    const setupReady = async (root: string, done: ItemView): Promise<void> => {
+      await taskSetup.seed(root, seedGit).catch((e: unknown) => console.error(`crew-server: ${root}'s repo wasn't seeded: ${(e as Error).message}`));
+      const got = await taskSetup.makeProject(root, done, { create: (raw, by) => projects.create(raw, by) });
+      if (!got) return;
+      const t = await work.get(root);
+      const dir = taskCopy(t);
+      const busy = (await pool.query(`SELECT 1 FROM ${schema}.run r JOIN ${schema}.task t ON t.id = r.task_id WHERE r.status = 'running' AND split_part(t.ref, '.', 1) = $1 LIMIT 1`, [root])).rowCount;
+      if (!existsSync(dir)) return;
+      if (busy) return console.error(`crew-server: ${root} moved to its new project, but a run is going: its folder keeps the old repo`);
+      await mkdir(`${dir}-repos`, { recursive: true, mode: 0o770 });
+      await rename(dir, join(`${dir}-repos`, `before-${got.projectId.slice(0, 8)}`));
+    };
+    const gate = createGate({ pool, schema, work, chats, workspace, hosting, builtScreen: (t) => builtScreen({ pool, schema, dataDir: d.dataDir }, t), merge: async (t) => void (await ship.merge(t)), raise: (o) => items.raise(o), setup: { ok: (i) => taskSetup.ok(i), ready: setupReady }, heal: (ref) => (healRef ? healRef(ref) : Promise.resolve(false)), timeoutMs: Math.max(lead.timeoutMs, 30 * 60_000), log: (l) => console.error(`crew-server: ${l}`) });
     gateRef = gate;
-    // The turns the process owes (a new step holder's, the line): every half minute.
-    const tick = setInterval(() => void gate.tick().catch((e: unknown) => console.error(`crew-server: gate tick: ${(e as Error).message}`)), 30_000);
+    shipRef = ship;
+    // The turns the process owes (a new step holder's, the line), the answers still due to their
+    // Weemuu, and the tasks that stalled (docs/plans/stuck-work.md §1): every half minute, in turn.
+    let ticking = false;
+    const owed = async () => {
+      if (ticking) return;
+      ticking = true;
+      try {
+        await gate.tick().catch((e: unknown) => console.error(`crew-server: gate tick: ${(e as Error).message}`));
+        await chats.sweepResumes().catch((e: unknown) => console.error(`crew-server: resume sweep: ${(e as Error).message}`));
+        await gate.stalls().catch((e: unknown) => console.error(`crew-server: stall sweep: ${(e as Error).message}`));
+      } finally {
+        ticking = false;
+      }
+    };
+    const tick = setInterval(() => void owed(), 30_000);
     tick.unref();
     // A trial: one small first task on crew-sandbox, before Go live (team-hiring-runs.md §3).
     trials = {
@@ -836,11 +1111,18 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
         gate,
         ship,
         items,
+        taskDelete: createTaskDelete({ pool, schema, dataDir: d.dataDir }),
+        taskScreens: createTaskScreens({ pool, schema }),
         itemsOf: (ref) => items.ofTask(ref),
         openAsks: async () => new Map((await pool.query<{ ref: string; n: number }>(`SELECT task_ref AS ref, count(*)::int AS n FROM ${schema}.item WHERE state IN ('open', 'undone') AND task_ref IS NOT NULL GROUP BY task_ref`)).rows.map((r) => [r.ref, r.n])),
+        // What each open ask is (Work's faces say it: "Plan waits for your OK"), oldest first.
+        askKinds: () => work.askKinds(),
+        shipState: (t) => ship.stateOf(t),
+        // What a running task's run is doing now: the thread's live state, in memory (chat/live.ts).
+        live: (chatId) => live.activity(chats.liveKey(chatId)),
         boardsIn: (ids) => boards.cardsIn(ids),
         projectsOf: people.projectsOf,
-        team: async () => (await pool.query<{ id: string; name: string; role: string }>(`SELECT id, name, role FROM ${schema}.agent WHERE stage = 'live' ORDER BY created_at, id`)).rows.map((a) => ({ ...a, roleWord: HIRE_ROLES.find((r) => r.id === a.role)?.label ?? a.role })),
+        team: async () => (await pool.query<{ id: string; name: string; role: string; paused: boolean }>(`SELECT id, name, role, paused_at IS NOT NULL AS paused FROM ${schema}.agent WHERE stage = 'live' ORDER BY created_at, id`)).rows.map((a) => ({ ...a, roleWord: HIRE_ROLES.find((r) => r.id === a.role)?.label ?? a.role })),
         projects: async () => (await pool.query<{ id: string; name: string; access: string }>(`SELECT id, name, access FROM ${schema}.project WHERE NOT example ORDER BY name, id`)).rows,
         month: async () => {
           const m = (await pool.query<{ runs: number; usd: string }>(`SELECT count(*)::int AS runs, coalesce(sum(cost_usd), 0)::text AS usd FROM ${schema}.run WHERE started_at >= date_trunc('month', now())`)).rows[0]!;
@@ -849,6 +1131,8 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
         allowedOrigins: config.allowedOrigins,
       }),
     );
+    // The release party: a live task's party, read from what is recorded; Needs you shows it once.
+    routes.push(...partyRoutes({ party: createParty({ pool, schema, work }), allowedOrigins: config.allowedOrigins }));
     // Agents' commands on servers: reads free, a write once per task with the owner's Allow (Needs
     // you). The key stays here (src/broker/). Dev only: CREW_SSH_BIN points a click-through at a
     // fake ssh, so no server is reached.
@@ -858,8 +1142,12 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
       identify: runIdentity(runs),
       items,
       runContext: async (runId) => {
-        const r = (await pool.query<{ chat_id: string | null; task_ref: string | null; project_id: string | null }>(`SELECT r.chat_id, c.task_ref, c.project_id FROM ${schema}.run r LEFT JOIN ${schema}.chat c ON c.id = r.chat_id WHERE r.id = $1`, [runId])).rows[0];
-        return { chatId: r?.chat_id ?? null, taskRef: r?.task_ref ?? null, projectId: r?.project_id ?? null };
+        const r = (await pool.query<{ chat_id: string | null; task_ref: string | null; project_id: string | null; step: string | null }>(
+          `SELECT r.chat_id, c.task_ref, c.project_id, coalesce(rt.step, ct.step) AS step FROM ${schema}.run r LEFT JOIN ${schema}.chat c ON c.id = r.chat_id
+             LEFT JOIN ${schema}.task rt ON rt.id = r.task_id LEFT JOIN ${schema}.task ct ON ct.ref = c.task_ref WHERE r.id = $1`,
+          [runId],
+        )).rows[0];
+        return { chatId: r?.chat_id ?? null, taskRef: r?.task_ref ?? null, projectId: r?.project_id ?? null, step: r?.step ?? null };
       },
       // This server's commands, once the owner lets Weemuus use it: as the agent OS user with the
       // clean env its unsandboxed runs get, and only while the start-up self-check passed.
@@ -881,10 +1169,27 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
       const r = (await pool.query<{ chat_id: string | null; task_ref: string | null; project_id: string | null }>(`SELECT r.chat_id, c.task_ref, c.project_id FROM ${schema}.run r LEFT JOIN ${schema}.chat c ON c.id = r.chat_id WHERE r.id = $1`, [runId])).rows[0];
       return { chatId: r?.chat_id ?? null, taskRef: r?.task_ref ?? null, projectId: r?.project_id ?? null };
     };
+    // A run's commands its allow list doesn't settle: local work runs, an earlier Allow covers it, or
+    // one Allow card (docs/plans/stuck-work.md §3). Its folders: where it works, and its task's
+    // other repos' copies beside it (<task>-repos).
+    const commandAsks = createCommandAsks({
+      pool,
+      schema,
+      items,
+      runOf: async (runId) => {
+        const r = (await pool.query<{ cwd: string | null; chat_id: string | null; task_ref: string | null; project_id: string | null }>(`SELECT r.cwd, r.chat_id, c.task_ref, c.project_id FROM ${schema}.run r LEFT JOIN ${schema}.chat c ON c.id = r.chat_id WHERE r.id = $1 AND r.status = 'running'`, [runId])).rows[0];
+        if (!r) return null;
+        const cwd = r.cwd ?? (await runFolder(runId).catch(() => null));
+        const roots = cwd ? [cwd, ...(existsSync(`${cwd}-repos`) ? [`${cwd}-repos`] : [])] : [];
+        return { roots, chatId: r.chat_id, taskRef: r.task_ref, projectId: r.project_id };
+      },
+      agentName: async (id) => (await pool.query<{ name: string }>(`SELECT name FROM ${schema}.agent WHERE id = $1`, [id])).rows[0]?.name ?? "A Weemuu",
+      log: (l) => console.error(`crew-server: ${l}`),
+    });
     agentRoutes = [
       ...brokerRoutes(broker),
       ...askRoutes({ chats, identify: runIdentity(runs) }),
-      ...taskToolRoutes({ identify: runIdentity(runs), work, ship, items, runContext, agentName: async (id) => (await pool.query<{ name: string }>(`SELECT name FROM ${schema}.agent WHERE id = $1`, [id])).rows[0]?.name ?? "A Weemuu", lessons, granted: (id) => tools.granted(id), requestTool: (caller, body, ctx) => kits.request(caller, body, ctx), designSystem: (projectId) => library.designSystem(projectId), boards, runFolder, serverFine, steps: gateRef ? { handOver: (t, b) => gateRef!.handOver(t, b), split: (t, b) => gateRef!.split(t, b), handedIn: (ref) => gateRef!.handedIn(ref), addPart: (t, b, by) => gateRef!.addPart(t, b, by), move: (ref, to, by) => gateRef!.move(ref, to, by) } : null, roleOf: async (id) => (await pool.query<{ role: string }>(`SELECT role FROM ${schema}.agent WHERE id = $1`, [id])).rows[0]?.role ?? null, requestRepo, useRepo: (caller, ctx, body) => chatRepos.use(caller, ctx, body), gitTool: (caller, ctx, body) => gitActions.git(caller, ctx, body) }),
+      ...taskToolRoutes({ identify: runIdentity(runs), work, ship, items, runContext, agentName: async (id) => (await pool.query<{ name: string }>(`SELECT name FROM ${schema}.agent WHERE id = $1`, [id])).rows[0]?.name ?? "A Weemuu", lessons, granted: (id) => tools.granted(id), requestTool: (caller, body, ctx) => kits.request(caller, body, ctx), designSystem: (projectId) => library.designSystem(projectId), library: boards ? { fromTeam: (p, a, o) => library.fromTeam(p, a, o), board: (ref) => boards.get(ref).catch(() => null) } : null, boards, runFolder, serverFine, steps: gateRef ? { handOver: (t, b) => gateRef!.handOver(t, b), split: (t, b) => gateRef!.split(t, b), handedIn: (ref) => gateRef!.handedIn(ref), addPart: (t, b, by) => gateRef!.addPart(t, b, by), move: (ref, to, by) => gateRef!.move(ref, to, by), wentLive: (t, o) => gateRef!.wentLive(t, o) } : null, roleOf: async (id) => (await pool.query<{ role: string }>(`SELECT role FROM ${schema}.agent WHERE id = $1`, [id])).rows[0]?.role ?? null, requestRepo, setup: taskSetup, useRepo: (caller, ctx, body) => chatRepos.use(caller, ctx, body), gitTool: (caller, ctx, body) => gitActions.git(caller, ctx, body), askAuto: (caller, why, ctx) => items.askAuto(caller, why, ctx), commandAsks, taskStatus }),
     ];
   }
   routes.push(...setupRoutes({ setup, telegram, allowedOrigins: config.allowedOrigins }));

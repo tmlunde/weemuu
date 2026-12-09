@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowFoot, answerButtons, answeredLine, boardOfItem, linkOf, partsOf, kindWord, looksLine, looksOf, handInCard, isItem, isWaiting, mayUndo, pickPictures, pushAgainOf, questionOptions, scopeName, type Item } from "./item-card-view.ts";
+import { allowFoot, answerButtons, answeredLine, boardOfItem, linkOf, partsOf, kindWord, looksLine, looksOf, handInCard, isItem, isWaiting, mayUndo, forYouCheck, gitPictures, pickPictures, pushAgainOf, questionOptions, scopeName, amplifyDomainOf, domainStatusWords, logTailOf, type Item } from "./item-card-view.ts";
 
 const base: Item = {
   id: "i1",
@@ -30,7 +30,14 @@ describe("the item card's words", () => {
   it("what an answer did, in one line", () => {
     expect(answeredLine({ ...base, state: "yes" })).toBe("You let Olli change photon02 for PHS-41. Remembered until the task is done.");
     expect(answeredLine({ ...base, state: "no" })).toBe("You said no: Olli won't change photon02.");
+    // Answered by the lead in the owner's place (stuck-work §11): the card says who and why.
+    expect(answeredLine({ ...base, state: "yes", answeredBy: "lead", answer: { choice: "yes", note: "A restart for the fix.", lead: "Duuni" } as Item["answer"] })).toBe("Duuni allowed it for you: A restart for the fix.");
+    expect(answeredLine({ ...base, kind: "question", state: "yes", answeredBy: "lead", answer: { choice: "No", lead: "Duuni" } as Item["answer"] })).toBe("Duuni said no for you.");
     expect(answeredLine({ ...base, kind: "plan", state: "yes" })).toBe("You OK'd the plan.");
+    // The Brief card (propose_setup), and a plan OK'd for the owner inside it.
+    expect(answerButtons({ ...base, kind: "plan", payload: { setup: { brief: "x" } } })[0]!.label).toBe("OK the brief");
+    expect(answeredLine({ ...base, kind: "plan", state: "yes", payload: { setup: { brief: "x" } } })).toBe("You OK'd the brief and its setup.");
+    expect(answeredLine({ ...base, kind: "plan", state: "yes", answer: { choice: "yes", covered: "brief-1" } })).toBe("OK'd for you: it stays inside the brief you OK'd. Undo if it shouldn't go ahead.");
     expect(answeredLine({ ...base, kind: "question", state: "yes", answer: { choice: "B" } })).toBe("You answered: B");
     expect(answeredLine({ ...base, kind: "design_pick", state: "yes", answer: { choice: "b" }, payload: { options: [{ id: "b", title: "Spruce" }] } })).toBe("You picked Spruce.");
   });
@@ -102,6 +109,28 @@ describe("the richer cards (part 7)", () => {
     expect([...p]).toEqual([["d1", "/api/design-items/d1/picture"]]);
   });
 
+  it("a push card's screenshots come only from Weemuu's own route, by number (stuck-work §13)", () => {
+    const id = "0b6c2c8e-6f1e-4d7a-9b1a-2f3c4d5e6f70";
+    const git = { ...base, id, kind: "git", payload: { git: { action: "push" }, pictures: [{ n: 1, name: "today.png" }, { n: 2 }, { n: 12 }, { n: "3" }, "x"] } };
+    expect(gitPictures(git)).toEqual([
+      { src: `/api/items/${id}/pictures/1`, alt: "Screenshot: today.png" },
+      { src: `/api/items/${id}/pictures/2`, alt: "Screenshot 2" },
+    ]);
+    expect(gitPictures({ ...git, kind: "question" })).toEqual([]);
+    expect(gitPictures({ ...git, id: "../x" })).toEqual([]);
+  });
+
+  it("a For you card: its steps, Done or I can't, what Weemuu checks; Done stands (process.md §For you)", () => {
+    const card = { ...base, kind: "for_you", agent: { id: "a", name: "Duuni", role: "tech_lead" }, payload: { steps: ["Make the repo"], check: { kind: "repo_ready", repo: "example-org/earnestio-web" } } } as unknown as Item;
+    expect(answerButtons(card)).toEqual([{ label: "Done", choice: "Done", yes: true }, { label: "I can't", choice: "I can't", yes: false }]);
+    expect(forYouCheck(card)).toBe("When you press Done, Weemuu checks that its GitHub App sees example-org/earnestio-web.");
+    expect(forYouCheck({ ...card, payload: { check: { kind: "site_up", url: "https://app.earnest.io/" } } })).toBe("When you press Done, Weemuu checks that https://app.earnest.io/ opens.");
+    expect(forYouCheck({ ...card, payload: {} })).toBeNull();
+    expect(kindWord("for_you")).toBe("For you");
+    expect(mayUndo({ ...card, state: "yes" })).toBe(false);
+    expect(mayUndo({ ...card, state: "no" })).toBe(true);
+  });
+
   it("a Ship card whose push failed offers no Ship it: Push again first, and Send back", () => {
     const ship = { ...base, kind: "ship", payload: { branch: "work", pr: null, failed: { code: "reconnect", reason: "Reconnect GitHub" } } };
     expect(pushAgainOf(ship)).toBe(true);
@@ -130,6 +159,14 @@ describe("a question about a board", () => {
       { option: "B · Light Bloom", suggested: false, screen: 4, screenTitle: "B · NOW" },
     ]);
     expect(looksLine(ask(proto), 2)).toBe("Nuvi made 2 designs. Pick one.");
+    // Numbered screens are their look's (EAR-1, 8 Dec: "A1 · Map, now"); a mix of the two is left to the buttons.
+    const numbered = { ...proto, screens: ["A1 · Map, now", "A2 · Dragged", "A3 · Standing there", "B1 · Map, now", "B2 · Scrolled", "B3 · Sky dome"] };
+    expect(looksOf(ask(numbered, ["A · Horizon", "B · Dome", "A's strip with B's dome", "Neither, try again"]))).toEqual([
+      { option: "A · Horizon", suggested: false, screen: 1, screenTitle: "A1 · Map, now" },
+      { option: "B · Dome", suggested: false, screen: 4, screenTitle: "B1 · Map, now" },
+    ]);
+    // AB isn't A with a number.
+    expect(looksOf(ask({ ...proto, screens: ["AB · x", "B1 · y"] }, ["A · One", "B · Two"]))).toBeNull();
   });
 
   it("no looks when the screens don't say which is which, or there is one look, or no board", () => {
@@ -155,7 +192,37 @@ describe("an ask that points to where it's set (request_repo)", () => {
     const ask = (link: unknown) => ({ ...base, kind: "question", payload: { options: ["Yes"], link } }) as Item;
     expect(linkOf(ask({ label: "Open earnest.io API", href: "/project.html?id=p1" }))).toEqual({ label: "Open earnest.io API", href: "/project.html?id=p1" });
     expect(linkOf(ask({ label: "x", href: "https://evil.example/" }))).toBeNull();
+    // The task's pull request on GitHub, and nothing else outside Weemuu.
+    expect(linkOf(ask({ label: "Open earnestio-app #3 on GitHub", href: "https://github.com/example-org/earnestio-app/pull/3" }))).toEqual({ label: "Open earnestio-app #3 on GitHub", href: "https://github.com/example-org/earnestio-app/pull/3" });
+    expect(linkOf(ask({ label: "x", href: "https://github.com/example-org/earnestio-app/pull/3/files?x=1" }))).toBeNull();
+    expect(linkOf(ask({ label: "x", href: "https://github.com.evil.example/a/b/pull/3" }))).toBeNull();
     expect(linkOf(ask({ label: "x", href: "javascript:alert(1)" }))).toBeNull();
     expect(linkOf(ask(null))).toBeNull();
+  });
+});
+
+describe("AWS Amplify's cards (crew-server lean/amplify.ts)", () => {
+  const dom = { connectionId: "c", appId: "d1a2b3c4", appName: "earnestio-app", branch: "main", domain: "earnest.io", prefix: "app", host: "app.earnest.io", status: null, records: [], checkedAt: null };
+  const card = (amplifyDomain: Record<string, unknown>): Item => ({ ...base, kind: "for_you", title: "For you: make app.earnest.io answer, so EAR-1 can go live", payload: { steps: ["a"], check: { kind: "site_up", url: "https://app.earnest.io/" }, live: true, options: ["Done", "I can't"], amplifyDomain } });
+
+  it("the live check's card offers to add the domain first; Done stays", () => {
+    const i = card({ ...dom, add: "Add app.earnest.io to Amplify" });
+    expect(answerButtons(i)).toEqual([{ label: "Add app.earnest.io to Amplify", choice: "Add app.earnest.io to Amplify", yes: true }, { label: "Done", choice: "Done", yes: false }, { label: "I can't", choice: "I can't", yes: false }]);
+    expect(answeredLine({ ...i, state: "yes", answer: { choice: "Add app.earnest.io to Amplify" } })).toBe("You said add it: Weemuu adds app.earnest.io to Amplify, and the next card has its DNS records.");
+  });
+
+  it("once added: its status and DNS records, and Done", () => {
+    const i = card({ ...dom, add: null, status: "PENDING_VERIFICATION", records: [{ name: "app", type: "CNAME", value: "d1.cloudfront.net" }, { name: 3 }] });
+    expect(amplifyDomainOf(i)).toEqual({ host: "app.earnest.io", add: null, status: "PENDING_VERIFICATION", words: "Waiting for DNS", records: [{ name: "app", type: "CNAME", value: "d1.cloudfront.net" }], error: null });
+    expect(answerButtons(i).map((b) => b.label)).toEqual(["Done", "I can't"]);
+    expect(answeredLine({ ...i, state: "yes", answer: { covered: "app.earnest.io is Available on Amplify and opens" } as Item["answer"] })).toBe("Done by itself: app.earnest.io is Available on Amplify and opens.");
+    expect(domainStatusWords("AVAILABLE")).toBe("Available");
+  });
+
+  it("a failed build's card: its options and the log's last lines", () => {
+    const i: Item = { ...base, kind: "question", payload: { options: ["Send back to Pemi", "Build again", "Leave it for now"], recommended: 0, amplifyBuild: { jobId: "12" }, logTail: "Error: Cannot find module 'maplibre-gl'" } };
+    expect(answerButtons(i).map((b) => b.label)).toEqual(["Send back to Pemi", "Build again", "Leave it for now"]);
+    expect(logTailOf(i)).toBe("Error: Cannot find module 'maplibre-gl'");
+    expect(logTailOf(base)).toBeNull();
   });
 });

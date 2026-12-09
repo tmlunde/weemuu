@@ -87,6 +87,10 @@ describe("Work's rows (review 2)", () => {
     expect(rowStatus(task({ sentBack: true }))).toEqual({ text: "Working on your note", strong: false });
     expect(rowStatus(task({ stage: "stuck" })).text).toBe("Stopped");
     expect(rowStatus(task({ stage: "dropped" })).text).toBe("Dropped");
+    // A done part of a task that hasn't shipped (stuck-work.md §6).
+    expect(rowStatus(task({ stage: "done", shipsWith: "EAR-1" })).text).toBe("Handed over · ships with EAR-1");
+    expect(statusLine(task({ stage: "done", shipsWith: "EAR-1" }))).toBe("Handed over · ships with EAR-1");
+    expect(rowStatus(task({ stage: "done" })).text).toBe("Done");
     // A step of a task's plan says its stage (step 13); a short task has no count.
     expect(rowStatus(task({ process: "Build · step 3 of 4" }))).toEqual({ text: "Build · step 3 of 4", strong: false });
     expect(rowStatus(task({ stage: "approved", process: "Verify · short" })).text).toBe("Verify · short");

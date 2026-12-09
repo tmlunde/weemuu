@@ -1,7 +1,7 @@
 // Set up › Connections, the list and its routing (connections.ts): the side nav, one row per
 // connection, the Add panel, and which panel the URL hash opens.
 import { button } from "@workforce/ui";
-import { ANOTHER_KEY_ROW, EARTHGL_ROW, GEMINI_ROW, GITHUB_ROW, SERVER_ROW, THIS_SERVER_ROW, claudeRow, connectionRow, isLocalServer, type Row } from "./connections-view.ts";
+import { AMPLIFY_ROW, ANOTHER_KEY_ROW, EARTHGL_ROW, isAmplify, GEMINI_ROW, GITHUB_ROW, SERVER_ROW, THIS_SERVER_ROW, claudeRow, connectionRow, isLocalServer, type Row } from "./connections-view.ts";
 import { h, loaded } from "./spaces-parts.ts";
 import { telegramRow } from "./telegram-view.ts";
 import { api, main, INTRO, KEYS_ON, testing, byId, github, page } from "./connections-shared.ts";
@@ -10,6 +10,7 @@ import { claudePanel } from "./connections-claude.ts";
 import { githubAppPanel, connectingPanel, removedPanel, githubConnectPanel, whoCanUse, githubPanel } from "./connections-github.ts";
 import { localServerPanel, serverNewPanel, serverPanel, serverRemovedPanel, thisServerPanel } from "./connections-server.ts";
 import { keyNewPanel, keyPanel } from "./connections-key.ts";
+import { amplifyNewPanel, amplifyPanel } from "./connections-amplify.ts";
 import { telegramHero, telegramPanel } from "./connections-telegram.ts";
 
 /** Reloads the list and draws the page again, keeping the open panel. */
@@ -76,6 +77,8 @@ export function listView(): HTMLElement[] {
   rows.push(rowView(telegramRow(page.telegram), "#telegram"));
   // earth.gl (coffee C5): Weemuu's own key, never a Weemuu's, so it isn't behind KEYS_ON.
   if (!keys.some((c) => c.provider === "earthgl")) rows.push(rowView(EARTHGL_ROW, "#new-earthgl"));
+  // AWS Amplify: Weemuu's own key too (it reads by itself, changes on the owner's answer), so not behind KEYS_ON.
+  if (!keys.some(isAmplify)) rows.push(rowView(AMPLIFY_ROW, "#new-amplify"));
   if (KEYS_ON) {
     if (!keys.some((c) => c.provider === "gemini")) rows.push(rowView(GEMINI_ROW, "#new-gemini"));
     rows.push(rowView(ANOTHER_KEY_ROW, "#new-key"));
@@ -101,6 +104,7 @@ export function addPanel(): HTMLDialogElement {
   rows.push([{ ...SERVER_ROW, name: "Server" }, "#new-server"]);
   if (!page.list!.connections.some(isLocalServer)) rows.push([THIS_SERVER_ROW, "#this-server"]);
   if (!page.list!.connections.some((c) => c.provider === "earthgl")) rows.push([EARTHGL_ROW, "#new-earthgl"]);
+  if (!page.list!.connections.some(isAmplify)) rows.push([AMPLIFY_ROW, "#new-amplify"]);
   if (KEYS_ON) {
     if (!page.list!.connections.some((c) => c.provider === "gemini")) rows.push([GEMINI_ROW, "#new-gemini"]);
     rows.push([ANOTHER_KEY_ROW, "#new-key"]);
@@ -131,12 +135,14 @@ export function panelFor(hash: string): HTMLDialogElement | null {
   if (KEYS_ON && hash === "#new-gemini") return keyNewPanel("gemini");
   if (KEYS_ON && hash === "#new-key") return keyNewPanel("other");
   if (hash === "#new-earthgl") return keyNewPanel("earthgl");
+  if (hash === "#new-amplify") return amplifyNewPanel();
   const m = /^#c\/([0-9a-f-]{36})(?:\/(repos|who))?$/.exec(hash);
   const c = m ? byId(m[1]!) : null;
   if (!c) return null;
   if (c.kind === "github") return githubPanel(c, m![2]);
   if (isLocalServer(c)) return localServerPanel(c);
   if (c.kind === "server") return serverPanel(c);
+  if (isAmplify(c)) return amplifyPanel(c);
   return keyPanel(c);
 }
 

@@ -56,6 +56,54 @@ describe.skipIf(!testDatabaseUrl)("lean items (Needs you)", () => {
     expect((await items().raise({ kind: "question", agentId: olli, chatId: other, projectId: project, title: "Which?", payload: { options: ["a", "b"] } })).board).toBeNull();
   });
 
+  it("ask_auto: one card the owner answers in one click; its yes puts the Weemuu and its task in Auto, Undo puts both back; asked once a week (stuck-work §13)", async () => {
+    const it = items();
+    await db.pool.query(`INSERT INTO ${s}.task (ref, project_id, n, title, mode) VALUES ('PHS-41', $1, 41, 'Pool size', 'accept_edits')`, [project]);
+    const run = (await one(`INSERT INTO ${s}.run (agent_id, kind, chat_id, mode, status) VALUES ($1, 'task', $2, 'accept_edits', 'running') RETURNING id`, [olli, chat])).id!;
+    const ctx = { chatId: chat, taskRef: "PHS-41", projectId: project };
+    const got = await it.askAuto({ runId: run, agentId: olli }, "Six Allow cards for npm and node in my own folder.", ctx);
+    expect(got.shown).toBe("Asked you for Auto");
+    const card = await it.get(got.itemId!);
+    expect(card).toMatchObject({ kind: "question", title: "Olli asks to work in Auto", taskRef: "PHS-41", payload: { options: ["Put Olli in Auto", "Not now"], recommended: 0, mode: { agentId: olli, option: 0, to: "auto", taskRef: "PHS-41" } } });
+    expect(card.why).toMatch(/^Six Allow cards for npm and node in my own folder\. In Auto, Olli runs .* Undo puts Olli back in Manual\.$/);
+    expect((await it.askAuto({ runId: run, agentId: olli }, "again", ctx)).shown).toBe("Asked already");
+    // The lead can't answer it for the owner.
+    await expect(it.answer(card.id, { choice: "Put Olli in Auto" }, "web", { lead: { id: olli, name: "Duuni" } })).rejects.toMatchObject({ code: "stale" });
+    await it.answer(card.id, { choice: "Put Olli in Auto" }, "web");
+    expect(await one(`SELECT mode FROM ${s}.agent WHERE id = $1`, [olli])).toEqual({ mode: "auto" });
+    expect(await one(`SELECT mode FROM ${s}.task WHERE ref = 'PHS-41'`)).toEqual({ mode: "auto" });
+    expect((await log()).find((l) => l.action === "agent.settings")?.summary).toBe("The owner put Olli in Auto, as Olli asked (and PHS-41)");
+    await it.undo(card.id, "web");
+    expect(await one(`SELECT mode FROM ${s}.agent WHERE id = $1`, [olli])).toEqual({ mode: "manual" });
+    expect(await one(`SELECT mode FROM ${s}.task WHERE ref = 'PHS-41'`)).toEqual({ mode: "accept_edits" });
+    // Not now: answered this week, so not again.
+    await it.answer(card.id, { choice: "Not now" }, "web");
+    expect(await one(`SELECT mode FROM ${s}.agent WHERE id = $1`, [olli])).toEqual({ mode: "manual" });
+    expect((await it.askAuto({ runId: run, agentId: olli }, "again", ctx)).shown).toBe("Answered this week");
+    // A run in Auto already doesn't ask.
+    await db.pool.query(`UPDATE ${s}.run SET mode = 'auto' WHERE id = $1`, [run]);
+    expect((await it.askAuto({ runId: run, agentId: olli }, "x", ctx)).shown).toBe("In Auto already");
+  });
+
+  it("a For you card: Done only once Weemuu's check passes; I can't needs why; never the lead's; Done can't be undone (process.md §For you)", async () => {
+    let ok: { ok: true } | { ok: false; why: string } = { ok: false, why: "Weemuu's GitHub App doesn't see example-org/earnestio-web yet." };
+    const it = createItems({ pool: db.pool, schema: s, checkForYou: async () => ok, resume: async (item, outcome) => void resumed.push({ item, outcome }) });
+    await db.pool.query(`INSERT INTO ${s}.task (ref, project_id, n, title) VALUES ('PHS-41', $1, 41, 'Pool size')`, [project]);
+    const card = await it.raise({ kind: "for_you", title: "For you: Make the repo", agentId: olli, chatId: chat, projectId: project, taskRef: "PHS-41", payload: { steps: ["Make it"], check: { kind: "repo_ready", repo: "example-org/earnestio-web" }, options: ["Done", "I can't"] } });
+    await expect(it.answer(card.id, { choice: "Done" }, "web", { lead: { id: olli, name: "Duuni" } })).rejects.toMatchObject({ code: "stale" });
+    await expect(it.answer(card.id, { choice: "Done" }, "web")).rejects.toMatchObject({ code: "not_yet", message: "Weemuu's GitHub App doesn't see example-org/earnestio-web yet." });
+    expect((await it.get(card.id)).state).toBe("open");
+    await expect(it.answer(card.id, { choice: "I can't" }, "web")).rejects.toMatchObject({ code: "bad_input" });
+    ok = { ok: true };
+    expect(await it.answer(card.id, { choice: "Done" }, "web")).toMatchObject({ state: "yes", answer: { choice: "Done" } });
+    await expect(it.undo(card.id, "web")).rejects.toMatchObject({ code: "answered" });
+    // I can't, with why: a no the team hears.
+    await db.pool.query(`INSERT INTO ${s}.task (ref, project_id, n, title) VALUES ('PHS-42', $1, 42, 'Domain')`, [project]);
+    const dns = await it.raise({ kind: "for_you", title: "For you: Point app.earnest.io", agentId: olli, chatId: chat, projectId: project, taskRef: "PHS-42", payload: { steps: ["Add the CNAME"], options: ["Done", "I can't"] } });
+    expect(await it.answer(dns.id, { choice: "I can't", note: "Netim is down" }, "web")).toMatchObject({ state: "no", answer: { choice: "I can't", note: "Netim is down" } });
+    expect(resumed.at(-1)).toMatchObject({ outcome: "no" });
+  });
+
   it("the scope: the thread's task, else the thread, else the run", () => {
     expect(scopeOf({ taskRef: "PHS-41", chatId: "c", runId: "r" })).toBe("PHS-41");
     expect(scopeOf({ taskRef: null, chatId: "00000000-0000-4000-8000-000000000001", runId: "r" })).toBe("chat:00000000-0000-4000-8000-000000000001");

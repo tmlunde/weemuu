@@ -19,6 +19,7 @@ covers:
   - apps/web/src/item-card-view.ts
   - apps/web/src/needs-view.ts
   - apps/web/src/queue.ts
+  - apps/crew-server/src/lean/amplify.ts
 ---
 
 Only the owner answers a card. A member or admin who sees a card in a conversation reads *Waits for the owner's answer.* under it. How to answer: [Answer what's waiting for you](/how-to/answer-needs-you/).
@@ -28,12 +29,15 @@ Only the owner answers a card. A member or admin who sees a card in a conversati
 | Label | Who raises it, and when | Title | Buttons |
 |---|---|---|---|
 | **Allow** | A Weemuu tries to change a server it has no yes for in this task | *Duuni wants to make changes on server web1 for this task* | **Allow for this task**, **No** |
+| **Brief** | The Weemuu with a task's Brief step sends the brief and what the work needs | *Brief for EAR-1: earnest.io on the web* | **OK the brief**, **No** |
 | **Plan** | A Weemuu sends its plan at the Plan step | *Duuni's plan for WEE-12: Add a sign-up page* | **OK the plan**, **No** |
 | **Question** | A Weemuu asks you something | The Weemuu's question | One button per answer, and **Or answer in your own words** with **Send** |
 | **Proposal** | A Weemuu proposes a new task from a project's conversation or task | *Duuni proposes: Add a sign-up page* | **Make it a task**, **No** |
 | **Ship** | A Weemuu hands in a task in a project set to **Ship** | *Duuni handed in WEE-12: Add a sign-up page* | **Ship it**, **Send back** |
+| **Question** (from Ship) | weemuu couldn't push a hand-in, or a codebase has no CI after your Ship yes | *Weemuu couldn't push WEE-12 yet, so it isn't ready to ship* | **Push again**, **Leave it for now**; or **Check it on this machine**, **Ship without checks**, **Leave it for now** |
 | **Result to review** | A Weemuu hands in a task in a project at **Work**, or closes a task with nothing to push | *Duuni handed in WEE-12: Add a sign-up page* | **Done**, **Send back** |
-| **Push** | A Weemuu in a conversation asks Weemuu to push its work or open a pull request | *Duuni wants to make the branch test on example-org/earnest.io* | **Allow** (or **Push to main**, **Force-push main**, **Open it**), **No** |
+| **Push** | A Weemuu asks Weemuu to push its work or open a pull request, from a conversation or a task (a task never pushes the default branch) | *Duuni wants to make the branch test on example-org/earnest.io* | **Allow** (or **Push to main**, **Force-push main**, **Open it**), **No** |
+| **For you** | A plan names a part only you can do, such as making a repo or connecting a host | *For you: Make the repo and connect Amplify* | **Done**, **I can't** |
 | **Program** | A Weemuu asks for a program it doesn't have | *Formi asks for Blender* | **Install and give to Formi** (or **Give it to Formi** when it is installed already), **Not now** |
 | **Lesson** | A Weemuu proposes a lesson for every Weemuu | *Kooti proposes a lesson: …* | **Yes**, **No** |
 | **Sent back** | You send a comment in a design library back to the Weemuu who made the design | *Sent back: …* | None. It is answered when it appears. |
@@ -56,8 +60,22 @@ One card per Weemuu, server and task. While it waits, the Weemuu's next changes 
 - Why the Weemuu wants it, in its words.
 - Exactly what happens: a new branch and how far it is beyond the default branch, the commits a branch moves on by, or, for a force push, how many commits on GitHub go.
 - *This changes main, the default branch: what's live.* when it is the default branch.
+- Screenshots of what is pushed, when the Weemuu took them with **See your work**. Press one to see it full size. Without them the card says *No screenshots came with it.*
+- *The project is at Read, so this asks you each time, and only you answer it.* when the project is at **Read**. Such a card comes to you even in Auto, and Duuni never answers it for you.
 
 **Allow** pushes exactly that, once; the Weemuu then goes on and the card says what happened. A force push goes ahead only if the branch on GitHub is still where the card showed it. After one **Allow**, new branches, pushes on them and pull requests on that repo in that conversation go without asking; the default branch and force pushes ask every time. A push can't be undone, so the card has no **Undo** after **Allow**.
+
+### Brief
+
+At the Brief step, the Weemuu that has the task sends you the brief once, with everything the work needs, so that one OK covers it. The card holds:
+
+- The brief: what done means and who does which step.
+- What your OK covers, as a list: a new project and the repo you make for it, the other projects' repos it reads, where it goes live, and the server changes it already knows of.
+- That the team works in **Auto** on this task, so it doesn't ask you about each command. Pushes, server changes and **Ship** still ask you.
+
+**OK the brief** keeps all of this on the task, and the task goes on to Design. A small task with no design and no plan needs no Brief card.
+
+After your OK, a plan that stays inside the brief is OK'd for you. Its only parts for you check the brief's repo and site. Its card says *OK'd for you: it stays inside the brief you OK'd*, and you can undo it. A plan that needs anything else asks you, as before. When your For you part shows the new repo is ready, Weemuu makes the project from it, at **Ship**, and moves the task there.
 
 ### Plan
 
@@ -71,13 +89,21 @@ One card per Weemuu, server and task. While it waits, the Weemuu's next changes 
 - Why the Weemuu asks.
 - The answers it offers, two to four, or none. The one it suggests is yellow.
 - When it asks about designs it drew: *Duuni made 2 designs. Pick one.*, each design's first screen over its answer, and a link **See … ›** to the board.
+- When it asks on a board, such as *Kiko asks on EAR-1.5-B1: How close should Stand get to the A3 sketch?*: one card per question on the board. Answer here or on the board; it's the same answer, and the other closes. When a new version of the board asks again, the old cards go. Its task shows **Waits for you** on Work until you answer.
+
+- When a Weemuu's reply in a conversation ends on a question for you, such as *Duuni asks in "Logo": Where should it go? Or should it replace the bird too?*: one card, with a box for your own words. Your answer goes into the conversation as your own line, and the Weemuu answers it there. Writing in the conversation yourself closes the card too, and so does a newer question in the same conversation.
 
 Weemuu raises a question of its own in two cases:
 
 - **A Weemuu stopped.** *Feeni stopped on WEE-12: the watchdog saw no progress for 45 minutes. What should Feeni try?* The answers are **Go on as you were** and **Stop and tell me where you are**. The same happens when the watchdog sees the same step over and over, or when a run fails.
-- **A Weemuu needs another repo.** A link to the project's page comes first, such as **Open Website ›**. The answers are **Done, it's added** or **Done, it's on** (after you set it up on that page) and **Not now**, or **Yes, for this task** and **No** when the repo is in a project already. A yes gives the task a copy of that repo to work in.
+- **A Weemuu asks to work in Auto.** *Kiko asks to work in Auto.* A Weemuu asks this once, saying why, when your Allow cards keep stopping work it would do anyway. **Put Kiko in Auto** switches Kiko to Auto, and switches its task too if the task had a mode of its own. **Undo** switches both back. **Not now** keeps Kiko where it is, and it won't ask again that week. Only you can answer it.
+- **A Weemuu wants to push, but the project is Off.** *Duuni wants to push to example-org/earnest.io, but Website is Off.* **Set it to Work** sets the project to **Work** at once (Undo sets it back), and the Weemuu then asks for the push itself on a **Push** card. **Not now** leaves it.
+- **A task stood still.** A task is doing, but nothing runs, nothing is asked and nothing has been said in its thread for 15 minutes. Its Weemuu first gets two more turns that say so; then you get *WEE-12 is stuck at Verify: what should Kiko do?* with the Weemuu's last words. The answers are **Go on, and ask me what you need** and **Stop and tell me where you are**.
+- **A Weemuu wants to run a command.** *Kiko wants to run: npm ci --ignore-scripts.* Its mode asks before anything that isn't local work in its own folder (looking around, git's local commands, making folders there run without asking). **Allow for EAR-1.5** lets it run that command (or, for a simple one, that program and subcommand, such as `npm ci …`) until the task is done; **Always allow for Kiko** lets it everywhere, until you undo it; **No** keeps it from trying again. The Weemuu waits for your answer and goes on once you give it. The same command never asks twice, and at most three wait at once per task.
+- **Amplify couldn't build it.** *Amplify couldn't build EAR-1*, with the last lines of the build's log. The answers are **Send back to** the Weemuu who built it, **Build again** and **Leave it for now**. Only you answer it. See [Host a site on AWS Amplify](/how-to/amplify/).
+- **A Weemuu needs another repo.** A link to the project's page comes first, such as **Open Website ›**. The answers are **Done, it's added** (after you add it on that page) or **Give it Read** (which sets that project to **Read** at once; Undo sets it back) and **Not now**, or **Yes, for this task** and **No** when the repo is in a project already. A yes gives the task a copy of that repo to work in.
 
-Your answer, or your own words, go back to the Weemuu, which goes on in its conversation.
+Your answer, or your own words, go back to the Weemuu, which goes on in its conversation. When that Weemuu is busy with another task, the answer waits and reaches it as soon as it is free; it is never lost.
 
 ### Proposal
 
@@ -99,6 +125,26 @@ Both are a hand-in. They hold:
 **Ship it** merges the pull request once its checks pass, and the task is done. **Done** takes the result as it is, and the task is done; in a project at **Work** you merge the pull request yourself. **Send back** sends the task back to the Build step.
 
 When the push failed, the card says why. The fix is a link: **Reconnect GitHub** or **Open Connections**. A Ship card then shows **Push again** and **Send back**, and says *Push again once that's fixed; then Ship it merges the pull request once its checks pass.*
+
+### For you
+
+A plan can give you a part of the task: something only you can do, such as making a repo on GitHub, connecting a host, or pointing a domain at it. Its card holds:
+
+- Why it is yours, in the planner's words.
+- Your steps, numbered, with the exact names and values.
+- What Weemuu checks when you press **Done**, such as *When you press Done, Weemuu checks that its GitHub App sees example-org/earnestio-web.*
+
+After a merge, a For you card can also ask you to make the task's site answer (connect the host and the domain). Its **Done** checks that the address answers, and then the Tester looks at the site live. When the site is on AWS Amplify, the card first offers **Add app.example.org to Amplify**; after that it lists the DNS records to add and closes by itself once the address answers. See [Host a site on AWS Amplify](/how-to/amplify/).
+
+**Done** runs that check first. If it doesn't pass, the card stays open and says what's missing, such as adding the repo to Weemuu's GitHub App, or a first commit in a repo that is still empty (press **Add a README** on GitHub). Once it passes, the parts that wait for yours start. **I can't** asks what stops you, and the Weemuu that made the plan finds another way. Only you answer a For you card; the Tech Lead never answers one for you. **Done** can't be undone, because the team has gone on from it.
+
+On Work, your part shows **You** as who has it.
+
+If the brief's repo was made empty before this check came in, Weemuu makes its first commit: a README and *docs/README.md*, written from the brief you OK'd. Then the team has a branch to work from, and it keeps both pages true as it builds. A repo that already has a commit is left alone.
+
+### Can't start
+
+When Weemuu can't give a Weemuu its task's folder, the task's conversation says why, and a Question asks you once: *EAR-1.3 can't start: …*. The Weemuu doesn't answer in the task's conversation without its folder and tools. **Try again** starts it again once you've put it right. **Leave it for now** leaves it. An empty repo is the one cause Weemuu fixes itself, as above.
 
 ### Program
 

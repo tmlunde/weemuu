@@ -54,7 +54,7 @@ covers:
 
 **Owner.** The person who set up this weemuu. Only the owner answers cards and changes Setup, access and what the Weemuus may do. See [Who may do what](/reference/who-may/).
 
-**Part.** A piece of a task, split from the design at the Plan step. A part is named after its task, like WEE-12.1, has its own builder, and ships with its whole task. See [Follow a task](/how-to/follow-a-task/).
+**Part.** A piece of a task, split from the design at the Plan step. A part is named after its task, like WEE-12.1, has its own builder, and ships with its whole task: a finished part says **Handed over · ships with WEE-12** until then. See [Follow a task](/how-to/follow-a-task/).
 
 **Plan.** The third of a task's six steps, and the card it ends with. Nothing is built before you press **OK the plan**. See [From brief to ship](/why/brief-to-ship/).
 

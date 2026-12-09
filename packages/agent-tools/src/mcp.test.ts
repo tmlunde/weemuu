@@ -49,6 +49,17 @@ describe("MCP protocol", () => {
     expect(ssh.description).toMatch(/refusal is final/i);
   });
 
+  it("the permission prompt always answers in Claude Code's shape: allow with the input, or deny with words; a failure is a no (stuck-work §3)", async () => {
+    const call = (status: number, body: unknown) => handle(rpc("tools/call", { name: "permission", arguments: { tool_name: "Bash", input: { command: "npm ci" }, tool_use_id: "t" } }), async () => ({ status, body }));
+    const text = (r: Awaited<ReturnType<typeof call>>) => JSON.parse((r?.result as { content: { text: string }[] }).content[0]!.text);
+    expect(text(await call(200, { behavior: "allow", updatedInput: { command: "npm ci" } }))).toEqual({ behavior: "allow", updatedInput: { command: "npm ci" } });
+    expect(text(await call(200, { behavior: "deny", message: "Asked the owner." }))).toEqual({ behavior: "deny", message: "Asked the owner." });
+    expect(text(await call(500, { error: "x" }))).toMatchObject({ behavior: "deny" });
+    expect(text(await call(200, { behavior: "allow" }))).toMatchObject({ behavior: "deny" });
+    const down = await handle(rpc("tools/call", { name: "permission", arguments: { tool_name: "Bash", input: {} } }), async () => Promise.reject(new Error("ECONNREFUSED")));
+    expect(text(down)).toMatchObject({ behavior: "deny", message: expect.stringContaining("unreachable") });
+  });
+
   it("a change held for the owner's yes reaches the agent as words, not as an error", async () => {
     const held = await handle(rpc("tools/call", { name: "ssh", arguments: { server: "photon02", command: "systemctl restart x" } }), async () => ({ status: 200, body: { server: "photon02", exitCode: null, stdout: "", stderr: "", timedOut: false, tooBig: false, waiting: { itemId: "i", message: "Not run yet: changing photon02 needs the owner's yes." } } }));
     expect(held?.result).toEqual({ content: [{ type: "text", text: "Not run yet: changing photon02 needs the owner's yes." }] });
@@ -74,13 +85,13 @@ describe("MCP protocol", () => {
 
   it("lists exactly the tools, each with a closed input schema", async () => {
     const r = (await handle(rpc("tools/list"), never))?.result as { tools: typeof TOOLS };
-    expect(r.tools.map((t) => t.name)).toEqual(["propose_task", "propose_brief", "hand_in_design", "take_stack_shots", "tick_check", "propose_change", "needs_full_path", "propose_lesson", "propose_plan", "ask_owner", "hand_over", "split_task", "request_repo", "use_repo", "git", "add_part", "move_task", "close_task", "submit_plan", "hand_in", "read_design_system", "server_fine", "show_board", "report_view", "note_task", "change_setup", "look", "remember", "request_tool", "progress", "ssh", "ask_agent"]);
+    expect(r.tools.map((t) => t.name)).toEqual(["propose_task", "propose_brief", "hand_in_design", "take_stack_shots", "tick_check", "propose_change", "needs_full_path", "propose_lesson", "propose_plan", "task_status", "permission", "ask_owner", "hand_over", "split_task", "propose_setup", "add_to_library", "went_live", "request_repo", "use_repo", "git", "ask_auto", "add_part", "move_task", "close_task", "submit_plan", "hand_in", "read_design_system", "server_fine", "show_board", "report_view", "note_task", "change_setup", "look", "remember", "request_tool", "progress", "ssh", "ask_agent"]);
     for (const t of r.tools) expect(t.inputSchema).toMatchObject({ type: "object", additionalProperties: false });
   });
 
   it("says which tools change nothing, so Plan mode runs them: reading, asking, proposing; never a hand-in or a handover", async () => {
     const r = (await handle(rpc("tools/list"), never))?.result as { tools: { name: string; annotations?: { readOnlyHint?: boolean } }[] };
-    expect(r.tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name).sort()).toEqual(["ask_agent", "ask_owner", "look", "progress", "propose_brief", "propose_lesson", "propose_plan", "propose_task", "read_design_system", "show_board", "ssh", "submit_plan"]);
+    expect(r.tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name).sort()).toEqual(["ask_agent", "ask_owner", "look", "progress", "propose_brief", "propose_lesson", "propose_plan", "propose_setup", "propose_task", "read_design_system", "show_board", "ssh", "submit_plan", "task_status"]);
     for (const t of r.tools.filter((x) => ["hand_in", "hand_over", "close_task", "split_task", "remember", "change_setup", "server_fine"].includes(x.name))) expect(t.annotations).toBeUndefined();
   });
 
@@ -150,7 +161,7 @@ describe("MCP protocol", () => {
 
 describe("CREW_TOOLS", () => {
   it("offers all of them when unset, and only the named ones when set", () => {
-    expect(toolsFrom(undefined).map((t) => t.name)).toEqual(["propose_task", "propose_brief", "hand_in_design", "take_stack_shots", "tick_check", "propose_change", "needs_full_path", "propose_lesson", "propose_plan", "ask_owner", "hand_over", "split_task", "request_repo", "use_repo", "git", "add_part", "move_task", "close_task", "submit_plan", "hand_in", "read_design_system", "server_fine", "show_board", "report_view", "note_task", "change_setup", "look", "remember", "request_tool", "progress", "ssh", "ask_agent"]);
+    expect(toolsFrom(undefined).map((t) => t.name)).toEqual(["propose_task", "propose_brief", "hand_in_design", "take_stack_shots", "tick_check", "propose_change", "needs_full_path", "propose_lesson", "propose_plan", "task_status", "permission", "ask_owner", "hand_over", "split_task", "propose_setup", "add_to_library", "went_live", "request_repo", "use_repo", "git", "ask_auto", "add_part", "move_task", "close_task", "submit_plan", "hand_in", "read_design_system", "server_fine", "show_board", "report_view", "note_task", "change_setup", "look", "remember", "request_tool", "progress", "ssh", "ask_agent"]);
     expect(toolsFrom("propose_task,ask_owner").map((t) => t.name)).toEqual(["propose_task", "ask_owner"]);
     expect(toolsFrom(" ask_owner ").map((t) => t.name)).toEqual(["ask_owner"]);
   });
@@ -188,7 +199,7 @@ describe("crew-agent-tools over stdio", () => {
     try {
       expect((await ask(rpc("initialize", { protocolVersion: "2025-06-18" }, 1))).result.protocolVersion).toBe("2025-06-18");
       child.stdin!.write(`${JSON.stringify(note("notifications/initialized"))}\n`);
-      expect(((await ask(rpc("tools/list", undefined, 2))).result.tools as unknown[]).length).toBe(32);
+      expect(((await ask(rpc("tools/list", undefined, 2))).result.tools as unknown[]).length).toBe(38);
       const call = await ask(rpc("tools/call", { name: "propose_task", arguments: { title: "t" } }, 3));
       expect(call).toMatchObject({ id: 3, result: { content: [{ type: "text", text: '{"taskId":"i1","proposalsLeft":1}' }] } });
       expect(seen).toEqual([{ path: "/api/agent/tools/propose_task", auth: "Bearer k1" }]);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ageOf, cardOf, cardsFor, doingOf, dotsOf, groupCards, holderLine, mayDrop, noteOf, phoneTabs, pipelineOf, pipelineSummary, processOf, stripOf, type PipelineTask } from "./pipeline-view.ts";
+import { ageOf, cardOf, cardsFor, dotsOf, groupCards, holderLine, isYours, mayDrop, phoneTabs, pipelineOf, processOf, stripOf, type PipelineTask } from "./pipeline-view.ts";
 
 const NOW = Date.parse("2026-12-03T12:00:00Z");
 const task = (o: Partial<PipelineTask>): PipelineTask => ({
@@ -39,19 +39,14 @@ describe("the pipeline", () => {
     expect(dotsOf(task({ stage: "review", step: "ship", path: "small" }))).toEqual(["past", "skip", "skip", "past", "past", "you"]);
   });
 
-  it("who has it and what they do; the owner's turn, the line and parts in one note", () => {
-    expect(doingOf(task({}))).toBe("Nuvi · designing");
-    expect(doingOf(task({ running: false, turnDue: true }))).toBe("Nuvi · next, when free");
-    expect(doingOf(task({ stage: "approved", inLine: true, running: false }))).toBe("Nuvi · in line");
-    expect(doingOf(task({ stage: "review", step: "ship" }))).toBe("Nuvi handed it in");
-    expect(doingOf(task({ agent: null, parts: [{ name: "EAR-1.1", title: "a", step: "verify", done: true, agent: "Feeni" }, { name: "EAR-1.2", title: "b", step: "build", done: false, agent: "Nuvi" }] }))).toBe("Waiting for its parts: 1 of 2 in");
-    expect(noteOf(task({ stage: "review", step: "ship" }))).toBe("Your turn: Ship it?");
-    expect(noteOf(task({ stage: "review", step: "ship", shipping: true }))).toBe("Shipping: Weemuu merges when the checks pass");
-    expect(doingOf(task({ stage: "review", step: "ship", shipping: true }))).toBe("Nuvi handed it in · shipping");
+  it("the owner's turn: a hand-in, an ask, a proposal, a part of theirs; not a stop, not while it ships", () => {
+    expect(isYours(task({ stage: "review", step: "ship" }))).toBe(true);
+    expect(isYours(task({ asks: 1 }))).toBe(true);
+    expect(isYours(task({ stage: "proposed" }))).toBe(true);
+    expect(isYours(task({ forOwner: true, agent: null }))).toBe(true);
+    expect(isYours(task({ stage: "stuck" }))).toBe(false);
+    expect(isYours(task({ stage: "review", step: "ship", shipping: true, asks: 1 }))).toBe(false);
     expect(dotsOf(task({ stage: "review", step: "ship", shipping: true }))).not.toContain("you");
-    expect(noteOf(task({ stage: "approved", inLine: true, agent: "Feeni", waitsFor: { name: "PHO-14", handedIn: false } }))).toBe("In line for Feeni, after PHO-14");
-    expect(noteOf(task({ name: "EAR-1.1", parent: "EAR-1" }))).toBe("Part of EAR-1");
-    expect(noteOf(task({}))).toBeNull();
   });
 
   it("six columns, the owner's turn first in each; phone tabs with Your turn first", () => {
@@ -67,9 +62,7 @@ describe("the pipeline", () => {
     expect(pipelineOf(tasks, NOW, "q").flatMap((c) => c.cards.map((x) => x.ref))).toEqual(["OTH-1"]);
     expect(phoneTabs(cols).map((t) => `${t.label} ${t.count}`)).toEqual(["Your turn 1", "Brief 1", "Design 1", "Plan 0", "Build 2", "Verify 0", "Ship 1"]);
     expect(cardsFor(cols, "you").map((c) => c.ref)).toEqual(["EAR-2"]);
-    expect(cardOf(tasks[1]!, NOW)).toMatchObject({ yours: true, note: "Your turn: Ship it?", age: "3 h" });
-    expect(pipelineSummary([...tasks, task({ id: "f", stage: "approved", inLine: true })])).toEqual({ you: "1 waits for you.", rest: "4 are moving, 1 is in line." });
-    expect(pipelineSummary([])).toEqual({ you: null, rest: "Nothing is moving." });
+    expect(cardOf(tasks[1]!, NOW)).toMatchObject({ yours: true, age: "3 h" });
   });
 });
 
@@ -104,16 +97,15 @@ describe("one card per task", () => {
   it("a task's parts are rows on its card, not cards; the owner's turn when a part waits for them", () => {
     const cards = groupCards([whole, p1, p2, p3, other], NOW);
     expect(cards.map((c) => c.ref)).toEqual(["EAR-1", "HAR-8"]);
-    expect(cards[0]).toMatchObject({ step: "build", yours: true, doing: "3 parts · 2 in line", note: "Your turn: 1 part waits for you" });
-    expect(cards[0]!.parts!.map((r) => [r.ref, r.doing, r.note])).toEqual([["EAR-1.1", "Duuni · waiting for you", "Your turn: 2 asks"], ["EAR-1.2", "Duuni · in line", "In line for Duuni"], ["EAR-1.3", "Duuni · in line", "In line for Duuni"]]);
+    expect(cards[0]).toMatchObject({ step: "build", yours: true });
+    expect(cards[0]!.parts!.map((r) => [r.ref, r.yours])).toEqual([["EAR-1.1", true], ["EAR-1.2", false], ["EAR-1.3", false]]);
     const cols = pipelineOf([whole, p1, p2, p3, other], NOW);
     expect(cols.find((c) => c.step === "build")!.cards).toHaveLength(1);
-    expect(pipelineSummary([whole, p1, p2, p3, other])).toEqual({ you: "1 waits for you.", rest: "2 are moving." });
   });
 
   it("stands at its earliest open part's step; a part whose task isn't shown keeps its own card", () => {
     const ahead = { ...p1, step: "verify" as const, asks: 0, running: true };
-    expect(groupCards([whole, ahead, p2], NOW)[0]).toMatchObject({ step: "build", doing: "3 parts · 1 working · 1 in line" });
+    expect(groupCards([whole, ahead, p2], NOW)[0]).toMatchObject({ step: "build", yours: false });
     expect(groupCards([p1], NOW).map((c) => c.ref)).toEqual(["EAR-1.1"]);
   });
 });

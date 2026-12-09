@@ -45,7 +45,7 @@ import { chmod, copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } fro
 import { tmpdir, userInfo } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { isInside } from "@workforce/shared/sandbox";
-import { agentEnv, asAgentUser, type AgentUser, type Server, type SignInOf } from "./agent-user.ts";
+import { agentEnv, asAgentUser, runMarker, stopLeftovers, type AgentUser, type Server, type SignInOf } from "./agent-user.ts";
 import { LEAN_GRANTABLE_TOOLS } from "@workforce/agent-tools/names";
 import { claudeArgs, runEnv, runMcpConfig, type GrantedServer, type McpServer, type RunProfile } from "./args.ts";
 import { mintToken } from "./identify.ts";
@@ -144,6 +144,8 @@ const currentUser = (): string => {
 };
 
 export interface RunnerDeps {
+  /** Stops what a finished run left running as the agent user (agent-user.ts stopLeftovers); a fake in tests. */
+  stopLeftovers?: (user: string, marker: string) => Promise<void>;
   store: RunStore;
   /** Whether the agent is paused now (a hire before Go live runs only its trial task). */
   paused: (agent: RunAgent, kind: RunKind) => Promise<boolean>;
@@ -263,9 +265,12 @@ export function runner(d: RunnerDeps) {
     let dir: string | null = null;
     let asTeam = false;
     let missingFor: { as: SignInOf; user: string } | null = null;
+    /** The agent user and the run's marker, for what it leaves running (stopLeftovers). */
+    let leftovers: { user: string; marker: string } | null = null;
     const end = async (e: Omit<RunEnd, "durationMs" | "model"> & { model?: string | null }, out = false): Promise<RunResult> => {
       await d.store.finish(runId, { ...e, model: e.model ?? null, durationMs: now() - started });
       if (dir) await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+      if (leftovers) await (d.stopLeftovers ?? stopLeftovers)(leftovers.user, leftovers.marker).catch(() => undefined);
       if (out) {
         try {
           d.onSignedOut(asTeam ? "team" : "server");
@@ -352,12 +357,18 @@ export function runner(d: RunnerDeps) {
       const co = d.company ? await d.company(spec.agent.id, spec.projectId ?? null).catch(() => null) : null;
       const system = systemPrompt(spec.system, spec.agent, lessons, { ...(co ?? {}), designTool: spec.tools.includes("read_design_system") });
       const granted = [...extra.map((t) => `mcp__crew__${t}`), ...servers.map((x) => `mcp__${x.name}`)];
-      const args = claudeArgs({ profile, mcpConfigPath: mcpPath, model, mode, session, pluginDir, granted, ...(system ? { system } : {}) });
+      const args = claudeArgs({ profile, mcpConfigPath: mcpPath, model, mode, session, pluginDir, granted, promptTool: tools.includes("permission"), ...(system ? { system } : {}) });
       if (boxed) {
         child = spawn(d.bin, args, { cwd: spec.cwd, env: withKits(runEnv(d.env ?? process.env, spec.profile)), detached: true, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
       } else {
         // Its own clean env, built from nothing; as the agent user through sudo, which keeps only these names.
         const env = withKits(agentEnv({ env: d.env ?? process.env, crewUrl: d.crewUrl, user, nodeDir: dirname(process.execPath), ...(profile.env ? { profile: profile.env } : {}) })) as Record<string, string>;
+        // Its marker, which every process it starts carries: what is left of them goes when it ends.
+        const marker = user && dir ? runMarker(dir) : null;
+        if (user && marker) {
+          env.WEEMUU_RUN = marker;
+          leftovers = { user: user.name, marker };
+        }
         const run = user ? asAgentUser(user, user.claude ?? d.bin, args, env) : { command: d.bin, args };
         sudo = !!user;
         child = spawn(run.command, run.args, { cwd, env, detached: true, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });

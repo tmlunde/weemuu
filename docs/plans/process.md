@@ -75,3 +75,21 @@ point me to where to change settings."
   page. A repo in no project: add it there. A project that is Off: give it Read there. Another
   project's repo: Yes gives the task (and its parts) a copy to work in from its next turn; pushing it
   takes that project's Work or Ship (lean/repo-requests.ts).
+
+## For you: parts the owner does (8 Dec)
+
+EAR-1 starts over as a new app in a new repo at app.earnest.io, and the owner wants to step in four
+times: OK the brief, pick a design, do their own setup, Ship. Making the repo, connecting Amplify and
+pointing the domain are the owner's: a Weemuu can't, and shouldn't hold those keys.
+
+- A plan's part may say who "owner", with steps (1 to 10) and a check: repo_ready (the GitHub App
+  sees owner/name) or site_up (an https address answers 2xx or 3xx). after: n makes a part wait for
+  an earlier one.
+- The owner's part (task.for_owner, 144) has no Weemuu and never a run. Its card is kind for_you:
+  steps, the check in words, Done and I can't. Done runs the check on the server first
+  (lean/owner-checks.ts); not ok, the card stays open with what's missing (not_yet, 409). The lead
+  never answers it; Done can't be undone.
+- Done finishes the part (work.ownerDid) and the parts after it start at the next tick; I can't
+  (with why) resumes the planner.
+
+Success: gate-steps "a part for the owner…", items "a For you card…", owner-checks.test.ts.

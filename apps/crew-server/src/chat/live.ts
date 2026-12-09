@@ -13,6 +13,7 @@ import { redact } from "../now/redact.ts";
 import { heldBack } from "../lean/agent-words.ts";
 import { spoken, type SpokenSentence } from "@workforce/shared/spoken";
 import { jsonLine } from "../runs/stream.ts";
+import { activityOf, lastTest, type LiveActivity, type TrailLike } from "../now/live-activity.ts";
 
 export type LivePhase = "thinking" | "tool" | "writing" | "stopped";
 
@@ -75,6 +76,12 @@ export function createLive(o: { now?: () => Date; secrets?: () => string[] } = {
   const states = new Map<string, LiveState>();
   const listeners = new Map<string, Set<Listener>>();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Work's clocks per reply (never sent with the reply itself): the latest step's start, the last output, the latest test run. */
+  const marks = new Map<string, { stepAt: string; lastAt: string; last: string; test: { id: string; outcome: "passed" | "failed"; at: string } | null }>();
+  const touch = (key: string) => {
+    const m = marks.get(key);
+    if (m) m.lastAt = now().toISOString();
+  };
   let total = 0;
 
   const emit = (key: string) => {
@@ -100,7 +107,9 @@ export function createLive(o: { now?: () => Date; secrets?: () => string[] } = {
     begin(key: string): void {
       clearTimeout(timers.get(key));
       timers.delete(key);
-      states.set(key, { seq: 0, startedAt: now().toISOString(), phase: "thinking", text: "", earlier: [], doing: null, steps: 0, stopped: null });
+      const at = now().toISOString();
+      states.set(key, { seq: 0, startedAt: at, phase: "thinking", text: "", earlier: [], doing: null, steps: 0, stopped: null });
+      marks.set(key, { stepAt: at, lastAt: at, last: "", test: null });
       emit(key);
     },
 
@@ -122,6 +131,7 @@ export function createLive(o: { now?: () => Date; secrets?: () => string[] } = {
         s.phase = "tool";
         s.steps++;
       } else return;
+      touch(key);
       emit(key);
     },
 
@@ -131,6 +141,7 @@ export function createLive(o: { now?: () => Date; secrets?: () => string[] } = {
       if (!s || s.phase === "stopped") return;
       s.doing = clip(text, 200);
       s.phase = "tool";
+      touch(key);
       emit(key);
     },
 
@@ -139,6 +150,19 @@ export function createLive(o: { now?: () => Date; secrets?: () => string[] } = {
       const s = states.get(key);
       if (!s || s.phase === "stopped") return;
       s.trail = [...items];
+      const m = marks.get(key);
+      if (m) {
+        const at = now().toISOString();
+        // A new item is a new step; a result coming in is output, not a new step. (The trail keeps
+        // its newest 60, so a step is told by its last item, not by how many there are.)
+        const last = items.at(-1) as TrailLike | undefined;
+        const id = !last ? "" : last.t === "step" ? `step:${last.id}` : `say:${items.length}:${last.text.slice(0, 80)}`;
+        if (id !== m.last) m.stepAt = at;
+        m.last = id;
+        m.lastAt = at;
+        const t = lastTest(items as TrailLike[]);
+        if (t && t.id !== m.test?.id) m.test = { ...t, at };
+      }
       emit(key);
     },
 
@@ -146,6 +170,7 @@ export function createLive(o: { now?: () => Date; secrets?: () => string[] } = {
     end(key: string, stopped: string | null = null): void {
       const s = states.get(key);
       if (!s) return;
+      marks.delete(key);
       if (!stopped) {
         states.delete(key);
         for (const l of listeners.get(key) ?? []) l({ ...s, seq: s.seq + 1, phase: "stopped", stopped: null, text: "", earlier: [] });
@@ -168,6 +193,14 @@ export function createLive(o: { now?: () => Date; secrets?: () => string[] } = {
     get(key: string): LiveState | null {
       const s = states.get(key);
       return s ? view(s) : null;
+    },
+
+    /** What a reply in flight is doing now, for Work (GET /api/work): its latest step's kind and clocks; null when none is. */
+    activity(key: string): LiveActivity | null {
+      const s = states.get(key);
+      const m = marks.get(key);
+      if (!s || !m || s.phase === "stopped") return null;
+      return activityOf({ phase: s.phase, doing: s.doing, trail: (s.trail ?? []) as TrailLike[], startedAt: s.startedAt, stepAt: m.stepAt, lastAt: m.lastAt, test: m.test ? { outcome: m.test.outcome, at: m.test.at } : null });
     },
 
     /** Calls `fn` on every change; null when there are too many listeners already. */

@@ -10,6 +10,7 @@ import { AppFlowError, type GitHubApp } from "../connections/github-app.ts";
 import { GitHubError } from "../connections/github.ts";
 import { ServerError } from "../connections/servers.ts";
 import { ConnectionError, CONNECTION_KINDS } from "../connections/store.ts";
+import { readAwsKey } from "../connections/amplify.ts";
 import { COOKIE, handled, HttpError, NEXT, objectBody, readCookie, sendJson, type PlainRoute } from "../http-core.ts";
 import { MapError } from "../mapping/edits.ts";
 import { CheckError } from "../servermap/service.ts";
@@ -73,7 +74,14 @@ export function connectionRoutes(d: ConnectionRouteDeps): PlainRoute[] {
       const ids = new Set((await d.agents()).map((a) => a.id));
       await store.setGrants(id, b.grants, async (agentId) => ids.has(agentId));
     }
-    if (b.secret !== undefined) await store.replaceSecret(id, b.secret);
+    if (b.secret !== undefined) {
+      const after = await store.replaceSecret(id, b.secret);
+      // An AWS key's id is shown beside it (not secret); a new key brings its own.
+      if (after.provider === "amplify") {
+        const k = readAwsKey(b.secret);
+        if (k) await store.updateConfig(id, { accessKeyId: k.accessKeyId, sees: null });
+      }
+    }
     if (b.model !== undefined) await d.actions.setModel(id, b.model);
     if (b.monthlyCapUsd !== undefined) await store.setCap(id, b.monthlyCapUsd);
     if (b.repos !== undefined) await d.actions.setRepos(id, b.repos);

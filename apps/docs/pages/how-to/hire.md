@@ -50,7 +50,7 @@ Drafting needs Claude. While Claude isn't connected, the row says *I know who I 
 
 ## Which roles you can hire
 
-The Designer and the Tech Lead are open from the start. The Writer, Ops, Industrial designer and Tester open once a Tech Lead is on the team. Two Weemuus may share a role, but not a name. The roles are listed in [Roles](/reference/roles/).
+The Designer and the Tech Lead are open from the start. The Writer, Ops, Industrial designer, Tester and Engineer open once a Tech Lead is on the team. Two Weemuus may share a role, but not a name. The roles are listed in [Roles](/reference/roles/).
 
 ## When the team is full
 

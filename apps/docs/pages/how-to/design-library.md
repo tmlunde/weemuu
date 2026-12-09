@@ -65,6 +65,12 @@ A comment may offer **Send back on WEE-…** or **Make it a task for …**.
 
 Press **Present** in the header. The page shows only the overview card, ready to share on a screen. Press **Done presenting** to go back.
 
+## The design you picked
+
+When you pick a design on a task, the designer adds it to the project's library: the picked direction's colours, type, rules and screens. Every Weemuu that builds the task reads it from there. The team can add to it later, such as a component the build needs, and each addition is logged. These items belong to the project, not to its main project's library.
+
+When a part built from the design passes its check, the tester's picture of it is added under **Screens**, marked **(built)**, beside the sketch it came from.
+
 ## When there is no library yet
 
 The page says *… has no design library yet.* Press **Ask … to draft it** to have your designer draft one from the repo, or **Hire a designer** if you have none. For a main project, **Start from Weemuu's library** copies Weemuu's own library as a start.

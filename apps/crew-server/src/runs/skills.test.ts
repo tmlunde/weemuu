@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { taskSystem } from "../lean/gate.ts";
 import type { TaskView } from "../lean/work.ts";
-import { HONEST_BY_DEFAULT, HOUSE_RULE, promptParts, SKILLS, SKILLS_DIR, SKILL_WORDS, skillsFor, systemPrompt } from "./skills.ts";
+import { HONEST_BY_DEFAULT, HOUSE_RULE, promptParts, SKILLS, SKILLS_DIR, SKILL_WORDS, skillsFor, systemPrompt, teamPrompt } from "./skills.ts";
 
 describe("skills", () => {
   it("has one SKILL.md per skill, named as the library names it", async () => {
@@ -81,8 +81,18 @@ describe("skills", () => {
 
   it("names its parts in prompt order, so What they always know shows the same words", () => {
     const parts = promptParts("Own.", { personality: "You are Isa.", values: "Care." }, ["L."], { way: "explorer", design: "D" });
-    expect(Object.keys(parts)).toEqual(["own", "who", "values", "way", "culture", "keeps", "design", "architecture", "house", "honest", "lessons", "owner"]);
+    expect(Object.keys(parts)).toEqual(["own", "who", "values", "way", "culture", "keeps", "design", "architecture", "house", "honest", "lessons", "team", "owner"]);
     expect(parts.culture).toBe("");
     expect(systemPrompt("Own.", { personality: "You are Isa.", values: "Care." }, ["L."], { way: "explorer", design: "D" })).toBe(Object.values(parts).filter(Boolean).join("\n\n"));
+  });
+});
+
+describe("teamPrompt", () => {
+  it("names the team as it is now, the reader marked, and who holds each step", () => {
+    const t = teamPrompt([{ name: "Duuni", role: "Tech Lead", me: true }, { name: "Pemi", role: "Engineer", me: false }]);
+    expect(t).toMatch(/^The team now \(this list is current; trust it over what you remember\): Duuni \(Tech Lead, you\), Pemi \(Engineer\)\./);
+    expect(t).toContain("build to an Engineer (else a Tech Lead)");
+    expect(teamPrompt([])).toBe("");
+    expect(systemPrompt("own", {}, [], { team: [{ name: "Pemi", role: "Engineer", me: false }] })).toContain("Pemi (Engineer)");
   });
 });

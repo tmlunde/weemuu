@@ -21,6 +21,8 @@ import { isTeamPeople, isTeamView, mixLine, notSetLine, nowText, ownerOnly, pers
 import { checkHire, drawnFace, hireFailedText, isHire, isHiringView, personalityFor, roleChoices, roleLine, WAY_NAMES, WAY_ORDER, type HiringView } from "./hire-view.ts";
 import { mountNav } from "./nav.ts";
 import { weemuuHref } from "./weemuu-view.ts";
+import { aliveFace, floorNow, keepBudget, mateLine } from "./alive.ts";
+import type { MateView } from "./alive-view.ts";
 import { signInHref } from "./home-view.ts";
 import { h, type Child } from "./work-parts.ts";
 
@@ -32,6 +34,8 @@ const wide = () => matchMedia("(min-width: 600px)").matches;
 
 /** What each Weemuu waits for, from Needs you (GET /api/items): its oldest open ask, by agent id. */
 let asks = new Map<string, Item>();
+/** What each Weemuu does now (GET /api/work, the Work page's floor): its face and line, the same mapping as Work. */
+let floor: Map<string, MateView> | null = null;
 
 /** The row's yellow Review: opens the ask in its thread (else Needs you). It never pulses. */
 function askPill(ask: Item, who: string): HTMLElement {
@@ -92,10 +96,11 @@ function columns(members: Member[], folks: readonly Person[]): HTMLElement {
 
 /** One Weemuu: face, name and role, what it is on; Review beside it when it waits for you. */
 function row(m: Member, hireId: string | null): HTMLElement {
-  const link = h("a", "team-row__link", [
-    avatar({ name: m.name, role: m.role, id: m.id, decorative: true, size: wide() ? 56 : 48 }),
-    h("span", "team-row__text", [h("span", "team-row__head", [h("span", "team-row__name", [m.name]), h("span", "team-row__role", [m.role])]), h("span", "team-row__now", [nowText(m)])]),
-  ]);
+  const size = wide() ? 56 : 48;
+  const v = floor?.get(m.id) ?? null;
+  const pic = v && !m.paused ? aliveFace({ name: m.name, role: m.role, id: m.id, size, state: v.face, motion: v.motion, dim: v.state === "free" ? 0 : v.dim }).wrap : avatar({ name: m.name, role: m.role, id: m.id, decorative: true, size });
+  const line = (v && !m.paused ? mateLine(v) : null) ?? nowText(m);
+  const link = h("a", "team-row__link", [pic, h("span", "team-row__text", [h("span", "team-row__head", [h("span", "team-row__name", [m.name]), h("span", "team-row__role", [m.role])]), h("span", "team-row__now", [line])])]);
   // A hire not live yet opens its card on Who's next, where Take live is.
   link.href = hireId && m.stage === "hired" ? `/hire.html#hire-${encodeURIComponent(hireId)}` : weemuuHref(m.id);
   const ask = !m.paused ? asks.get(m.id) : undefined;
@@ -299,16 +304,19 @@ async function load(): Promise<void> {
     .then((b) => (b && Array.isArray(b.open) ? b.open.filter(isItem) : null))
     .catch(() => null);
   // The saved faces first (nav's shell), so every face is drawn in its own colour (H3).
+  const now = floorNow().catch(() => null);
   const [res] = await Promise.all([fetch("/api/team").catch(() => null), nav.ready().catch(() => undefined)]);
   if (!res || !res.ok) return failed(res?.status ?? 0);
   const body: unknown = await res.json().catch(() => null);
   if (!isTeamView(body)) return failed(502);
   people = await team;
+  floor = await now;
   const open = await items;
   if (open) nav.setWaiting(open.length);
   asks = new Map();
   for (const it of open ?? []) if (it.state === "open" && it.agent && !asks.has(it.agent.id)) asks.set(it.agent.id, it);
   show(open ? { ...body, waiting: open.length } : body, await prepare, await hiring);
+  keepBudget();
   glide();
 }
 

@@ -24,6 +24,7 @@ A change usually flows: crew-server route shape → `isX()` guard and words in t
 | `apps/web/n.html` | 14 | 0 | 1 | 1 | The record page entry, one page per name (n.html?PHO-12); loads record.ts. | no — HTML entry, a title and one script tag |
 | `apps/web/new-project.html` | 14 | 0 | 1 | 1 | New project onboarding entry; loads new-project.ts. | no — HTML entry, a title and one script tag |
 | `apps/web/organise.html` | 14 | 0 | 1 | 1 | Organise projects page shell; loads src/organise.ts. | no — small, one job |
+| `apps/web/party.html` | 14 | 0 | 1 | 1 | The release party page (party.html?task=EAR-1), full screen, no nav. | no — a page shell |
 | `apps/web/project.html` | 14 | 0 | 1 | 1 | Project spaces entry (designs, architecture, data); loads project.ts. | no — HTML entry, a title and one script tag |
 | `apps/web/promo.html` | 14 | 0 | 1 | 1 | The commercial page, dev only and not in the nav: pnpm promo films it frame by frame. | no — entry |
 | `apps/web/queue.html` | 14 | 0 | 1 | 1 | Needs you inbox entry; loads queue.ts. | no — HTML entry, a title and one script tag |
@@ -37,7 +38,7 @@ A change usually flows: crew-server route shape → `isX()` guard and words in t
 | `apps/web/src/arch-links.ts` | 91 | 1 | 1 | 1 | Draws the Architecture arrows as an SVG over the parts on wide screens, redrawn when they move; exports drawArrows. | no — small |
 | `apps/web/src/attach-view.ts` | 91 | 1 | 0 | 1 |  |  |
 | `apps/web/src/attach.ts` | 222 | 2 | 3 | 2 |  |  |
-| `apps/web/src/board.ts` | 216 | 1 | 8 | 3 |  |  |
+| `apps/web/src/board.ts` | 233 | 1 | 10 | 4 |  |  |
 | `apps/web/src/chat-sound-view.ts` | 54 | 1 | 1 | 1 | Sound in chat's decisions: on or off per device, which live sentences to say, whether an arrived reply is said. | no — pure decisions |
 | `apps/web/src/chat-sound.ts` | 150 | 1 | 4 | 2 | The speaker in a chat's head and the player: babbles live sentences and new replies, about 3 s each, never history. | no — one concern |
 | `apps/web/src/chat.ts` | 1262 | 1 | 42 | 5 | Chat, one page for every thread: pane, thread head, messages, composer with mode pill, live reply, drafts, ⌘K, the rail, phone sheet. | yes — chat-pane.ts (pane, sheet, switcher) and chat.ts (thread, composer) |
@@ -52,13 +53,14 @@ A change usually flows: crew-server route shape → `isX()` guard and words in t
 | `apps/web/src/company-view.ts` | 225 | 2 | 0 | 1 | Culture's pure parts: shape guards, toggle at most two, pair line, where the team acts sentence, the aim, measured lines. | no — small |
 | `apps/web/src/company-week.ts` | 139 | 1 | 6 | 3 | Your week: shipped and times needed, one dot per ask per day (open outside hours), one line under, your hours and the Monday switch. | no — one part |
 | `apps/web/src/company.ts` | 175 | 1 | 12 | 4 | Company, simple: the routes (overview, #culture, #week), one sentence counting from before, six bars, Quality held or one card, rows | no — one page |
+| `apps/web/src/connections-amplify.ts` | 105 | 1 | 6 | 3 | AWS Amplify's add panel (key ID, secret, region, the IAM policy with Copy) and the key's own panel; no roles. | no — under 500 lines |
 | `apps/web/src/connections-claude.ts` | 25 | 1 | 4 | 2 | Connections page: Claude's panel; claudePanel. | already — split from connections.ts |
 | `apps/web/src/connections-github.ts` | 387 | 2 | 7 | 3 | Connections page GitHub panels: app connect and return, token fallback, repo picker, who may use it, merge switches. | already — split from connections.ts |
 | `apps/web/src/connections-key.ts` | 137 | 1 | 6 | 3 | Connections page API key panels: add a key, its models, cap and roles; keyNewPanel, keyPanel, modelPicker, capForm. | already — split from connections.ts |
-| `apps/web/src/connections-list.ts` | 166 | 6 | 11 | 4 | Connections list and routing: side nav, one row per connection, the Add panel, panelFor the URL hash, draw, refresh. | already — split from connections.ts |
-| `apps/web/src/connections-panel-parts.ts` | 182 | 6 | 5 | 4 | Pieces every Connections panel uses: panel, notes, inputs, secret input, links, copy, busy button, form, Remove and Test. | already — split from connections.ts |
+| `apps/web/src/connections-list.ts` | 172 | 7 | 12 | 4 | Connections list and routing: side nav, one row per connection, the Add panel, panelFor the URL hash, draw, refresh. | already — split from connections.ts |
+| `apps/web/src/connections-panel-parts.ts` | 182 | 7 | 5 | 4 | Pieces every Connections panel uses: panel, notes, inputs, secret input, links, copy, busy button, form, Remove and Test. | already — split from connections.ts |
 | `apps/web/src/connections-server.ts` | 222 | 1 | 9 | 3 | Connections page server panels: add a server, its setup block, and each role's access per project; serverNewPanel, serverPanel. | already — split from connections.ts |
-| `apps/web/src/connections-shared.ts` | 48 | 8 | 4 | 4 | Shared Connections state: the api, page element, words and links, page state, connections by id and kind. | already — split from connections.ts |
+| `apps/web/src/connections-shared.ts` | 48 | 9 | 4 | 4 | Shared Connections state: the api, page element, words and links, page state, connections by id and kind. | already — split from connections.ts |
 | `apps/web/src/connections-telegram.ts` | 166 | 1 | 7 | 3 | Telegram on the Connections page: the hero above the list and the three-step bot pairing panel. | already — split from connections.ts |
 | `apps/web/src/connections.ts` | 73 | 1 | 15 | 4 | Connections page entry: loads list, setup state, team, projects and Telegram, the failure screen, start and GitHub app return. | already — into connections-shared, -list, -panel-parts, -claude, -github, -server, -key, -telegram .ts |
 | `apps/web/src/conversations.ts` | 87 | 1 | 12 | 4 | A project's Conversations: About the project, then per task, with chips and New conversation, from GET /api/chats. | no — small |
@@ -74,6 +76,8 @@ A change usually flows: crew-server route shape → `isX()` guard and words in t
 | `apps/web/src/hire-try-view.ts` | 40 | 1 | 1 | 1 | Try them first's shape guard and words: Try <name> first, <name> is on it…, calm error lines. | no — small |
 | `apps/web/src/hire-try.ts` | 124 | 1 | 4 | 2 | Try <name> first inside Meet: the brief, a calm working line, the answer folded after four lines, one verdict line, Try again. | no — one part |
 | `apps/web/src/hire.ts` | 768 | 1 | 18 | 4 | Who's next? page: the suggestion as hero, roles swapping it in place, Meet's form, Hire; hires not live yet with Take live. | yes — hire.ts (Who's next, Meet) and hire-trial.ts (trial run, report, Go live form) once H2 lands |
+| `apps/web/src/hosting-picker.ts` | 54 | 1 | 4 | 2 | The Hosting line under each codebase on the project page, its DNS records still to add, and Connect to Amplify. | no — under 500 lines |
+| `apps/web/src/hosting-view.ts` | 76 | 1 | 0 | 1 | Hosting's shapes and words, pure: the Amplify app, branch, address and domains, or what to do next. | no — under 500 lines |
 | `apps/web/src/knows-view.ts` | 83 | 1 | 0 | 1 | The knows answer's guard and the five rows' words (none yet, counts). | no — small, one job |
 | `apps/web/src/knows.ts` | 91 | 2 | 3 | 2 | The five rows that open on tap, for Hired and a Weemuu's page; reads /knows. | no — small, one job |
 | `apps/web/src/lessons-view.ts` | 87 | 1 | 0 | 1 | Pure words of the Lessons page from GET /api/lessons; exports lessonsView, stageWord. | no — small |
@@ -103,16 +107,16 @@ A change usually flows: crew-server route shape → `isX()` guard and words in t
 | `apps/web/src/organise.ts` | 152 | 1 | 15 | 4 | Organise projects page: loads GET /api/organise, draws organiseView, keeps the draft and Undo, saves with one POST, shows refusals. | no — small, one job |
 | `apps/web/src/owner-look-view.ts` | 25 | 1 | 0 | 1 | Pure words of Verify it yourself; exports lookLine, isLookView. | no — small |
 | `apps/web/src/owner-look.ts` | 55 | 1 | 4 | 2 | Verify it yourself: built page pictures beside designs and Looks right, ticking Verify's shots check; exports ownerLook. | no — small |
+| `apps/web/src/party-link.ts` | 34 | 2 | 5 | 3 | Where the party is offered: Needs you's notice (GET /api/party) and the task page's line (GET /api/party/:ref). | no — two small views over the same words |
+| `apps/web/src/party.ts` | 1019 | 1 | 11 | 4 | The release party film: loads the task's party, draws the stage with real faces, a time-driven clock, sound, Skip, the end card. | no — one film on one clock; the scenes could part later |
 | `apps/web/src/pipeline-drag.ts` | 105 | 1 | 0 | 1 |  |  |
-| `apps/web/src/pipeline-view.ts` | 259 | 4 | 2 | 3 |  |  |
-| `apps/web/src/pipeline.ts` | 108 | 1 | 5 | 3 |  |  |
-| `apps/web/src/project.ts` | 829 | 1 | 33 | 5 | Project spaces page: Designs shelf, Architecture with arrows and chips, Data and models, one view at a time. | no — under 500 lines, views already in spaces-views.ts |
+| `apps/web/src/pipeline.ts` | 524 | 1 | 6 | 3 |  |  |
+| `apps/web/src/project.ts` | 842 | 1 | 34 | 5 | Project spaces page: Designs shelf, Architecture with arrows and chips, Data and models, one view at a time. | no — under 500 lines, views already in spaces-views.ts |
 | `apps/web/src/promo.ts` | 230 | 1 | 5 | 3 | Draws the commercial from the time alone: faces on cues, captions, chips, the ask, the drawn wordmark; its sound and a WAV for pnpm promo. | no — one page |
 | `apps/web/src/question-view.ts` | 157 | 1 | 1 | 1 | Pure question card model from /api/questions: options, touches, chat; guards and isQuestionItem. | no — small |
-| `apps/web/src/queue.ts` | 221 | 1 | 17 | 4 | Needs you page: GET /api/items in one request, hero or tabs and groups, each ask answered in place with the item card. | no — under 250 lines |
-| `apps/web/src/record-lean-view.ts` | 225 | 1 | 3 | 2 | A task record's lean part: guard, asks split, Start/Go on/Push/Merge/Drop buttons, Reconnect GitHub words, state line. | no — pure view |
-| `apps/web/src/record.ts` | 695 | 1 | 31 | 5 | The record page, one per name (n.html?PHO-12): header with Discuss, stage strip, stage panels, waits, facts and design. | no — one render flow, parts already in stage-strip and cards |
-| `apps/web/src/rich-text.ts` | 139 | 4 | 0 | 2 | Safe markdown for replies: bold, code, lists, headings, https links and name links, built with textContent; exports richText. | no — small |
+| `apps/web/src/queue.ts` | 229 | 1 | 18 | 4 | Needs you page: GET /api/items in one request, hero or tabs and groups, each ask answered in place with the item card. | no — under 250 lines |
+| `apps/web/src/record-lean-view.ts` | 266 | 1 | 3 | 2 | A task record's lean part: guard, asks split, Start/Go on/Push/Merge/Drop buttons, Reconnect GitHub words, state line. | no — pure view |
+| `apps/web/src/record.ts` | 969 | 1 | 36 | 5 | The record page, one per name (n.html?PHO-12): header with Discuss, stage strip, stage panels, waits, facts and design. | no — one render flow, parts already in stage-strip and cards |
 | `apps/web/src/run-trail-view.ts` | 62 | 3 | 0 | 2 | Pure trail grouping: shape guard, Tool(argument) lines, runs of reads or shell commands folded, the newest open while live. | no — small, pure |
 | `apps/web/src/run-trail.ts` | 41 | 2 | 4 | 3 | A run's trail on the page: open with a working dot while live, folded to its summary line after; Weemuu words in pencil. | no — small |
 | `apps/web/src/servers.ts` | 641 | 1 | 20 | 5 | Servers page: a card per server with its last read-only check, one server's detail, worth fixing and fixes; the offer to check this server. | no — sectioned list and detail, just over 500 lines |
@@ -137,20 +141,20 @@ A change usually flows: crew-server route shape → `isX()` guard and words in t
 | `apps/web/src/show-view.ts` | 273 | 1 | 2 | 2 | Pure Show slides from Weemuu's records, the one gap question, and the description's template sections, byline and status. | no — pure, tested |
 | `apps/web/src/show.ts` | 434 | 1 | 19 | 4 | Show page: the project's description card (Write it again, polling), four tech-review slides, the open question, thumbnails and Present. | no — one page |
 | `apps/web/src/spaces-views.ts` | 130 | 1 | 1 | 1 | Pure Architecture and Data and models views for project spaces; exports places, scanText, isScanResult. | no — small |
-| `apps/web/src/stage-strip-view.ts` | 30 | 2 | 0 | 1 | Pure stage strip data: each stage's mark, shown state and screen-reader words; exports stripItems. | no — small |
 | `apps/web/src/stage-strip.ts` | 42 | 1 | 2 | 2 | Draws the record's stage strip as 44 px buttons; exports stageStrip. | no — small |
 | `apps/web/src/status.ts` | 5 | 1 | 1 | 1 | Tiny status text helper; exports statusText. | no — small |
-| `apps/web/src/task-work.ts` | 77 | 1 | 11 | 4 | A task's work on its record: its Weemuu's turns with folded trails, and the turn in flight live (run-trail, live-reply). | no — small |
-| `apps/web/src/team.ts` | 330 | 1 | 16 | 4 | Team page: faces in four columns by way, the mix line, a row per Weemuu with Review, Who's next; day one is the suggestion. | no — small |
+| `apps/web/src/task-page.ts` | 219 | 2 | 6 | 3 |  |  |
+| `apps/web/src/task-work.ts` | 140 | 1 | 11 | 4 | A task's work on its record: its Weemuu's turns with folded trails, and the turn in flight live (run-trail, live-reply). | no — small |
+| `apps/web/src/team.ts` | 338 | 1 | 18 | 4 | Team page: faces in four columns by way, the mix line, a row per Weemuu with Review, Who's next; day one is the suggestion. | no — small |
 | `apps/web/src/telegram-view.ts` | 60 | 6 | 1 | 3 | Pure Telegram connection state, row and step words for Connections; exports telegramFrom, telegramRow. | no — small |
 | `apps/web/src/tools-view.ts` | 159 | 1 | 0 | 1 | Pure Tools words: Programs (kit states, sizes, actions, who has it, disk) and Connections (tools per Weemuu); shape guards. | no — small |
 | `apps/web/src/tools.ts` | 330 | 1 | 14 | 4 | Tools page: Programs (a row per kit, Install or Cancel, who has it, Remove) and Connections for weemuus (tools per Weemuu, add an MCP server). | no — small |
 | `apps/web/src/trial-view.ts` | 484 | 3 | 0 | 2 |  |  |
 | `apps/web/src/voice-picker.ts` | 82 | 3 | 3 | 3 | Voice row for hiring and a Weemuu's page: its own voice and those near it, each saying its name. | no — small |
 | `apps/web/src/voice.ts` | 61 | 1 | 1 | 1 | Mic button using browser speech recognition for the composer; exports voiceButton. | no — small |
-| `apps/web/src/weemuu.ts` | 761 | 1 | 21 | 5 | A Weemuu's profile page: face editor, personality, hand sliders, memory, model, freedom, tools and budget. | no — sections are small part functions in one page, just over 500 lines |
+| `apps/web/src/weemuu.ts` | 768 | 1 | 22 | 5 | A Weemuu's profile page: face editor, personality, hand sliders, memory, model, freedom, tools and budget. | no — sections are small part functions in one page, just over 500 lines |
 | `apps/web/src/work-new.ts` | 29 | 1 | 0 | 1 | New task on Work: the projects and Weemuus GET /api/work offers, and a refusal in words. | no — pure, small |
-| `apps/web/src/work.ts` | 303 | 1 | 17 | 4 | Work page: Active and Finished tabs, rows grouped by Waiting for you, Working, Next, Stopped. | no — small |
+| `apps/web/src/work.ts` | 367 | 1 | 17 | 4 | Work page: Active and Finished tabs, rows grouped by Waiting for you, Working, Next, Stopped. | no — small |
 | `apps/web/team.html` | 14 | 0 | 1 | 1 | Team page entry; loads team.ts. | no — HTML entry, a title and one script tag |
 | `apps/web/tools.html` | 14 | 0 | 1 | 1 | Tools page entry; loads tools.ts. | no — HTML entry, a title and one script tag |
 | `apps/web/weemuu.html` | 14 | 0 | 1 | 1 | A Weemuu's own profile page entry; loads weemuu.ts. | no — HTML entry, a title and one script tag |

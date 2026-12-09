@@ -33,6 +33,16 @@
   font-size: 14px;
   color: var(--color-ink2);
 }
+/* A long why is read (@workforce/ui .prose): ink, the reading size and leading. */
+.item-card__why.prose {
+  color: var(--color-ink);
+  font-size: 17px;
+}
+@media (max-width: 759px) {
+  .item-card__why.prose {
+    font-size: 16px;
+  }
+}
 .item-card__what {
   margin: 0;
   padding: 0 0 0 52px;
@@ -161,6 +171,22 @@
   border-radius: 10px;
   background: var(--color-surface);
 }
+/* A push's screenshots: phone screens are tall, so they show whole, top first; each opens full size. */
+.item-card__shot {
+  display: block;
+  border-radius: 10px;
+}
+.item-card__shot:focus-visible {
+  outline: 2px solid var(--color-focus, currentColor);
+  outline-offset: 2px;
+}
+.item-card__pics--shots .item-card__pic {
+  width: auto;
+  height: 220px;
+  aspect-ratio: auto;
+  object-fit: contain;
+  object-position: top;
+}
 
 /* A question about a board: each look's first screen over its answer, side by side. */
 .item-card__compare {
@@ -251,4 +277,42 @@
 }
 .item-card__tests {
   padding-left: 1.2em;
+}
+/* Amplify's DNS records on the live check's card (crew-server lean/amplify.ts): name, type, value. */
+.item-card__dns {
+  margin: 0 0 0 34px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+.item-card__dns-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) auto minmax(0, 3fr);
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  font-size: var(--size-small);
+  overflow-wrap: anywhere;
+}
+.item-card__dns-head {
+  border: 0;
+  padding-block: 0;
+  color: var(--color-ink3);
+  font-family: inherit;
+}
+/* A failed Amplify build's log tail: its last lines, scrolled to the end. */
+.item-card__log {
+  margin: 0 0 0 34px;
+  padding: 8px 12px;
+  max-height: 320px;
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--color-ink);
+  color: var(--color-on-action);
+  font-size: var(--size-small);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

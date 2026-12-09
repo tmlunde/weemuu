@@ -61,7 +61,7 @@ export interface ChecksDeps {
   pool: pg.Pool;
   schema: string;
   /** The bare repo that holds a task's handed-in commit (hire/handover.ts handInDir). */
-  keepDir: (ref: string) => string;
+  keepDir: (ref: string, commit: string) => string | Promise<string>;
   /** A folder the agent user may write, for one task's check (under <data>/tasks). */
   checkDir: (ref: string) => string;
   /** Who runs a check: the agent user, null for the current user (dev); "refused" when its self-check failed. */
@@ -104,8 +104,8 @@ export function createChecks(d: ChecksDeps) {
     try {
       await c.query("BEGIN");
       const h = (await c.query<{ id: string; task_id: string }>(
-        `SELECT h.id, h.task_id FROM ${s}.hand_in h JOIN ${s}.task t ON t.id = h.task_id WHERE t.ref = $1 ORDER BY h.created_at DESC LIMIT 1 FOR UPDATE`,
-        [ref],
+        `SELECT h.id, h.task_id FROM ${s}.hand_in h JOIN ${s}.task t ON t.id = h.task_id WHERE t.ref = $1 ORDER BY (h.commit = $2) DESC, h.created_at DESC LIMIT 1 FOR UPDATE`,
+        [ref, check.commit],
       )).rows[0];
       if (h) {
         await c.query(`UPDATE ${s}.hand_in SET machine_check = $2 WHERE id = $1`, [h.id, JSON.stringify(check)]);
@@ -133,7 +133,7 @@ export function createChecks(d: ChecksDeps) {
       await mkdir(dirname(dir), { recursive: true });
       await mkdir(dir);
       // Exactly the handed-in commit, without .git: git archive out of the keep repo, as Weemuu's user.
-      const take = await exec("/bin/bash", ["-c", 'set -o pipefail; git --git-dir="$1" archive --format=tar "$2" | tar -x -C "$3"', "bash", d.keepDir(ref), check.commit, dir], { timeoutMs: 120_000, maxBytes: 1024 * 1024, env: { PATH: process.env.PATH ?? "/usr/bin:/bin", LANG: "C" } });
+      const take = await exec("/bin/bash", ["-c", 'set -o pipefail; git --git-dir="$1" archive --format=tar "$2" | tar -x -C "$3"', "bash", await d.keepDir(ref, check.commit), check.commit, dir], { timeoutMs: 120_000, maxBytes: 1024 * 1024, env: { PATH: process.env.PATH ?? "/usr/bin:/bin", LANG: "C" } });
       if (take.code !== 0) return await end("failed", null, `Weemuu couldn't take commit ${check.commit.slice(0, 7)} out of the hand-in: ${take.stderr.trim().slice(0, 500)}`);
       const env = d.env(who);
       const run = who ? asAgentUser(who, "/bin/bash", ["-c", check.command], env) : { command: "/bin/bash", args: ["-c", check.command] };

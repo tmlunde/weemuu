@@ -47,8 +47,8 @@ import { tabRow, toast } from "./shell-parts.ts";
 import { choicesOf, newTaskError, type Choices } from "./work-new.ts";
 import { h } from "./work-parts.ts";
 import { signInHref } from "./home-view.ts";
-import { pipelineView } from "./pipeline.ts";
-import type { PipelineTask } from "./pipeline-view.ts";
+import { pipelineView, type Pipeline } from "./pipeline.ts";
+import { aliveTaskOf, type AliveTask, type Mate } from "./alive-view.ts";
 import "./pipeline.css";
 
 const nav = mountNav("work");
@@ -231,14 +231,76 @@ async function moveTask(ref: string, to: string): Promise<void> {
   await load();
 }
 
-async function load(): Promise<void> {
-  isOwner = (await nav.role().catch(() => "member")) === "owner";
+// ---- Work updates itself (design 8 Dec, "Work updates itself"): GET /api/work every 10 s while the
+// page is in view (5 s while a run is open), none while hidden, once at once when it comes back. The
+// Pipeline changes in place by ref; the List and Finished draw again only when something changed and
+// nothing in them has focus. A failed poll keeps what is shown; the next one tries again.
+const POLL_MS = 10_000;
+const POLL_RUNNING_MS = 5_000;
+let pipe: Pipeline | null = null;
+let shownJson = "";
+let tab: "pipeline" | Tab | null = null;
+let creating = location.hash === "#new";
+let pollTimer: ReturnType<typeof setTimeout> | null = null;
+let anyRunning = false;
+
+/** The open tasks, with the alive fields checked (a field of the wrong shape is left out). */
+const aliveRows = (rows: readonly WorkTask[]): AliveTask[] => rows.map((r) => aliveTaskOf(r as unknown as Record<string, unknown>) as unknown as AliveTask);
+/** The floor's team: Now's rows (GET /api/work lanes.now), in the server's order; without them, the Weemuus that hold open work. */
+const matesOf = (raw: WorkView): Mate[] => {
+  const l = lanesOf(raw);
+  if (l) return l.lanes.now.map((r) => ({ agentId: r.agentId, name: r.name, role: r.role, roleWord: r.roleWord, ...(r.paused ? { paused: true } : {}) }));
+  const seen = new Map<string, Mate>();
+  for (const t of raw.inProgress) if (t.agentId && t.agent && !seen.has(t.agentId)) seen.set(t.agentId, { agentId: t.agentId, name: t.agent, role: "", roleWord: "" });
+  return [...seen.values()];
+};
+
+function schedule(): void {
+  if (pollTimer) clearTimeout(pollTimer);
+  pollTimer = null;
+  if (document.hidden) return;
+  pollTimer = setTimeout(() => void load(true), anyRunning ? POLL_RUNNING_MS : POLL_MS);
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    if (pollTimer) clearTimeout(pollTimer);
+    pollTimer = null;
+    return;
+  }
+  pipe?.revisit();
+  void load(true);
+});
+
+async function load(poll = false): Promise<void> {
+  if (!poll) isOwner = (await nav.role().catch(() => "member")) === "owner";
   const res = await request("/api/work");
-  if (res.status !== 200) return failed(res.status);
+  if (res.status !== 200) {
+    if (poll) return schedule();
+    return failed(res.status);
+  }
   const raw: unknown = res.body;
-  if (!isWorkView(raw)) return failed(502);
-  const choices = choicesOf(raw);
+  if (!isWorkView(raw)) {
+    if (poll) return schedule();
+    return failed(502);
+  }
+  const json = JSON.stringify(raw);
+  const same = json === shownJson;
+  shownJson = json;
   const body = byAgent(raw, agentId);
+  const open = aliveRows(raw.inProgress);
+  anyRunning = open.some((t) => t.running);
+  if (poll) {
+    // The Pipeline's clocks tick on their own; only new facts change it.
+    if (!same && tab === "pipeline" && pipe?.el.isConnected) pipe.update(aliveRows(body.inProgress), { team: matesOf(raw), all: open });
+    else if (!same && tab !== "pipeline" && !creating && !main.querySelector("[role=tabpanel]")?.contains(document.activeElement)) show(raw, body, open, false);
+    return schedule();
+  }
+  show(raw, body, open);
+  schedule();
+}
+
+function show(raw: WorkView, body: WorkView, open: AliveTask[], first = true): void {
+  const choices = choicesOf(raw);
   const project = projectOf(body, choices);
   const who = agentId ? ([...raw.inProgress, ...raw.proposed, ...raw.done].find((t) => t.agentId === agentId)?.agent ?? null) : null;
   const heading = h("h1", "work-title", [project ? `${project.name} · Work` : who ? `${who}'s work` : "Work"]);
@@ -253,23 +315,24 @@ async function load(): Promise<void> {
   // Now is the whole team's: on a project's Work it isn't shown.
   let lanes = projectId ? null : lanesOf(raw);
   if (lanes && !lanesSayAnything(lanes.lanes)) lanes = null;
-  let creating = location.hash === "#new";
   const newButton = choices.projects.length && choices.agents.length ? button({ label: "New task", variant: "quiet", onClick: () => ((creating = true), draw()) }) : null;
   const formSlot = () => (creating ? [newTaskForm(choices, projectId, () => ((creating = false), draw()))] : []);
   const asked = location.hash.slice(1);
   // Pipeline first (docs/plans/process.md W3: where each task is in the process), then the list, then what's finished.
-  let tab: "pipeline" | Tab = asked === "finished" ? "finished" : asked === "active" ? "active" : "pipeline";
+  tab ??= asked === "finished" ? "finished" : asked === "active" ? "active" : "pipeline";
   const panel = h("div", "work-panel");
   panel.setAttribute("role", "tabpanel");
   const counts = projectId ? { active: groups.reduce((n, g) => n + g.tasks.length, 0), finished: finished.length } : { active: tabCount("active", body), finished: tabCount("finished", body) };
+  const team = matesOf(raw);
   const draw = () => {
     const headRow = h("div", "work-head", [heading, ...(newButton && !creating ? [newButton] : [])]);
+    pipe = null;
     if (!groups.length && !finished.length && !lanes) {
       main.replaceChildren(headRow, ...formSlot(), ...(creating ? [] : [emptyView(project, choices)]));
       return;
     }
     const tabList = [{ id: "pipeline" as const, label: "Pipeline", count: counts.active }, ...TABS.map((t) => ({ ...t, label: t.id === "active" ? "List" : t.label, count: counts[t.id] }))];
-    const tabs = tabRow("Work", tabList, tab, (id) => {
+    const tabs = tabRow("Work", tabList, tab!, (id) => {
       tab = id;
       try {
         history.replaceState(null, "", `${location.search}#${id}`);
@@ -285,7 +348,8 @@ async function load(): Promise<void> {
     // The Pipeline takes the page's width (board Main): six columns side by side.
     main.classList.toggle("work--wide", tab === "pipeline");
     if (tab === "pipeline") {
-      panel.replaceChildren(pipelineView(body.inProgress as PipelineTask[], { projectId, hrefOf: (c) => `/n.html?${encodeURIComponent(c.ref)}`, ...(isOwner ? { move: (ref, to) => void moveTask(ref, to) } : {}) }));
+      pipe = pipelineView(aliveRows(body.inProgress), { projectId, team, all: open, hrefOf: (c) => `/n.html?${encodeURIComponent(c.ref)}`, ...(isOwner ? { move: (ref: string, to: string) => void moveTask(ref, to) } : {}) });
+      panel.replaceChildren(pipe.el);
     } else if (tab === "active") {
       const top = lanes ? [lanesView(lanes)] : [];
       panel.replaceChildren(...top, ...(groups.length ? groups.map((g, i) => group(g.title, g.tasks, i)) : lanes ? [] : [h("p", "work-none", ["Nothing on the go right now."])]), ...allowance(body));
@@ -297,7 +361,7 @@ async function load(): Promise<void> {
     main.replaceChildren(h("div", "page-head", [headRow, tabs]), ...formSlot(), panel);
   };
   draw();
-  announce.textContent = !groups.length && !finished.length && !lanes ? "Work loaded: nothing on the go." : loadedText(body);
+  if (first) announce.textContent = !groups.length && !finished.length && !lanes ? "Work loaded: nothing on the go." : loadedText(body);
 }
 
 void load();

@@ -13,9 +13,10 @@
 // with textContent only.
 import { actionPill, avatar, face } from "@workforce/ui";
 import "./item-card.css";
-import { allowFoot, answerButtons, answeredLine, boardOfItem, linkOf, partsOf, commandsOf, handInCard, isItem, isWaiting, kindWord, looksLine, looksOf, mayUndo, pickPictures, pushAgainOf, serverOf, stepsOf, UNDONE_NOTE, type Item } from "./item-card-view.ts";
+import { allowFoot, amplifyDomainOf, logTailOf, answerButtons, answeredLine, boardOfItem, linkOf, partsOf, commandsOf, forYouCheck, gitPictures, handInCard, isItem, isWaiting, kindWord, looksLine, looksOf, mayUndo, pickPictures, pushAgainOf, serverOf, stepsOf, UNDONE_NOTE, type Item } from "./item-card-view.ts";
 import { boardHref, boardName, fileHref } from "./board-view.ts";
 import { request } from "./request.ts";
+import { longRead, richText } from "./rich-text.ts";
 import { h } from "./work-parts.ts";
 
 export type { Item } from "./item-card-view.ts";
@@ -116,15 +117,43 @@ export function itemCard(i: Item, o: ItemCardOptions = {}): HTMLElement {
   title.id = headId;
   const parts: HTMLElement[] = [h("header", "item-card__head", [faceOf(i, 24), title])];
   if (i.state === "undone") parts.push(h("p", "item-card__note", [UNDONE_NOTE]));
-  if (i.why && i.kind !== "access") parts.push(h("p", "item-card__why", [i.why]));
+  // A long why (a plan, a brief) is read: its paragraphs and lists drawn, in a reading column.
+  if (i.why && i.kind !== "access") parts.push(longRead(i.why) ? h("div", "item-card__why rich prose", richText(i.why)) : h("p", "item-card__why", [i.why]));
   // Where it's set (request_repo: the project's page), before the answer.
   const go = linkOf(i);
-  if (go) parts.push(h("p", "item-card__go", [actionPill({ label: `${go.label} ›`, kind: "secondary", href: go.href })]));
-  const list = i.kind === "access" ? commandsOf(i) : i.kind === "plan" ? stepsOf(i) : [];
+  if (go) {
+    const pill = actionPill({ label: `${go.label} ›`, kind: "secondary", href: go.href });
+    // GitHub opens beside Weemuu, never in its place.
+    if (go.href.startsWith("https://") && pill instanceof HTMLAnchorElement) Object.assign(pill, { target: "_blank", rel: "noopener noreferrer" });
+    parts.push(h("p", "item-card__go", [pill]));
+  }
+  const list = i.kind === "access" ? commandsOf(i) : i.kind === "plan" || i.kind === "for_you" ? stepsOf(i) : [];
   if (list.length) {
-    const ul = h(i.kind === "plan" ? "ol" : "ul", `item-card__what${i.kind === "access" ? " mono" : ""}`, list.map((c) => h("li", "", [c])));
+    const ul = h(i.kind === "access" ? "ul" : "ol", `item-card__what${i.kind === "access" ? " mono" : ""}`, list.map((c) => h("li", "", [c])));
     ul.setAttribute("aria-label", i.kind === "access" ? "The commands" : "The steps");
     parts.push(ul);
+  }
+  // Amplify's domain on the live check's card: its status, and the DNS records to add (crew-server lean/amplify.ts).
+  const dom = i.kind === "for_you" ? amplifyDomainOf(i) : null;
+  if (dom && !dom.add) {
+    parts.push(h("p", "item-card__foot", [`${dom.host} on Amplify: ${dom.words}`]));
+    if (dom.records.length) {
+      const head = h("li", "item-card__dns-row item-card__dns-head", [h("span", "", ["Name"]), h("span", "", ["Type"]), h("span", "", ["Value"])]);
+      head.setAttribute("aria-hidden", "true");
+      const rows = dom.records.map((r) => h("li", "item-card__dns-row mono", [h("span", "", [r.name]), h("span", "", [r.type]), h("span", "", [r.value])]));
+      const ul = h("ul", "item-card__dns", [head, ...rows]);
+      ul.setAttribute("aria-label", `DNS records for ${dom.host}`);
+      parts.push(ul);
+    }
+  }
+  if (dom?.error) parts.push(h("div", "item-card__failed", [h("p", "", [dom.error])]));
+  // A failed Amplify build: the last lines of its log.
+  const tail = logTailOf(i);
+  if (tail) {
+    const pre = h("pre", "item-card__log mono", [tail]);
+    pre.tabIndex = 0;
+    pre.setAttribute("aria-label", "The last lines of the build's log");
+    parts.push(pre);
   }
   // A plan that splits the work from the picked design: its parts, each with its story, design, APIs and test criteria.
   const planned = i.kind === "plan" ? partsOf(i) : [];
@@ -188,12 +217,42 @@ export function itemCard(i: Item, o: ItemCardOptions = {}): HTMLElement {
       ),
     );
   }
+  // A push shows what it pushes: its screenshots, each opening full size.
+  const shots = gitPictures(i);
+  if (shots.length) {
+    parts.push(
+      h(
+        "div",
+        "item-card__pics item-card__pics--shots",
+        shots.map((p) => {
+          const a = h("a", "item-card__shot");
+          a.href = p.src;
+          a.target = "_blank";
+          a.rel = "noopener";
+          const img = h("img", "item-card__pic");
+          img.src = p.src;
+          img.alt = p.alt;
+          img.loading = "lazy";
+          a.append(img);
+          return a;
+        }),
+      ),
+    );
+  }
   const err = h("p", "item-card__error");
   err.setAttribute("role", "alert");
   const buttons = answerButtons(i).map((b) => {
     const p = actionPill({ label: b.label, kind: b.yes ? "your-turn" : "secondary" }) as HTMLButtonElement;
     p.dataset.choice = b.choice;
-    p.addEventListener("click", () => void answer({ choice: b.choice }, p));
+    p.addEventListener("click", () => {
+      // I can't: the team needs to know why, to find another way.
+      if (i.kind === "for_you" && b.choice === "I can't") {
+        const why = prompt("What stops you? The team reads it and finds another way.");
+        if (!why?.trim()) return;
+        return void answer({ choice: b.choice, note: why.trim() }, p);
+      }
+      void answer({ choice: b.choice }, p);
+    });
     return p;
   });
   async function answer(body: Record<string, string>, b: HTMLButtonElement): Promise<void> {
@@ -254,6 +313,8 @@ export function itemCard(i: Item, o: ItemCardOptions = {}): HTMLElement {
     parts.push(h("div", "item-card__own", [field, go]));
   }
   if (i.kind === "access") parts.push(h("p", "item-card__foot", [allowFoot(i)]));
+  const checks = i.kind === "for_you" ? forYouCheck(i) : null;
+  if (checks) parts.push(h("p", "item-card__foot", [checks]));
   parts.push(err);
   node = h("article", `item-card item-card--${i.kind.replace(/[^a-z_]/g, "")}`, parts);
   node.setAttribute("aria-labelledby", headId);

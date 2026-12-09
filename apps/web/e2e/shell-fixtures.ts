@@ -18,12 +18,27 @@ export interface ShellFake {
   faces?: Record<string, { colour: string; ears: string }>;
   mapWaiting?: { open: number; lead: string | null } | null;
   rulesOff?: number;
+  /**
+   * Each project's activity, by id (what it leaves out: nobody working, nothing waiting). Left out, it follows the state: needs has one card waiting,
+   * moving has the team's first member working since 10 minutes ago; each was last active an hour ago.
+   */
+  activity?: Record<string, { working?: { agentId: string; since: string }[]; waiting?: number; lastActiveAt?: string | null }>;
 }
+
+/** An ISO time this long ago, for activity fakes. */
+export const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+export const DAY_MS = 86_400_000;
 
 export function shellBody(f: ShellFake = {}) {
   const state = (id: string) => f.states?.[id] ?? "resting";
-  const row = (p: Named) => ({ id: p.id, name: p.name, state: state(p.id) });
   const members = Array.isArray(f.team) ? f.team : (f.team?.members ?? []);
+  const row = (p: Named) => {
+    const given = f.activity?.[p.id];
+    const a = given ?? {};
+    const working = a.working ?? (!given && state(p.id) === "moving" && members[0] ? [{ agentId: members[0].id, since: ago(10 * 60_000) }] : []);
+    const waiting = a.waiting ?? (!given && state(p.id) === "needs" ? 1 : 0);
+    return { id: p.id, name: p.name, state: f.activity?.[p.id] ? (waiting ? "needs" : working.length ? "moving" : "resting") : state(p.id), working, waiting, lastActiveAt: a.lastActiveAt === undefined ? ago(3_600_000) : a.lastActiveAt };
+  };
   const team = members.map((m) => ({ id: m.id, name: m.name, role: m.role, status: m.status, face: f.faces?.[m.id] ?? m.face ?? null }));
   const lead = team.find((m) => m.role.trim().toLowerCase().replace(/[_\s]+/g, " ") === "tech lead");
   return {

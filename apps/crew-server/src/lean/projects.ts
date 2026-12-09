@@ -92,6 +92,10 @@ export interface LeanProjectsDeps {
 }
 
 const cap = (l: string) => `${l[0]!.toUpperCase()}${l.slice(1)}`;
+/** How long a failed clone or scan waits before the sweep tries it again. */
+export const RETRY_MS = 30 * 60_000;
+/** Projects the sweep onboards at once. */
+const SWEEP_AT_ONCE = 2;
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -174,10 +178,12 @@ export function createLeanProjects(d: LeanProjectsDeps) {
       else if (st.scan?.state !== "done") await setStep(projectId, "scan", "todo", OFF_WAIT);
       return;
     }
-    if (st.clone?.state !== "done") {
+    // A repo added after its project's clone (or a project the map made) is cloned too
+    // (docs/plans/stuck-work.md §4); one cloned already isn't cloned again.
+    const uncloned = (await pool.query<{ id: string; full_name: string; connection_id: string | null; dir: string | null }>(`SELECT id, full_name, connection_id, dir FROM ${s}.repo WHERE project_id = $1 AND cloned_at IS NULL ORDER BY position`, [projectId])).rows;
+    if (st.clone?.state !== "done" || uncloned.length) {
       await setStep(projectId, "clone", "running", null);
-      const repos = (await pool.query<{ id: string; full_name: string; connection_id: string | null; dir: string | null }>(`SELECT id, full_name, connection_id, dir FROM ${s}.repo WHERE project_id = $1 ORDER BY position`, [projectId])).rows;
-      for (const r of repos) {
+      for (const r of uncloned) {
         const got = await d.clone({ fullName: r.full_name, connectionId: r.connection_id, dir: r.dir }).catch((e: unknown) => ({ ok: false as const, reason: e instanceof Error ? e.message : String(e) }));
         if (!got.ok) return setStep(projectId, "clone", "failed", clip(`${r.full_name}: ${got.reason}`, 300));
         await pool.query(`UPDATE ${s}.repo SET dir = $2, cloned_at = coalesce(cloned_at, now()) WHERE id = $1`, [r.id, got.dir]);
@@ -193,6 +199,38 @@ export function createLeanProjects(d: LeanProjectsDeps) {
         await setStep(projectId, "scan", "failed", clip(e instanceof Error ? e.message : String(e), 300));
       }
     }
+  }
+
+  /**
+   * Picks up every project at Read or more whose code Weemuu hasn't got (docs/plans/stuck-work.md
+   * §4): no onboarding yet (the map makes projects without one), a repo not cloned, or a step that
+   * failed and has waited RETRY_MS. Called at start and on the gate's tick; it starts them in the
+   * background, SWEEP_AT_ONCE at most, and never one already running.
+   */
+  async function sweep(): Promise<number> {
+    const due = (await pool.query<{ id: string }>(
+      `SELECT p.id FROM ${s}.project p LEFT JOIN ${s}.project_onboarding o ON o.project_id = p.id
+        WHERE p.access IN ('read', 'work', 'ship')
+          AND EXISTS (SELECT 1 FROM ${s}.repo r WHERE r.project_id = p.id)
+          AND (o.project_id IS NULL
+               OR (EXISTS (SELECT 1 FROM ${s}.repo r WHERE r.project_id = p.id AND r.cloned_at IS NULL) AND coalesce(o.steps->'clone'->>'state', 'todo') <> 'failed')
+               OR (o.steps->'clone'->>'state' = 'failed' AND (o.steps->'clone'->>'at')::timestamptz < $1)
+               OR (o.steps->'scan'->>'state' = 'failed' AND (o.steps->'scan'->>'at')::timestamptz < $1)
+               OR (coalesce(o.steps->'scan'->>'state', 'todo') IN ('todo', 'running') AND o.steps->'clone'->>'state' = 'done'))
+        ORDER BY p.created_at`,
+      [new Date(now() - RETRY_MS)],
+    )).rows;
+    let n = 0;
+    for (const p of due) {
+      if (running.size >= SWEEP_AT_ONCE) break;
+      if (running.has(p.id)) continue;
+      await pool.query(`INSERT INTO ${s}.project_onboarding (project_id) VALUES ($1) ON CONFLICT DO NOTHING`, [p.id]);
+      const st = (await stored(p.id)) ?? {};
+      for (const k of ["clone", "scan"] as const) if (st[k]?.state === "failed" || st[k]?.state === "running") await setStep(p.id, k, "todo", null);
+      void start(p.id);
+      n++;
+    }
+    return n;
   }
 
   /** Starts (or joins) the onboarding of a project in the background; safe to call again. */
@@ -485,8 +523,11 @@ export function createLeanProjects(d: LeanProjectsDeps) {
   }
 
   return {
-    /** The only way a project is made. Starts its onboarding; answers at once. */
-    async create(raw: unknown): Promise<{ projectId: string; onboarding: Onboarding }> {
+    /**
+     * The only way a project is made. Starts its onboarding; answers at once. `by.setup`: made by
+     * Weemuu from a task's setup the owner OK'd in its brief (lean/task-setup.ts), logged so.
+     */
+    async create(raw: unknown, by?: { setup: string }): Promise<{ projectId: string; onboarding: Onboarding }> {
       if (!isObj(raw)) throw new ProjectError("bad_input", "body");
       const pname = name(raw.name);
       const repos = raw.repos;
@@ -531,7 +572,11 @@ export function createLeanProjects(d: LeanProjectsDeps) {
           await c.query(`INSERT INTO ${s}.view (project_id, kind, keeper_id) VALUES ($1, $2, $3)`, [pid, k, ok ? keeper : null]);
         }
         await c.query(`INSERT INTO ${s}.project_onboarding (project_id) VALUES ($1)`, [pid]);
-        await appendInTransaction(c, [entry("project.created", pid, `The owner made the project ${pname} from ${(repos as string[]).join(", ")}`, { projectId: pid, repos, brandId, access: level })]);
+        await appendInTransaction(c, [
+          by
+            ? entry("project.created", pid, `Weemuu made the project ${pname} from ${(repos as string[]).join(", ")}, as the owner OK'd in ${by.setup}'s brief`, { projectId: pid, repos, brandId, access: level, setup: by.setup })
+            : entry("project.created", pid, `The owner made the project ${pname} from ${(repos as string[]).join(", ")}`, { projectId: pid, repos, brandId, access: level }),
+        ]);
         // The owner's press on Create is the level's yes: who and when, logged when it isn't Read.
         await d.access.setLevel(pid, level, { by: "owner", via: "new_project", client: c });
         return pid;
@@ -589,6 +634,7 @@ export function createLeanProjects(d: LeanProjectsDeps) {
       void start(projectId);
       return onboarding(projectId);
     },
+    sweep,
     /** Waits for a running onboarding (tests). */
     settled: (projectId: string) => running.get(projectId) ?? Promise.resolve(),
     servers,

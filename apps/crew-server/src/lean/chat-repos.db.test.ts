@@ -89,7 +89,7 @@ describe.skipIf(!testDatabaseUrl)("use_repo", () => {
     expect(got.message).toMatch(/End your turn/);
     const open = (await items.list()).open;
     expect(open).toHaveLength(1);
-    expect(open[0]).toMatchObject({ kind: "question", title: "Duuni wants to use example-org/lumen-api here, but Lights is Off.", payload: { link: { href: `/project.html?id=${lights}` }, repoRequest: { repo: "example-org/lumen-api" } } });
+    expect(open[0]).toMatchObject({ kind: "question", title: "Duuni wants to use example-org/lumen-api here, but Lights is Off.", payload: { options: ["Give it Read", "Not now"], level: { projectId: lights, option: 0, to: "read" }, link: { href: `/project.html?id=${lights}` }, repoRequest: { repo: "example-org/lumen-api" } } });
     expect((await repos.use(caller, ctx(), { repo: "lumen-api" })).message).toMatch(/^The owner has this ask already/);
     expect((await items.list()).open).toHaveLength(1);
     expect(copies).toEqual([]);

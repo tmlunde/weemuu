@@ -222,4 +222,24 @@ describe.skipIf(!testDatabaseUrl)("lean connections (migration 090)", () => {
     await store.removeTelegram();
     expect(await store.telegram()).toBeNull();
   });
+  it("an AWS key (provider amplify) is Weemuu's own: no role gets it, no run uses it, its parts kept as one checked secret with no hint", async () => {
+    const parts = { accessKeyId: "AKIAIOSFODNN7EXAMPLE", secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY" };
+    expect(await code(store.add({ kind: "api_key", provider: "amplify", label: "AWS Amplify", secret: JSON.stringify(parts), roles: ["designer"] }))).toBe("bad_input:roles");
+    expect(await code(store.add({ kind: "api_key", provider: "amplify", label: "AWS Amplify", secret: JSON.stringify({ ...parts, accessKeyId: "nope" }) }))).toBe("bad_input:secret");
+    expect(await code(store.add({ kind: "server", provider: "amplify", label: "AWS Amplify", secret: JSON.stringify(parts) }))).toBe("bad_input:kind");
+    expect(() => store.checkRoles(["designer"], "api_key", "amplify")).toThrow(ConnectionError);
+    const c = await store.add({ kind: "api_key", provider: "amplify", label: "AWS Amplify", secret: { ...parts, extra: "x" } as unknown as string, config: { region: "eu-north-1", accessKeyId: parts.accessKeyId } });
+    expect(c.secretHint).toBeNull();
+    expect(c.roles).toEqual([]);
+    expect(JSON.parse((await store.forOwner(c.id, "test")).secret.reveal())).toEqual(parts);
+    expect(await code(store.setRoles(c.id, ["designer"]))).toBe("bad_input:roles");
+    // Even a grant written past the store's checks reaches no run.
+    await db.pool.query(`INSERT INTO ${s}."grant" (connection_id, role, level, granted_at) VALUES ($1, 'designer', 'read', now())`, [c.id]);
+    expect(await code(store.use(c.id, { role: "designer", agentId: agent, purpose: "deploy" }))).toBe("no_access");
+    expect(await code(store.usePaid(c.id, { role: "designer", agentId: agent, purpose: "deploy" }, 0))).toBe("no_access");
+    expect(await code(store.replaceSecret(c.id, "plain-text-not-a-key-at-all"))).toBe("bad_input:secret");
+    await store.replaceSecret(c.id, JSON.stringify({ ...parts, secretAccessKey: "x".repeat(40) }));
+    expect(await allText()).not.toContain(parts.secretAccessKey);
+    expect(await allText()).not.toContain("x".repeat(40));
+  });
 });

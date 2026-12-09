@@ -10,6 +10,7 @@ import type pg from "pg";
 import { appendInTransaction } from "../tasklog/store.ts";
 import { isStyle, isWay, MAX_STYLES, STYLE_WORDS, STYLES, tidyStyles, WAY_WORDS, WAYS, type Style, type Way } from "./culture.ts";
 import { keptBy } from "./keeps.ts";
+import { roleById } from "../roles.ts";
 import { designSummary, type Library } from "./library.ts";
 import { architectureSummary, type Explained } from "./architecture-note.ts";
 import type { SiteRow } from "./made-of.ts";
@@ -42,6 +43,8 @@ export interface RunCompany {
   architecture?: string | null;
   /** What it keeps about the owner from coffee chats (lean/notes.ts forRun; C3). */
   ownerNotes?: string[];
+  /** The team now: every live Weemuu, by name and role (runs/skills.ts teamPrompt). */
+  team?: { name: string; role: string; me: boolean }[];
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -101,7 +104,7 @@ export function createCompany(d: { pool: pg.Pool; schema: string; library?: Pick
 
     /** For a run: its agent's way, the culture, and its project's design system (cut short). A failed part is left out. */
     async forRun(agentId: string, projectId: string | null): Promise<RunCompany> {
-      const [o, a, ds, kept, arch, notes] = await Promise.all([
+      const [o, a, ds, kept, arch, notes, live] = await Promise.all([
         read().catch(() => ({ culture: [] as Style[], way: null })),
         UUID.test(agentId) ? pool.query<{ way: string | null }>(`SELECT way FROM ${s}.agent WHERE id = $1`, [agentId]).then((r) => r.rows[0]?.way ?? null).catch(() => null) : Promise.resolve(null),
         projectId && d.library ? d.library.designSystem(projectId).catch(() => null) : Promise.resolve(null),
@@ -117,8 +120,9 @@ export function createCompany(d: { pool: pg.Pool; schema: string; library?: Pick
           : Promise.resolve(null),
         // What it keeps about the owner (C3): a failed read adds none.
         d.notes ? d.notes(agentId, projectId).catch(() => [] as string[]) : Promise.resolve([] as string[]),
+        pool.query<{ id: string; name: string; role: string }>(`SELECT id, name, role FROM ${s}.agent WHERE stage = 'live' ORDER BY created_at, id`).then((r) => r.rows).catch(() => []),
       ]);
-      return { way: isWay(a) ? a : null, culture: o.culture, design: ds && ds.items.length ? designSummary(ds) : null, keeps: kept.map((k) => k.name), ...(arch ? { architecture: arch } : {}), ...(notes.length ? { ownerNotes: notes } : {}) };
+      return { way: isWay(a) ? a : null, culture: o.culture, design: ds && ds.items.length ? designSummary(ds) : null, keeps: kept.map((k) => k.name), ...(arch ? { architecture: arch } : {}), ...(notes.length ? { ownerNotes: notes } : {}), ...(live.length ? { team: live.map((x) => ({ name: x.name, role: roleById(x.role)?.label ?? x.role, me: x.id === agentId })) } : {}) };
     },
   };
 }

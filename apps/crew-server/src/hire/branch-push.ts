@@ -37,9 +37,14 @@ export type PushResult = { ok: true; already: boolean } | { ok: false; code: "br
  * alone, and is fine only when it points at this very commit. With `from` (a task's push again
  * after a repair, process/push.ts), a branch at `from`, which Weemuu pushed itself, moves on to
  * `commit` with a plain refspec, so GitHub takes it only as a fast-forward.
+ *
+ * With `replace` (9 Dec: EGW-4 sent back to be rebuilt on a main that moved): the commit Weemuu
+ * itself last pushed to this branch for this same task. A branch still at exactly that commit is
+ * moved to the new one even when it isn't a fast-forward, with a lease on that commit, so nothing
+ * anyone else pushed is ever overwritten; at any other commit it is still branch_taken.
  */
-export async function pushBranch(o: { repo: string; url: string; token: Secret; commit: string; branch: string; from?: string; timeoutMs?: number }): Promise<PushResult> {
-  if (!SHA.test(o.commit) || !o.branch.startsWith(PREFIX) || o.url.startsWith("-") || (o.from !== undefined && !SHA.test(o.from))) throw new Error("pushBranch: not a commit and weemuu/ branch");
+export async function pushBranch(o: { repo: string; url: string; token: Secret; commit: string; branch: string; from?: string; replace?: string | null; timeoutMs?: number }): Promise<PushResult> {
+  if (!SHA.test(o.commit) || !o.branch.startsWith(PREFIX) || o.url.startsWith("-") || (o.from !== undefined && !SHA.test(o.from)) || (o.replace != null && !SHA.test(o.replace))) throw new Error("pushBranch: not a commit and weemuu/ branch");
   const ref = `refs/heads/${o.branch}`;
   const timeout = o.timeoutMs ?? 5 * 60_000;
   return withGitAuth(o.token, gitEnv({ GIT_DIR: o.repo }), async (env) => {
@@ -53,9 +58,11 @@ export async function pushBranch(o: { repo: string; url: string; token: Secret; 
     };
     const before = await there();
     if (before === undefined) return { ok: false, code: "github_down" };
-    if (before && before !== o.from) return before === o.commit ? { ok: true, already: true } : { ok: false, code: "branch_taken" };
-    // A plain refspec, no "+": git refuses to move a branch someone made in between.
-    const push = await git(["push", "--porcelain", "--no-follow-tags", o.url, `${o.commit}:${ref}`]);
+    const replacing = !!before && !!o.replace && before === o.replace && before !== o.commit;
+    if (before && before !== o.from && !replacing) return before === o.commit ? { ok: true, already: true } : { ok: false, code: "branch_taken" };
+    // A plain refspec, no "+": git refuses to move a branch someone made in between. Replacing
+    // Weemuu's own last push: a lease on exactly that commit, never a bare force.
+    const push = await git(["push", "--porcelain", "--no-follow-tags", ...(replacing ? [`--force-with-lease=${ref}:${o.replace}`] : []), o.url, `${o.commit}:${ref}`]);
     if (push.code === 0) return { ok: true, already: false };
     const after = await there();
     if (after === o.commit) return { ok: true, already: true };

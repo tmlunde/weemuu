@@ -53,6 +53,20 @@ describe("hand-in of an agent's commit", () => {
     expect(execFileSync("git", ["--git-dir", keep, "cat-file", "-t", commit], { encoding: "utf8" }).trim()).toBe("commit");
   });
 
+  it("work behind main: taken when it still merges, sent back naming the files when it conflicts", async () => {
+    const mine = work({ "README.md": "# crew-sandbox\nMine\n", "a.md": "a\n" });
+    // Main moves on: another task changed README.md the other way, and b.md.
+    writeFileSync(join(shared, "b.md"), "b\n");
+    git(shared, "add", ".");
+    git(shared, "commit", "-qm", "b");
+    const clean = await handIn({ shared, copyDir: feeni, keepDir: keep, branch: "docs/agent-working-rules", commit: mine });
+    expect(clean.ok).toBe(true);
+    writeFileSync(join(shared, "README.md"), "# crew-sandbox\nTheirs\n");
+    git(shared, "commit", "-qam", "theirs");
+    const r = await handIn({ shared, copyDir: feeni, keepDir: keep, branch: "docs/agent-working-rules", commit: mine, mainHint: "Run git fetch .git/weemuu-main.bundle main:refs/remotes/origin/main" });
+    expect(r).toEqual({ ok: false, reason: expect.stringMatching(/^Main moved on since you started \(it is at [0-9a-f]{7} now\), and your work conflicts with it in README\.md\. Run git fetch \.git\/weemuu-main\.bundle main:refs\/remotes\/origin\/main, rebase your commits onto it/) });
+  });
+
   it("refuses a commit that isn't the folder's HEAD", async () => {
     const first = work({ "a.md": "a\n" });
     writeFileSync(join(feeni, "b.md"), "b\n");

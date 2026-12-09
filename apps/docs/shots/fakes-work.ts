@@ -62,25 +62,28 @@ export async function fakeChat(page: Page, narrow = false): Promise<void> {
   });
 }
 
-// Work's Pipeline (pipeline.e2e.ts).
-const row = (o: Record<string, unknown>) => ({ goal: "", doneWhen: [], limits: [], stuck: null, note: null, sentBack: false, proof: null, process: null, updatedAt: ago(5), stage: "working", path: "full", running: true, turnDue: false, inLine: false, parent: null, parts: [], waitsFor: null, ...o });
+// Work's Pipeline (pipeline.e2e.ts, alive.e2e.ts): the floor and each card's honest line.
+const row = (o: Record<string, unknown>) => ({ goal: "", doneWhen: [], limits: [], stuck: null, note: null, sentBack: false, proof: null, process: null, updatedAt: ago(5), stage: "working", path: "full", running: false, turnDue: false, inLine: false, parent: null, parts: [], waitsFor: null, asks: 0, askKinds: [], forOwner: false, paused: false, nudges: 0, quietSince: ago(2), lastRun: null, live: null, shippingWhy: null, ...o });
+const live = (kind: string, what: string, o: Record<string, unknown> = {}) => ({ phase: "tool", kind, what, startedAt: ago(8), stepAt: ago(0.7), lastAt: ago(0.2), open: false, test: null, ...o });
+const mate = (agentId: string, name: string, role: string, roleWord: string) => ({ agentId, name, role, roleWord, paused: false, dri: null, heldBy: null, task: null });
 const SCAN = { id: "p1", name: "Photon Scan" };
 const MAP = { id: "photon-map", name: "Photon Map" };
 const LIGHT = { id: "light", name: "Light API" };
 export const PIPELINE = {
   inProgress: [
-    row({ id: "1", name: "LIG-3", title: "Calm grey palette for the light chart", project: LIGHT, agent: "Duuni", agentId: "lead", step: "brief", stepAt: ago(5) }),
+    row({ id: "1", name: "LIG-3", title: "Calm grey palette for the light chart", project: LIGHT, agent: "Duuni", agentId: "lead", step: "brief", stepAt: ago(5), running: true, live: live("read", "Reading docs/palette.md") }),
     row({ id: "2", name: "PMAP-4", title: "Night mode for the map", project: MAP, agent: "Feeni", agentId: "feeni", step: "design", stepAt: ago(180), stage: "review" }),
-    row({ id: "3", name: "PHO-15", title: "Lens chart legend", project: SCAN, agent: "Kooti", agentId: "kooti", step: "brief", stepAt: ago(40), stage: "approved", running: false, inLine: true, turnDue: true, waitsFor: { name: "PHO-14", handedIn: false } }),
-    row({ id: "4", name: "PHO-14", title: "Upload health per photo kiosk", project: SCAN, agent: "Kooti", agentId: "kooti", step: "build", stepAt: ago(60) }),
-    row({ id: "5", name: "PHO-22", title: "Typo on the upload page", project: SCAN, agent: "Duuni", agentId: "lead", step: "verify", path: "small", stepAt: ago(20), running: false, turnDue: true }),
-    row({ id: "6", name: "PHO-11", title: "Scan API: retry on 502", project: SCAN, agent: "Duuni", agentId: "lead", step: "plan", stepAt: ago(90) }),
+    row({ id: "3", name: "PHO-15", title: "Lens chart legend", project: SCAN, agent: "Kooti", agentId: "kooti", step: "brief", stepAt: ago(40), stage: "approved", inLine: true, turnDue: true, waitsFor: { name: "PHO-14", handedIn: false } }),
+    row({ id: "4", name: "PHO-14", title: "Upload health per photo kiosk", project: SCAN, agent: "Kooti", agentId: "kooti", step: "build", stepAt: ago(60), running: true, live: live("write", "Editing src/kiosk.ts") }),
+    row({ id: "5", name: "PHO-22", title: "Typo on the upload page", project: SCAN, agent: "Duuni", agentId: "lead", step: "verify", path: "small", stepAt: ago(20), turnDue: true }),
+    row({ id: "6", name: "PHO-11", title: "Scan API: retry on 502", project: SCAN, agent: "Duuni", agentId: "lead", step: "plan", stepAt: ago(90), stuck: { reason: "Stopped: the server restarted", note: null, code: "lost", at: ago(12) }, lastRun: { status: "lost", endedAt: ago(12) } }),
   ],
   proposed: [],
   done: [],
   doneTotal: 0,
   proposals: { perWeek: 2, agents: [] },
   choices: CHOICES,
+  lanes: { now: [mate("lead", "Duuni", "tech_lead", "Tech Lead"), mate("feeni", "Feeni", "designer", "Designer"), mate("kooti", "Kooti", "tester", "Tester")], lanes: [], stuck: [], summary: { working: 2, waiting: 1 } },
 };
 
 export async function fakeWork(page: Page): Promise<void> {

@@ -156,6 +156,9 @@ describe("Team by way of thinking (H1)", async () => {
 
   it("says what each is on now, and the owner's initial", () => {
     expect(nowText(m("A", null, { status: "working", doing: "PHS-1 Sign-up" }))).toBe("Working: PHS-1 Sign-up");
+    // The step says what it does on it.
+    expect(nowText(m("A", null, { status: "working", doing: "EAR-1.2 usr.earnest.io backend", doingStep: "verify" }))).toBe("Testing: EAR-1.2 usr.earnest.io backend");
+    expect(nowText(m("A", null, { status: "working", doing: "EAR-1.3 Painted map", doingStep: "build" }))).toBe("Building: EAR-1.3 Painted map");
     expect(nowText(m("A", null))).toBe("Resting");
     expect(nowText(m("A", null, { paused: true, stage: "hired" }))).toBe("Not live yet");
     expect(nowText(m("A", null, { paused: true }))).toBe("Paused");

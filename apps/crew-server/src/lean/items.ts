@@ -24,12 +24,14 @@
 // again (state undone) and takes back what the answer did. Every raise, answer, grant and undo
 // is written to the task log in the answer's transaction. After it commits, the asking thread's
 // Weemuu is resumed (resume) and a new ask is told on Telegram (notify), outside it.
+import { isAgentMode } from "../runs/mode.ts";
 import type pg from "pg";
 import { appendInTransaction, type NewEntry } from "../tasklog/store.ts";
 import { roleById } from "../roles.ts";
-import type { Access } from "./access.ts";
+import { isLevel, type Access, type Level } from "./access.ts";
+import { commandAskOf, grantCommand } from "./command-asks.ts";
 
-export const ITEM_KINDS = ["access", "plan", "design_pick", "question", "comment", "proposal", "result_to_review", "ship", "lesson", "stuck", "hire", "always_ask", "change", "design_plan", "view", "tool", "git"] as const;
+export const ITEM_KINDS = ["access", "plan", "design_pick", "question", "comment", "proposal", "result_to_review", "ship", "lesson", "stuck", "hire", "always_ask", "change", "design_plan", "view", "tool", "git", "for_you"] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 export type ItemState = "open" | "yes" | "no" | "undone";
 export type Via = "web" | "telegram";
@@ -42,7 +44,7 @@ const LIST_LIMIT = 200;
 const MAX_ACTIVE_LESSONS = 25;
 
 export class ItemError extends Error {
-  readonly code: "not_found" | "bad_input" | "answered" | "not_answered" | "stale";
+  readonly code: "not_found" | "bad_input" | "answered" | "not_answered" | "stale" | "not_yet";
   constructor(code: ItemError["code"], message?: string) {
     super(message ?? code);
     this.name = "ItemError";
@@ -99,9 +101,14 @@ export interface ItemDeps {
   pool: pg.Pool;
   schema: string;
   /** The one access level per project (lean/access.ts), for a question's read option. */
-  access?: Pick<Access, "setLevel"> | null;
+  access?: Pick<Access, "setLevel" | "raiseTo"> | null;
   /** After an answer commits: the asking Weemuu goes on (lean/chats.ts resume). */
-  resume?: (item: ItemView, outcome: "yes" | "no") => Promise<void>;
+  resume?: (item: ItemView, outcome: "yes" | "no") => Promise<unknown>;
+  /**
+   * A For you card's Done (process.md §For you): Weemuu runs its check first (the repo is there, the
+   * site answers); not ok, the card stays open and says what's missing.
+   */
+  checkForYou?: (item: ItemView) => Promise<{ ok: true } | { ok: false; why: string }>;
   /** After a new ask commits: Telegram (lean/telegram.ts notify). */
   notify?: (item: ItemView) => Promise<void>;
   log?: (line: string) => void;
@@ -114,6 +121,31 @@ type Row = {
   answered_at: Date | null; answered_by: "owner" | "lead" | null; created_at: Date; closed: boolean;
   b_ref: string | null; b_label: string | null; b_kind: string | null; b_version: number | null; b_screens: unknown;
 };
+
+/**
+ * A question's option that raises its project's level when picked: payload.level {projectId,
+ * option, to} (the git tool's "Set it to Work"), or the older payload.read {projectId, option}
+ * (to Read). Never lowers: a project already there stays as it is.
+ */
+export function levelOption(payload: Record<string, unknown>): { projectId: string; option: number; to: Level } | null {
+  const l = (payload.level ?? payload.read) as { projectId?: unknown; option?: unknown; to?: unknown } | undefined;
+  if (!l || typeof l !== "object" || typeof l.projectId !== "string" || !UUID.test(l.projectId) || typeof l.option !== "number") return null;
+  const to = payload.level ? l.to : "read";
+  if (to !== "read" && to !== "work" && to !== "ship") return null;
+  return { projectId: l.projectId, option: l.option, to };
+}
+
+/**
+ * ask_auto's option (stuck-work §13): the Weemuu asked to work in Auto; this option puts it there
+ * (and the task it asked from, when that task has its own mode). The owner's only: never the lead's.
+ */
+export function modeOption(payload: Record<string, unknown>): { agentId: string; option: number; taskRef: string | null } | null {
+  const m = payload.mode as { agentId?: unknown; option?: unknown; to?: unknown; taskRef?: unknown } | undefined;
+  if (!m || typeof m !== "object" || typeof m.agentId !== "string" || !UUID.test(m.agentId) || typeof m.option !== "number" || m.to !== "auto") return null;
+  return { agentId: m.agentId, option: m.option, taskRef: typeof m.taskRef === "string" ? m.taskRef : null };
+}
+
+const MODE_NAMES: Record<string, string> = { plan: "Plan", design: "Design", manual: "Manual", accept_edits: "Accept edits", auto: "Auto" };
 
 const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() && v.length <= max ? v.trim() : null);
 
@@ -163,10 +195,10 @@ export function createItems(d: ItemDeps) {
     return r;
   }
 
-  const entry = (action: string, targetType: string, targetId: string, summary: string, details: Record<string, unknown>, who: { actorType: "owner" | "agent"; agentId?: string | null; runId?: string | null }): NewEntry => ({
+  const entry = (action: string, targetType: string, targetId: string, summary: string, details: Record<string, unknown>, who: { actorType: "owner" | "agent" | "system"; agentId?: string | null; runId?: string | null }): NewEntry => ({
     at: new Date(now()).toISOString(),
     actorType: who.actorType,
-    actorId: who.actorType === "agent" ? (who.agentId ?? null) : null,
+    actorId: who.actorType === "agent" ? (who.agentId ?? null) : who.actorType === "system" ? "weemuu" : null,
     agentId: who.agentId ?? null,
     runId: who.runId ?? null,
     taskId: null,
@@ -195,7 +227,7 @@ export function createItems(d: ItemDeps) {
     }
   }
 
-  const after = (what: string, p: Promise<void> | undefined) => void p?.catch((e: unknown) => log(`items: ${what} failed: ${(e as Error).name}`));
+  const after = (what: string, p: Promise<void> | undefined) => void p?.catch((e: unknown) => log(`items: ${what} failed: ${e instanceof Error ? `${e.name}: ${e.message}` : String(e)}`));
 
   /** A new ask of any kind. `answered`: the owner's own act (a comment sent back), already yes. */
   async function raise(o: { kind: ItemKind; title: string; why?: string; agentId?: string | null; runId?: string | null; chatId?: string | null; projectId?: string | null; taskRef?: string | null; payload?: Record<string, unknown>; answered?: boolean }): Promise<ItemView> {
@@ -222,6 +254,35 @@ export function createItems(d: ItemDeps) {
      * A write on a server with no yes for this task: the Weemuu's open ask for (agent, server,
      * scope), with the command added, or a new one. `created` false: it joined a waiting ask.
      */
+    /**
+     * ask_auto (stuck-work §13): the Weemuu asks once to work in Auto. One card at a time, none after
+     * an answer this week, none from a run in Auto already. Its first option is modeOption's.
+     */
+    async askAuto(caller: { runId: string; agentId: string }, why: string, ctx: { chatId: string | null; taskRef: string | null; projectId: string | null }): Promise<{ itemId?: string; shown: string; message: string }> {
+      const me = (await d.pool.query<{ name: string; mode: string }>(`SELECT name, mode FROM ${s}.agent WHERE id = $1`, [caller.agentId])).rows[0];
+      if (!me) throw new ItemError("stale", "Weemuu doesn't know this Weemuu.");
+      const run = (await d.pool.query<{ mode: string | null }>(`SELECT mode FROM ${s}.run WHERE id = $1`, [caller.runId])).rows[0];
+      if (run?.mode === "auto") return { shown: "In Auto already", message: "You work in Auto already. Go on." };
+      const asked = (await d.pool.query<{ state: string }>(
+        `SELECT state FROM ${s}.item WHERE kind = 'question' AND agent_id = $1 AND payload ? 'mode' AND (state IN ('open', 'undone') OR (state IN ('yes', 'no') AND answered_at > $2)) ORDER BY created_at DESC LIMIT 1`,
+        [caller.agentId, new Date(now() - 7 * 86_400_000)],
+      )).rows[0];
+      if (asked?.state === "open" || asked?.state === "undone") return { shown: "Asked already", message: "You asked for Auto already; the owner hasn't answered. Go on meanwhile." };
+      if (asked) return { shown: "Answered this week", message: "The owner answered your Auto ask this week. Don't ask again: go on in your mode." };
+      const item = await raise({
+        kind: "question",
+        title: `${me.name} asks to work in Auto`,
+        why: `${why} In Auto, ${me.name} runs commands, pushes and server changes it may make without Allow cards, each logged; only the hard limits stop it. A push on a project at Read still asks you. Undo puts ${me.name} back in ${MODE_NAMES[me.mode] ?? me.mode}.`.slice(0, 1500),
+        agentId: caller.agentId,
+        runId: caller.runId,
+        chatId: ctx.chatId,
+        projectId: ctx.projectId,
+        taskRef: ctx.taskRef,
+        payload: { options: [`Put ${me.name} in Auto`, "Not now"], recommended: 0, mode: { agentId: caller.agentId, option: 0, to: "auto", ...(ctx.taskRef ? { taskRef: ctx.taskRef } : {}) } },
+      });
+      return { itemId: item.id, shown: "Asked you for Auto", message: "Asked the owner. Go on with what you can meanwhile; you're brought back with their answer." };
+    },
+
     async raiseAccess(o: { agentId: string; runId: string | null; chatId: string | null; projectId: string | null; taskRef: string | null; scope: string; server: { id: string; label: string }; command: string }): Promise<{ item: ItemView; created: boolean }> {
       const waiting = (await rows(`i.kind = 'access' AND i.state IN ('open', 'undone') AND i.agent_id = $1 AND i.payload ->> 'serverId' = $2 AND i.payload ->> 'scope' = $3`, [o.agentId, o.server.id, o.scope]))[0];
       if (waiting) {
@@ -275,19 +336,76 @@ export function createItems(d: ItemDeps) {
     },
 
     /**
+     * A task's latest card with this payload key (or of these kinds): its state, when it was made,
+     * and the owner's choice. Ship's sweep reads it to keep one card open, and to leave alone what
+     * the owner said Leave it to.
+     */
+    async lastCard(taskRef: string, by: { key?: string; kinds?: string[] }): Promise<{ id: string; state: string; createdAt: string; choice: string | null } | null> {
+      const r = (
+        await d.pool.query<{ id: string; state: string; created_at: Date; choice: string | null }>(
+          `SELECT id, state, created_at, answer->>'choice' AS choice FROM ${d.schema}.item WHERE task_ref = $1 AND ${by.key ? "payload ? $2" : "kind = ANY($2::text[])"} ORDER BY created_at DESC, id DESC LIMIT 1`,
+          [taskRef, by.key ?? by.kinds ?? []],
+        )
+      ).rows[0];
+      return r ? { id: r.id, state: r.state, createdAt: r.created_at.toISOString(), choice: r.choice } : null;
+    },
+
+    /** Whether a task has an open "how is this repo checked" card for this repo (ship.ts noCiCard). */
+    async openNoCi(taskRef: string, repo: string): Promise<boolean> {
+      return (await d.pool.query(`SELECT 1 FROM ${d.schema}.item WHERE task_ref = $1 AND state IN ('open', 'undone') AND lower(payload->>'noCi') = lower($2) LIMIT 1`, [taskRef, repo])).rows.length > 0;
+    },
+
+    /** Closes a task's open cards with this payload key as covered: what they asked for changed (Ship's sweep). */
+    async coverOpen(taskRef: string, key: string, why: string): Promise<number> {
+      const r = await d.pool.query(`UPDATE ${d.schema}.item SET state = 'yes', answer = jsonb_build_object('covered', $3::text), answered_by = 'owner', answered_at = now() WHERE task_ref = $1 AND payload ? $2 AND state IN ('open', 'undone')`, [taskRef, key, why]);
+      return r.rowCount ?? 0;
+    },
+
+    /** Whether a task has an open card of one of these kinds (one Ship card at a time). */
+    async openOfKind(taskRef: string, kinds: string[]): Promise<boolean> {
+      return (await d.pool.query(`SELECT 1 FROM ${d.schema}.item WHERE task_ref = $1 AND state IN ('open', 'undone') AND kind = ANY($2::text[]) LIMIT 1`, [taskRef, kinds])).rows.length > 0;
+    },
+
+    /** Whether a task has an open card whose payload has this key (one such card at a time). */
+    async openWith(taskRef: string, key: string): Promise<boolean> {
+      return (await d.pool.query(`SELECT 1 FROM ${d.schema}.item WHERE task_ref = $1 AND state IN ('open', 'undone') AND payload ? $2 LIMIT 1`, [taskRef, key])).rows.length > 0;
+    },
+
+    /**
      * The one answer route. `choice`: yes or no; a question's option; a design pick's option id.
      * `text`: a question's own words. `note`: why, on any kind.
      */
-    async answer(id: string, body: Record<string, unknown>, via: Via): Promise<ItemView> {
+    /**
+     * The one answer: the owner's, or the lead's in the owner's place (lean/lead-answers.ts, `by`):
+     * the same grant, resume and Undo; answered_by lead, logged as the lead's.
+     */
+    async answer(id: string, body: Record<string, unknown>, via: Via, by?: { lead: { id: string; name: string } } | { setup: { briefItemId: string } }): Promise<ItemView> {
+      const lead = by && "lead" in by ? by.lead : null;
+      // A plan inside the brief the owner OK'd (lean/task-setup.ts cover): the owner's yes given in that brief, said by Weemuu.
+      const covered = by && "setup" in by ? by.setup.briefItemId : null;
+      const actor = lead ? { actorType: "agent" as const, agentId: lead.id } : covered ? { actorType: "system" as const } : { actorType: "owner" as const };
+      const whoSaid = lead ? lead.name : covered ? "Weemuu, inside the brief the owner OK'd," : "The owner";
       const choice = str(body.choice, 300);
       const text = str(body.text, 4000);
       const note = body.note === undefined || body.note === null || body.note === "" ? null : str(body.note, 4000);
       if (body.note !== undefined && body.note !== null && body.note !== "" && note === null) throw new ItemError("bad_input", "note");
+      // A For you card: only the owner says it's done, and only once Weemuu sees it is.
+      const pre = await get(id);
+      // AWS Amplify's cards (lean/amplify.ts): their answers build again or add a domain on AWS, the owner's alone.
+      if (lead && (pre.payload.amplifyBuild !== undefined || pre.payload.amplifyDomain !== undefined)) throw new ItemError("stale", "Only the owner changes what runs on AWS.");
+      if (pre.kind === "for_you") {
+        if (lead) throw new ItemError("stale", "Only the owner says a part for them is done.");
+        if (choice === "Done" && d.checkForYou && pre.state !== "yes" && pre.state !== "no") {
+          const ok = await d.checkForYou(pre);
+          if (!ok.ok) throw new ItemError("not_yet", ok.why);
+        }
+      }
       const done = await inTx(async (c) => {
         const it = await get(id, c, true);
         if (it.state === "yes" || it.state === "no") throw new ItemError("answered", "This was answered already.");
         let state: "yes" | "no";
         const answer: Record<string, string> = {};
+        const extra: NewEntry[] = [];
         if (it.kind === "question") {
           const options = (Array.isArray(it.payload.options) ? it.payload.options : []).filter((o): o is string => typeof o === "string");
           if (choice !== null) {
@@ -296,16 +414,44 @@ export function createItems(d: ItemDeps) {
           } else if (text !== null) answer.text = text;
           else throw new ItemError("bad_input", "choice");
           state = "yes";
-          const read = it.payload.read as { projectId?: unknown; option?: unknown } | undefined;
-          if (read && typeof read.projectId === "string" && typeof read.option === "number" && choice !== null && options.indexOf(choice) === read.option && d.access) {
-            const r = await d.access.setLevel(read.projectId, "read", { by: "owner", via: "allow_card", client: c });
-            answer.before = r.from;
+          // An option that raises the project's level: the read ask's, or the git tool's "Set it to Work".
+          const raise = levelOption(it.payload);
+          if (raise && choice !== null && options.indexOf(choice) === raise.option && d.access) {
+            const r = await d.access.raiseTo(raise.projectId, raise.to, { by: "owner", via: "allow_card", client: c });
+            if (r.from !== r.level) answer.before = r.from;
+          }
+          // ask_auto's card: Auto for the Weemuu (and its task, if that has a mode of its own); Undo puts both back.
+          const auto = modeOption(it.payload);
+          if (auto && choice !== null && options.indexOf(choice) === auto.option) {
+            if (lead) throw new ItemError("stale", "Only the owner puts a Weemuu in Auto.");
+            const was = (await c.query<{ name: string; mode: string }>(`SELECT name, mode FROM ${s}.agent WHERE id = $1 FOR UPDATE`, [auto.agentId])).rows[0];
+            if (!was) throw new ItemError("stale", "This ask lost its Weemuu.");
+            const task = auto.taskRef ? (await c.query<{ mode: string | null }>(`UPDATE ${s}.task t SET mode = 'auto' FROM (SELECT id, mode FROM ${s}.task WHERE ref = $1 FOR UPDATE) old WHERE t.id = old.id AND old.mode IS NOT NULL AND old.mode <> 'auto' RETURNING old.mode`, [auto.taskRef])).rows[0] : undefined;
+            await c.query(`UPDATE ${s}.agent SET mode = 'auto' WHERE id = $1`, [auto.agentId]);
+            answer.modeBefore = was.mode;
+            if (task?.mode) answer.taskModeBefore = task.mode;
+            extra.push(entry("agent.settings", "agent", auto.agentId, `The owner put ${was.name} in Auto, as ${was.name} asked${task ? ` (and ${auto.taskRef})` : ""}`, { before: { mode: was.mode }, after: { mode: "auto" }, itemId: id, via }, { actorType: "owner", agentId: auto.agentId }));
+          }
+          // A command card (lean/command-asks.ts): its Allow is a grant, from the Weemuu's next try.
+          const cmd = commandAskOf(it.payload);
+          if (cmd && choice !== null && it.agent) {
+            const granted = await grantCommand(c, s, { itemId: id, agentId: it.agent.id, ask: cmd, option: options.indexOf(choice), at: new Date(now()) });
+            if (granted) extra.push(entry("command.granted", "agent", it.agent.id, `${whoSaid} let ${it.agent.name} run ${granted}`, { agentId: it.agent.id, scope: cmd.scope, tool: cmd.tool, itemId: id, via, ...(lead ? { lead: lead.name } : {}) }, lead ? actor : { actorType: "owner", agentId: it.agent.id }));
           }
         } else if (it.kind === "design_pick") {
           const ids = (Array.isArray(it.payload.options) ? it.payload.options : []).map((o) => (o && typeof o === "object" ? (o as { id?: unknown }).id : null)).filter((x): x is string => typeof x === "string");
           if (choice === null || !ids.includes(choice)) throw new ItemError("bad_input", "choice");
           answer.choice = choice;
           state = "yes";
+        } else if (it.kind === "for_you") {
+          // Done (its check passed above), or I can't: the team hears why (the note) and finds another way.
+          // The live check's card may offer one more: "Add app.earnest.io to Amplify" (lean/amplify.ts addDomain).
+          const add = (it.payload.amplifyDomain as { add?: unknown } | undefined)?.add;
+          const adds = typeof add === "string" && add.length > 0 && choice === add;
+          if (choice !== "Done" && choice !== "I can't" && !adds) throw new ItemError("bad_input", "choice");
+          if (choice === "I can't" && !note) throw new ItemError("bad_input", "note");
+          answer.choice = choice;
+          state = choice === "I can't" ? "no" : "yes";
         } else if (it.kind === "comment") {
           throw new ItemError("answered", "A comment sent back is answered already.");
         } else {
@@ -314,8 +460,13 @@ export function createItems(d: ItemDeps) {
           state = choice;
         }
         if (note) answer.note = note;
-        await c.query(`UPDATE ${s}.item SET state = $2, answer = $3, answered_at = $4, answered_by = 'owner', undone_at = NULL WHERE id = $1`, [id, state, JSON.stringify(answer), new Date(now())]);
-        const log: NewEntry[] = [entry("item.answered", "item", id, `The owner answered ${it.kind} "${it.title}": ${answer.choice ?? "in words"}${via === "telegram" ? " via Telegram" : ""}`, { kind: it.kind, choice: answer.choice ?? null, via, chatId: it.chatId }, { actorType: "owner" })];
+        if (lead) answer.lead = lead.name;
+        if (covered) {
+          if (it.kind !== "plan") throw new ItemError("stale", "Only a plan is covered by a brief.");
+          answer.covered = covered;
+        }
+        await c.query(`UPDATE ${s}.item SET state = $2, answer = $3, answered_at = $4, answered_by = $5, undone_at = NULL WHERE id = $1`, [id, state, JSON.stringify(answer), new Date(now()), lead ? "lead" : "owner"]);
+        const log: NewEntry[] = [entry("item.answered", "item", id, `${whoSaid} answered ${it.kind} "${it.title}": ${answer.choice ?? "in words"}${lead ? " for the owner" : via === "telegram" ? " via Telegram" : ""}`, { kind: it.kind, choice: answer.choice ?? null, via, chatId: it.chatId, ...(lead ? { lead: lead.name } : {}), ...(covered ? { coveredBy: covered } : {}) }, actor), ...extra];
         if (it.kind === "access" && state === "yes") {
           const serverId = String(it.payload.serverId ?? "");
           const scope = String(it.payload.scope ?? "");
@@ -323,7 +474,7 @@ export function createItems(d: ItemDeps) {
           const exists = await c.query(`SELECT 1 FROM ${s}.connection WHERE id = $1 AND kind = 'server'`, [serverId]);
           if (!exists.rowCount) throw new ItemError("stale", "That server isn't in Connections any more.");
           await c.query(`INSERT INTO ${s}."grant" (connection_id, agent_id, level, scope, item_id, granted_at) VALUES ($1, $2, 'write', $3, $4, $5) ON CONFLICT DO NOTHING`, [serverId, it.agent.id, scope, id, new Date(now())]);
-          log.push(entry("grant.task_added", "connection", serverId, `The owner let ${it.agent.name} change ${String(it.payload.server ?? "a server")} for ${scopeWords(scope)}`, { agentId: it.agent.id, scope, itemId: id, via }, { actorType: "owner" }));
+          log.push(entry("grant.task_added", "connection", serverId, `${whoSaid} let ${it.agent.name} change ${String(it.payload.server ?? "a server")} for ${scopeWords(scope)}`, { agentId: it.agent.id, scope, itemId: id, via, ...(lead ? { lead: lead.name } : {}) }, actor));
         }
         if (it.kind === "lesson") {
           const lessonId = String(it.payload.lessonId ?? "");
@@ -345,7 +496,7 @@ export function createItems(d: ItemDeps) {
         await appendInTransaction(c, log);
         return get(id, c);
       });
-      after("resume", d.resume?.(done, done.state === "no" ? "no" : "yes"));
+      after("resume", d.resume?.(done, done.state === "no" ? "no" : "yes").then(() => undefined));
       return done;
     },
 
@@ -357,14 +508,25 @@ export function createItems(d: ItemDeps) {
         if (it.closed) throw new ItemError("answered", `${it.taskRef ?? "Its task"} is finished, so this answer stands.`);
         if (it.kind === "comment" && it.state === "no") throw new ItemError("not_answered", "This send-back was taken back already.");
         if (it.kind === "git" && it.state === "yes") throw new ItemError("answered", "A push stays pushed, so this answer stands.");
+        if (it.kind === "for_you" && it.state === "yes") throw new ItemError("answered", "The team went on from your Done, so it stands.");
         const log: NewEntry[] = [entry("item.undone", "item", id, `The owner undid their answer to ${it.kind} "${it.title}"${via === "telegram" ? " via Telegram" : ""}`, { kind: it.kind, was: it.answer, via }, { actorType: "owner" })];
         if (it.kind === "access") {
           const ended = await c.query<{ connection_id: string }>(`UPDATE ${s}."grant" SET ended_at = $2 WHERE item_id = $1 AND ended_at IS NULL RETURNING connection_id`, [id, new Date(now())]);
           for (const g of ended.rows) log.push(entry("grant.task_ended", "connection", g.connection_id, `${it.agent?.name ?? "A Weemuu"} may no longer change ${String(it.payload.server ?? "a server")} for ${scopeWords(String(it.payload.scope ?? ""))}: the owner undid the Allow`, { agentId: it.agent?.id ?? null, scope: it.payload.scope ?? null, itemId: id, why: "undo" }, { actorType: "owner" }));
         }
-        const read = it.payload.read as { projectId?: unknown } | undefined;
-        if (it.kind === "question" && it.answer?.before && read && typeof read.projectId === "string" && d.access) {
-          await d.access.setLevel(read.projectId, it.answer.before as "off", { by: "owner", via: "allow_card", client: c });
+        const ends = await c.query<{ id: string }>(`UPDATE ${s}.command_grant SET ended_at = $2 WHERE item_id = $1 AND ended_at IS NULL RETURNING id`, [id, new Date(now())]);
+        if (ends.rowCount && it.agent) log.push(entry("command.ended", "agent", it.agent.id, `${it.agent.name} may no longer run what this Allow let it: the owner undid it`, { agentId: it.agent.id, itemId: id, why: "undo" }, { actorType: "owner" }));
+        // ask_auto's yes: the modes it changed go back.
+        const auto = modeOption(it.payload);
+        const was = it.answer as { modeBefore?: unknown; taskModeBefore?: unknown } | null;
+        if (it.kind === "question" && auto && was && typeof was.modeBefore === "string" && isAgentMode(was.modeBefore)) {
+          await c.query(`UPDATE ${s}.agent SET mode = $2 WHERE id = $1`, [auto.agentId, was.modeBefore]);
+          if (auto.taskRef && typeof was.taskModeBefore === "string" && isAgentMode(was.taskModeBefore)) await c.query(`UPDATE ${s}.task SET mode = $2 WHERE ref = $1`, [auto.taskRef, was.taskModeBefore]);
+          log.push(entry("agent.settings", "agent", auto.agentId, `${it.agent?.name ?? "A Weemuu"} is back in ${was.modeBefore}: the owner undid Auto`, { before: { mode: "auto" }, after: { mode: was.modeBefore }, itemId: id, why: "undo" }, { actorType: "owner", agentId: auto.agentId }));
+        }
+        const raised = levelOption(it.payload);
+        if (it.kind === "question" && it.answer?.before && isLevel(it.answer.before) && raised && d.access) {
+          await d.access.setLevel(raised.projectId, it.answer.before, { by: "owner", via: "allow_card", client: c });
         }
         if (it.kind === "lesson") {
           const lessonId = String(it.payload.lessonId ?? "");
@@ -387,7 +549,9 @@ export function createItems(d: ItemDeps) {
       return inTx(async (c) => {
         const ended = await c.query<{ connection_id: string; agent_id: string }>(`UPDATE ${s}."grant" SET ended_at = $2 WHERE scope = $1 AND ended_at IS NULL RETURNING connection_id, agent_id`, [scope, new Date(now())]);
         if (ended.rowCount) await appendInTransaction(c, ended.rows.map((g) => entry("grant.task_ended", "connection", g.connection_id, `A write allowed for ${scopeWords(scope)} ended: the task is done`, { agentId: g.agent_id, scope, why: "done" }, { actorType: "owner" })));
-        return ended.rowCount ?? 0;
+        // Commands allowed for it end with it too (lean/command-asks.ts); Always stays.
+        const commands = await c.query(`UPDATE ${s}.command_grant SET ended_at = $2 WHERE scope = $1 AND ended_at IS NULL`, [scope, new Date(now())]);
+        return (ended.rowCount ?? 0) + (commands.rowCount ?? 0);
       });
     },
   };

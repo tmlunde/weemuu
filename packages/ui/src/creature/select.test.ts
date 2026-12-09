@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { Creature, CREATURE_STATE, defFor, DEFS } from "./brain.ts";
 import { isSoftwareRenderer } from "./renderer.ts";
-import { frameFor, LIVE_MAX, pickLive, pixelsFor, smallness, spriteKey } from "./select.ts";
+import { ATTEND_SMALL_UNDER, frameFor, LIVE_MAX, pickLive, pixelsFor, smallness, spriteKey } from "./select.ts";
 
-const slot = (id: number, size: number, o: { onScreen?: boolean; needs?: boolean } = {}) => ({ id, size, onScreen: o.onScreen ?? true, needs: o.needs ?? false });
+const slot = (id: number, size: number, o: { onScreen?: boolean; needs?: boolean; running?: boolean } = {}) => ({ id, size, onScreen: o.onScreen ?? true, needs: o.needs ?? false, running: o.running ?? false });
 
 describe("which faces are live", () => {
   it("only at 48 px or more, only on screen, at most three", () => {
@@ -16,12 +16,20 @@ describe("which faces are live", () => {
     expect([...pickLive([slot(1, 96), slot(2, 96), slot(3, 48, { needs: true }), slot(4, 88)], false)]).toEqual([3, 1, 2]);
   });
 
+  it("after the owner's turn, a face at work: Work's floor shows what moves, not who is biggest", () => {
+    expect([...pickLive([slot(1, 96), slot(2, 48, { running: true }), slot(3, 48, { needs: true }), slot(4, 48, { running: true }), slot(5, 88)], false)]).toEqual([3, 2, 4]);
+  });
+
   it("none under reduced motion", () => {
     expect(pickLive([slot(1, 96)], true).size).toBe(0);
   });
 });
 
 describe("small faces", () => {
+  it("a small face that waits for the owner attends longer between waves (under 64 px)", () => {
+    expect(ATTEND_SMALL_UNDER).toBe(64);
+  });
+
   it("drop detail and grow their eyes as they shrink, and fill more of their box", () => {
     expect([16, 24, 32, 40, 48, 96].map(smallness)).toEqual([1, 0.7, 0.45, 0.2, 0, 0]);
     expect(frameFor(96)).toEqual([1.08, 1.3, 6, 1]);

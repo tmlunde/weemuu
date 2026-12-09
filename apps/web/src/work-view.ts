@@ -25,6 +25,8 @@ export interface WorkTask {
   sentBack: boolean;
   /** The Ship yes is given and its merge waits for CI: Weemuu merges by itself, nothing waits for the owner (WEEM-1). */
   shipping?: boolean;
+  /** A done part of a task that hasn't shipped: the whole task it ships with (stuck-work.md §6); older servers leave it out. */
+  shipsWith?: string | null;
   proof: string | null;
   updatedAt: string;
 }
@@ -88,7 +90,7 @@ export function statusLine(t: WorkTask): string {
     case "proposed":
       return "Waiting for your yes";
     case "done":
-      return "Done";
+      return t.shipsWith ? handedOver(t.shipsWith) : "Done";
     case "dropped":
       return "Dropped";
   }
@@ -134,6 +136,9 @@ export function activeGroups(view: WorkView, projectId: string | null = null): W
 /** The finished tasks, one project's when asked. */
 export const finishedOf = (view: WorkView, projectId: string | null = null) => view.done.filter((t) => !projectId || t.project?.id === projectId);
 
+/** A part that is done while its whole task isn't shipped: nothing of it is shipped yet (stuck-work.md §6). */
+export const handedOver = (whole: string) => `Handed over · ships with ${whole}`;
+
 /** A row's status, in calm words (review 2, work-status). Only "Waiting for you" is in weight. */
 export function rowStatus(t: WorkTask): { text: string; strong: boolean } {
   if (t.shipping) return { text: "Shipping", strong: false };
@@ -143,6 +148,7 @@ export function rowStatus(t: WorkTask): { text: string; strong: boolean } {
   if (t.stage === "working") return { text: t.sentBack ? "Working on your note" : "Working", strong: false };
   if (t.stage === "approved") return { text: "Next", strong: false };
   if (t.stage === "stuck") return { text: "Stopped", strong: false };
+  if (t.stage === "done" && t.shipsWith) return { text: handedOver(t.shipsWith), strong: false };
   return { text: t.stage === "dropped" ? "Dropped" : "Done", strong: false };
 }
 
@@ -344,6 +350,8 @@ export interface NowRow {
   name: string;
   role: string;
   roleWord: string;
+  /** Its Weemuu is paused (the owner's switch); older servers leave it out. */
+  paused?: boolean;
   /** The stage it is DRI for; null when resting, stuck or on older work. */
   dri: string | null;
   task: { name: string | null; title: string; stage: string; stuck: boolean; workItem: boolean } | null;

@@ -1,0 +1,91 @@
+/* The faces' board motion (alive.ts; design 8 Dec, "Motion specs"). A wrapper around face(): transforms
+   only, from the feet, so the same rules move the WebGL sprite and the PNG still. Only a face with an
+   open run loops (data-m), nothing faster than 3 s; live creatures ([data-live]) move themselves. */
+:root {
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-io: cubic-bezier(0.45, 0, 0.55, 1);
+}
+.wl-face {
+  display: inline-flex;
+  flex: none;
+  transform-origin: 50% 100%;
+  transition: opacity 400ms var(--ease-out), filter 400ms var(--ease-out);
+}
+/* The still's own loop is replaced by the wrapper's. */
+.wl-face .wf-still {
+  animation: none !important;
+}
+.wl-face[data-m="think"] .wf:not([data-live]) { animation: wl-think 4s var(--ease-io) infinite; transform-origin: 50% 100%; }
+.wl-face[data-m="quiet"] .wf:not([data-live]) { animation: wl-think 6s var(--ease-io) infinite; transform-origin: 50% 100%; }
+.wl-face[data-m="read"] .wf:not([data-live]) { animation: wl-read 3.6s var(--ease-io) infinite; transform-origin: 50% 100%; }
+.wl-face[data-m="look"] .wf:not([data-live]) { animation: wl-read 3.6s var(--ease-io) infinite; transform-origin: 50% 100%; }
+.wl-face[data-m="write"] .wf:not([data-live]) { animation: wl-write 3.2s var(--ease-io) infinite; transform-origin: 50% 100%; }
+.wl-face[data-m="test"] .wf:not([data-live]) { animation: wl-test 3.2s var(--ease-io) infinite; transform-origin: 50% 100%; }
+/* Off screen the loop pauses; past the six on screen it holds its pose. */
+.wl-face[data-off] .wf { animation-play-state: paused; }
+.wl-face[data-hold] .wf { animation: none; }
+/* Not started, done, paused, free; in line, waits for a part. A one-time transition, never a loop. */
+.wl-face[data-dim="1"] { opacity: 0.55; filter: saturate(0.7); }
+.wl-face[data-dim="2"] { opacity: 0.8; }
+
+/* One-shots: the hop when it starts waiting for you; the boing when it hands in; a stop's jolt; a wake; the pass. */
+.wl-face.wl-hop { animation: wl-hop 620ms var(--ease-spring); }
+.wl-face.wl-boing { animation: wl-boing 560ms var(--ease-spring); }
+.wl-face.wl-jolt { animation: wl-jolt 340ms var(--ease-out); }
+.wl-face.wl-wake { animation: wl-wake 340ms var(--ease-out); }
+.wl-face.wl-leave { animation: wl-leave 280ms ease-in forwards; }
+.wl-face.wl-enter { animation: wl-enter 420ms var(--ease-spring); }
+.wl-arrive { animation: wl-arrive 420ms var(--ease-out); }
+
+@keyframes wl-think { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes wl-read { 0%, 100% { transform: translateX(-0.6px) rotate(-1.5deg); } 50% { transform: translateX(0.6px) rotate(1.5deg); } }
+/* Two small nods, then a rest: a 3.2 s cycle, so it never reads as a twitch. */
+@keyframes wl-write { 0%, 40%, 100% { transform: none; } 10%, 30% { transform: translateY(1px) rotate(2deg); } 20% { transform: none; } }
+/* Tests: a lean in and a hold, as if watching output scroll. */
+@keyframes wl-test { 0%, 100% { transform: none; } 30%, 70% { transform: scale(1.03, 0.97) translateY(0.5px); } }
+@keyframes wl-hop { 0% { transform: none; } 20% { transform: scale(1.12, 0.86); } 50% { transform: translateY(-6px) scale(0.94, 1.08); } 78% { transform: translateY(0) scale(1.08, 0.92); } 100% { transform: none; } }
+@keyframes wl-boing { 0% { transform: none; } 22% { transform: scale(1.15, 0.84); } 55% { transform: scale(0.92, 1.1); } 80% { transform: scale(1.03, 0.97); } 100% { transform: none; } }
+@keyframes wl-jolt { 0% { transform: none; } 35% { transform: scale(0.95, 1.08); } 100% { transform: none; } }
+@keyframes wl-wake { 0% { transform: none; } 35% { transform: scale(1.12, 0.86); } 70% { transform: scale(0.95, 1.06); } 100% { transform: none; } }
+@keyframes wl-leave { to { transform: translateX(14px) scale(0.85); opacity: 0; } }
+@keyframes wl-enter { from { transform: translateX(-14px) scale(0.7); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes wl-arrive { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* A part for the owner: the yellow You chip instead of a face. */
+.wl-you {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--wl-you-size, 24px);
+  height: var(--wl-you-size, 24px);
+  border-radius: 50%;
+  background: var(--color-your-turn);
+  color: var(--color-on-your-turn);
+  box-shadow: 0 0 0 1.5px var(--color-ink);
+  font-size: 10px;
+  font-weight: 700;
+}
+/* The word is drawn, not read: the line beside it says "For you: …" in full. */
+.wl-you::before {
+  content: "You";
+}
+
+/* The words' cross-fade when the fact changes (200 ms). */
+.wl-act {
+  transition: opacity 200ms var(--ease-out);
+}
+.wl-act.wl-swap {
+  opacity: 0;
+}
+
+/* Reduced motion: calm, complete, still. Every face holds its state's pose; the words and the yellow stay. */
+@media (prefers-reduced-motion: reduce) {
+  .wl-face,
+  .wl-face .wf,
+  .wl-arrive,
+  .wl-act {
+    animation: none !important;
+    transition: none !important;
+  }
+}

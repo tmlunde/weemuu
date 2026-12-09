@@ -86,6 +86,9 @@ describe("a plain static site", () => {
     put("netlify.toml", '[build]\n  command = "hugo --minify"\n  publish = "public"\n');
     expect((await scanRepo(root)).hosting).toMatchObject({ host: "netlify", name: "Netlify", build: "hugo --minify", sure: true });
     rmSync(join(root, "netlify.toml"));
+    put("amplify.yml", "version: 1\nfrontend:\n  phases:\n    preBuild:\n      commands:\n        - npm ci\n    build:\n      commands:\n        - npm run build\n  artifacts:\n    baseDirectory: dist\n");
+    expect((await scanRepo(root)).hosting).toMatchObject({ host: "amplify", name: "AWS Amplify", build: "npm run build", sure: true });
+    rmSync(join(root, "amplify.yml"));
     put("vercel.json", "{}");
     expect((await scanRepo(root)).hosting?.name).toBe("Vercel");
     rmSync(join(root, "vercel.json"));

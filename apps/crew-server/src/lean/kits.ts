@@ -122,6 +122,11 @@ export interface KitsDeps {
   freeMb?: () => Promise<number | null>;
   /** Raises the tool item (lean/items.ts raise). */
   raise?: (o: { kind: "tool"; title: string; why: string; agentId: string; runId: string; chatId: string | null; projectId: string | null; taskRef: string | null; payload: Record<string, unknown> }) => Promise<{ id: string }>;
+  /**
+   * An install ended (ok, or failed with why), or an Install found it there already: the
+   * Weemuus whose ask it answered get their turn (wire/lean.ts, with wake below).
+   */
+  onReady?: (kit: KitId, ok: boolean, why: string | null) => void;
   now?: () => number;
   log?: (line: string) => void;
 }
@@ -271,6 +276,7 @@ export function createLeanKits(d: KitsDeps) {
         await d.pool.query(`UPDATE ${s}.kit_install SET state = 'installed', size_mb = $2, finished_at = $3 WHERE kit = $1`, [id, size, new Date(now())]);
         await logged([entry("kit.installed", id, `${kit.label} installed (${size ?? kit.sizeMb} MB)`, { kit: id, version: kit.version, sizeMb: size })]);
         log(`kits: installed ${id}@${kit.version}`);
+        d.onReady?.(id, true, null);
       })
       .catch(async (e: unknown) => {
         if (e instanceof Cancelled || stop.signal.aborted) {
@@ -282,6 +288,7 @@ export function createLeanKits(d: KitsDeps) {
         await d.pool.query(`UPDATE ${s}.kit_install SET state = 'failed', error = $2, finished_at = $3 WHERE kit = $1`, [id, why, new Date(now())]);
         await logged([entry("kit.install_failed", id, `Installing ${kit.label} failed: ${why}`, { kit: id, error: why })]);
         log(`kits: installing ${id} failed: ${why}`);
+        d.onReady?.(id, false, why);
       })
       .catch((e: unknown) => log(`kits: ${(e as Error).message}`))
       .finally(() => {
@@ -415,7 +422,7 @@ export function createLeanKits(d: KitsDeps) {
           taskRef: ctx.taskRef,
           payload: { kit: id, label: kit.label, about: kit.about, programs: programsOf(id), installed: there, needMb: there ? 0 : await needMb(id), agentName: name },
         });
-        return { itemId: item.id, shown: `Asked for ${kit.label}`, message: `Asked the owner for ${kit.label}. On Install it is ${there ? "given to you" : "installed and given to you"}, on your PATH from a later run. Don't wait: go on without it meanwhile.` };
+        return { itemId: item.id, shown: `Asked for ${kit.label}`, message: `Asked the owner for ${kit.label}. On Install it is ${there ? "given to you" : "installed and given to you"}, on your PATH from a later run. Go on without it meanwhile; if you can't, end your turn: Weemuu wakes you here once it is ready.` };
       } catch (e) {
         if ((e as { code?: string }).code === "23505") return { itemId: null, shown: `Asked for ${kit.label} already`, message: `You asked for ${kit.label} already. Go on without it meanwhile.` };
         throw e;
@@ -425,12 +432,42 @@ export function createLeanKits(d: KitsDeps) {
     /** After the owner's Install on a tool item commits (the kit is given in its transaction): install it if it isn't here. */
     async approved(kit: unknown): Promise<void> {
       if (typeof kit !== "string" || !(OFFERED as string[]).includes(kit)) return;
-      await begin(kit as KitId, "ask").catch((e: unknown) => log(`kits: installing ${kit} after its ask: ${(e as Error).message}`));
+      // There already: the asker goes on now.
+      if (await isInstalled(kit as KitId)) return d.onReady?.(kit as KitId, true, null);
+      await begin(kit as KitId, "ask").catch((e: unknown) => {
+        log(`kits: installing ${kit} after its ask: ${(e as Error).message}`);
+        d.onReady?.(kit as KitId, false, (e as Error).message.slice(0, 300));
+      });
     },
 
-    /** At start: an install a restart broke off says so; its folder is cleaned at the next try. */
+    /**
+     * The tool asks the owner said yes to for this kit, whose Weemuu hasn't been told it is ready:
+     * marked told (once) and returned, newest two days only, so an old yes doesn't wake anyone.
+     */
+    async wake(kit: KitId): Promise<string[]> {
+      const rows = await d.pool.query<{ id: string }>(
+        `UPDATE ${s}.item SET payload = payload || '{"woke": true}'::jsonb
+          WHERE kind = 'tool' AND state = 'yes' AND payload ->> 'kit' = $1 AND NOT (payload ? 'woke') AND chat_id IS NOT NULL AND answered_at > $2
+          RETURNING id`,
+        [kit, new Date(now() - 2 * 86_400_000)],
+      );
+      return rows.rows.map((x) => x.id);
+    },
+
+    /**
+     * At start: an install a restart broke off says so; its folder is cleaned at the next try. A kit
+     * the owner installed whose pinned version has changed since (a new release) is installed again
+     * in the background, so who has it keeps it (stuck-work §13).
+     */
     async resume(): Promise<void> {
       await d.pool.query(`UPDATE ${s}.kit_install SET state = 'failed', error = 'Weemuu restarted during the install. Install it again.', finished_at = $1 WHERE state = 'installing'`, [new Date(now())]);
+      const old = (await d.pool.query<{ kit: string; version: string }>(`SELECT kit, version FROM ${s}.kit_install WHERE state = 'installed'`)).rows;
+      for (const r of old) {
+        const kit = (OFFERED as string[]).includes(r.kit) ? KITS[r.kit as KitId] : null;
+        if (!kit || r.version === kit.version || !supported(kit, d.platform)) continue;
+        log(`kits: ${r.kit} is at ${r.version}; installing ${kit.version}`);
+        await begin(kit.id, "ask").catch((e: unknown) => log(`kits: upgrading ${r.kit}: ${(e as Error).message}`));
+      }
     },
   };
 }

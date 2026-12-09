@@ -27,6 +27,7 @@ Every Weemuu has one role. You pick it when you hire: see [Hire a Weemuu](/how-t
 | Ops | Vakki | Finisher | Once a Tech Lead is on the team | Knows what runs where. Checks the servers after each deploy and tells you when something drifted. |
 | Industrial designer | Formi | Explorer | Once a Tech Lead is on the team | Designs physical things in CAD: parts, housings and mechanisms, with drawings and renders you can check. |
 | Tester | Kooti | Skeptic | Once a Tech Lead is on the team | Tries to break what the team built, and writes down exactly how, so anyone can repeat it. |
+| Engineer | Rakki | Maker | Once a Tech Lead is on the team | Builds what the tasks ask for, front end to back end: small, tested changes that match the design. |
 
 - Setup hires the Tech Lead, Duuni, for you.
 - When the name is taken, a new hire gets another name.
@@ -46,7 +47,7 @@ A task moves through six steps: Brief, Design, Plan, Build, Verify, Ship. A smal
 | Brief | *The Tech Lead writes it* | The Tech Lead |
 | Design | *The designer designs* | The Designer, else the Industrial designer |
 | Plan | *The Tech Lead plans* | The Tech Lead |
-| Build | *The builder builds* | The Weemuu the task or part is given to |
+| Build | *The builder builds* | The Weemuu the task or part is given to, else the Engineer, else the Tech Lead |
 | Verify | *The tester tries to break it* | The Tester |
 | Ship | *The keeper looks, you ship* | The Tech Lead; the hand-in waits for your answer |
 

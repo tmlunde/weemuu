@@ -86,6 +86,10 @@ export function connectionsApi(send: Send = request) {
     setGrants: (cid: string, grants: ServerGrant[]) => patch(cid, { grants }),
     /** A new secret: the status goes back to untested. */
     replaceSecret: (cid: string, secret: string) => patch(cid, { secret }),
+    /** AWS Amplify: the access key's two parts and its region; Weemuu tests it with AWS (listApps) before the answer. */
+    addAmplify: (k: { accessKeyId: string; secretAccessKey: string; region: string }) => call<Tested>("/api/connections", asTested, { method: "POST", body: { kind: "api_key", provider: "amplify", label: "AWS Amplify", secret: { accessKeyId: k.accessKeyId, secretAccessKey: k.secretAccessKey }, config: { region: k.region } } }),
+    /** A new AWS key for the same connection: both parts again. */
+    replaceAwsKey: (cid: string, k: { accessKeyId: string; secretAccessKey: string }) => patch(cid, { secret: { accessKeyId: k.accessKeyId, secretAccessKey: k.secretAccessKey } }),
     /** {connection}, with models for Gemini. */
     test: (cid: string) => call<Tested>(`/api/connections/${id(cid)}/test`, asTested, { method: "POST" }),
     repos: (cid: string) => call<Repo[]>(`/api/connections/${id(cid)}/repos`, (b) => {

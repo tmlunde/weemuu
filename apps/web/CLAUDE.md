@@ -15,6 +15,7 @@ Exceptions to the rule:
 - `work.html` → `src/work.ts` (tabs Pipeline, List, Finished) + `work-view.ts`; the Pipeline (docs/plans/process.md W3: six step columns from 1280 px, step tabs below) is `src/pipeline.ts` + `pipeline-view.ts` (pure; also the record's step strip, holder line, parts and links in `record.ts`) + `pipeline.css`
 - `library.html` → `src/library.ts` + `src/library-page.ts` · `show.html` → `src/show.ts` · `queue.html` (Needs you) → `src/queue.ts` (uses `src/queue-view.ts`, `needs-view.ts`)
 - Made of's Where it runs is `project.html?…#runs` (words in `map-view.ts`; a site from git, the owner's note and the keeper's explanation in `arch-note-view.ts`) · `servers.html` uses `src/servers.css`, `src/connections.css`, as Where it runs does; This server's "Let Weemuus use this server" switch is `src/local-agents.ts` (servers.ts and connections-server.ts) · `gallery.html` → design system v1 on one page
+- `party.html?task=<ref>` (the release party, a full-screen film without the nav; its faces come with GET /api/party/:ref) → `src/party.ts` (stage, clock, sound, end card) + `party-view.ts` (pure: shape guards, cast, timeline, layout, words) + `party.css`; where it is offered, Needs you's notice and the task page's line, is `src/party-link.ts` + `party-link.css`
 - e2e shared fakes: `e2e/*-fixtures.ts`, helpers `e2e/checks.ts`, axe checks `e2e/a11y.e2e.ts`
 
 Shared modules (`src/`):

@@ -8,6 +8,7 @@
 //   admin   what a member may, plus Members (invite, cancel, change a role, remove; never the
 //           owner's row, members.ts refuses that) and the people on a project they are on
 //   owner   everything, and alone: Company (the culture, their own way, each Weemuu's way)
+// The release party (party-routes.ts): the owner's alone, like Needs you and their touches.
 // Team's people: everyone
 // may read Team's people (GET /api/team/people, as peopleWhere allows) and set their OWN way of
 // thinking (PUT /api/team/you: the path names no one, so nobody sets another person's way).

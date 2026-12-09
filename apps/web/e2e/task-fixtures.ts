@@ -6,6 +6,8 @@ import { itemBody, type FakeItem } from "./shell-fixtures.ts";
 import { DUUNI, THREAD_ID, type ItemsFake } from "./items-fixtures.ts";
 
 export type LeanState = "todo" | "doing" | "review" | "done" | "dropped";
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
 export interface TaskFake {
   ref: string;
   state: LeanState;
@@ -26,6 +28,9 @@ export interface TaskFake {
   boards?: unknown[];
   /** A part's spec from the plan (crew-server migration 135). */
   spec?: unknown;
+  /** Its title and project, when not the catalog-api task's. */
+  title?: string;
+  project?: { id: string; name: string };
 }
 
 export const freshTask = (o: Partial<TaskFake> = {}): TaskFake => ({ ref: "PHS-41", state: "doing", running: false, lastRun: null, plan: null, handIn: null, startProblems: [], level: "ship", posts: [], ...o });
@@ -39,12 +44,12 @@ export function taskRecord(t: TaskFake, items: FakeItem[]) {
     kind: "task",
     name: t.ref,
     of: null,
-    project: { id: "p1", name: "Photon Scan" },
+    project: t.project ?? { id: "p1", name: "Photon Scan" },
     who: { [DUUNI.id]: DUUNI.name },
     task: {
-      task: { id: "t1", title: "Pool size on catalog-api", name: t.ref, project: { id: "p1", name: "Photon Scan" }, process: null, agent: DUUNI.name, agentId: DUUNI.id, goal: "The catalog API stops timing out under load.", stage: STAGE[t.state], doneWhen: [], limits: [], stuck: null, note: null, sentBack: false, proof: null, updatedAt: "2026-12-01T08:10:00.000Z", shipping: t.state === "review" && !!h?.pr && (h.failed?.code === "ci_pending" || h.failed?.code === "github_down") },
+      task: { id: "t1", title: t.title ?? "Pool size on catalog-api", name: t.ref, project: t.project ?? { id: "p1", name: "Photon Scan" }, process: null, agent: DUUNI.name, agentId: DUUNI.id, goal: "The catalog API stops timing out under load.", stage: STAGE[t.state], doneWhen: [], limits: [], stuck: null, note: null, sentBack: false, proof: null, updatedAt: "2026-12-01T08:10:00.000Z", shipping: t.state === "review" && !!h?.pr && (h.failed?.code === "ci_pending" || h.failed?.code === "github_down"), shipsWith: t.state === "done" && isObj(t.process) && isObj(t.process.parent) && t.process.parent.shipped === false ? String(t.process.parent.ref) : null },
       report: h ? { ...h.report, submittedAt: "2026-12-01T08:20:00.000Z" } : null,
-      timeline: [{ at: "2026-12-01T08:00:00.000Z", who: "", summary: `${t.ref} made: Pool size on catalog-api` }],
+      timeline: [{ at: "2026-12-01T08:00:00.000Z", who: "", summary: `${t.ref} made: ${t.title ?? "Pool size on catalog-api"}` }],
       timelineTotal: 1,
       handIn: h ? { branch: h.branch, commit: h.commit, files: h.files, moreFiles: false, planStep: false, pushTo: h.pushed, repo: "example-org/catalog-api", pr: h.pr && h.pushed ? { ...h.pr, branch: h.pushed, at: "2026-12-01T08:20:00.000Z" } : null, failed: h.failed ? { ...h.failed, at: "2026-12-01T08:20:00.000Z", tries: 1 } : null, ship: t.level === "ship", mergedAt: t.state === "done" ? "2026-12-01T08:30:00.000Z" : null } : null,
     },

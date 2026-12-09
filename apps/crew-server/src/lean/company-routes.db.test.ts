@@ -96,9 +96,11 @@ describe.skipIf(!testDatabaseUrl)("company routes", () => {
     const p = (await db.pool.query(`INSERT INTO ${s}.project (name, key, brand_id) VALUES ('Scan', 'PHS', $1) RETURNING id`, [brand])).rows[0].id as string;
     await db.pool.query(`INSERT INTO ${s}.design_item (brand_id, section, kind, title, facts, state, origin) VALUES ($1, 'colour', 'colour', 'Ink', '[{"label":"Value","value":"#151A16"}]', 'real', 'owner')`, [brand]);
     await put("/api/company/culture", { styles: ["caring"] });
-    expect(await company.forRun(a, p)).toEqual({ way: "skeptic", culture: ["caring"], design: "Photon\nColours: Ink #151A16", keeps: [] });
-    expect(await company.forRun(a, null)).toEqual({ way: "skeptic", culture: ["caring"], design: null, keeps: [] });
-    expect(await company.forRun("not-an-id", null)).toEqual({ way: null, culture: ["caring"], design: null, keeps: [] });
+    expect(await company.forRun(a, p)).toMatchObject({ way: "skeptic", culture: ["caring"], design: "Photon\nColours: Ink #151A16", keeps: [] });
+    expect(await company.forRun(a, null)).toMatchObject({ way: "skeptic", culture: ["caring"], design: null, keeps: [] });
+    // The team now, the reader marked (runs/skills.ts teamPrompt).
+    expect((await company.forRun(a, null)).team?.find((x) => x.me)).toMatchObject({ me: true });
+    expect(await company.forRun("not-an-id", null)).toMatchObject({ way: null, culture: ["caring"], design: null, keeps: [] });
     // What it keeps (lean/keeps.ts) goes in its prompt as "You keep: …".
     await db.pool.query(`INSERT INTO ${s}.repo (project_id, position, full_name, keeper_id) VALUES ($1, 0, 'ada/weemuu', $2)`, [p, a]);
     expect((await company.forRun(a, null)).keeps).toEqual(["the weemuu codebase"]);

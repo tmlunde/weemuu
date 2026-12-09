@@ -434,8 +434,9 @@
   color: var(--color-ink3);
 }
 
-/* Needs you, v1 (queue.ts): the list at 440 px beside the selected ask; one yellow pill each. */
-.queue {
+/* Needs you, v1 (queue.ts): the list at 440 px beside the selected ask; one yellow pill each.
+   Doubled class: base.css's .setup may load after this file (shared chunks). */
+.queue.queue {
   max-width: none;
   padding: 0;
   gap: 0;

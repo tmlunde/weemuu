@@ -46,6 +46,8 @@ export interface LeanRecord {
   merged: boolean;
   items: Item[];
   startProblems: string[];
+  /** The times the owner stepped in on this whole task since its brief (work.ts touches); null on a part. */
+  touches: { answers: number; messages: number; total: number } | null;
   /** Where it is in the process (docs/plans/process.md W3); null from an older server. */
   process: RecordProcess | null;
   /** What it made: the boards in its thread and its parts', newest first (cards as a thread draws them). */
@@ -106,7 +108,15 @@ export function leanOf(body: unknown): LeanRecord | null {
     merged: l.merged === true,
     items: l.items.filter(isItem),
     startProblems: l.startProblems.filter(isStr),
+    touches: isObj(l.touches) && typeof l.touches.total === "number" && typeof l.touches.answers === "number" && typeof l.touches.messages === "number" ? { answers: l.touches.answers, messages: l.touches.messages, total: l.touches.total } : null,
   };
+}
+
+/** "You stepped in 4 times": the owner's answers and words since the brief, on the whole task. */
+export function touchesWords(t: { answers: number; messages: number; total: number }): string {
+  if (!t.total) return "You haven't stepped in since the brief.";
+  const parts = [t.answers ? `${t.answers} ${t.answers === 1 ? "answer" : "answers"}` : "", t.messages ? `${t.messages} ${t.messages === 1 ? "message" : "messages"}` : ""].filter(Boolean);
+  return `You stepped in ${t.total === 1 ? "once" : `${t.total} times`} since the brief: ${parts.join(" and ")}.`;
 }
 
 /** What waits for the owner on this task, oldest first, then what was asked and answered. */
@@ -134,7 +144,7 @@ export function doingNow(l: LeanRecord, now = Date.now()): DoingNow {
   return "ended";
 }
 
-export type RecordAction = { id: "start" | "again" | "drop" | "push" | "merge"; label: string; yes: boolean };
+export type RecordAction = { id: "start" | "again" | "drop" | "push" | "merge" | "start-over" | "delete"; label: string; yes: boolean };
 
 /** Merge failures Weemuu waits out by itself, trying again each minute (crew-server lean/ship.ts RETRY_CODES). */
 const WAITED_OUT = new Set(["ci_pending", "github_down", "check_needed", "check_running"]);
@@ -164,6 +174,11 @@ export function actionsOf(l: LeanRecord, now = Date.now()): RecordAction[] {
     if (!onCard) out.push({ id: merge ? "merge" : "push", label: !merge ? "Push again" : isShipping(l) ? "Check now" : "Merge again", yes: false });
   }
   if (l.state === "todo" || l.state === "doing" || l.state === "review") out.push({ id: "drop", label: "Drop it", yes: false });
+  // A whole task, not a part or a trial: start it over at its brief, or delete it once it's over.
+  if (!l.ref.includes(".") && !l.trial) {
+    if (l.state !== "done") out.push({ id: "start-over", label: "Start over", yes: false });
+    if (l.state === "done" || l.state === "dropped") out.push({ id: "delete", label: "Delete for good", yes: false });
+  }
   return out;
 }
 
@@ -184,6 +199,29 @@ const DOING_WORDS: Record<DoingNow, (who: string) => string> = {
   ended: (who) => `${who} ended a turn without handing it in. Let ${who} go on when you're ready.`,
 };
 
+/** A done part whose whole task hasn't shipped: that task's ref (stuck-work.md §6); null otherwise. */
+export function shipsWith(l: Pick<LeanRecord, "state" | "process">): string | null {
+  const p = l.process?.parent;
+  return l.state === "done" && p && p.shipped === false ? p.ref : null;
+}
+
+/** The record's tag: To do, Doing, Review or Shipping, Done (Handed over for a part not shipped yet), Dropped. */
+export function stateTag(l: LeanRecord): string {
+  if (l.trial) return "Trial";
+  switch (l.state) {
+    case "todo":
+      return "To do";
+    case "doing":
+      return "Doing";
+    case "review":
+      return isShipping(l) ? "Shipping" : "Review";
+    case "done":
+      return shipsWith(l) ? "Handed over" : "Done";
+    default:
+      return "Dropped";
+  }
+}
+
 /** The state in a line, under the title. */
 export function stateLine(l: LeanRecord, now = Date.now()): string {
   const who = l.agent?.name ?? "Its Weemuu";
@@ -195,8 +233,11 @@ export function stateLine(l: LeanRecord, now = Date.now()): string {
     case "review":
       if (isShipping(l)) return l.failed?.code === "github_down" ? "Shipping. GitHub didn't answer; Weemuu tries again each minute." : "Shipping. Nothing waits for you.";
       return l.failed ? `Handed in. ${l.failed.code === "reconnect" ? "Reconnect GitHub, then push again." : "The push or merge didn't happen yet."}` : "Handed in: it waits for your review.";
-    case "done":
+    case "done": {
+      const whole = shipsWith(l);
+      if (whole) return `Handed over. Nothing of it is shipped yet: it ships with ${whole}.`;
       return l.merged ? "Done and merged." : "Done.";
+    }
     case "dropped":
       return "Dropped.";
   }

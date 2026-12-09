@@ -78,7 +78,7 @@ describe.skipIf(!testDatabaseUrl)("team (lean)", () => {
     expect(v.suggestion).toEqual({ role: "tester", way: "skeptic", name: "Kooti", why: "Feeni dreams it up and Duuni plans it. Nobody tries to break it before you see it." });
     expect(v.next?.id).toBe("tester");
     await db.pool.query(`INSERT INTO ${s}.owner (id, way) VALUES (true, 'skeptic') ON CONFLICT (id) DO UPDATE SET way = 'skeptic'`);
-    expect(await team.hiring()).toMatchObject({ you: "skeptic", youName: null, suggestion: { role: "ops", way: "finisher" } });
+    expect(await team.hiring()).toMatchObject({ you: "skeptic", youName: null, suggestion: { role: "engineer", way: "maker", name: "Rakki" } });
     expect((await team.hiring()).choices.find((c) => c.id === "writer")?.way).toBe("finisher");
   });
 

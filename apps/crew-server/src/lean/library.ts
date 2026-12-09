@@ -16,6 +16,33 @@ import { atLeast, type Level } from "./access.ts";
 import type { LeanItems } from "./items.ts";
 import { OWNER, projectWhere, type Who } from "./who-may.ts";
 import { DESIGN_SELECT, designItem, type DesignRow, type MadeOf, type ViewItem } from "./made-of.ts";
+import type { Frames, Flow } from "./board-shape.ts";
+
+/** What add_to_library adds: the picked direction of a board, and single items. */
+export const TEAM_SECTIONS = ["rules", "colour", "type", "space", "icons", "voice", "components", "screens"] as const;
+export type TeamItem = { section: (typeof TEAM_SECTIONS)[number]; title: string; about: string | null; facts: { label: string; value: string }[] };
+const MAX_TEAM_ITEMS = 60;
+
+/**
+ * A board's direction as library items (pure): its colours and type, its words as rules, and its
+ * screens. `direction` ("A") keeps only the screens whose title starts with it (A1, "A · Map"); the
+ * frames are the board's whole look either way.
+ */
+export function boardItems(b: { ref: string; frames: Frames | null; flow: Flow | null }, direction: string | null): (TeamItem & { key: string })[] {
+  const out: (TeamItem & { key: string })[] = [];
+  for (const sec of b.frames?.sections ?? []) {
+    if (sec.kind === "colours") for (const c of sec.items) out.push({ key: `colour:${c.name}`, section: "colour", title: c.name, about: c.where, facts: [{ label: "Value", value: c.value }, ...(c.where ? [{ label: "Where", value: c.where }] : [])] });
+    else if (sec.kind === "type") for (const t of sec.items) out.push({ key: `type:${t.role}`, section: "type", title: `${t.role}: ${t.family}`, about: t.where, facts: [{ label: "Family", value: t.family }, { label: "Role", value: t.role }] });
+    else if (sec.kind === "list") out.push({ key: `rules:${sec.id}`, section: "rules", title: sec.title, about: sec.items.map((x) => `- ${x}`).join("\n").slice(0, 4000), facts: [] });
+    else out.push({ key: `rules:${sec.id}`, section: "rules", title: sec.title, about: sec.text.slice(0, 4000), facts: [] });
+  }
+  const pick = direction?.trim().toUpperCase() || null;
+  for (const [n, sc] of (b.flow?.screens ?? []).entries()) {
+    if (pick && !new RegExp(`^${pick.replace(/[^A-Z0-9]/g, "")}(?![A-Z])`, "i").test(sc.title.trim())) continue;
+    out.push({ key: `screen:${n + 1}`, section: "screens", title: sc.title, about: sc.note, facts: [{ label: "Sketch", value: `${b.ref}, screen ${n + 1}` }] });
+  }
+  return out.slice(0, MAX_TEAM_ITEMS);
+}
 
 export const WEEMUU_BRAND = "weemuu";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -293,6 +320,40 @@ export function createLibrary(d: { pool: pg.Pool; schema: string; madeOf: Pick<M
         files += r.files.length;
       }
       return { items, retired, files, skipped };
+    },
+
+    /**
+     * add_to_library (a task run, at design and build): the picked direction of one of the task's
+     * boards, and single items, as the project's own library items (origin keeper, by the agent),
+     * so read_design_system gives the builders the picked design. The same item again (its board
+     * and place, or its section and title) is brought up to date, not doubled. Logged as the agent's.
+     */
+    async fromTeam(projectId: string, agentId: string, o: { board?: { ref: string; frames: Frames | null; flow: Flow | null } | null; direction?: string | null; items?: TeamItem[] }): Promise<{ added: number; updated: number }> {
+      if (!UUID.test(projectId) || !UUID.test(agentId)) throw new LibraryError("not_found");
+      const all = [
+        ...(o.board ? boardItems(o.board, o.direction ?? null).map((x) => ({ ...x, key: `board:${o.board!.ref}:${x.key}` })) : []),
+        ...(o.items ?? []).map((x) => ({ ...x, key: `team:${x.section}:${x.title.toLowerCase()}` })),
+      ].slice(0, MAX_TEAM_ITEMS);
+      if (!all.length) throw new LibraryError("bad_input", "Nothing to add: name a board with a look or screens, or items.");
+      return tx(async (c) => {
+        let added = 0;
+        let updated = 0;
+        for (const x of all) {
+          const r = await c.query<{ fresh: boolean }>(
+            `INSERT INTO ${s}.design_item (project_id, section, kind, title, about, facts, state, origin, source_key, by_agent_id)
+             VALUES ($1, $2, $3, $4, $5, $6, 'real', 'keeper', $7, $8)
+             ON CONFLICT (project_id, source_key) WHERE project_id IS NOT NULL AND source_key IS NOT NULL
+             DO UPDATE SET title = EXCLUDED.title, about = EXCLUDED.about, facts = EXCLUDED.facts, state = 'real', by_agent_id = EXCLUDED.by_agent_id, updated_at = now()
+             RETURNING (xmax = 0) AS fresh`,
+            [projectId, x.section, x.section === "screens" ? "screen" : x.section, clip(x.title, 300), x.about ? clip(x.about, 4000) : null, JSON.stringify(x.facts.slice(0, 20)), clip(x.key, 500), agentId],
+          );
+          if (r.rows[0]?.fresh) added++;
+          else updated++;
+        }
+        const name = (await c.query<{ name: string }>(`SELECT name FROM ${s}.agent WHERE id = $1`, [agentId])).rows[0]?.name ?? "A Weemuu";
+        await appendInTransaction(c, [{ ...entry("library.team_added", "project", projectId, `${name} added ${added} and updated ${updated} items in the project's design library${o.board ? ` from ${o.board.ref}${o.direction ? ` (${o.direction})` : ""}` : ""}`, { projectId, added, updated, board: o.board?.ref ?? null, direction: o.direction ?? null }), actorType: "agent", actorId: agentId, agentId }]);
+        return { added, updated };
+      });
     },
 
     /** "Start from Weemuu's library": copies what the brand lacks; creatures and sound stay Weemuu's own. */

@@ -61,7 +61,7 @@ describe("try briefs", () => {
     }
   });
   it("every hireable role has a family", () => {
-    expect(HIRE_ROLES.map((r) => familyOf(r.id))).toEqual(["design", "plan", "write", "ops", "design", "test"]);
+    expect(HIRE_ROLES.map((r) => familyOf(r.id))).toEqual(["design", "plan", "write", "ops", "design", "test", "build"]);
     expect(briefFor("engineer").family).toBe("build");
   });
 });

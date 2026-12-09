@@ -5,6 +5,8 @@
 // Budgets, Lessons (with a yellow dot while a lesson waits for the owner's yes) and Members. Part 8b:
 // an admin's Setup holds Members only; a member has no Setup and no Needs you. Nothing is pinned at the bottom. Every fold is kept per viewer; a folded group with
 // something waiting shows one yellow dot. The phone's drawer shows the same.
+// Each project row shows how alive it is (tierOf: working now, waits for you, recent, earlier,
+// quiet) without ever changing its place; quiet ones fold into Quiet at the end of Projects.
 
 export type NavId = "home" | "chats" | "queue" | "work" | "projects" | "team" | "company" | "tools" | "servers" | "connections" | "setup" | "library" | "budgets" | "lessons" | "members";
 
@@ -162,6 +164,121 @@ export function groupState(projects: { id: string }[], states: Record<string, Ta
   return s.includes("resting") ? "resting" : "unknown";
 }
 
+// Activity: who works where now, what waits, how long since anything happened --------------
+
+/** Up to this many days since anything happened, a project is recent (a solid dot). */
+export const RECENT_DAYS = 7;
+/** More than this many days, it is quiet: it folds into Quiet at the end of Projects. In between: earlier (a ring). */
+export const QUIET_DAYS = 28;
+const DAY = 86_400_000;
+
+/** How alive a project is: someone works there now, a card waits for you, or how long since anything happened. */
+export type Tier = "now" | "waits" | "recent" | "earlier" | "quiet";
+
+/** A project's activity as GET /api/shell sends it (crew-server lean/shell.ts ShellProject). */
+export interface Activity {
+  working: { agentId: string; since: string }[];
+  waiting: number;
+  lastActiveAt: string | null;
+}
+
+/** One project's activity from the shell or the cache, or null when it isn't one. */
+export function activityOf(v: unknown): Activity | null {
+  if (typeof v !== "object" || v === null) return null;
+  const o = v as { working?: unknown; waiting?: unknown; lastActiveAt?: unknown };
+  if (!Array.isArray(o.working) || typeof o.waiting !== "number" || !Number.isInteger(o.waiting) || o.waiting < 0) return null;
+  if (o.lastActiveAt !== null && (typeof o.lastActiveAt !== "string" || Number.isNaN(Date.parse(o.lastActiveAt)))) return null;
+  const working = o.working.filter((w): w is { agentId: string; since: string } => typeof w === "object" && w !== null && typeof (w as { agentId?: unknown }).agentId === "string" && typeof (w as { since?: unknown }).since === "string" && !Number.isNaN(Date.parse((w as { since: string }).since)));
+  return { working: working.map((w) => ({ agentId: w.agentId, since: w.since })), waiting: o.waiting, lastActiveAt: o.lastActiveAt };
+}
+
+/**
+ * Working now beats waits for you, which beats the time since anything happened: up to
+ * RECENT_DAYS recent, up to QUIET_DAYS earlier, then quiet. Nothing known (null) is earlier,
+ * never quiet: a project isn't folded away on a guess.
+ */
+export function tierOf(a: Activity, now: number): Tier {
+  if (a.working.length) return "now";
+  if (a.waiting > 0) return "waits";
+  if (a.lastActiveAt === null) return "earlier";
+  const days = (now - Date.parse(a.lastActiveAt)) / DAY;
+  return days <= RECENT_DAYS ? "recent" : days <= QUIET_DAYS ? "earlier" : "quiet";
+}
+
+const unit = (ms: number): [number, "minute" | "hour" | "day" | "week"] => {
+  const m = Math.max(0, ms) / 60_000;
+  if (m < 60) return [Math.round(m), "minute"];
+  if (m < 1440) return [Math.round(m / 60), "hour"];
+  // Days up to the quiet line (so "16 days ago" reads as earlier, not "2 weeks"), weeks after.
+  if (m < (QUIET_DAYS + 1) * 1440) return [Math.round(m / 1440), "day"];
+  return [Math.round(m / (7 * 1440)), "week"];
+};
+const SHORT = { minute: "min", hour: "h", day: "d", week: "wk" } as const;
+
+/** How long ago, short, for the row's hover: "now", "12 min", "3 h", "4 d", "5 wk". */
+export function agoShort(ms: number): string {
+  if (ms < 60_000) return "now";
+  const [n, u] = unit(ms);
+  return `${n} ${SHORT[u]}`;
+}
+
+/** How long ago, in words: "just now", "1 hour ago", "16 days ago", "5 weeks ago". */
+export function agoLong(ms: number): string {
+  if (ms < 60_000) return "just now";
+  const [n, u] = unit(ms);
+  return `${n} ${u}${n === 1 ? "" : "s"} ago`;
+}
+
+const and = (names: string[]) => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
+
+/** What a screen reader hears after the project's name: "Duuni working now", "waits for you, 1 card", "quiet, last active 5 weeks ago". */
+export function rowSaid(a: Activity, tier: Tier, names: string[], now: number): string {
+  const cards = (n: number) => `${n} card${n === 1 ? "" : "s"}`;
+  if (tier === "now") return `${and(names)} working now${a.waiting ? `, and ${cards(a.waiting)} waiting for you` : ""}`;
+  if (tier === "waits") return `waits for you, ${cards(a.waiting)}`;
+  if (a.lastActiveAt === null) return "no activity yet";
+  const ago = agoLong(now - Date.parse(a.lastActiveAt));
+  return tier === "quiet" ? `quiet, last active ${ago}` : `active ${ago}`;
+}
+
+/** What the row shows on hover (and always in Quiet): who and for how long, or how long since. */
+export function rowAgo(a: Activity, tier: Tier, names: string[], now: number): string | null {
+  if (tier === "now") {
+    const since = Math.min(...a.working.map((w) => Date.parse(w.since)));
+    return `${names.join(", ")} · ${agoShort(now - since)}`;
+  }
+  return a.lastActiveAt === null ? null : agoShort(now - Date.parse(a.lastActiveAt));
+}
+
+const uniqueFaces = <T extends { id: string }>(fs: T[]): T[] => fs.filter((f, n) => fs.findIndex((x) => x.id === f.id) === n);
+
+/** What sits in Quiet: a project out of its brand, or a brand whose projects are all quiet, whole. */
+export type QuietItem = { kind: "project"; project: SideProject } | { kind: "brand"; brand: SideBrand };
+
+/** Quiet's fold key: folded unless the owner opened it. */
+export const QUIET_FOLD = "quiet";
+
+/**
+ * What happened to a project between two reads of the shell, played once on its row:
+ * enter (a run started: the face pops in), settle (the last run ended: the dot lands in that
+ * Weemuu's colour), ask (a card came: the yellow dot hops), calm (the cards were answered).
+ */
+export type Moment = { kind: "enter" } | { kind: "settle"; agentId: string } | { kind: "ask" } | { kind: "calm" };
+
+export function momentsOf(before: Record<string, Activity> | undefined, after: Record<string, Activity>): Record<string, Moment> {
+  const out: Record<string, Moment> = {};
+  if (!before) return out;
+  for (const [id, a] of Object.entries(after)) {
+    const b = before[id];
+    if (!b) continue;
+    if (!b.working.length && a.working.length) out[id] = { kind: "enter" };
+    else if (b.working.length && !a.working.length) out[id] = { kind: "settle", agentId: (b.working.find((w) => !a.working.some((x) => x.agentId === w.agentId)) ?? b.working[0]!).agentId };
+    else if (a.waiting > b.waiting) out[id] = { kind: "ask" };
+    else if (b.waiting > 0 && a.waiting === 0 && !a.working.length) out[id] = { kind: "calm" };
+  }
+  return out;
+}
+
 // Folding -------------------------------------------------------------------------------
 
 /** true = folded. Keys: "projects", "setup", and "brand:<id>" ("brand:" is Other). Open by default. */
@@ -213,9 +330,17 @@ export interface SideProject {
   name: string;
   href: string;
   state: TabState;
-  /** Heard after the name: "needs you", "moving", "resting". */
-  stateText: string;
+  /** Heard after the name: "Duuni working now", "quiet, last active 5 weeks ago"; the state's word when the shell sent no activity. */
+  said: string;
   current: boolean;
+  /** How alive it is (tierOf); null when the shell sent no activity (an old cache): then the state's dot. */
+  tier: Tier | null;
+  /** Working now: the faces of the Weemuus working there, two at most. */
+  faces: { id: string; name: string; role: string }[];
+  /** Working now and a card waits there too: a small yellow dot on the face. */
+  alsoWaits: boolean;
+  /** Shown on hover: "Duuni · 12 min", "3 h", "5 wk"; null when nothing is known. */
+  ago: string | null;
 }
 
 export interface SideBrand {
@@ -227,6 +352,8 @@ export interface SideBrand {
   waiting: boolean;
   /** One yellow dot: folded with something waiting. */
   dot: boolean;
+  /** Folded: the faces of whoever works inside, three at most. */
+  faces: { id: string; name: string; role: string }[];
   projects: SideProject[];
   /** The brand's design library (change 15), marked when it is the page on screen; null without a brand. */
   library: { href: string; current: boolean } | null;
@@ -237,6 +364,12 @@ export interface SideModel {
   /** The Projects section: open until folded. */
   projectsFolded: boolean;
   groups: SideBrand[];
+  /**
+   * Quiet (nothing for more than QUIET_DAYS): its projects, out of their brands, at the end of
+   * Projects, folded until opened; a brand whose projects are all quiet comes whole, with its
+   * library. Null when nothing is quiet.
+   */
+  quiet: { folded: boolean; count: number; items: QuietItem[] } | null;
   /** No projects at all yet. */
   empty: boolean;
   /** The Setup section: open on its own pages, else as the owner left it (open at first, as the design). */
@@ -254,6 +387,10 @@ export interface SideInput {
   lessonWaits?: boolean;
   groups: NavGroup[];
   states: Record<string, TabState>;
+  /** Each project's activity (GET /api/shell), by id; a project without one shows its state's dot. */
+  activity?: Record<string, Activity>;
+  /** The clock, in ms (Date.now()); given so the model is pure. */
+  now?: number;
   team: TeamFace[];
   fold: FoldState;
   /** Who is signed in; the owner until the shell says otherwise. */
@@ -284,10 +421,23 @@ export function sideModel(i: SideInput): SideModel {
     dot: l.id === "lessons" && i.lessonWaits ? "a lesson waits for your yes" : null,
     faces: l.id === "team" ? teamFaces(i.team) : [],
   });
-  const groups = i.groups.map((g): SideBrand => {
+  const now = i.now ?? Date.now();
+  const names = new Map(i.team.map((m) => [m.id, m]));
+  const sideProject = (p: { id: string; name: string }): SideProject => {
+    const state = i.states[p.id] ?? "unknown";
+    const a = i.activity?.[p.id];
+    const base = { id: p.id, name: p.name, href: projectHref(p.id), state, current: p.id === i.projectId };
+    if (!a) return { ...base, said: STATE_TEXT[state], tier: null, faces: [], alsoWaits: false, ago: null };
+    const tier = tierOf(a, now);
+    const faces = a.working.map((w) => names.get(w.agentId) ?? { id: w.agentId, name: "A Weemuu", role: "" }).map((m) => ({ id: m.id, name: m.name, role: m.role }));
+    return { ...base, said: rowSaid(a, tier, faces.map((f) => f.name), now), tier, faces: faces.slice(0, 2), alsoWaits: tier === "now" && a.waiting > 0, ago: rowAgo(a, tier, faces.map((f) => f.name), now) };
+  };
+  const all = i.groups.map((g): SideBrand => {
     const key = brandFoldKey(g.id);
     const folded = i.fold[key] === true;
-    const waiting = g.projects.some((p) => i.states[p.id] === "needs");
+    const projects = g.projects.map(sideProject);
+    const waiting = projects.some((p) => p.state === "needs" || (i.activity?.[p.id]?.waiting ?? 0) > 0);
+    const faces = folded ? uniqueFaces(projects.flatMap((p) => p.faces)).slice(0, 3) : [];
     return {
       id: g.id,
       name: g.name,
@@ -295,13 +445,25 @@ export function sideModel(i: SideInput): SideModel {
       folded,
       waiting,
       dot: folded && waiting,
-      projects: g.projects.map((p) => {
-        const state = i.states[p.id] ?? "unknown";
-        return { id: p.id, name: p.name, href: projectHref(p.id), state, stateText: STATE_TEXT[state], current: p.id === i.projectId };
-      }),
+      faces,
+      projects,
       library: g.id ? { href: libraryHref(g.id), current: i.current === "library" && i.brandId === g.id } : null,
     };
   });
+  // Quiet: out of their brands, at the end; never the project (or library) on screen.
+  const isQuiet = (p: SideProject) => p.tier === "quiet" && !p.current;
+  const items: QuietItem[] = [];
+  const groups: SideBrand[] = [];
+  for (const g of all) {
+    const quiet = g.projects.filter(isQuiet);
+    if (!quiet.length) groups.push(g);
+    else if (quiet.length === g.projects.length && g.id && !g.library?.current) items.push({ kind: "brand", brand: { ...g, folded: false, dot: false, faces: [] } });
+    else {
+      groups.push({ ...g, projects: g.projects.filter((p) => !isQuiet(p)) });
+      items.push(...quiet.map((project) => ({ kind: "project" as const, project })));
+    }
+  }
+  const count = items.reduce((n, x) => n + (x.kind === "brand" ? x.brand.projects.length : 1), 0);
   const may = navFor(i.role ?? "owner");
   const rows = SETUP_LINKS.filter((l) => may.setup(l.id)).map(row);
   const inSetup = rows.some((r) => r.current);
@@ -311,7 +473,9 @@ export function sideModel(i: SideInput): SideModel {
     // Projects opens by itself on a project's page or a library; elsewhere as the owner left it.
     projectsFolded: here ? false : i.fold.projects === true,
     groups,
-    empty: groups.every((g) => !g.projects.length),
+    // Folded until the owner opens it.
+    quiet: count ? { folded: i.fold[QUIET_FOLD] !== false, count, items } : null,
+    empty: all.every((g) => !g.projects.length),
     // Setup opens by itself on its own pages; elsewhere it stays as the owner left it. The design
     // shows it open, so Connections, Servers, Tools and Budgets are in sight on a first visit.
     setup: { folded: inSetup ? false : i.fold.setup === true, current: inSetup, rows },
@@ -350,6 +514,19 @@ export interface NavCache {
   ways?: Record<string, Way>;
   /** The voices picked for Weemuus, by id (GET /api/shell): how each sounds in chat; the UI kit checks each. */
   voices?: Record<string, unknown>;
+  /** Each project's activity (GET /api/shell), by id: the rows' states from first paint, and what changed since. */
+  activity?: Record<string, Activity>;
+}
+
+/** Projects' activity by id: only well-formed ones. */
+export function activitiesOf(v: unknown): Record<string, Activity> {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return {};
+  const out: Record<string, Activity> = {};
+  for (const [id, x] of Object.entries(v as Record<string, unknown>)) {
+    const a = activityOf(x);
+    if (a) out[id] = a;
+  }
+  return out;
 }
 
 /** The voices picked for Weemuus, by id: only objects (the UI kit's voiceOf checks their numbers). */
@@ -406,6 +583,7 @@ export function parseCache(raw: string | null): NavCache {
       ...(v.faces ? { faces: facesOf(v.faces) } : {}),
       ...(v.ways ? { ways: waysOf(v.ways) } : {}),
       ...(v.voices ? { voices: voicesOf(v.voices) } : {}),
+      ...(v.activity ? { activity: activitiesOf(v.activity) } : {}),
     };
   } catch {
     return emptyCache();
@@ -429,6 +607,8 @@ export interface ShellData {
   mapWaiting: { open: number; lead: string | null } | null;
   /** Who is signed in (me.role); the owner when the shell doesn't say. */
   role: Role;
+  /** Each project's activity, by id (left out for a project the shell sent none for). */
+  activity: Record<string, Activity>;
 }
 
 /** GET /api/shell's answer for the nav, or null when it didn't answer with one. */
@@ -437,9 +617,12 @@ export function shellOf(status: number, body: unknown): ShellData | null {
   if (!projects) return null;
   const b = body as { brands?: unknown; projects?: unknown; waiting?: unknown; lessonWaits?: unknown; team?: unknown; rulesOff?: unknown; mapWaiting?: unknown; me?: { role?: unknown } };
   const states: Record<string, TabState> = {};
+  const activity: Record<string, Activity> = {};
   for (const p of [...(Array.isArray(b.brands) ? b.brands : []).flatMap((x) => (Array.isArray((x as { projects?: unknown })?.projects) ? ((x as { projects: unknown[] }).projects) : [])), ...(b.projects as unknown[])]) {
     const o = p as { id?: unknown; state?: unknown } | null;
     if (o && typeof o.id === "string" && (o.state === "needs" || o.state === "moving" || o.state === "resting")) states[o.id] = o.state;
+    const a = activityOf(p);
+    if (o && typeof o.id === "string" && a) activity[o.id] = a;
   }
   const faces: ShellData["faces"] = {};
   for (const m of Array.isArray(b.team) ? b.team : []) {
@@ -462,6 +645,7 @@ export function shellOf(status: number, body: unknown): ShellData | null {
     rulesOff: typeof b.rulesOff === "number" && Number.isInteger(b.rulesOff) && b.rulesOff >= 0 ? b.rulesOff : 0,
     mapWaiting: map && typeof map.open === "number" && (map.lead === null || typeof map.lead === "string") ? { open: map.open, lead: map.lead } : null,
     role: b.me?.role === "admin" || b.me?.role === "member" ? b.me.role : "owner",
+    activity,
   };
 }
 

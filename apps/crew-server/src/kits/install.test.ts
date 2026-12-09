@@ -136,9 +136,13 @@ describe.skipIf(!python)("look", () => {
   it("says what it shows, and refuses what it can't", async () => {
     await writeFile(join(dir, "notes.txt"), "x");
     await writeFile(join(dir, "sheet.html"), "<p>x</p>");
-    expect(run("--help").stdout).toContain("look <file>");
+    expect(run("--help").stdout).toContain("look <file | folder | http(s)://address>");
     expect(run(join(dir, "missing.svg")).stderr).toContain("no such file");
-    expect(run(join(dir, "notes.txt")).stderr).toContain("look shows .htm, .html, .obj, .ply, .step, .stl, .stp, .svg files");
+    expect(run(join(dir, "notes.txt")).stderr).toContain("look shows .htm, .html, .obj, .ply, .step, .stl, .stp, .svg files, a folder with index.html, or an http(s) address");
+    expect(run(dir).stderr).toContain("the folder has no index.html");
+    expect(run(join(dir, "sheet.html"), "--pass", "https://api.example.com/x").stderr).toContain("--pass takes a host");
+    expect(run(join(dir, "sheet.html"), "--phone", "--size", "800x600").stderr).toContain("--phone or --size, not both");
+    expect(run(join(dir, "sheet.html"), "--at", "95,5").stderr).toContain("--at is lat,lon");
     expect(run(join(dir, "sheet.html"), "--size", "10x10").stderr).toContain("between 100x100 and 4000x4000");
     expect(run(join(dir, "sheet.html"), "--out", join(dir, "a.jpg")).stderr).toContain("must be a .png");
     // Without the kit's browser it says so, rather than failing somewhere deep.

@@ -1,0 +1,630 @@
+/* The task page (part 7, board "Weemuu task page, simpler"): a status line, what waits for you near
+   the top, a screen's slot beside its sketch, the parts in one line each, the conversation with a
+   box to write in, and the rest behind ⋯. Phone first; two columns from 980 px. */
+.tp {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  width: 100%;
+  max-width: 1240px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-10) 80px;
+}
+@media (max-width: 759px) {
+  .tp {
+    padding: var(--space-5) var(--space-4) 64px;
+  }
+}
+.tp__main {
+  flex: 999 1 520px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.tp__side {
+  flex: 1 1 300px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+@media (min-width: 980px) {
+  .tp__side {
+    max-width: 380px;
+  }
+}
+.tp-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-bottom: var(--space-5);
+  border-bottom: 1px solid var(--color-line);
+}
+.tp-head__row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+.tp-head__row .record__title {
+  flex: 1;
+  min-width: 0;
+}
+.tp-status-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  font-size: var(--size-body);
+  line-height: 1.5;
+}
+.tp-status-line b {
+  font-weight: 700;
+}
+.tp-waits-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  background: var(--color-your-turn);
+  color: var(--color-on-your-turn);
+  box-shadow: 0 0 0 1px var(--color-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+.tp-h {
+  margin: 0;
+  font-size: var(--size-heading);
+}
+
+/* ⋯: Discuss, Move, Start over, Drop, Delete, where it came from. */
+.tp-more {
+  position: relative;
+  flex: none;
+}
+.tp-more > summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-pill);
+  box-shadow: 0 0 0 1px var(--color-border);
+  background: var(--color-surface);
+  font-size: 20px;
+  cursor: pointer;
+}
+.tp-more > summary::-webkit-details-marker {
+  display: none;
+}
+.tp-more__panel {
+  position: absolute;
+  right: 0;
+  top: 52px;
+  z-index: 20;
+  width: min(360px, calc(100vw - 32px));
+  box-sizing: border-box;
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 12%);
+}
+.tp-more__panel .record-actions {
+  flex-wrap: wrap;
+}
+
+/* The slot. */
+.tp-screens {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+}
+.tp-screens[hidden] {
+  display: none;
+}
+.tp-screens__top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.tp-screens__h {
+  flex: 1;
+  margin: 0;
+  font-size: var(--size-heading);
+}
+.tp-new {
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-your-turn);
+  color: var(--color-on-your-turn);
+  font-size: var(--size-meta);
+  font-weight: 700;
+}
+.tp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.tp-chip {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: 0 0 0 1px var(--color-border);
+  font: inherit;
+  font-size: var(--size-ui);
+  font-weight: 600;
+  cursor: pointer;
+}
+.tp-chip[aria-pressed="true"] {
+  background: var(--color-action);
+  color: var(--color-on-action);
+  box-shadow: none;
+}
+.tp-pair {
+  max-width: 600px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.tp-side {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.tp-side__cap {
+  font-size: var(--size-meta);
+  color: var(--color-ink2);
+}
+.tp-pic {
+  display: block;
+  aspect-ratio: 390 / 693;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--color-sunken);
+  border: 1px solid var(--color-line);
+}
+.tp-side--you .tp-pic {
+  outline: 3px solid var(--color-your-turn);
+  outline-offset: -3px;
+}
+.tp-pic--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-style: dashed;
+  border-color: var(--color-border);
+  color: var(--color-ink3);
+  font-size: var(--size-meta);
+}
+.tp-pic__frame {
+  width: 390px;
+  height: 693px;
+  border: 0;
+  transform-origin: 0 0;
+  transform: scale(var(--tp-scale, 0.5));
+  pointer-events: none;
+}
+.tp-pic__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  display: block;
+}
+.tp-changed,
+.tp-status {
+  margin: 0;
+  line-height: 1.5;
+}
+.tp-status--ok {
+  color: var(--color-ok);
+}
+.tp-status--you {
+  font-weight: 700;
+}
+.tp-status--quiet {
+  color: var(--color-ink3);
+}
+.tp-versions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.tp-versions__said {
+  flex: 1;
+  text-align: center;
+  font-size: var(--size-meta);
+  color: var(--color-ink3);
+}
+.tp-step {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: 0 0 0 1px var(--color-border);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tp-step:disabled {
+  color: var(--color-border);
+  box-shadow: 0 0 0 1px var(--color-line);
+  cursor: default;
+}
+.tp-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* All screens. */
+.tp-back {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tp-count {
+  margin: 0;
+}
+.tp-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--space-3);
+}
+.tp-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-3);
+  align-items: center;
+  padding: 10px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tp-card--you {
+  border-color: var(--color-border);
+}
+.tp-card__pics {
+  display: flex;
+  gap: var(--space-2);
+}
+.tp-card__words {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: var(--size-meta);
+}
+.tp-card__words strong {
+  font-size: var(--size-body);
+}
+.tp-card__sub {
+  color: var(--color-ink3);
+}
+.tp-thumb {
+  display: block;
+  width: 56px;
+  height: 84px;
+  border-radius: 8px;
+  overflow: hidden;
+  object-fit: cover;
+  object-position: top;
+  background: var(--color-sunken);
+}
+.tp-thumb--empty {
+  border: 1px dashed var(--color-border);
+  box-sizing: border-box;
+  background: transparent;
+}
+.tp-thumb--you {
+  outline: 3px solid var(--color-your-turn);
+  outline-offset: -3px;
+}
+.tp-thumb__frame {
+  width: 390px;
+  height: 585px;
+  border: 0;
+  transform: scale(0.1436);
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.tp-boards__h {
+  margin: var(--space-3) 0 0;
+  font-size: var(--size-body);
+}
+.tp-boards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tp-boards li {
+  border-top: 1px solid var(--color-line);
+}
+.tp-board {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 44px;
+  text-decoration: none;
+  color: var(--color-ink);
+}
+.tp-board--archived {
+  color: var(--color-ink3);
+}
+.tp-board__title {
+  color: var(--color-ink3);
+}
+.tp-board__old {
+  margin: 0 0 var(--space-2);
+  font-size: var(--size-meta);
+  color: var(--color-ink3);
+}
+.tp-mark {
+  flex: none;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  font-size: var(--size-meta);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.tp-mark--building {
+  background: var(--color-action);
+  color: var(--color-on-action);
+}
+.tp-mark--archived {
+  background: var(--color-sunken);
+  color: var(--color-ink3);
+  font-weight: 400;
+}
+.tp-mark--option {
+  box-shadow: 0 0 0 1px var(--color-border);
+  color: var(--color-ink);
+}
+.tp-mark--build {
+  color: var(--color-ink3);
+  font-weight: 400;
+}
+
+/* Parts, one line each. */
+.tp-parts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tp-parts li + li {
+  border-top: 1px solid var(--color-line);
+}
+.tp-part {
+  display: grid;
+  grid-template-columns: 24px 52px 1fr auto;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+  color: var(--color-ink);
+}
+.tp-part__ref {
+  font-family: var(--font-mono);
+  font-size: var(--size-meta);
+}
+.tp-part__state {
+  font-size: var(--size-meta);
+  text-align: right;
+}
+.tp-part__state--you {
+  font-weight: 700;
+}
+.tp-part__state--broken {
+  color: var(--color-broken-ink);
+}
+.tp-part--done .tp-part__state {
+  color: var(--color-ink2);
+}
+.tp-part__noface {
+  width: 24px;
+}
+/* The holder's face beside the status line (alive Work page): 88 px, 64 on a phone; the line under says what is really happening. */
+.tp-hero {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.tp-hero__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.tp-act {
+  margin: 0;
+  font-size: var(--size-body);
+  color: var(--color-ink2);
+}
+.tp-act--you {
+  font-weight: 700;
+  color: var(--color-ink);
+}
+.tp-act--broken {
+  color: var(--color-broken-ink);
+}
+.tp-facts {
+  margin: 0;
+  font-size: var(--size-meta);
+  color: var(--color-ink3);
+  line-height: 1.6;
+}
+
+/* The conversation: the thread as the main surface, the owner's words in it, a box to write in. */
+.tp .record-work__box {
+  max-height: none;
+  overflow: visible;
+}
+.tp-say {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-end;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+.tp-say textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  border: 0;
+  resize: vertical;
+  font: inherit;
+  background: transparent;
+  color: var(--color-ink);
+}
+.tp-say textarea:focus {
+  outline: none;
+}
+.tp-say:focus-within {
+  box-shadow: 0 0 0 2px var(--color-focus);
+}
+.tp-say__said {
+  margin: 0;
+  font-size: var(--size-meta);
+}
+.tp-who {
+  display: block;
+  margin-bottom: 2px;
+  font-family: var(--font-sans);
+  font-size: var(--size-meta);
+  font-weight: 700;
+}
+.chat-msg--owner .chat-msg__bubble {
+  margin-left: auto;
+  max-width: 80%;
+  background: var(--color-sunken);
+  color: var(--color-ink);
+  border-radius: 14px;
+  padding: 10px 14px;
+}
+
+@media (max-width: 760px) {
+  .record__body {
+    width: 100%;
+  }
+}
+
+/* Under a finger: every hit area 48 px (Foundations). */
+@media (pointer: coarse) {
+  .tp-waits-link,
+  .tp-chip,
+  .tp-back,
+  .tp-say textarea,
+  .tp-part,
+  .tp-board {
+    min-height: var(--space-touch);
+  }
+  .tp-step {
+    width: var(--space-touch);
+    height: var(--space-touch);
+  }
+}
+
+/* The steps fit a phone with their words: onto a second line rather than past the edge. */
+.tp-head .stage-strip {
+  flex-wrap: wrap;
+  height: auto;
+  margin: 4px 0 0;
+  gap: 0 var(--space-1);
+}
+.tp-head .stage-strip__w--squeeze {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip: auto;
+}
+
+/* The box to write in: at the bottom of the screen while the page scrolls. */
+.tp-say-wrap {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  padding: var(--space-3) 0;
+  background: var(--color-ground);
+  box-shadow: 0 -12px 12px -12px rgb(0 0 0 / 12%);
+}
+
+/* One column (phone, narrow window): the parts come before the conversation, which grows long. */
+@media (max-width: 979px) {
+  .tp {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: var(--space-6);
+  }
+  .tp__main {
+    display: contents;
+  }
+  .tp__side {
+    order: 1;
+  }
+  .tp .record-work {
+    order: 2;
+  }
+  .tp-say-wrap {
+    order: 3;
+  }
+}
+
+/* The header row stays on top while the task page scrolls (8 Dec); once the title is out of
+   sight it also says the step and what waits for you (record.ts .tp-mini). */
+.app-panel:has(.record-wrap--tp) > .app-head {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  background: var(--panel);
+}
+.tp-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--size-meta);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.tp-mini[hidden] {
+  display: none;
+}
+@media (max-width: 759px) {
+  /* A phone's top line has no room for the step: only what waits for you. */
+  .tp-mini__step {
+    display: none;
+  }
+}

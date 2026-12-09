@@ -33,21 +33,35 @@ import { boardCard } from "./board-card.ts";
 import { cameFromWords, holderLine, mayDrop, STEP_LIST, stepWord, stripOf, type RecordProcess, type StepId } from "./pipeline-view.ts";
 import { handInOf, isTaskDetail, whenText, type TaskDetail } from "./work-view.ts";
 import { itemCard } from "./item-card.ts";
-import { actionsOf, asksOf, designLink, failedView, isShipping, leanOf, machineCheckLine, stateLine, yesLine, type LeanRecord, type PartSpec, type RecordAction } from "./record-lean-view.ts";
+import { actionsOf, asksOf, designLink, failedView, leanOf, machineCheckLine, stateLine, stateTag, touchesWords, yesLine, type LeanRecord, type PartSpec, type RecordAction } from "./record-lean-view.ts";
 import { taskWork } from "./task-work.ts";
+import { aliveFace, oneShot, paintFace, reducedMotion, youChip } from "./alive.ts";
+import { partyBanner } from "./party-link.ts";
+import { aliveOf, aliveTaskOf, partAlive, STATE, trailState, TRAIL_EVERY_MS, type AliveTask } from "./alive-view.ts";
+import { taskScreens } from "./task-page.ts";
+import { statusLine } from "./task-page-view.ts";
 import { isQuestionItem, questionChatHref } from "./question-view.ts";
 import { loadNameKeys } from "./name-links.ts";
 import type { TalkTo } from "./talk-view.ts";
 
 const nav = mountNav("projects");
+// The task page's ⋯ closes on a press outside it, as a menu does.
+document.addEventListener("click", (e) => {
+  for (const d of document.querySelectorAll<HTMLDetailsElement>(".tp-more[open]")) if (!d.contains(e.target as Node)) d.open = false;
+});
 /** Moving a task is the owner's (the Pipeline's drag, and Move to here). */
 let mayMove = false;
 void nav.role().then((r) => (mayMove = r === "owner"));
 const main = document.getElementById("record")!;
 let names = new Map<string, string>();
+/** Watches the task page's title, to show the header's step and waits once it scrolls away. */
+let titleWatch: IntersectionObserver | null = null;
 let live: RecordView | null = null;
 /** The task's lean part (part 7): its state, plan, asks as cards, and what the owner can do. */
 let lean: LeanRecord | null = null;
+/** The task and its parts as Work's rows (GET /api/names task.task, task.parts): the faces' facts. */
+let aliveSelf: AliveTask | null = null;
+let aliveParts: AliveTask[] = [];
 /** The stage a work item's panel shows, kept across redraws of the same record. */
 let shownStage: string | null = null;
 
@@ -142,11 +156,11 @@ function workFacts(w: WorkRecord): HTMLElement[] {
   return w.facts.map((f) => fact(f.k, f.mono ? h("span", "record-mono", [f.v]) : f.v));
 }
 
-/** A stage's panel: its Weemuu's face at 48 px, what it does, and its exit checks with who and when. */
+/** A stage's panel: its Weemuu's face at 48 px (still: a step is not a run, alive Work page 8 Dec), what it does, and its exit checks with who and when. */
 function stagePanel(st: WorkStage, team: Map<string, { role?: string | null }>): HTMLElement {
   const faceEl =
     st.doer && st.doer !== "owner"
-      ? avatar({ name: st.doer.name, role: team.get(st.doer.id)?.role ?? null, id: st.doer.id, decorative: true, size: 48, state: st.mark === "now" ? (st.stage === "build" ? "write" : st.stage === "verify" ? "read" : "think") : "idle" })
+      ? avatar({ name: st.doer.name, role: team.get(st.doer.id)?.role ?? null, id: st.doer.id, decorative: true, size: 48, state: "idle" })
       : h("span", "stage-panel__you", [st.doer === "owner" ? "You" : ""]);
   if (!(faceEl instanceof HTMLElement) || faceEl.classList.contains("stage-panel__you")) faceEl.setAttribute("aria-hidden", "true");
   const head = h("h2", "stage-panel__h", [st.word]);
@@ -215,10 +229,36 @@ const upOf = (r: RecordView) => (r.project ? { url: projectHref(r.project.id), l
 /** Discuss: Chat about this task (its newest open conversation, or a new one with the lead). */
 const discussHref = (r: RecordView) => `/chat.html?task=${encodeURIComponent(r.name.split(".")[0]!)}${r.project ? `&project=${encodeURIComponent(r.project.id)}` : ""}`;
 
+/** Move to another step: what the Pipeline's drag does, without a drag (keyboard, screen reader). */
+function moveControl(l: LeanRecord, p: RecordProcess): HTMLElement[] {
+  const to = STEP_LIST.filter((s) => mayDrop({ step: p.step, part: !!p.parent, hasParts: p.parts.length > 0 }, s));
+  if (!(mayMove && l.state !== "done" && l.state !== "dropped" && to.length)) return [];
+
+  const select = h("select", "record-move__select") as HTMLSelectElement;
+  select.id = "record-move";
+  for (const s of to) select.append(Object.assign(h("option", "", [stepWord(s)]), { value: s }));
+  const go = h("button", "pill pill--secondary record-move__go", ["Move"]) as HTMLButtonElement;
+  go.type = "button";
+  const said = h("p", "record__muted record-move__said");
+  said.setAttribute("role", "status");
+  go.addEventListener("click", async () => {
+    go.disabled = true;
+    const r = await request(`/api/tasks/${encodeURIComponent(l.ref)}/step`, { method: "POST", body: { step: select.value as StepId } });
+    go.disabled = false;
+    const b = r.body as { left?: { why: string }[]; message?: string } | null;
+    if (r.status !== 200) return void (said.textContent = b?.message ?? "That didn't move. Try again.");
+    said.textContent = b?.left?.length ? b.left.map((x) => x.why).join(" ") : `Moved to ${stepWord(select.value as StepId)}.`;
+    void reload();
+  });
+  const label = Object.assign(h("label", "record-move__label", [p.parts.length ? "Move its parts to" : "Move to"]), { htmlFor: select.id });
+  return [h("div", "record-move", [label, select, go]), said];
+}
+
 function processParts(l: LeanRecord, p: RecordProcess): HTMLElement[] {
   const yours = asksOf(l).open.length > 0 || l.state === "review";
   const out: HTMLElement[] = [stageStrip(stripOf(p, { yours, done: l.state === "done" }), p.step, () => undefined)];
   out.push(h("p", "record__muted record-holder", [holderLine(p, { agent: l.agent?.name ?? null, state: l.state, running: l.running, now: Date.now() })]));
+  if (l.touches) out.push(h("p", "record__muted record-touches", [touchesWords(l.touches)]));
   const link = (ref: string) => Object.assign(h("a", "mono", [ref]), { href: recordHref(ref) });
   const links: (Node | string)[][] = [];
   if (p.parent) links.push(["Part of ", link(p.parent.ref), ` · ${p.parent.title}`]);
@@ -226,32 +266,11 @@ function processParts(l: LeanRecord, p: RecordProcess): HTMLElement[] {
   const from = cameFromWords(p.cameFrom);
   if (from) links.push([from]);
   if (links.length) out.push(h("ul", "record-links", links.map((x) => h("li", "", x))));
-  // Move to another step: what the Pipeline's drag does, without a drag (keyboard, screen reader).
-  const to = STEP_LIST.filter((s) => mayDrop({ step: p.step, part: !!p.parent, hasParts: p.parts.length > 0 }, s));
-  if (mayMove && l.state !== "done" && l.state !== "dropped" && to.length) {
-    const select = h("select", "record-move__select") as HTMLSelectElement;
-    select.id = "record-move";
-    for (const s of to) select.append(Object.assign(h("option", "", [stepWord(s)]), { value: s }));
-    const go = h("button", "pill pill--secondary record-move__go", ["Move"]) as HTMLButtonElement;
-    go.type = "button";
-    const said = h("p", "record__muted record-move__said");
-    said.setAttribute("role", "status");
-    go.addEventListener("click", async () => {
-      go.disabled = true;
-      const r = await request(`/api/tasks/${encodeURIComponent(l.ref)}/step`, { method: "POST", body: { step: select.value as StepId } });
-      go.disabled = false;
-      const b = r.body as { left?: { why: string }[]; message?: string } | null;
-      if (r.status !== 200) return void (said.textContent = b?.message ?? "That didn't move. Try again.");
-      said.textContent = b?.left?.length ? b.left.map((x) => x.why).join(" ") : `Moved to ${stepWord(select.value as StepId)}.`;
-      void reload();
-    });
-    const label = Object.assign(h("label", "record-move__label", [p.parts.length ? "Move its parts to" : "Move to"]), { htmlFor: select.id });
-    out.push(h("div", "record-move", [label, select, go]), said);
-  }
+  out.push(...moveControl(l, p));
   if (p.parts.length) {
     const head = h("h2", "record__h", [`Parts · ${p.parts.filter((x) => x.done).length} of ${p.parts.length} in`]);
     head.id = "record-parts";
-    const rows = p.parts.map((x) => h("li", "record-steps__row", [link(x.name), h("span", "record-steps__what", [h("b", "", [x.title])]), h("span", "record-steps__state", [x.done ? "In" : `${x.agent ?? "Nobody"} · ${stepWord(x.step)}`])]));
+    const rows = p.parts.map((x) => h("li", "record-steps__row", [link(x.name), h("span", "record-steps__what", [h("b", "", [x.title])]), h("span", "record-steps__state", [x.done ? (p.shipped === false ? "Handed over" : "In") : `${x.agent ?? "Nobody"} · ${stepWord(x.step)}`])]));
     const sec = h("section", "record__section", [head, h("ol", "record-steps", rows)]);
     sec.setAttribute("aria-labelledby", head.id);
     out.push(sec);
@@ -279,13 +298,190 @@ function specView(s: PartSpec): HTMLElement {
   return sec;
 }
 
+/**
+ * The holder's face beside the status line (alive Work page, 8 Dec): 88 px, 64 on a phone, live, its
+ * state from the same table as Work's cards (alive-view.ts), never from the step. While a run is open
+ * it follows the live trail, at most one change per 1.5 s; a failed test run is a 1.2 s surprise, then
+ * thinking. No face for a whole task waiting for its parts.
+ */
+function heroOf(l: LeanRecord): { face: HTMLElement; act: HTMLElement; follow: (items: Parameters<typeof trailState>[0]) => void } | null {
+  const t = aliveSelf;
+  if (!t || t.name !== l.ref) return null;
+  const a = aliveOf(t, Date.now(), aliveParts);
+  const size = matchMedia("(max-width: 599px)").matches ? 64 : 88;
+  const act = h("p", `wl-act tp-act${a.you ? " tp-act--you" : a.broken ? " tp-act--broken" : ""}`, [a.line]);
+  if (a.face === null) {
+    if (a.state !== "forYou") return null;
+    return { face: youChip(size), act, follow: () => undefined };
+  }
+  const f = aliveFace({ name: a.brand ? "Weemuu" : (l.agent?.name ?? t.agent ?? "Weemuu"), id: a.brand ? null : (l.agent?.id ?? t.agentId ?? null), size, state: a.face, motion: a.motion, dim: a.dim, brand: a.brand });
+  f.wrap.classList.add("tp-hero__face");
+  let key = "";
+  let at = 0;
+  let wait: ReturnType<typeof setTimeout> | null = null;
+  let latest: ReturnType<typeof trailState> = null;
+  let surprised = false;
+  const show = () => {
+    wait = null;
+    const s = latest;
+    if (!s || s.key === key || !f.wrap.isConnected) return;
+    key = s.key;
+    at = Date.now();
+    const row = STATE[s.state];
+    act.textContent = `${s.word.charAt(0).toUpperCase()}${s.word.slice(1)}`;
+    if (s.failed && !reducedMotion()) {
+      surprised = true;
+      f.face.setState("surprised");
+      f.wrap.dataset.m = "";
+      void oneShot(f.wrap, "jolt");
+      setTimeout(() => {
+        surprised = false;
+        paintFace(f, STATE.think);
+        act.textContent = "Thinking";
+      }, 1200);
+      return;
+    }
+    if (!surprised) paintFace(f, row);
+  };
+  const follow = (items: Parameters<typeof trailState>[0]) => {
+    if (!a.running) return;
+    latest = trailState(items);
+    if (!latest || latest.key === key || wait) return;
+    const left = at + TRAIL_EVERY_MS - Date.now();
+    if (left > 0) wait = setTimeout(show, left);
+    else show();
+  };
+  return { face: f.wrap, act, follow };
+}
+
+/**
+ * The task page (part 7, board "Weemuu task page, simpler"): one status line and the steps, what
+ * waits for you, the newest build beside its sketch (task-page.ts), the conversation with a box to
+ * write in; at the side the parts, one line each, and its facts; the rest behind ⋯.
+ */
+function taskPage(r: RecordView, l: LeanRecord, p: RecordProcess): HTMLElement {
+  const { open } = asksOf(l);
+  const title = h("h1", "record__title", [r.title]);
+  title.tabIndex = -1;
+  // The bar above names the project and the ref; a part says the whole task it belongs to.
+  const crumbs: (Node | string)[] = p.parent ? ["Part of ", Object.assign(h("a", "mono", [p.parent.ref]), { href: recordHref(p.parent.ref) }), ` · ${p.parent.title}`] : [];
+  const status: (Node | string)[] = [h("b", "", [statusLine(p, { state: l.state, agent: l.agent?.name ?? null, running: l.running, now: Date.now() })])];
+  if (open.length) status.push(Object.assign(h("a", "tp-waits-link", [`${open.length} wait${open.length === 1 ? "s" : ""} for you ↓`]), { href: "#tp-waits" }));
+  const hero = heroOf(l);
+  const head = h("header", "tp-head", [
+    ...(crumbs.length ? [h("p", "record__muted record__of", crumbs)] : []),
+    h("div", "tp-head__row", [title, moreMenu(r, l, p)]),
+    h("div", "tp-hero", [...(hero ? [hero.face] : []), h("div", "tp-hero__text", [h("p", "tp-status-line", status), ...(hero ? [hero.act] : [])])]),
+    stageStrip(stripOf(p, { yours: open.length > 0 || l.state === "review", done: l.state === "done" }), p.step, () => undefined),
+  ]);
+  // Done and live: its release party, offered until watched, then there to watch again.
+  if (l.state === "done" && !p.parent) {
+    const party = h("div", "tp-party");
+    head.append(party);
+    void partyBanner(r.name, party);
+  }
+
+  const mainCol: HTMLElement[] = [];
+  if (open.length) {
+    const wh = h("h2", "tp-h", [`Waits for you · ${open.length}`]);
+    wh.id = "tp-waits";
+    const sec = h("section", "record-asks", [wh, ...open.map((i) => itemCard(i, { level: 3, onChange: () => void reload() }))]);
+    sec.setAttribute("aria-labelledby", wh.id);
+    mainCol.push(sec);
+  }
+  if (l.machineCheck && (l.state === "review" || l.state === "done")) {
+    const c = l.machineCheck;
+    const box = h("div", "record-check", [h("p", "", [machineCheckLine(c)])]);
+    if (c.state === "failed" && c.tail) box.append(h("details", "record-check__out", [h("summary", "", ["What it printed"]), h("pre", "", [c.tail])]));
+    box.setAttribute("role", "status");
+    mainCol.push(box);
+  }
+  if (l.failed && l.state === "review") {
+    const f = failedView(l.failed);
+    const box = h("div", "record-failed", [h("p", "", [f.text]), ...(f.fix ? [actionPill({ label: f.fix.label, kind: "your-turn", href: f.fix.href })] : [])]);
+    box.setAttribute("role", "status");
+    mainCol.push(box);
+  }
+  mainCol.push(
+    taskScreens(r.name, {
+      say: (prefix) => {
+        const box = document.getElementById("tp-say");
+        if (!(box instanceof HTMLTextAreaElement)) return;
+        if (!box.value.startsWith(prefix)) box.value = `${prefix}${box.value}`;
+        box.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+        box.focus({ preventScroll: true });
+        box.setSelectionRange(box.value.length, box.value.length);
+      },
+    }),
+  );
+  if (l.spec) mainCol.push(specView(l.spec));
+  if (l.chatId && l.state !== "todo") {
+    const work = taskWork(l.chatId, l.running, () => void reload(), { talk: true, ...(hero ? { onTrail: hero.follow } : {}) });
+    mainCol.push(work);
+    // The box to write in stays at the bottom of the screen while the page scrolls, as in a chat.
+    const say = work.querySelector<HTMLElement>(".tp-say-wrap");
+    if (say) mainCol.push(say);
+  }
+
+  const side: HTMLElement[] = [];
+  if (p.parts.length) {
+    const ph = h("h2", "tp-h", ["Parts"]);
+    ph.id = "tp-parts";
+    const now = Date.now();
+    const rows = p.parts.map((x) => {
+      // Its holder's face at 24 px and the table's line, from the part's own row (a part handed in has none: done).
+      const row = aliveParts.find((t) => t.name === x.name);
+      // No row for an open part (an older server): only what the list knows, who has it at which step, and a still face.
+      const st = row ? aliveOf(row, now, aliveParts) : x.done || x.you ? partAlive({ ...x, ...(x.you ? { forOwner: true } : {}) }) : { ...partAlive(x), state: "todo" as const, face: "idle" as const, motion: "" as const, dim: 0 as const, line: `${x.agent ?? "Nobody"} · ${stepWord(x.step)}` };
+      const holder = row?.agent ?? x.agent;
+      const pic = st.face === null ? (st.state === "forYou" ? youChip(24) : h("span", "tp-part__noface")) : aliveFace({ name: holder ?? "Weemuu", id: row?.agentId ?? null, size: 24, state: st.face, motion: st.motion, dim: st.dim, brand: st.brand }).wrap;
+      const a = h("a", `tp-part${st.state === "done" ? " tp-part--done" : ""}`, [pic, h("span", "tp-part__ref", [x.name.slice(x.name.indexOf(".") > 0 ? x.name.indexOf("-") + 1 : 0)]), h("span", "", [x.title]), h("span", `tp-part__state${st.you ? " tp-part__state--you" : st.broken ? " tp-part__state--broken" : ""}`, [st.line])]);
+      a.href = recordHref(x.name);
+      return h("li", "", [a]);
+    });
+    const sec = h("section", "", [ph, h("ol", "tp-parts", rows)]);
+    sec.setAttribute("aria-labelledby", ph.id);
+    side.push(sec);
+  }
+  const facts: (Node | string)[] = [];
+  const add = (...x: (Node | string)[]) => (facts.length ? facts.push(" · ", ...x) : facts.push(...x));
+  if (r.branch) add(h("span", "mono", [r.branch]));
+  if (r.pr) add(Object.assign(h("a", "", [r.pr.label]), { href: r.pr.url, target: "_blank", rel: "noopener noreferrer" }));
+  if (r.cost) add(r.cost.text);
+  if (facts.length) side.push(h("p", "tp-facts", facts));
+  if (r.trail.length) side.push(h("details", "tp-history", [h("summary", "", ["What happened"]), h("ol", "record-trail", r.trail.map((e) => h("li", "", [h("span", "record-mono record__muted", [e.at]), h("span", "", [e.text])])))]));
+  return h("div", "tp", [h("div", "tp__main", [head, ...mainCol]), h("aside", "tp__side", side)]);
+}
+
+/** ⋯: Discuss in Chat, where it came from and what it waits for, Move, and the owner's actions. */
+function moreMenu(r: RecordView, l: LeanRecord, p: RecordProcess): HTMLElement {
+  const panel: HTMLElement[] = [actionPill({ label: "Discuss in Chat", kind: "secondary", href: discussHref(r) })];
+  const link = (ref: string) => Object.assign(h("a", "mono", [ref]), { href: recordHref(ref) });
+  const links: (Node | string)[][] = [];
+  if (p.parent) links.push(["Part of ", link(p.parent.ref), ` · ${p.parent.title}`]);
+  if (p.waitsFor) links.push([p.waitsFor.handedIn ? "Waited for " : "Waits for ", link(p.waitsFor.name), ` · ${p.waitsFor.title}`]);
+  const from = cameFromWords(p.cameFrom);
+  if (from) links.push([from]);
+  if (links.length) panel.push(h("ul", "record-links", links.map((x) => h("li", "", x))));
+  panel.push(...moveControl(l, p));
+  const acts = actionsOf(l);
+  if (acts.length) {
+    const err = h("p", "item-card__error");
+    err.setAttribute("role", "alert");
+    panel.push(h("div", "record-actions", acts.map((a) => actionButton(l, a, err))), err);
+  }
+  const sum = h("summary", "", ["⋯"]);
+  sum.setAttribute("aria-label", "More: Discuss, Move, Start over, Drop");
+  return h("details", "tp-more", [sum, h("div", "tp-more__panel", panel)]);
+}
+
 /** What the owner can do here, its asks as cards, the plan, and the work itself (part 7). */
 function leanParts(l: LeanRecord): HTMLElement[] {
   const out: HTMLElement[] = [];
   // Where it is in the process (board Record): the path's steps, who has it, its parts and links.
   if (l.process && !l.trial) out.push(...processParts(l, l.process));
   if (l.spec) out.push(specView(l.spec));
-  const line = h("p", "record-state", [h("span", "record-tag", [l.trial ? "Trial" : l.state === "todo" ? "To do" : l.state === "doing" ? "Doing" : l.state === "review" ? (isShipping(l) ? "Shipping" : "Review") : l.state === "done" ? "Done" : "Dropped"]), h("span", "", [stateLine(l)])]);
+  const line = h("p", "record-state", [h("span", "record-tag", [stateTag(l)]), h("span", "", [stateLine(l)])]);
   out.push(line);
   // A check on this machine (part 3): what ran, how it went, and what it printed when it failed.
   if (l.machineCheck && (l.state === "review" || l.state === "done")) {
@@ -337,8 +533,18 @@ function actionButton(l: LeanRecord, a: RecordAction, err: HTMLElement): HTMLEle
   const b = actionPill({ label: a.label, kind: a.yes ? "your-turn" : "secondary" }) as HTMLButtonElement;
   b.addEventListener("click", async () => {
     if (a.id === "drop" && !confirm(`Drop ${l.ref}? Its conversations end and any server change allowed for it ends too.`)) return;
+    if (a.id === "start-over") return void startOverForm(l, b, err);
+    if (a.id === "delete" && !confirm(`Delete ${l.ref} for good? Its parts, conversations, cards, boards and folders go. What it pushed or changed on a server stays.`)) return;
     b.disabled = true;
     const path = `/api/tasks/${encodeURIComponent(l.ref)}/${a.id === "again" ? "start" : a.id === "drop" ? "state" : a.id}`;
+    if (a.id === "delete") {
+      const res = await request(path, { method: "POST" });
+      if (res.status === 200) return void location.assign("/work.html");
+      b.disabled = false;
+      const m = (res.body as { message?: unknown } | null)?.message;
+      err.textContent = typeof m === "string" ? m : `That didn't go through (error ${res.status}).`;
+      return;
+    }
     const res = await request(path, { method: "POST", ...(a.id === "drop" ? { body: { state: "dropped" } } : {}) });
     b.disabled = false;
     if (res.status !== 200) {
@@ -349,6 +555,40 @@ function actionButton(l: LeanRecord, a: RecordAction, err: HTMLElement): HTMLEle
     await reload();
   });
   return b;
+}
+
+/** Start over: the new brief, in the owner's words, then back at Brief (POST /api/tasks/:ref/start-over). */
+function startOverForm(l: LeanRecord, b: HTMLButtonElement, err: HTMLElement): void {
+  const row = b.closest(".record-actions");
+  if (!row || row.nextElementSibling?.classList.contains("record-start-over")) return;
+  const id = `start-over-${l.ref}`;
+  const label = h("label", "record-start-over__label", [`What is ${l.ref} now? Its parts, boards, cards and folders go; it starts again at its brief.`]);
+  label.setAttribute("for", id);
+  const text = h("textarea", "record-start-over__text") as HTMLTextAreaElement;
+  text.id = id;
+  text.rows = 5;
+  text.maxLength = 4000;
+  const go = actionPill({ label: "Start over", kind: "your-turn" }) as HTMLButtonElement;
+  const cancel = actionPill({ label: "Cancel", kind: "ghost" }) as HTMLButtonElement;
+  const form = h("div", "record-start-over", [label, text, h("div", "record-actions", [go, cancel])]);
+  cancel.addEventListener("click", () => form.remove());
+  go.addEventListener("click", async () => {
+    if (text.value.trim().length < 10) {
+      err.textContent = "Say what the task is now, in a few lines.";
+      return;
+    }
+    go.disabled = true;
+    const res = await request(`/api/tasks/${encodeURIComponent(l.ref)}/start-over`, { method: "POST", body: { brief: text.value } });
+    go.disabled = false;
+    if (res.status !== 200) {
+      const m = (res.body as { message?: unknown } | null)?.message;
+      err.textContent = typeof m === "string" ? m : `That didn't go through (error ${res.status}).`;
+      return;
+    }
+    await reload();
+  });
+  row.after(form);
+  text.focus();
 }
 
 /** The latest read: an older one that answers after it is dropped, so the state shown is the newest. */
@@ -378,6 +618,35 @@ async function render(r: RecordView, waiting: QueueItem[], detail: TaskDetail | 
   // Discuss (part 5): the task's conversations in Chat, or a new one about it with the lead.
   const ask = actionPill({ label: "Discuss", kind: "ghost", href: discussHref(r) });
   nav.setActions(ask);
+  // A task in the process: the task page (part 7). Older records and trials keep the record below.
+  const tl = lean?.ref === r.name ? lean : null;
+  if (tl?.process && !tl.trial) {
+    // The header row stays on top (task-page.css); once the title scrolls away it also says the
+    // step and what waits for you (8 Dec).
+    const waiting = asksOf(tl).open.length;
+    const mini = h("span", "tp-mini", [
+      h("span", "tp-mini__step", [`${tl.process.step.charAt(0).toUpperCase()}${tl.process.step.slice(1)}`]),
+      ...(waiting ? [Object.assign(h("a", "tp-waits-link tp-mini__waits", [`${waiting} wait${waiting === 1 ? "s" : ""} for you ↓`]), { href: "#tp-waits" })] : []),
+    ]);
+    mini.hidden = true;
+    nav.setActions(mini);
+    // A redraw (a turn ended, an answer) keeps what the owner was writing.
+    const was = document.getElementById("tp-say");
+    const draft = was instanceof HTMLTextAreaElement ? { text: was.value, focused: document.activeElement === was } : null;
+    main.replaceChildren(h("div", "record-wrap record-wrap--tp", [taskPage(r, tl, tl.process)]));
+    const now = document.getElementById("tp-say");
+    if (draft && now instanceof HTMLTextAreaElement) {
+      now.value = draft.text;
+      if (draft.focused) now.focus({ preventScroll: true });
+    }
+    titleWatch?.disconnect();
+    const titleEl = main.querySelector(".tp-head .record__title");
+    if (titleEl && "IntersectionObserver" in window) {
+      titleWatch = new IntersectionObserver(([e]) => void (mini.hidden = !!e?.isIntersecting), { rootMargin: "-56px 0px 0px 0px" });
+      titleWatch.observe(titleEl);
+    }
+    return;
+  }
 
   const parts: HTMLElement[] = [];
   // Back to where it was opened from, when that isn't the crumb's project chat already.
@@ -614,6 +883,11 @@ async function load(name: string): Promise<{ r: RecordView; waiting: QueueItem[]
   names = new Map([...nav.team().map((m): [string, string] => [m.id, m.name]), ...(who && typeof who === "object" ? Object.entries(who as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === "string") : [])]);
   lean = leanOf(body);
   const t = (body as { task?: unknown }).task;
+  const tt = t && typeof t === "object" ? (t as { task?: unknown; parts?: unknown }) : null;
+  // Only a row that says whether a run is open (GET /api/work's facts): without it no face can be honest.
+  const asRow = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) && typeof (v as { running?: unknown }).running === "boolean" ? (aliveTaskOf(v as Record<string, unknown>) as unknown as AliveTask) : null);
+  aliveSelf = asRow(tt?.task);
+  aliveParts = Array.isArray(tt?.parts) ? tt.parts.map(asRow).filter((x): x is AliveTask => !!x) : [];
   // Its asks are cards (lean.items): nothing waits the old way.
   return { r: lean ? withWaiting(read, lean.items.filter((i) => i.state === "open" || i.state === "undone").map(() => ({ taskId: read.taskIds[0] ?? null, sourceId: null }))) : read, waiting: [], detail: isTaskDetail(t) ? t : null };
 }

@@ -1,0 +1,942 @@
+/* The release party (party.ts): one full-screen stage, every part placed by party.ts from the time.
+   Day is the app's own ground and Spruce; the night is the dark theme's ground lit by the team's
+   colours (--party-night*, set from tokens by party.ts); the one yellow is the owner's yes. */
+.party-page {
+  margin: 0;
+  overflow: hidden;
+  background: var(--sidebar);
+}
+.party-page--plain {
+  overflow: auto;
+}
+.party {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  color: var(--spruce);
+  font-family: var(--font-sans);
+}
+.party__stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  contain: strict;
+}
+.party__stage > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform, opacity;
+}
+.party__bg {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.party__day {
+  background: radial-gradient(120% 80% at 50% 0%, var(--panel) 0%, var(--sidebar) 70%);
+}
+.party__night {
+  opacity: 0;
+  background:
+    radial-gradient(90% 70% at 50% 100%, color-mix(in srgb, var(--party-night) 78%, var(--lichen)) 0%, color-mix(in srgb, var(--party-night) 90%, var(--lichen)) 45%, var(--party-night) 100%);
+}
+.party__beam {
+  width: 34vmax;
+  height: 130vmax;
+  left: 50%;
+  top: -30vmax;
+  margin-left: -17vmax;
+  transform-origin: 50% 0;
+  opacity: 0;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0) 75%);
+  clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%);
+}
+.party__floor {
+  width: 70vmax;
+  height: 16vmax;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(255 255 255 / 0.13), rgb(255 255 255 / 0));
+  opacity: 0;
+}
+.party__confetti {
+  pointer-events: none;
+}
+
+/* A: the Ship card, as Needs you draws an ask. */
+.party__ask {
+  width: min(440px, calc(100vw - 32px));
+  background: var(--white);
+  border: 1px solid var(--color-needs-card-border);
+  border-radius: var(--radius-card);
+  padding: 18px 20px 20px;
+  opacity: 0;
+}
+.party__ask-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--size-meta);
+  font-weight: 700;
+}
+.party__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--your-turn);
+  box-shadow: 0 0 0 1.5px var(--spruce);
+}
+.party__ask-who {
+  margin: 12px 0 2px;
+  font-size: var(--size-meta);
+  color: var(--lichen);
+}
+.party__ask-q {
+  margin: 0 0 6px;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.party__ask-meta {
+  margin: 0 0 16px;
+  font-size: 14px;
+  color: var(--lichen);
+}
+.party__ask-btns {
+  display: flex;
+  gap: 10px;
+}
+.party__ship--done {
+  background: var(--spruce);
+  color: var(--white);
+}
+.party__tap {
+  width: 38px;
+  height: 38px;
+  margin: -19px 0 0 -19px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--spruce) 16%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--spruce) 55%, transparent);
+  opacity: 0;
+}
+.party__ripple {
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--spruce);
+  opacity: 0;
+}
+
+/* B: the way to live. */
+.party__dtitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(26px, 3.4vw, 40px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  text-wrap: balance;
+  opacity: 0;
+}
+.party__dsub {
+  margin: 0;
+  max-width: 36em;
+  font-size: 16px;
+  color: var(--lichen);
+  opacity: 0;
+}
+.party__path {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.party__stn,
+.party__seg {
+  position: absolute;
+}
+.party__seg {
+  height: 3px;
+  border-radius: 3px;
+  background: var(--hairline);
+  transform-origin: 0 50%;
+  opacity: 0;
+}
+.party__seg i {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  background: var(--spruce);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+}
+/* The way to a store is drawn dashed: it isn't built yet. */
+.party__seg--later {
+  background: repeating-linear-gradient(90deg, var(--hairline) 0 6px, transparent 6px 11px);
+}
+.party__seg--later i {
+  background: repeating-linear-gradient(90deg, var(--quiet) 0 6px, transparent 6px 11px);
+}
+.party__path--down .party__seg--later {
+  background: repeating-linear-gradient(180deg, var(--hairline) 0 6px, transparent 6px 11px);
+}
+.party__path--down .party__seg--later i {
+  background: repeating-linear-gradient(180deg, var(--quiet) 0 6px, transparent 6px 11px);
+}
+.party__path--down .party__seg i {
+  transform-origin: 50% 0;
+  transform: scaleY(0);
+}
+.party__stn {
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  opacity: 0;
+}
+.party__stn svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.party__ring {
+  fill: var(--white);
+  stroke: var(--hairline);
+  stroke-width: 2;
+}
+.party__stn.is-on .party__ring {
+  stroke: var(--spruce);
+}
+.party__arc {
+  fill: none;
+  stroke: var(--spruce);
+  stroke-width: 3;
+  stroke-linecap: round;
+  opacity: 0;
+}
+.party__spin {
+  transform-origin: 28px 28px;
+}
+.party__spin .party__arc {
+  opacity: 1;
+}
+.party__disc {
+  fill: var(--spruce);
+  transform-origin: 28px 28px;
+  transform: scale(0);
+}
+.party__ico {
+  fill: none;
+  stroke: var(--slate);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.party__chk {
+  fill: none;
+  stroke: var(--white);
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform-origin: 28px 28px;
+  transform: scale(0);
+}
+.party__pulse {
+  fill: none;
+  stroke: var(--spruce);
+  stroke-width: 2;
+  transform-origin: 28px 28px;
+  opacity: 0;
+}
+/* A store: dashed and grey, "Not yet". */
+.party__stn--later .party__ring {
+  fill: var(--panel);
+  stroke: var(--quiet);
+  stroke-dasharray: 4 4;
+}
+.party__stn--later .party__ico {
+  stroke: var(--quiet);
+}
+.party__stn--later .party__lab b,
+.party__stn--later .party__lab span {
+  color: var(--lichen);
+}
+.party__stn svg {
+  transform-origin: 28px 28px;
+}
+.party__lab {
+  position: absolute;
+  left: 50%;
+  top: 66px;
+  transform: translateX(-50%);
+  text-align: center;
+  white-space: nowrap;
+}
+.party__lab b {
+  display: block;
+  font-size: 16px;
+  font-weight: 700;
+}
+.party__lab span {
+  display: block;
+  font-size: var(--size-meta);
+  color: var(--lichen);
+  font-variant-numeric: tabular-nums;
+}
+.party__path--down .party__lab {
+  left: 72px;
+  top: 50%;
+  transform: translateY(-50%);
+  text-align: left;
+}
+
+/* C: live, on a screen. */
+.party__dev {
+  opacity: 0;
+  transform-origin: 50% 100%;
+}
+.party__browser {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--white);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--spruce) 12%, transparent), 0 18px 0 -10px color-mix(in srgb, var(--spruce) 6%, transparent);
+}
+.party__bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.45em;
+  height: 2.4em;
+  padding: 0 0.9em;
+  background: var(--selected);
+  border-bottom: 1px solid var(--hairline);
+}
+.party__bar i {
+  width: 0.62em;
+  height: 0.62em;
+  border-radius: 50%;
+  background: var(--hairline);
+}
+.party__url {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  max-width: 60%;
+  height: 1.5em;
+  margin-left: 0.8em;
+  padding: 0 0.9em;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--white);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  color: var(--slate);
+  font-size: max(13px, 0.8em);
+  white-space: nowrap;
+}
+.party__screen {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  min-height: 0;
+}
+.party__phone {
+  padding: 0.5em;
+  border-radius: 2.2em;
+  background: var(--spruce);
+  box-shadow: 0 18px 0 -10px color-mix(in srgb, var(--spruce) 8%, transparent);
+}
+.party__phone-scr {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 1.75em;
+  background: var(--white);
+}
+.party__shot {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+/* No picture of it yet: its title on a card in the team's first colour. */
+.party__card {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.3em;
+  height: 100%;
+  padding: 8%;
+  color: var(--white);
+  background:
+    radial-gradient(70% 60% at 80% 20%, color-mix(in srgb, var(--your-turn) 55%, transparent), transparent 70%),
+    linear-gradient(160deg, color-mix(in srgb, var(--party-tint, var(--spruce)) 70%, var(--spruce)), var(--spruce));
+}
+.party__card small {
+  font-size: max(13px, 0.9em);
+  opacity: 0.85;
+}
+.party__card strong {
+  font-family: var(--font-display);
+  font-size: 2.2em;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+.party__card em {
+  font-family: var(--font-mono);
+  font-size: max(13px, 0.9em);
+  font-style: normal;
+}
+.party__shot--phone.party__card strong {
+  font-size: 1.9em;
+}
+.party__badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  width: calc(100vw - 32px);
+  max-width: 640px;
+}
+.party__badge {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 48px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: var(--spruce);
+  color: var(--white);
+  opacity: 0;
+  white-space: nowrap;
+}
+.party__badge small {
+  font-size: 13px;
+  line-height: 1.1;
+  opacity: 0.8;
+}
+.party__badge b {
+  font-size: 15px;
+  line-height: 1.15;
+}
+.party__badge--later {
+  background: transparent;
+  color: var(--lichen);
+  border: 1.5px dashed var(--quiet);
+}
+
+/* The team. */
+.party__actor {
+  transform-origin: 50% 91.5%;
+  pointer-events: none;
+}
+.party__actor .wf {
+  display: block;
+}
+.party__name {
+  width: 120px;
+  font-size: var(--size-meta);
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+  transform-origin: 50% 0;
+}
+.party__name span {
+  display: block;
+  font-weight: 400;
+  color: var(--lichen);
+}
+.party__name--night {
+  color: var(--party-night-ink);
+}
+.party__name--night span {
+  color: var(--party-night-ink2);
+}
+
+/* D: the party. */
+.party__ptitle {
+  width: calc(100vw - 32px);
+  max-width: 1100px;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(34px, 6.4vw, 84px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--party-night-ink);
+  opacity: 0;
+}
+.party__psub {
+  width: calc(100vw - 32px);
+  margin: 0;
+  font-size: clamp(15px, 1.6vw, 19px);
+  text-align: center;
+  color: var(--party-night-ink2);
+  opacity: 0;
+}
+.party__words {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.party__word {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-family: var(--font-hand);
+  font-size: clamp(18px, 2.2vw, 30px);
+  font-weight: 700;
+  white-space: nowrap;
+  opacity: 0;
+}
+.party__fan {
+  width: 120px;
+  height: 120px;
+  opacity: 0;
+  transform-origin: 50% 100%;
+}
+.party__fan svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.party__sw {
+  transform-origin: 60px 112px;
+}
+.party__sw-card {
+  stroke: var(--party-night);
+  stroke-width: 1.5;
+}
+.party__sw-pin {
+  fill: var(--party-night);
+  opacity: 0.5;
+}
+.party__check {
+  width: 210px;
+  padding: 12px 14px 10px;
+  border-radius: 14px;
+  background: var(--white);
+  opacity: 0;
+  transform-origin: 50% 100%;
+}
+.party__check-h {
+  margin: 0 0 6px;
+  font-family: var(--font-hand);
+  font-size: 15px;
+  font-weight: 700;
+}
+.party__check ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.party__check li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+  font-size: 14px;
+}
+.party__check li i {
+  position: relative;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1.5px var(--lichen);
+}
+/* A tick, drawn: in Spruce, popping in with --k. */
+.party__check li i::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 1px;
+  width: 6px;
+  height: 11px;
+  border: solid var(--ok);
+  border-width: 0 3px 3px 0;
+  transform: rotate(45deg) scale(var(--k, 0));
+  opacity: var(--k, 0);
+}
+/* A store on the list: no tick, "later". */
+.party__check li.party__later {
+  color: var(--lichen);
+}
+.party__check li.party__later i {
+  box-shadow: inset 0 0 0 1.5px var(--quiet);
+}
+.party__check li.party__later i::after {
+  display: none;
+}
+.party__check li.party__later span {
+  margin-left: auto;
+  font-family: var(--font-hand);
+  font-size: 13px;
+  opacity: var(--k, 0);
+}
+.party__burst {
+  width: 120px;
+  height: 120px;
+  margin: -60px 0 0 -60px;
+  opacity: 0;
+}
+.party__burst svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.party__burst-g line {
+  stroke: var(--your-turn);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.party__burst-g line.party__burst-w {
+  stroke: var(--white);
+}
+
+/* E: the credits. */
+.party__credits {
+  width: min(620px, calc(100vw - 32px));
+  text-align: center;
+  color: var(--party-night-ink);
+  opacity: 0;
+}
+.party__ctitle {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: clamp(30px, 4.6vw, 52px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+.party__lede {
+  margin: 0 0 54px;
+  color: var(--party-night-ink2);
+}
+.party__made {
+  margin: 0 0 14px;
+  font-size: var(--size-meta);
+  font-weight: 700;
+  color: var(--party-night-ink2);
+}
+.party__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 16px;
+  height: 68px;
+}
+.party__r {
+  text-align: right;
+  font-size: 16px;
+  color: var(--party-night-ink2);
+}
+.party__n {
+  text-align: left;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.party__slot {
+  display: block;
+  width: 64px;
+  height: 64px;
+}
+.party__slot--dot::after {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 14px;
+  margin: 25px auto;
+  border-radius: 50%;
+  background: var(--party-night-ink2);
+}
+.party__you {
+  width: 30px;
+  height: 30px;
+  margin: auto;
+  border-radius: 50%;
+  background: var(--your-turn);
+  /* Yellow always with Spruce: a Spruce ring inside, the yellow halo outside. */
+  box-shadow: inset 0 0 0 2px var(--spruce), 0 0 0 2px var(--party-night), 0 0 0 3.5px var(--your-turn);
+}
+.party__note {
+  margin: 8px 0 0;
+  font-size: var(--size-meta);
+  color: var(--party-night-ink2);
+}
+.party__nums {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 26px 16px;
+  margin: 60px 0 18px;
+}
+.party__nums b {
+  display: block;
+  font-family: var(--font-display);
+  font-size: clamp(40px, 6vw, 64px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.party__nums span {
+  color: var(--party-night-ink2);
+}
+.party__fin {
+  margin-top: 56px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* The end card: real words and actions, over the stage. */
+.party__end {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(100vw - 32px);
+  max-width: 980px;
+  margin: 0;
+  translate: -50% -50%;
+  text-align: center;
+  color: var(--party-night-ink);
+  opacity: 0;
+  visibility: hidden;
+}
+.party__wm {
+  display: block;
+  height: 22px;
+  width: auto;
+  margin: 0 auto 18px;
+  color: var(--party-night-ink);
+}
+.party__etitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(32px, 5.4vw, 64px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+.party__places {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.party__place {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--white) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--white) 16%, transparent);
+  font-size: var(--size-meta);
+  font-weight: 700;
+}
+.party__place::before {
+  content: "✓";
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--white);
+  color: var(--spruce);
+  font-size: 12px;
+}
+.party__place a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: inherit;
+  text-underline-offset: 3px;
+}
+@media (pointer: coarse) {
+  .party__place,
+  .party__place a {
+    min-height: 48px;
+  }
+}
+.party__place-at {
+  font-weight: 400;
+}
+/* A store: not yet, dashed and quiet. */
+.party__place--later {
+  background: transparent;
+  box-shadow: none;
+  outline: 1.5px dashed color-mix(in srgb, var(--party-night-ink2) 60%, transparent);
+  outline-offset: -1.5px;
+  color: var(--party-night-ink2);
+  padding-left: 12px;
+}
+.party__place--later::before {
+  display: none;
+}
+.party__erow {
+  display: flex;
+  justify-content: center;
+  margin: 28px auto 0;
+}
+.party__eslot {
+  flex: none;
+}
+.party__by {
+  max-width: 36em;
+  margin: 10px auto 18px;
+  color: var(--party-night-ink2);
+  text-wrap: balance;
+}
+.party__eacts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.party__eacts .pill--secondary {
+  background: transparent;
+  color: var(--party-night-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--party-night-ink) 50%, transparent);
+}
+
+/* The controls: always there, over the stage. */
+.party__ctl {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 10;
+  display: flex;
+  gap: 8px;
+}
+.party__ctl-gap {
+  flex: 1;
+}
+.party__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--white) 92%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--spruce) 18%, transparent);
+  color: var(--spruce);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.party__btn:hover {
+  background: var(--white);
+}
+.party__btn:focus-visible,
+.party__place a:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.party__btn[hidden] {
+  display: none;
+}
+/* The speaker, drawn: crossed out when off, with waves when on. */
+.party__btn-ico {
+  position: relative;
+  width: 18px;
+  height: 18px;
+}
+.party__btn-ico::before {
+  content: "";
+  position: absolute;
+  left: 1px;
+  top: 3px;
+  width: 9px;
+  height: 12px;
+  background: currentcolor;
+  clip-path: polygon(0 30%, 40% 30%, 100% 0, 100% 100%, 40% 70%, 0 70%);
+}
+.party__btn-ico::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 4px;
+  width: 6px;
+  height: 10px;
+}
+.party__btn-ico--off::after {
+  background: linear-gradient(45deg, transparent 42%, currentcolor 42% 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, currentcolor 42% 58%, transparent 58%);
+}
+.party__btn-ico--on::after {
+  border: 2px solid currentcolor;
+  border-left: 0;
+  border-radius: 0 10px 10px 0;
+}
+.party__progress {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  height: 3px;
+  background: color-mix(in srgb, var(--decor) 60%, transparent);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+}
+
+/* Instead of the party: one line and the way on. */
+.party-notice {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  max-width: 32rem;
+  margin: 18vh auto 0;
+  padding: var(--space-4);
+  text-align: center;
+}
+.party-notice__head {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--size-page-title);
+}
+.party-notice__line {
+  margin: 0;
+  color: var(--lichen);
+}
+
+@media (max-width: 600px) {
+  .party__btn {
+    padding: 0 13px;
+  }
+  .party__close .party__btn-l {
+    font-size: 14px;
+  }
+  .party__row {
+    grid-template-columns: minmax(0, 1fr) 52px minmax(0, 1fr);
+    column-gap: 10px;
+    height: 60px;
+  }
+  .party__n {
+    font-size: 20px;
+  }
+  .party__slot {
+    width: 52px;
+    height: 52px;
+  }
+  .party__check {
+    width: 184px;
+  }
+}

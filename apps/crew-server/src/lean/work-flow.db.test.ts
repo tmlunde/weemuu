@@ -305,7 +305,9 @@ describe.skipIf(!testDatabaseUrl)("work, end to end (lean)", { timeout: 30_000 }
     const plan = await openItem("plan");
     await idle();
     await post(`/api/items/${plan.id}/answer`, { choice: "yes" });
-    await openItem("ship");
+    // Not pushed: no Ship card, but why, with Push again.
+    const why = await openItem("question");
+    expect(why).toMatchObject({ title: `Weemuu couldn't push ${made.body.ref} yet, so it isn't ready to ship`, payload: { options: ["Push again", "Leave it for now"], pushFailed: true } });
     await idle();
     const rec = (await get(`/api/names/${made.body.ref}`)).body;
     expect(rec.lean.failed).toMatchObject({ code: "reconnect", reason: "GitHub says the install of GitHub app (weemuu) isn't valid any more. Reconnect GitHub in Connections." });
@@ -314,6 +316,8 @@ describe.skipIf(!testDatabaseUrl)("work, end to end (lean)", { timeout: 30_000 }
     expect((await post(`/api/tasks/${made.body.ref}/push`)).status).toBe(200);
     expect((await get(`/api/names/${made.body.ref}`)).body.lean.failed).toBeNull();
     expect(github.calls).toEqual(["push aaaaaaa → weemuu/duuni/phs-1", "pr weemuu/duuni/phs-1 → main"]);
+    // Pushed: now the Ship card.
+    await openItem("ship");
   });
 
   it("the tools: a stranger is refused unread; a run not on a task can't act on one; the gate's checks", async () => {

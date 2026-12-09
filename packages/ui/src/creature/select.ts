@@ -6,6 +6,8 @@
 export const LIVE_MIN = 48;
 /** At most this many live at once. */
 export const LIVE_MAX = 3;
+/** Under this size a face that waits for the owner attends 30 s between waves, not 8 (brain.ts attendFor). */
+export const ATTEND_SMALL_UNDER = 64;
 
 export interface FaceSlot {
   id: number;
@@ -13,16 +15,18 @@ export interface FaceSlot {
   onScreen: boolean;
   /** The face asks for the owner (needs you): it goes first. */
   needs: boolean;
+  /** A run of it is open (think, read, write): next after the owner's turn. */
+  running?: boolean;
 }
 
 /**
  * The faces drawn live this frame: on screen, 48 px or more, at most three; a face that needs
- * the owner first, then the biggest, then the first on the page. None under reduced motion.
+ * the owner first, then one at work, then the biggest, then the first on the page. None under reduced motion.
  */
 export function pickLive(slots: FaceSlot[], reduced: boolean, max = LIVE_MAX): Set<number> {
   if (reduced) return new Set();
   const can = slots.filter((s) => s.onScreen && s.size >= LIVE_MIN);
-  can.sort((a, b) => Number(b.needs) - Number(a.needs) || b.size - a.size || a.id - b.id);
+  can.sort((a, b) => Number(b.needs) - Number(a.needs) || Number(!!b.running) - Number(!!a.running) || b.size - a.size || a.id - b.id);
   return new Set(can.slice(0, max).map((s) => s.id));
 }
 

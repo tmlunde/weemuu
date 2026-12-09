@@ -46,7 +46,8 @@ export function leanRoutes(d: LeanDeps): PlainRoute[] {
  */
 export function shellFor(who: Who & { name?: string }, s: Shell, mine: Set<string> | null = null): Shell & { me: { role: Who["role"] } } {
   if (who.role === "owner") return { ...s, me: { role: "owner" } };
-  const calm = (p: Shell["projects"][number]) => ({ ...p, state: p.state === "needs" ? ("resting" as const) : p.state });
+  // Their projects show no Needs-you state or count; who works there and when it last moved stay.
+  const calm = (p: Shell["projects"][number]) => ({ ...p, state: p.state === "needs" ? (p.working.length ? ("moving" as const) : ("resting" as const)) : p.state, waiting: 0 });
   const on = (p: { id: string }) => !!mine?.has(p.id);
   return {
     ...s,

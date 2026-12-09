@@ -16,6 +16,7 @@ import { appendInTransaction, type NewEntry } from "../tasklog/store.ts";
 import { parseRepo } from "../connections/github.ts";
 import { ConnectionError, CONNECTION_KINDS, CONNECTION_STATUSES, MAX_MONTHLY_CAP_USD, MAX_REPOS, monthStart, parseConfig, type ConfigValue, type ConnectionKind, type ConnectionStatus, type ConnectionView, type NewConnection, type RoleLevel, type Use } from "../connections/store.ts";
 import { VaultError, type Vault } from "../connections/vault.ts";
+import { awsKeyText, readAwsKey } from "../connections/amplify.ts";
 
 export type DbKind = "github_app" | "github_token" | "api_key" | "server" | "telegram";
 export type ServerLevel = "read" | "write";
@@ -66,6 +67,12 @@ const plain = (v: unknown, max: number): string | null => {
 /** The page's kind for a stored one. */
 export const pageKind = (k: DbKind): ConnectionKind => (k === "github_app" || k === "github_token" ? "github" : k === "telegram" ? "api_key" : k);
 const dbKind = (k: ConnectionKind, provider: string): DbKind => (k === "github" ? (provider === "github_app" ? "github_app" : "github_token") : k);
+/**
+ * Weemuu's own keys: crew-server alone calls with them (AWS Amplify: connections/amplify.ts,
+ * lean/amplify.ts). No role is ever given one and no run ever gets one, whatever the grants say.
+ */
+export const WEEMUU_OWN_KEYS: ReadonlySet<string> = new Set(["amplify"]);
+const ownKey = (provider: string) => WEEMUU_OWN_KEYS.has(provider);
 /** Write is for a GitHub app only: its tokens are an hour long, for one repo, and only Weemuu holds them. */
 const mayWrite = (k: DbKind) => k === "github_app";
 
@@ -131,8 +138,15 @@ export function createLeanConnections(deps: LeanConnectionsDeps) {
     return [...out].sort(([a], [b]) => (a < b ? -1 : 1)).map(([role, level]) => ({ role, level }));
   };
   const describe = (grants: { role: string; level: string }[]) => grants.map((g) => `${g.role} (${g.level})`).join(", ") || "none";
-  const hintFor = (kind: DbKind, secret: string): string | null => (kind !== "server" && secret.length >= 16 && !secret.startsWith("-----BEGIN") ? secret.slice(-4) : null);
-  const parseSecret = (raw: unknown): string => {
+  // A secret of parts (an AWS key, JSON) keeps no hint: its last characters are the secret's.
+  const hintFor = (kind: DbKind, secret: string): string | null => (kind !== "server" && secret.length >= 16 && !secret.startsWith("-----BEGIN") && !secret.startsWith("{") ? secret.slice(-4) : null);
+  const parseSecret = (raw: unknown, provider = ""): string => {
+    // An AWS key is its two parts, checked, kept as JSON with exactly those.
+    if (provider === "amplify") {
+      const k = readAwsKey(raw);
+      if (!k) throw new ConnectionError("bad_input", "secret");
+      return awsKeyText(k);
+    }
     if (typeof raw !== "string" || !raw.trim()) throw new ConnectionError("bad_input", "secret");
     return raw.trim();
   };
@@ -212,11 +226,12 @@ export function createLeanConnections(deps: LeanConnectionsDeps) {
     if (!PROVIDER.test(provider)) throw new ConnectionError("bad_input", "provider");
     const label = plain(rawLabel, 80);
     if (!label) throw new ConnectionError("bad_input", "label");
-    const secret = parseSecret(rawSecret);
+    const secret = parseSecret(rawSecret, provider);
     const config = parseConfig(rawConfig, secret);
     const roles = parseRoles(rawRoles, kind);
-    // Servers are given per agent (setGrants), never to a role.
-    if ((kind === "server" || kind === "telegram") && roles.length) throw new ConnectionError("bad_input", "roles");
+    // Servers are given per agent (setGrants), never to a role; Weemuu's own keys to no one.
+    if ((kind === "server" || kind === "telegram" || ownKey(provider)) && roles.length) throw new ConnectionError("bad_input", "roles");
+    if (ownKey(provider) && kind !== "api_key") throw new ConnectionError("bad_input", "kind");
     const cid = randomUUID();
     const sealed = seal(secret, cid, kind);
     return inTx(async (c) => {
@@ -227,7 +242,7 @@ export function createLeanConnections(deps: LeanConnectionsDeps) {
     });
   }
 
-  const roleAllowed = (r: Row, role: string) => r.kind !== "server" && r.kind !== "telegram" && known.has(role) && Object.hasOwn(r.role_levels ?? {}, role);
+  const roleAllowed = (r: Row, role: string) => r.kind !== "server" && r.kind !== "telegram" && !ownKey(r.provider) && known.has(role) && Object.hasOwn(r.role_levels ?? {}, role);
 
   return {
     async list(): Promise<LeanConnectionView[]> {
@@ -243,6 +258,7 @@ export function createLeanConnections(deps: LeanConnectionsDeps) {
     /** Refuses roles a connection of this kind can't take. Missing means none. */
     checkRoles(raw: unknown, kind: ConnectionKind, provider = ""): void {
       const roles = parseRoles(raw, dbKind(kind, provider));
+      if (ownKey(provider) && roles.length) throw new ConnectionError("bad_input", "roles");
       if (kind === "server" && (raw !== undefined || roles.length)) throw new ConnectionError("bad_input", "roles");
     },
 
@@ -285,6 +301,7 @@ export function createLeanConnections(deps: LeanConnectionsDeps) {
       return withRow(rawId, async (c, r) => {
         if (r.kind === "server" || r.kind === "telegram") throw new ConnectionError("bad_input", "roles");
         const roles = parseRoles(rawRoles, r.kind);
+        if (ownKey(r.provider) && roles.length) throw new ConnectionError("bad_input", "roles");
         const before = r.role_levels ?? {};
         await c.query(`DELETE FROM ${s}."grant" WHERE connection_id = $1 AND role IS NOT NULL AND project_id IS NULL AND NOT (role = ANY($2::text[]))`, [r.id, roles.map((g) => g.role)]);
         for (const g of roles) {
@@ -376,9 +393,9 @@ export function createLeanConnections(deps: LeanConnectionsDeps) {
     },
 
     async replaceSecret(rawId: string, rawSecret: unknown): Promise<LeanConnectionView> {
-      const secret = parseSecret(rawSecret);
       return withRow(rawId, async (c, r) => {
         if (isLocal(r)) throw new ConnectionError("bad_input", "secret");
+        const secret = parseSecret(rawSecret, r.provider);
         const sealed = seal(secret, r.id, r.kind);
         await c.query(`UPDATE ${s}.connection SET sealed_secret = $2, hint = $4, status = 'untested', status_reason = NULL, tested_at = NULL, updated_at = $3 WHERE id = $1`, [r.id, sealed, new Date(now()), hintFor(r.kind, secret)]);
         return { result: await reread(c, r.id), log: [entry("connection.secret_replaced", r, `New secret for ${r.label}`)] };
