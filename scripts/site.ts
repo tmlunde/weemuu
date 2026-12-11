@@ -4,7 +4,7 @@ import { createReadStream, existsSync, readFileSync, statSync, writeFileSync } f
 import { createServer } from "node:http";
 import { extname, join } from "node:path";
 import { ROOT } from "./lib/run.ts";
-import { pageMarkdown, SITE_DIR, sitemapXml, sitePages, withFooter, withMarkdownLink } from "./lib/site.ts";
+import { pageMarkdown, SITE_DIR, sitemapXml, sitePages, withAnalytics, withFooter, withMarkdownLink } from "./lib/site.ts";
 
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".webp": "image/webp",
@@ -16,7 +16,7 @@ export function writeFooters(): string[] {
   for (const f of sitePages(ROOT)) {
     const file = join(ROOT, SITE_DIR, f);
     const html = readFileSync(file, "utf8");
-    const next = withMarkdownLink(withFooter(f, html));
+    const next = withAnalytics(withMarkdownLink(withFooter(f, html)));
     if (next !== html) {
       writeFileSync(file, next);
       changed.push(f);

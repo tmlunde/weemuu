@@ -92,16 +92,12 @@ export function withFooter(file: string, html: string): string {
   return html.replace(FOOT_NAV, footerNav(file));
 }
 
-/** Folders that aren't pages of the site: lol/ tries Google Tag Manager (noindex), so it stays out of the sitemap, the footer and the page checks. */
-export const NOT_PAGES = new Set(["lol"]);
-
 /** Every page of the site, as paths under SITE_DIR. */
 export function sitePages(root: string): string[] {
   const out: string[] = [];
   const walk = (dir: string) => {
     for (const n of readdirSync(join(root, SITE_DIR, dir))) {
       const rel = dir ? `${dir}/${n}` : n;
-      if (!dir && NOT_PAGES.has(n)) continue;
       if (statSync(join(root, SITE_DIR, rel)).isDirectory()) walk(rel);
       else if (n === "index.html") out.push(rel);
     }
@@ -184,6 +180,15 @@ export function pageMarkdown(file: string, html: string): string {
 
 const MD_LINK = '<link rel="alternate" type="text/markdown" href="index.md">';
 /** The page with its link to its Markdown copy, once, after the canonical link. */
+/** Google Analytics after the visitor's OK: assets/analytics.js on every page (the privacy page's "Our websites"). */
+export const ANALYTICS = '<script src="/assets/analytics.js" defer></script>';
+
+/** The page with the analytics script at the end of its head, once. */
+export function withAnalytics(html: string): string {
+  if (html.includes(ANALYTICS)) return html;
+  return html.replace("</head>", `${ANALYTICS}\n</head>`);
+}
+
 export function withMarkdownLink(html: string): string {
   if (html.includes(MD_LINK)) return html;
   return html.replace(/(<link rel="canonical"[^>]*>)/, `$1\n${MD_LINK}`);
