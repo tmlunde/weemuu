@@ -48,7 +48,7 @@ If you say OK, Google Analytics sets its cookies (`_ga` and `_ga_` followed by a
 
 Our legal basis is your consent (GDPR article 6(1)(a)). Google Ireland Limited processes the data for us. Google may move it to the United States under the EU–US Data Privacy Framework. Google Analytics keeps the data for 14 months.
 
-Your answer is kept in your browser (`weemuu-analytics` in its local storage), so the banner asks only once. To change your answer, clear this site’s data in your browser, and the banner asks again. Saying no changes nothing else on the site.
+Your answer is kept in your browser (`weemuu-analytics` in its local storage), so the banner asks only once on each of the two sites. To change your answer, press Analytics: your choice at the bottom of any page, or clear the site’s data in your browser. Saying no changes nothing else on the site.
 
 ### Web server logs
 

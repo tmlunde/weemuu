@@ -65,6 +65,7 @@ ${where}
 <link rel="stylesheet" href="/theme/tokens.css">
 <link rel="stylesheet" href="/theme/docs.css">
 <script src="/theme/docs.js" defer></script>
+<script src="/theme/analytics.js" defer></script>
 </head>`;
 }
 

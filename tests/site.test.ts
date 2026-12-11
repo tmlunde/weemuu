@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadPages } from "../scripts/lib/docs.ts";
 import { ROOT } from "../scripts/lib/run.ts";
-import { brokenSiteLinks, FOOTER, pageMarkdown, SITE_DIR, sitemapXml, sitePages, withFooter, withMarkdownLink } from "../scripts/lib/site.ts";
+import { ANALYTICS, brokenSiteLinks, FOOTER, pageMarkdown, SITE_DIR, sitemapXml, sitePages, withFooter, withMarkdownLink } from "../scripts/lib/site.ts";
 
 describe("weemuu.com", () => {
   const pages = sitePages(ROOT);
@@ -65,6 +65,18 @@ describe("weemuu.com", () => {
     expect(shown.length).toBeGreaterThanOrEqual(4);
     expect(faq.mainEntity!.map((q) => [q.name, q.acceptedAnswer.text])).toEqual(shown);
     expect(readFileSync(join(ROOT, SITE_DIR, "robots.txt"), "utf8")).toMatch(/^Content-Signal: search=yes, ai-input=yes, ai-train=(yes|no)$/m);
+  });
+
+  it("loads Google Analytics only through assets/analytics.js, which waits for the visitor's OK", () => {
+    for (const f of pages) {
+      const html = readFileSync(join(ROOT, SITE_DIR, f), "utf8");
+      expect(html.split(ANALYTICS).length, f).toBe(2);
+      expect(html, f).not.toContain("googletagmanager");
+    }
+    const js = readFileSync(join(ROOT, SITE_DIR, "assets/analytics.js"), "utf8");
+    expect(js).toMatch(/if \(said === "yes"\) load\(\);\s*else if \(said !== "no"\) ask\(\);/);
+    expect(readFileSync(join(ROOT, SITE_DIR, "privacy/index.html"), "utf8")).toContain("Analytics: your choice");
+    expect(js).toContain("Analytics: your choice");
   });
 
   it("links only to files the site has", () => {

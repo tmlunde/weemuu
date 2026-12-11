@@ -48,6 +48,8 @@ export function build(out = OUT): { pages: number } {
   cpSync(join(ROOT, "packages/ui/src/tokens.css"), join(out, "theme/tokens.css"));
   cpSync(join(DOCS, "theme"), join(out, "theme"), { recursive: true });
   for (const [pkg, file] of FONTS) cpSync(join(ROOT, "packages/ui/node_modules/@fontsource-variable", pkg, "files", file), join(out, "theme/fonts", file));
+  // Google Analytics after the visitor's OK: the same script as weemuu.com's.
+  cpSync(join(ROOT, "apps/site/public/assets/analytics.js"), join(out, "theme/analytics.js"));
   if (existsSync(join(ROOT, PUBLIC_DIR))) cpSync(join(ROOT, PUBLIC_DIR), out, { recursive: true });
 
   for (const p of pages) {
