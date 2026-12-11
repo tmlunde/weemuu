@@ -17,6 +17,12 @@ export interface RunOutcome {
   resultText: string;
   /** Stdout lines that weren't JSON, last few KB: claude prints some refusals plainly. */
   plain: string;
+  /**
+   * A turn's result is the latest thing claude said: a result with turns in it, and no work since
+   * (runner step 6 ends a claude that stays alive after it). A resumed session repeats its last
+   * result first, with num_turns 0, before the new turn's work: that one doesn't count.
+   */
+  turnEnded: boolean;
 }
 
 const MAX_TEXT = 4000;
@@ -39,7 +45,7 @@ const num = (v: unknown): number | null => (typeof v === "number" && Number.isFi
 const str = (v: unknown, n = 200): string | null => (typeof v === "string" && v ? v.slice(0, n) : null);
 
 export class StreamReader {
-  readonly out: RunOutcome = { sawResult: false, isError: true, subtype: null, costUsd: null, tokensIn: null, tokensOut: null, sessionId: null, model: null, resultText: "", plain: "" };
+  readonly out: RunOutcome = { sawResult: false, isError: true, subtype: null, costUsd: null, tokensIn: null, tokensOut: null, sessionId: null, model: null, resultText: "", plain: "", turnEnded: false };
   private rest = "";
 
   /** A chunk of stdout, possibly split mid-line. */
@@ -70,7 +76,11 @@ export class StreamReader {
     if (m.type === "system" && m.subtype === "init") {
       o.sessionId = str(m.session_id) ?? o.sessionId;
       o.model = str(m.model, 100) ?? o.model;
-    } else if (m.type === "result") {
+    } else if (m.type === "assistant" || m.type === "user" || m.type === "stream_event") {
+      o.turnEnded = false;
+    }
+    if (m.type === "result") {
+      o.turnEnded = (num(m.num_turns) ?? 1) > 0;
       o.sawResult = true;
       o.subtype = str(m.subtype, 100);
       o.isError = m.is_error === true || m.subtype !== "success";

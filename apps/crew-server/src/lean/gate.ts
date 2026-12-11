@@ -88,8 +88,9 @@ export const STALL_MS = 15 * 60_000;
 export const MAX_NUDGES = 2;
 
 /** The turn a stalled task's holder gets: its step again, and why it stood still. */
-export function nudgeWords(ref: string): string {
-  return `${ref} stood still: your last turn ended without hand_over, hand_in or an ask, and nothing is running. Go on from where you are. When the step is done, hand_over. When you need the owner (an approval, a decision, something you can't reach), ask with ask_owner: a question in your reply alone reaches nobody.`;
+export function nudgeWords(ref: string, step?: string): string {
+  const done = step === "ship" ? "When you have looked at the live site, say what you saw with went_live." : "When the step is done, hand_over.";
+  return `${ref} stood still: your last turn ended without hand_over, hand_in or an ask, and nothing is running. Go on from where you are. ${done} When you need the owner (an approval, a decision, something you can't reach), ask with ask_owner: a question in your reply alone reaches nobody.`;
 }
 
 /** Who may hold each step, by role, first match first (docs/plans/process.md). */
@@ -585,7 +586,7 @@ export function createGate(d: GateDeps) {
     },
 
     /**
-     * The stalled tasks (docs/plans/stuck-work.md §1): doing, not at Ship, with no parts still
+     * The stalled tasks (docs/plans/stuck-work.md §1): doing, not at Ship (but in its live check), with no parts still
      * open, its holder in no run, nothing asked or due for it, and nothing said in its thread for
      * STALL_MS. Its holder gets one more turn that says so (at most MAX_NUDGES for a step), then
      * the owner is asked in Needs you, with the holder's last words. One task per Weemuu a tick.
@@ -595,7 +596,11 @@ export function createGate(d: GateDeps) {
       const rows = (
         await d.pool.query<{ id: string; nudges: number }>(
           `SELECT t.id, t.nudges FROM ${s}.task t
-            WHERE t.state = 'doing' AND NOT t.trial AND NOT t.turn_due AND t.step <> 'ship' AND t.agent_id IS NOT NULL AND t.chat_id IS NOT NULL
+            WHERE t.state = 'doing' AND NOT t.trial AND NOT t.turn_due AND t.agent_id IS NOT NULL AND t.chat_id IS NOT NULL
+              -- At Ship only its live check (lean/ship-state.ts "checking it live"): a whole task whose
+              -- latest hand-in is merged and whose Amplify build, if followed, succeeded.
+              AND (t.step <> 'ship' OR (t.parent_id IS NULL AND (t.amplify IS NULL OR t.amplify->>'status' = 'succeed')
+                AND (SELECT h.merged_at FROM ${s}.hand_in h WHERE h.task_id = t.id ORDER BY h.created_at DESC, h.id DESC LIMIT 1) IS NOT NULL))
               AND NOT EXISTS (SELECT 1 FROM ${s}.task p WHERE p.parent_id = t.id AND p.state IN ('todo', 'doing', 'review'))
               AND NOT EXISTS (SELECT 1 FROM ${s}.run r WHERE r.agent_id = t.agent_id AND r.status = 'running')
               AND NOT EXISTS (SELECT 1 FROM ${s}.item i WHERE (i.task_ref = t.ref OR i.chat_id = t.chat_id) AND (i.state = 'open' OR i.resume_due))
@@ -616,7 +621,7 @@ export function createGate(d: GateDeps) {
             // Counted first, so a turn that waits (onBusy) can give it back whenever it learns it.
             await d.pool.query(`UPDATE ${s}.task SET nudges = nudges + 1 WHERE id = $1`, [t.id]);
             // Busy after all (its other task's run started in between): the turn is owed, and this nudge isn't spent.
-            await d.chats.turn(t.chatId, t.agent.id, `${stepPrompt(t, null)}\n\n${nudgeWords(t.ref)}`, {
+            await d.chats.turn(t.chatId, t.agent.id, `${stepPrompt(t, null)}\n\n${nudgeWords(t.ref, t.step)}`, {
               onBusy: async () => {
                 await d.work.due(t.ref, true);
                 await d.pool.query(`UPDATE ${s}.task SET nudges = greatest(nudges - 1, 0) WHERE id = $1`, [t.id]);

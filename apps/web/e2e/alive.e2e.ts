@@ -164,7 +164,7 @@ test("every card says what is really happening, and only an open run moves", asy
   const whole = await card(page, "EAR-1");
   const rows = whole.getByRole("list", { name: "EAR-1's parts" }).getByRole("link");
   await expect(rows).toHaveCount(4);
-  await expect(rows.nth(0)).toContainText("Handed in");
+  await expect(rows.nth(0)).toContainText("Built, ships with the task");
   await expect(rows.nth(0)).toHaveClass(/pipe-part--done/);
   await expect(rows.nth(1)).toContainText(/Editing src\/tiles\.ts · \d+ s/);
   await expect(rows.nth(2).locator(".pipe-act")).toHaveText("For you");

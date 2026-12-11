@@ -1064,6 +1064,11 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
     };
     const gate = createGate({ pool, schema, work, chats, workspace, hosting, builtScreen: (t) => builtScreen({ pool, schema, dataDir: d.dataDir }, t), merge: async (t) => void (await ship.merge(t)), raise: (o) => items.raise(o), setup: { ok: (i) => taskSetup.ok(i), ready: setupReady }, heal: (ref) => (healRef ? healRef(ref) : Promise.resolve(false)), timeoutMs: Math.max(lead.timeoutMs, 30 * 60_000), log: (l) => console.error(`crew-server: ${l}`) });
     gateRef = gate;
+    // The turns a restart took: a lost run that was its task's turn is owed again (work.ts turnsBack).
+    if (lost.length) {
+      const back = await work.turnsBack(lost.map((r) => r.id)).catch((e: unknown) => (console.error(`crew-server: turns back: ${(e as Error).message}`), []));
+      if (back.length) console.log(`crew-server: their turn came back after the restart: ${back.join(", ")}`);
+    }
     shipRef = ship;
     // The turns the process owes (a new step holder's, the line), the answers still due to their
     // Weemuu, and the tasks that stalled (docs/plans/stuck-work.md §1): every half minute, in turn.

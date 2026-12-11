@@ -136,8 +136,8 @@ describe("the state table, row by row", () => {
   });
 
   it("handed in / done: a done part, happy, dim, still", () => {
-    expect(aliveOf(t({ stage: "done", shipsWith: "EAR-1", parent: "EAR-1" }), NOW)).toMatchObject({ state: "done", face: "happy", dim: 1, motion: "", line: "Handed in" });
-    expect(partAlive({ name: "EAR-1.1", title: "Shell", step: "build", done: true, agent: "Kiko" })).toMatchObject({ state: "done", line: "Handed in" });
+    expect(aliveOf(t({ stage: "done", shipsWith: "EAR-1", parent: "EAR-1" }), NOW)).toMatchObject({ state: "done", face: "happy", dim: 1, motion: "", line: "Built, ships with the task" });
+    expect(partAlive({ name: "EAR-1.1", title: "Shell", step: "build", done: true, agent: "Kiko" })).toMatchObject({ state: "done", line: "Built, ships with the task" });
   });
 
   it("paused: asleep, dim, beats running, stopped, in line, not started and stood still", () => {

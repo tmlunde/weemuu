@@ -92,12 +92,16 @@ export function withFooter(file: string, html: string): string {
   return html.replace(FOOT_NAV, footerNav(file));
 }
 
+/** Folders that aren't pages of the site: lol/ tries Google Tag Manager (noindex), so it stays out of the sitemap, the footer and the page checks. */
+export const NOT_PAGES = new Set(["lol"]);
+
 /** Every page of the site, as paths under SITE_DIR. */
 export function sitePages(root: string): string[] {
   const out: string[] = [];
   const walk = (dir: string) => {
     for (const n of readdirSync(join(root, SITE_DIR, dir))) {
       const rel = dir ? `${dir}/${n}` : n;
+      if (!dir && NOT_PAGES.has(n)) continue;
       if (statSync(join(root, SITE_DIR, rel)).isDirectory()) walk(rel);
       else if (n === "index.html") out.push(rel);
     }
@@ -136,4 +140,51 @@ export function sitemapXml(pages: string[]): string {
   const urls = [...pages].sort((a, b) => (a === "index.html" ? -1 : b === "index.html" ? 1 : a.localeCompare(b)));
   const rows = urls.map((f) => `  <url><loc>${SITE_URL}/${pagePath(f)}</loc></url>`).join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${rows}\n</urlset>\n`;
+}
+
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", rsquo: "’", lsquo: "‘", ldquo: "“", rdquo: "”", mdash: "—", ndash: "–", hellip: "…", middot: "·", copy: "©" };
+const decode = (s: string) =>
+  s.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (m, e: string) => (e[0] === "#" ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : (ENTITIES[e.toLowerCase()] ?? m)));
+
+/** A page's <main> as plain Markdown, for AI agents (pnpm site:footer writes it beside the page as
+ *  index.md, and the page links it as its text/markdown alternate). Headings, paragraphs, lists and
+ *  links; what is only drawn (svg, the film, aria-hidden parts) is left out. */
+export function pageMarkdown(file: string, html: string): string {
+  const title = decode(/<title>([^<]*)<\/title>/.exec(html)?.[1] ?? "");
+  const url = `${SITE_URL}/${pagePath(file)}`;
+  let m = /<main[^>]*>([\s\S]*?)<\/main>/.exec(html)?.[1] ?? "";
+  m = m
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<(script|style|svg|video|template|button)\b[\s\S]*?<\/\1>/gi, "")
+    .replace(/<([a-z0-9]+)\b[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/\1>/gi, "")
+    .replace(/<a\b[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, (_, href: string, text: string) => {
+      const t = text.replace(/<[^>]+>/g, "").trim();
+      if (!t) return "";
+      const abs = /^(https?:|mailto:)/.test(href) ? href : href.startsWith("#") ? `${url}${href}` : new URL(href, url).href;
+      return `[${t}](${abs})`;
+    })
+    .replace(/<code\b[^>]*>([\s\S]*?)<\/code>/gi, (_, c: string) => "`" + c.replace(/<[^>]+>/g, "").trim() + "`")
+    .replace(/<h([1-4])\b[^>]*>([\s\S]*?)<\/h\1>/gi, (_, n: string, t: string) => `\n\n${"#".repeat(Number(n))} ${t.replace(/<[^>]+>/g, "").trim()}\n\n`)
+    .replace(/<li\b[^>]*>/gi, "\n- ")
+    .replace(/<(b|strong)\b[^>]*>([\s\S]*?)<\/\1>/gi, (_, _t: string, t: string) => `**${t.trim()}** `)
+    .replace(/<\/(p|ul|ol|figure|blockquote|section|div|header)>/gi, "\n\n")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(span|em|i|small|a)>/gi, "")
+    .replace(/<[^>]+>/g, " ");
+  const body = decode(m)
+    .split("\n")
+    .map((l) => l.replace(/[ \t]+/g, " ").trim())
+    .filter((l) => l !== "-")
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/\n\n(- )/g, "\n$1")
+    .trim();
+  return `<!-- ${url} as Markdown, written from the page by pnpm site:footer. -->\n# ${title}\n\n${body}\n`;
+}
+
+const MD_LINK = '<link rel="alternate" type="text/markdown" href="index.md">';
+/** The page with its link to its Markdown copy, once, after the canonical link. */
+export function withMarkdownLink(html: string): string {
+  if (html.includes(MD_LINK)) return html;
+  return html.replace(/(<link rel="canonical"[^>]*>)/, `$1\n${MD_LINK}`);
 }

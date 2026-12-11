@@ -37,7 +37,8 @@ export const SAFETY_RULES: SafetyRule[] = [
     // runner, logged once, one stop line in the run's thread.
     rule: "Watchdog",
     dirs: ["apps/crew-server/src/watchdog"],
-    files: ["apps/crew-server/src/now/steps.test.ts", "apps/crew-server/src/lean/watchdog.db.test.ts", "apps/crew-server/src/lean/chat-reply.test.ts"],
+    // A turn a restart took comes back, without a second ask; the stood-still rule covers Ship's live check.
+    files: ["apps/crew-server/src/now/steps.test.ts", "apps/crew-server/src/lean/watchdog.db.test.ts", "apps/crew-server/src/lean/chat-reply.test.ts", "apps/crew-server/src/lean/lost-turn.db.test.ts"],
   },
   {
     // The one Claude runner. No budget: a paused Weemuu's run is held back before
@@ -64,6 +65,8 @@ export const SAFETY_RULES: SafetyRule[] = [
       "apps/crew-server/src/lean/team.db.test.ts",
       "apps/crew-server/src/runs/args.test.ts",
       "apps/crew-server/src/runs/runner.db.test.ts",
+      "apps/crew-server/src/runs/stream-turn.test.ts",
+      "apps/crew-server/src/runs/log-pictures.test.ts",
       "apps/crew-server/src/runs/lean.db.test.ts",
       "apps/crew-server/src/runs/skills.test.ts",
       "apps/crew-server/src/runs/leftovers.test.ts",

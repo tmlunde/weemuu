@@ -18,7 +18,7 @@ export type UnitOptions = {
   crewMemory: string;
 };
 
-export const DEFAULTS = { crewPort: 3290, crewMemory: "1G" } as const;
+export const DEFAULTS = { crewPort: 3290, crewMemory: "2G" } as const;
 export const defaultPaths = (home: string) => ({ appDir: `${home}/crew/app`, nodeBin: `${home}/.local/share/crew/node/bin` });
 
 const SIZE = /^\d+[KMG]$/;
@@ -62,6 +62,8 @@ export function units(o: UnitOptions): { name: string; text: string }[] {
         "RestartSec=5",
         "TimeoutStopSec=30",
         `MemoryMax=${o.crewMemory}`,
+        // A run's program (a test's Chrome, say) killed for memory ends only that run, not crew-server and every other run.
+        "OOMPolicy=continue",
         "",
         "[Install]",
         "WantedBy=default.target",

@@ -130,7 +130,7 @@ What it does:
 4. Clones Weemuu into `~/crew/app` at the ref, writes `.env` (mode 600, fresh secrets, `127.0.0.1`, the ports, `CREW_CLI`), then runs `pnpm bootstrap --server` (Weemuu's database `crew`, no sandbox) and `pnpm build`.
 5. Puts the `weemuu` command in `~/.local/share/crew/bin`: `weemuu setup-link` makes a fresh link, and `weemuu enable-https <domain>` turns https on (`scripts/enable-https.sh`, run once by an admin as root).
 6. Starts the services, crew-server under `scripts/serve.ts`, so setup can restart it:
-   - Linux: `crew-server.service` in `~/.config/systemd/user` (the default render is in `deploy/`). It reads `.env` through `EnvironmentFile=`, restarts on failure, and has a `MemoryMax=` (1G by default).
+   - Linux: `crew-server.service` in `~/.config/systemd/user` (the default render is in `deploy/`). It reads `.env` through `EnvironmentFile=`, restarts on failure, and has a `MemoryMax=` (2G by default, `--crew-memory` to change it). `OOMPolicy=continue`: when a run's program (a test's Chrome) runs out of memory, only that run ends, and crew-server keeps going.
    - Mac: the launchd agent `com.weemuu.crew-server` in `~/Library/LaunchAgents`, logging to `~/.local/share/crew/logs`.
 7. Waits for `/api/health`, then prints the link and nothing else to do:
    - With `--domain team.example.com`: the line for an admin, `sudo ~/.local/share/crew/bin/weemuu enable-https team.example.com`, with the script's sha256 so they can check what they run, and the link `https://team.example.com/setup.html#code=…`.

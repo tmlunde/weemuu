@@ -51,7 +51,7 @@ export async function mountSkills(dir: string, names: readonly string[], from = 
 }
 
 /** The house rule, in every run's system prompt. */
-export const HOUSE_RULE = "House rule: when your work changes a pattern, update the design system and the docs in the same change. Keep docs short: one page per thing, plain words; remove what's out of date.";
+export const HOUSE_RULE = "House rule: when your work changes a pattern, update the design system and the docs in the same change. Keep docs short: one page per thing, plain words; remove what's out of date. Whatever you start in the background (a web server, a watcher) is stopped when your turn ends, so don't leave one for a teammate: say how to start it.";
 
 /**
  * Honest by default, in every run's system prompt: when to act, when to ask, and

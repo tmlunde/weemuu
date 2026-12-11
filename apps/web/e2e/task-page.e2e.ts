@@ -59,7 +59,7 @@ test("the task page: one status line, what waits for you first, the newest build
   await expect(screens.locator(".tp-changed")).toContainText("First build");
   // The parts, one line each; the owner's says You.
   const parts = page.getByRole("region", { name: "Parts" });
-  await expect(parts.locator(".tp-part__state")).toHaveText(["Handed in", "Kiko · Verify", "Kiko · Build", "Handed in"]);
+  await expect(parts.locator(".tp-part__state")).toHaveText(["Built, ships with the task", "Kiko · Verify", "Kiko · Build", "Built, ships with the task"]);
   // The conversation has the owner's words too, and the rest of the record is behind ⋯.
   await expect(page.getByRole("region", { name: "Conversation" })).toContainText("make Stand here gold");
   await expect(page.getByRole("region", { name: "Plan" })).toHaveCount(0);

@@ -39,6 +39,12 @@
 //   5. stop(): SIGINT to the process group (claude writes its result), SIGTERM after the grace
 //      (10 s), SIGKILL after twice that. A restart marks runs left open "lost" (markLost); their
 //      left-over claude processes are stopped by runs/leftovers.ts (pid and command line checked).
+//   6. A turn's result ends the run (not a resumed session's repeated one, num_turns 0, nor one
+//      followed by more work): claude -p stays alive while a command it put in the background runs
+//      (a web server never ends), so once its result is in, it has AFTER_RESULT_MS to exit by itself;
+//      then it is stopped as in 5, and the run is still done, as its result said. What it left
+//      running as the agent user is stopped by the run's marker (stopLeftovers), also when a child
+//      that still holds claude's output keeps "close" from coming.
 import { spawn as nodeSpawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { chmod, copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -146,6 +152,8 @@ const currentUser = (): string => {
 export interface RunnerDeps {
   /** Stops what a finished run left running as the agent user (agent-user.ts stopLeftovers); a fake in tests. */
   stopLeftovers?: (user: string, marker: string) => Promise<void>;
+  /** How long claude may stay alive after its result (AFTER_RESULT_MS); shorter in tests. */
+  afterResultMs?: number;
   store: RunStore;
   /** Whether the agent is paused now (a hire before Go live runs only its trial task). */
   paused: (agent: RunAgent, kind: RunKind) => Promise<boolean>;
@@ -186,15 +194,27 @@ export interface RunnerDeps {
 }
 
 export const GRACE_MS = 10_000;
+/** How long claude may stay alive after its result before Weemuu ends it (runner step 6). */
+export const AFTER_RESULT_MS = 20_000;
 /** The exit reason of a run its Weemuu's pause held back (lean/chat-reply.ts stopOf: "paused"). */
 export const PAUSED = "paused";
 export const MAX_LOG_BYTES = 8 * 1024 * 1024;
 
-type Live = { child: ChildProcessWithoutNullStreams; stopping: string | null; timers: NodeJS.Timeout[] };
+/** A picture a run looked at (a screenshot it read) comes back in claude's output as base64, near a
+ *  megabyte each: the log keeps a short mark in its place, so a run that looks at its work doesn't
+ *  pass the cap. Long base64 strings only; text is kept as it was. */
+const PICTURE = /"(data|base64)":"[A-Za-z0-9+/=]{1024,}"/g;
+export const PICTURE_MARK = "[a picture, left out of the log]";
+export function withoutPictures(lines: string): string {
+  return lines.includes('"data":"') || lines.includes('"base64":"') ? lines.replace(PICTURE, `"$1":"${PICTURE_MARK}"`) : lines;
+}
+
+type Live = { child: ChildProcessWithoutNullStreams; stopping: string | null; timers: NodeJS.Timeout[]; afterResult: "waiting" | "ending" | null };
 
 export function runner(d: RunnerDeps) {
   const live = new Map<string, Live>();
   const grace = d.graceMs ?? GRACE_MS;
+  const afterResultMs = d.afterResultMs ?? AFTER_RESULT_MS;
   const now = d.now ?? Date.now;
   const spawn = d.spawn ?? nodeSpawn;
 
@@ -217,7 +237,8 @@ export function runner(d: RunnerDeps) {
   function stop(runId: string, why: string): boolean {
     const r = live.get(runId);
     if (!r) return false;
-    if (r.stopping) return true;
+    // Already being ended after its result (step 6): it is done, not stopped.
+    if (r.stopping || r.afterResult === "ending") return true;
     r.stopping = why;
     signal(r.child, "SIGINT");
     r.timers.push(setTimeout(() => signal(r.child, "SIGTERM"), grace), setTimeout(() => signal(r.child, "SIGKILL"), grace * 2));
@@ -379,31 +400,72 @@ export function runner(d: RunnerDeps) {
 
     // 3. The process: stdout to run_log and the reader, stderr's tail kept for the sign-in check.
     if (sudo) viaSudo.add(child);
-    const entry: Live = { child, stopping: null, timers: [] };
+    const entry: Live = { child, stopping: null, timers: [], afterResult: null };
     live.set(runId, entry);
     // Its pid is saved while the listeners below are already on: a claude (or sudo) that ends at once
     // would otherwise end before them, its stderr dropped and its "close" missed (seen on Linux).
     const pidSaved = child.pid ? d.store.setPid(runId, child.pid).catch(() => undefined) : Promise.resolve();
     const reader = new StreamReader();
+    let afterResultTimer: NodeJS.Timeout | undefined;
     const maxLog = spec.limits.maxLogBytes ?? MAX_LOG_BYTES;
     let seq = 0;
     let bytes = 0;
     let writes: Promise<void> = Promise.resolve();
+    // The log is written a whole line at a time, so a picture's line can be shortened (withoutPictures).
+    let held = "";
+    const log = (text: string, atEnd = false) => {
+      if (!text || bytes >= maxLog) return;
+      bytes += Buffer.byteLength(text);
+      const n = seq++;
+      writes = writes.then(() => d.store.append(runId, n, "stdout", text)).catch(() => undefined);
+      if (bytes >= maxLog && !atEnd) stop(runId, "its output passed the cap");
+    };
     let stderr = "";
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
     child.stdout.on("data", (chunk: string) => {
       reader.push(chunk);
+      // 6. A turn's result is in: claude has afterResultMs to exit, then it is ended (still done).
+      // Work after it (a resumed session's repeated result comes first) calls the wait off.
+      if (entry.afterResult === "waiting" && !reader.out.turnEnded) {
+        clearTimeout(afterResultTimer);
+        entry.afterResult = null;
+      }
+      if (reader.out.turnEnded && entry.afterResult === null) {
+        entry.afterResult = "waiting";
+        entry.timers.push(
+          (afterResultTimer = setTimeout(() => {
+            if (entry.stopping || !live.has(runId)) return;
+            entry.afterResult = "ending";
+            signal(child, "SIGINT");
+            entry.timers.push(
+              setTimeout(() => signal(child, "SIGTERM"), grace),
+              setTimeout(() => signal(child, "SIGKILL"), grace * 2),
+              // A child of its that still holds claude's output would keep "close" away: stop what
+              // the run left, by its marker, so the pipe closes and the run's end is written.
+              setTimeout(() => {
+                if (leftovers) void (d.stopLeftovers ?? stopLeftovers)(leftovers.user, leftovers.marker).catch(() => undefined);
+              }, grace * 2 + 1000),
+            );
+          }, afterResultMs)),
+        );
+      }
       try {
         spec.onOutput?.(chunk);
       } catch {
         /* an observer never changes the run */
       }
-      if (bytes >= maxLog) return;
-      bytes += Buffer.byteLength(chunk);
-      const n = seq++;
-      writes = writes.then(() => d.store.append(runId, n, "stdout", chunk)).catch(() => undefined);
-      if (bytes >= maxLog) stop(runId, "its output passed the cap");
+      held += chunk;
+      const cut = held.lastIndexOf("\n");
+      if (cut >= 0) {
+        log(withoutPictures(held.slice(0, cut + 1)));
+        held = held.slice(cut + 1);
+      }
+      // A line with no end in sight is written as it is, so nothing waits past the cap in memory.
+      if (held.length > maxLog) {
+        log(held);
+        held = "";
+      }
     });
     child.stderr.on("data", (chunk: string) => {
       stderr = (stderr + chunk).slice(-8192);
@@ -418,6 +480,8 @@ export function runner(d: RunnerDeps) {
       const finish = (code: number | null, sig: NodeJS.Signals | null, startError?: Error) => {
         if (settled) return;
         settled = true;
+        log(withoutPictures(held), true);
+        held = "";
         for (const t of entry.timers) clearTimeout(t);
         live.delete(runId);
         const o = reader.end();
@@ -425,7 +489,8 @@ export function runner(d: RunnerDeps) {
         const missing = !o.sawResult && (sudo ? NOT_FOUND_BY_SUDO.test(stderr) : (startError as NodeJS.ErrnoException | undefined)?.code === "ENOENT");
         if (missing) missingFor = sudo && runsAs ? { as: "team", user: runsAs } : { as: "server", user: currentUser() };
         const out = !missing && !startError && signedOut(o, stderr, code, d.authRefused);
-        const ok = o.sawResult && !o.isError && code === 0;
+        // Ended by Weemuu after its result (step 6): its exit code is the signal's, the run is done.
+        const ok = o.sawResult && !o.isError && (code === 0 || (entry.afterResult === "ending" && !entry.stopping));
         const exit = code !== null ? `exit ${code}` : `signal ${sig ?? "unknown"}`;
         const status: RunEnd["status"] = startError ? "failed" : entry.stopping ? "stopped" : ok ? "done" : "failed";
         const exitReason = missing
@@ -440,7 +505,7 @@ export function runner(d: RunnerDeps) {
                 ? `no result (${exit})`
                 : o.isError
                   ? `error: ${o.subtype ?? "unknown"}`
-                  : code !== 0
+                  : code !== 0 && entry.afterResult !== "ending"
                     ? exit
                     : "done";
         pidSaved

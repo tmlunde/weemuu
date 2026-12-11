@@ -44,11 +44,16 @@ Each card shows its Weemuu's face and one line that says what is really happenin
 | *In line: Kooti is on PHO-14* | Its turn is due, but its Weemuu is busy with another task. |
 | *Starts after PHO-14* | It waits for another part to be handed in. |
 | *Not started* | It hasn't started yet. |
+
+A turn ends once its Weemuu has written its answer. Whatever it left running in the background, such as a web server for a check, is stopped then, so the next turn can start.
+
+If Weemuu restarts while a Weemuu works, that turn comes back by itself: its Weemuu gets it again within half a minute, at any step, the live check after Ship too. If it had already asked you something, it waits for your answer instead, so you are never asked twice. A task at its live check that then stands still for 15 minutes gets a nudge like any other.
+
 | *Paused by you* | You paused its Weemuu. |
 | *Shipping: checks running* | After your Ship yes, Weemuu waits for the checks and merges. |
 | **For you: …** | A part only you can do, with a yellow **You** instead of a face. |
 
-A task with parts is one card with a row per part, each with its own face and line. A part that is handed in says *Handed in*.
+A task with parts is one card with a row per part, each with its own face and line. A finished part says *Built, ships with the task*: it is built and checked, and nothing of it goes out until the whole task is verified and shipped.
 
 With reduced motion turned on in your system settings, the faces stay still in their pose; the words and the yellow say the same.
 

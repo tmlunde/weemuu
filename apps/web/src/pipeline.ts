@@ -319,7 +319,7 @@ export function pipelineView(first: readonly AliveTask[], o: PipelineOptions): P
         const pa = alive.get(p.name) ?? (pr ? aliveOf(pr, now, all) : partAlive(p));
         pn.a.className = `pipe-part${pa.you ? " pipe-part--you" : ""}${pa.state === "done" ? " pipe-part--done" : ""}`;
         const step = pr?.step ?? p.step;
-        pn.top.replaceChildren(...(pa.you ? [youDot()] : []), h("span", "pipe-card__ref mono", [p.name.split("-")[1] ?? p.name]), h("span", "pipe-part__step", [` · ${stepWord(step)}`]));
+        pn.top.replaceChildren(...(pa.you ? [youDot()] : []), h("span", "pipe-card__ref mono", [p.name.split("-")[1] ?? p.name]), ...(pa.state === "done" ? [] : [h("span", "pipe-part__step", [` · ${stepWord(step)}`])]));
         if (pn.title.textContent !== p.title) pn.title.textContent = p.title;
         setFace(pn.who, pa, holderOf(pr ?? { agent: p.agent, agentId: (p as { agentId?: string | null }).agentId ?? null }, pa), ev.get(p.name) ?? none);
         // The row shows its title already: a part for the owner just says whose it is.

@@ -190,7 +190,7 @@ test("a task in the process: the step strip, one status line, its parts in a lin
   await expect(page.locator(".tp-status-line")).toHaveText("Build · 1 of 2 parts in · Feeni is on it · 3 h in it");
   const parts = page.getByRole("region", { name: "Parts" });
   await expect(parts.locator(".tp-part__ref")).toHaveText(["1", "2"].map((n) => `41.${n}`));
-  await expect(parts.locator(".tp-part__state")).toHaveText(["Handed in", "Feeni · Build"]);
+  await expect(parts.locator(".tp-part__state")).toHaveText(["Built, ships with the task", "Feeni · Build"]);
   await page.locator(".tp-more > summary").click();
   await expect(page.locator(".tp-more__panel .record-links")).toHaveText("Came from a coffee chat");
   await foundations(page);

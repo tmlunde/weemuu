@@ -23,7 +23,7 @@ describe("skills", () => {
   it("puts personality and values after the run's own prompt, and the house rule in every one", () => {
     expect(systemPrompt(undefined, { personality: " ", values: "" })).toBe(`${HOUSE_RULE}\n\n${HONEST_BY_DEFAULT}`);
     expect(systemPrompt(undefined, { values: "Be kind." })).toBe(`What you value:\nBe kind.\n\n${HOUSE_RULE}\n\n${HONEST_BY_DEFAULT}`);
-    expect(HOUSE_RULE).toBe("House rule: when your work changes a pattern, update the design system and the docs in the same change. Keep docs short: one page per thing, plain words; remove what's out of date.");
+    expect(HOUSE_RULE).toBe("House rule: when your work changes a pattern, update the design system and the docs in the same change. Keep docs short: one page per thing, plain words; remove what's out of date. Whatever you start in the background (a web server, a watcher) is stopped when your turn ends, so don't leave one for a teammate: say how to start it.");
   });
   it("says how the Weemuu thinks, the culture, and the project's design system, in that order, before the house rule and lessons", () => {
     const p = systemPrompt("Answer briefly.", { personality: "You are Feeni." }, ["Check the phone width first."], { way: "explorer", culture: ["learning", "authority"], design: "Photon\nColours: Ink #151A16", designTool: true });

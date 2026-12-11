@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { freshSchema, testDatabaseUrl } from "../db/testdb.ts";
 import { hashToken, runIdentity } from "./identify.ts";
-import { runner, type RunAgent, type RunnerDeps, type RunSpec } from "./runner.ts";
+import { PICTURE_MARK, runner, type RunAgent, type RunnerDeps, type RunSpec } from "./runner.ts";
 import { leanSchema } from "./schema.ts";
 import { HONEST_BY_DEFAULT, HOUSE_RULE } from "./skills.ts";
 import { RunError, runStore, type RunStore } from "./store.ts";
@@ -47,6 +47,30 @@ process.stdin.on("end", () => {
   } else if (mode === "crash") {
     process.exitCode = 3;
   } else if (mode === "hang" || mode === "stubborn") {
+    forever();
+  } else if (mode === "resumed") {
+    // A resumed session repeats its last result first (num_turns 0), then does the new turn's work.
+    process.on("SIGINT", () => out({ type: "fake", got: "SIGINT" }, () => process.exit(130)));
+    out({ type: "result", subtype: "success", is_error: false, num_turns: 0, duration_api_ms: 0, result: "", total_cost_usd: 4.41, usage, session_id: sid });
+    let n = 0;
+    const work = setInterval(() => {
+      out({ type: "assistant", message: { content: [{ type: "text", text: "step " + n }] } });
+      if (++n === 8) {
+        clearInterval(work);
+        out({ type: "result", subtype: "success", is_error: false, num_turns: 3, result: "Checked", total_cost_usd: 4.6, usage, session_id: sid }, () => process.exit(0));
+      }
+    }, 100);
+  } else if (mode === "pictures") {
+    // A run that looks at nine screenshots: claude repeats each, as base64, in its output (near 1 MB each).
+    const png = "iVBORw0KGgo" + "A".repeat(1024 * 1024);
+    for (let i = 0; i < 9; i++) {
+      out({ type: "user", message: { role: "user", content: [{ tool_use_id: "t" + i, type: "tool_result", content: [{ type: "image", source: { type: "base64", data: png, media_type: "image/png" } }] }] }, tool_use_result: { type: "image", file: { base64: png, type: "image/png" } } });
+    }
+    out({ type: "result", subtype: "success", is_error: false, result: "Looked", total_cost_usd: 0.5, usage, session_id: sid });
+  } else if (mode === "lingers" || mode === "lingers-stubborn") {
+    // Its result is in, but a background command (a web server) keeps it alive, as claude -p does.
+    if (mode === "lingers-stubborn") process.on("SIGINT", () => out({ type: "fake", got: "SIGINT" }));
+    out({ type: "result", subtype: "success", is_error: false, result: "All done", total_cost_usd: 4.41, usage, session_id: sid });
     forever();
   }
 });
@@ -365,6 +389,50 @@ describe.skipIf(!testDatabaseUrl)("runClaude", () => {
     const text = (await store.log(runId)).map((c) => c.chunk).join("");
     expect(text.indexOf('"got":"SIGINT"')).toBeGreaterThan(0);
     expect(text.indexOf('"got":"SIGTERM"')).toBeGreaterThan(text.indexOf('"got":"SIGINT"'));
+  });
+
+  it("a result ends the run: claude still alive after it is ended, and the run is done with its cost", async () => {
+    const t0 = Date.now();
+    const r = await runner(deps({ afterResultMs: 200 })).runClaude(spec("lingers"));
+    expect(Date.now() - t0).toBeLessThan(5000);
+    expect(r).toMatchObject({ status: "done", exitReason: "done", costUsd: 4.41, costKnown: true });
+    expect(await store.get(r.runId)).toMatchObject({ status: "done", open: false });
+  });
+
+  it("a result ends the run even when claude ignores SIGINT; a stop meanwhile doesn't make it stopped", async () => {
+    const run = runner(deps({ afterResultMs: 100, graceMs: 300 }));
+    const { runId, done } = await run.start(spec("lingers-stubborn"));
+    await until(async () => (await store.log(runId)).map((c) => c.chunk).join("").includes('"got":"SIGINT"'));
+    expect(run.stop(runId, "it ran past its time limit")).toBe(true);
+    expect(await done).toMatchObject({ status: "done", exitReason: "done", costUsd: 4.41 });
+  });
+
+  it("a resumed session's repeated result (num_turns 0) doesn't end the run: its work goes on to its own result", async () => {
+    const r = await runner(deps({ afterResultMs: 200 })).runClaude(spec("resumed"));
+    expect(r).toMatchObject({ status: "done", exitReason: "done", costUsd: 4.6 });
+    expect((await store.log(r.runId)).map((c) => c.chunk).join("")).not.toContain('"got":"SIGINT"');
+  });
+
+  it("a run that ends by itself after its result isn't touched", async () => {
+    const run = runner(deps({ afterResultMs: 100 }));
+    const r = await run.runClaude(spec("success"));
+    expect(r).toMatchObject({ status: "done", exitReason: "done" });
+    expect(run.live()).toEqual([]);
+  });
+
+  it("a run that looks at many screenshots isn't stopped by the output cap: the log keeps a mark for each picture", async () => {
+    const r = await runner(deps()).runClaude(spec("pictures"));
+    expect(r).toMatchObject({ status: "done", exitReason: "done", costUsd: 0.5 });
+    const log = (await store.log(r.runId)).map((c) => c.chunk).join("");
+    expect(log.split(PICTURE_MARK)).toHaveLength(19);
+    expect(log.length).toBeLessThan(64 * 1024);
+    // Every line is still whole JSON, so the steps read from it as before.
+    for (const line of log.split("\n").filter(Boolean)) expect(() => JSON.parse(line)).not.toThrow();
+  });
+
+  it("still stops a run whose own output passes the cap", async () => {
+    const r = await runner(deps()).runClaude(spec("pictures", { limits: { timeoutMs: 60_000, maxLogBytes: 2000 } }));
+    expect(r).toMatchObject({ status: "stopped", exitReason: "stopped: its output passed the cap" });
   });
 
   it("stops a run past its time limit", async () => {

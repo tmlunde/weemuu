@@ -9,7 +9,8 @@
 // renderer's bakeStill (the idle key pose, as the faces' own sprites are drawn), and writes:
 // - the logo: the 96 px brand Weemuu at 2x, cropped to the creature, as transparent PNGs (the touch
 //   icon on the page colour) in apps/web/public/: mark.png (32), mark@2x.png (64) for the header's
-//   <img>, favicon.png (32) and apple-touch-icon.png (180);
+//   <img>, favicon.png (32), favicon-48.png and favicon-192.png (search engines want a multiple of 48)
+//   and apple-touch-icon.png (180);
 // - the stills (packages/ui/src/creature/stills.ts) in apps/web/public/faces/: <name>.png (96 px
 //   at 1.5x) and <name>-s.png (32 px at 2x), uncropped, framed exactly as the creature's canvas.
 // Commit the PNGs it writes.
@@ -26,7 +27,7 @@ import { ROOT, run, webVite } from "./lib/run.ts";
 const WEB = join(ROOT, "apps/web");
 const port = Number(process.env.LOGO_PORT ?? 4394);
 const base = `http://127.0.0.1:${port}`;
-const OUT: Record<string, number> = { "mark.png": 32, "mark@2x.png": 64, "favicon.png": 32, "apple-touch-icon.png": 180 };
+const OUT: Record<string, number> = { "mark.png": 32, "mark@2x.png": 64, "favicon.png": 32, "favicon-48.png": 48, "favicon-192.png": 192, "apple-touch-icon.png": 180 };
 // iOS fills a home-screen icon's clear pixels with black: that one gets the page colour behind it.
 const GROUND: Record<string, string> = { "apple-touch-icon.png": palette.panel };
 

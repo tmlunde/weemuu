@@ -211,7 +211,7 @@ function workingOf(live: LiveActivity | null | undefined, now: number): Alive {
  */
 export function aliveOf(t: AliveTask, now: number, tasks: readonly AliveTask[] = []): Alive {
   const agent = t.agent ?? "its Weemuu";
-  if (t.stage === "done" || t.stage === "dropped") return make("done", { fact: t.shipsWith || t.parent ? "Handed in" : t.stage === "dropped" ? "Dropped" : t.ship?.kind === "shipped" ? t.ship.words : "Shipped" });
+  if (t.stage === "done" || t.stage === "dropped") return make("done", { fact: t.shipsWith || t.parent ? BUILT : t.stage === "dropped" ? "Dropped" : t.ship?.kind === "shipped" ? t.ship.words : "Shipped" });
   if (t.forOwner) return make("forYou", { fact: `For you: ${t.title}`, you: true });
   if (t.ship?.kind === "shipping" || t.ship?.kind === "live") return make("ship", { fact: t.ship.words, brand: true });
   if (t.shipping) return make("ship", { fact: t.shippingWhy === "github_down" ? "Shipping: waiting for GitHub" : "Shipping: checks running", brand: true });
@@ -239,9 +239,12 @@ function inLine(t: AliveTask, tasks: readonly AliveTask[], agent: string): Alive
   return make("inline", { fact: other?.name ? `In line: ${agent} is on ${other.name}` : `In line for ${agent}` });
 }
 
+/** A finished part: built and checked, and shipped only with its whole task (nothing of it is pushed yet). */
+export const BUILT = "Built, ships with the task";
+
 /** A part's state from its whole task's list, when its own row isn't there (a done part is in Finished). */
 export function partAlive(p: NonNullable<PipelineTask["parts"]>[number] & { agentId?: string | null; running?: boolean; forOwner?: boolean }, title?: string): Alive {
-  if (p.done) return make("done", { fact: "Handed in" });
+  if (p.done) return make("done", { fact: BUILT });
   if (p.forOwner) return make("forYou", { fact: `For you: ${title ?? p.title}`, you: true });
   if (p.running) return make("think", { fact: "Working" });
   return make("todo", { fact: "Not started" });

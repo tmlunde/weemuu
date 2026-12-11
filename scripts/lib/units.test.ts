@@ -32,7 +32,8 @@ describe("units", () => {
     expect(server.text).toContain("Restart=on-failure");
     expect(server.text).toContain("WantedBy=default.target");
     expect(server.text).not.toContain("multi-user.target");
-    expect(line(server.text, "MemoryMax")).toEqual(["MemoryMax=1G"]);
+    expect(line(server.text, "MemoryMax")).toEqual(["MemoryMax=2G"]);
+    expect(line(server.text, "OOMPolicy")).toEqual(["OOMPolicy=continue"]);
   });
 
   it("runs crew-server alone, and Postgres named only where systemd ignores it", () => {
@@ -42,11 +43,11 @@ describe("units", () => {
   });
 
   it("writes other folders and ports as given, and refuses bad ones", () => {
-    const [s] = units({ ...opts, appDir: "/srv/crew", nodeBin: "/usr/bin", crewPort: 4290, crewMemory: "2G" });
+    const [s] = units({ ...opts, appDir: "/srv/crew", nodeBin: "/usr/bin", crewPort: 4290, crewMemory: "3G" });
     expect(s!.text).toContain("WorkingDirectory=/srv/crew\n");
     expect(s!.text).toContain("ExecStart=/usr/bin/node scripts/serve.ts");
     expect(s!.text).toContain("CREW_PORT=4290");
-    expect(s!.text).toContain("MemoryMax=2G");
+    expect(s!.text).toContain("MemoryMax=3G");
     expect(() => units({ ...opts, crewMemory: "lots" })).toThrow(/size/);
     expect(() => units({ ...opts, appDir: "/home/deploy/my crew" })).toThrow(/spaces/);
     expect(() => units({ ...opts, appDir: "crew" })).toThrow(/full path/);

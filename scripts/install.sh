@@ -27,7 +27,7 @@ CREW_PORT=3290
 CREW_PORT_SET=0
 DOMAIN=""
 FROM_TARBALL=""
-CREW_MEMORY="1G"
+CREW_MEMORY="2G"
 DB_HOST=""
 DB_NAME=""
 UNINSTALL=0
@@ -46,7 +46,7 @@ Usage: install.sh [options]
   --crew-port N           crew-server and the web app (default 3290)
   --domain DOMAIN         the address people will use, for example team.example.com; the
                           link is https://DOMAIN/… once an admin has turned https on
-  --crew-memory SIZE      crew-server's memory cap, chats included (default 1G)
+  --crew-memory SIZE      crew-server's memory cap, chats included (default 2G)
   --db-host HOST          Postgres socket folder or host (default /var/run/postgresql on Linux)
   --db-name NAME          Weemuu's database (default crew)
   --no-start              install and build, but don't write or start the services

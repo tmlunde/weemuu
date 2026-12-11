@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadPages } from "../scripts/lib/docs.ts";
 import { ROOT } from "../scripts/lib/run.ts";
-import { brokenSiteLinks, FOOTER, SITE_DIR, sitemapXml, sitePages, withFooter } from "../scripts/lib/site.ts";
+import { brokenSiteLinks, FOOTER, pageMarkdown, SITE_DIR, sitemapXml, sitePages, withFooter, withMarkdownLink } from "../scripts/lib/site.ts";
 
 describe("weemuu.com", () => {
   const pages = sitePages(ROOT);
@@ -33,6 +33,38 @@ describe("weemuu.com", () => {
       expect(html, f).toMatch(/<meta name="description" content="[^"]{50,}"/);
       expect(html, f).toContain(`<link rel="canonical" href="https://weemuu.com/${f.replace(/index\.html$/, "")}"`);
     }
+  });
+
+  it("has a current Markdown copy of every page, linked from it, for AI agents: run pnpm site:footer", () => {
+    for (const f of pages) {
+      const html = readFileSync(join(ROOT, SITE_DIR, f), "utf8");
+      expect(withMarkdownLink(html), f).toBe(html);
+      expect(readFileSync(join(ROOT, SITE_DIR, f.replace(/\.html$/, ".md")), "utf8"), f).toBe(pageMarkdown(f, html));
+    }
+    const home = pageMarkdown("index.html", readFileSync(join(ROOT, SITE_DIR, "index.html"), "utf8"));
+    expect(home).toContain("# A software team of your own.");
+    expect(home).not.toMatch(/<[a-z]/);
+  });
+
+  it("gives every picture an alt text, and an icon search engines show (48 px or more, and /favicon.ico)", () => {
+    for (const f of pages) {
+      const html = readFileSync(join(ROOT, SITE_DIR, f), "utf8");
+      for (const img of html.match(/<img\b[^>]*>/g) ?? []) expect(img, f).toMatch(/\balt="[^"]+"/);
+      expect(html, f).toMatch(/<link rel="icon" href="[^"]*favicon-48\.png" type="image\/png" sizes="48x48">/);
+      expect(html, f).toContain('<link rel="icon" href="/favicon.ico"');
+    }
+    expect(existsSync(join(ROOT, SITE_DIR, "favicon.ico"))).toBe(true);
+    for (const n of ["favicon-48.png", "favicon-192.png"]) expect(readFileSync(join(ROOT, SITE_DIR, "assets", n))).toEqual(readFileSync(join(ROOT, "apps/web/public", n)));
+  });
+
+  it("answers its questions on the page and in the structured data alike, and robots.txt says its Content-Signal", () => {
+    const html = readFileSync(join(ROOT, SITE_DIR, "index.html"), "utf8");
+    const shown = [...html.matchAll(/<h3 class="qa-q">([^<]+)<\/h3><p>([^<]+)<\/p>/g)].map((m) => [m[1], m[2]]);
+    const ld = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)![1]!) as { "@graph": { "@type": string; mainEntity?: { name: string; acceptedAnswer: { text: string } }[] }[] };
+    const faq = ld["@graph"].find((x) => x["@type"] === "FAQPage")!;
+    expect(shown.length).toBeGreaterThanOrEqual(4);
+    expect(faq.mainEntity!.map((q) => [q.name, q.acceptedAnswer.text])).toEqual(shown);
+    expect(readFileSync(join(ROOT, SITE_DIR, "robots.txt"), "utf8")).toMatch(/^Content-Signal: search=yes, ai-input=yes, ai-train=(yes|no)$/m);
   });
 
   it("links only to files the site has", () => {

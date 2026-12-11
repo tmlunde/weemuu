@@ -17,7 +17,8 @@ ExecStart=%h/.local/share/crew/node/bin/node scripts/serve.ts
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=30
-MemoryMax=1G
+MemoryMax=2G
+OOMPolicy=continue
 
 [Install]
 WantedBy=default.target

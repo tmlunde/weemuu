@@ -681,6 +681,36 @@ export function createWork(d: WorkDeps) {
     await d.pool.query(`UPDATE ${s}.task SET turn_due = $2 WHERE ref = $1`, [ref.toUpperCase(), v]);
   }
 
+  /**
+   * The turns a restart took (runs/store.ts markLost): a lost task run that was its holder's turn
+   * makes that turn owed again (turn_due), so the gate's tick gives it as usual, at any step,
+   * the live check after Ship too. Not when its step moved on or changed hands since the run
+   * started (that move gave the next turn), the task isn't doing, or an ask of it waits for the
+   * owner (the answer resumes it: no second ask). Once per run, logged. The refs given back.
+   */
+  async function turnsBack(runIds: readonly string[]): Promise<string[]> {
+    if (!runIds.length) return [];
+    const { rows } = await d.pool.query<{ id: string; ref: string; run_id: string; agent_id: string }>(
+      `SELECT t.id, t.ref, r.id AS run_id, r.agent_id FROM ${s}.run r JOIN ${s}.task t ON t.id = r.task_id
+        WHERE r.id = ANY($1::uuid[]) AND r.status = 'lost' AND r.kind = 'task'
+          AND t.state = 'doing' AND NOT t.trial AND NOT t.turn_due AND t.agent_id = r.agent_id AND t.chat_id IS NOT NULL
+          AND t.step_at <= r.started_at
+          AND NOT EXISTS (SELECT 1 FROM audit_event a WHERE a.source = 'crew' AND a.source_id = 'turn_back:' || r.id::text)
+          AND NOT EXISTS (SELECT 1 FROM ${s}.item i WHERE (i.task_ref = t.ref OR i.chat_id = t.chat_id) AND (i.state = 'open' OR i.resume_due))`,
+      [runIds],
+    );
+    const back: string[] = [];
+    for (const r of rows) {
+      await inTx(async (c) => {
+        const up = await c.query(`UPDATE ${s}.task SET turn_due = true WHERE id = $1 AND NOT turn_due AND state = 'doing'`, [r.id]);
+        if (!up.rowCount) return;
+        await appendInTransaction(c, [{ ...entry("task.turn_back", r, `${r.ref}: its turn came back: Weemuu restarted while it ran`, { runId: r.run_id }, { actorType: "system", agentId: r.agent_id }), sourceId: `turn_back:${r.run_id}` }]);
+        back.push(r.ref);
+      });
+    }
+    return back;
+  }
+
   /** The task a running Weemuu's run is for, and that it is that Weemuu's. */
   async function ofRun(caller: { runId: string; agentId: string }): Promise<TaskView> {
     const r = (await d.pool.query<{ task_id: string | null }>(`SELECT task_id FROM ${s}.run WHERE id = $1 AND agent_id = $2 AND status = 'running'`, [caller.runId, caller.agentId])).rows[0];
@@ -692,6 +722,7 @@ export function createWork(d: WorkDeps) {
 
   return {
     get,
+    turnsBack,
     ownerDid,
     byId,
     create,
