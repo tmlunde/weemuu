@@ -5,13 +5,14 @@ Privacy policy
 
 # Privacy
 
-weemuu runs on your own server. Your work, chats, code and keys stay there. This page says the little that weemuu.com itself sees, and what we do with it.
+weemuu runs on your own server. Your work, chats, code and keys stay there. This page says the little that our websites, weemuu.com and docs.weemuu.com, see, and what we do with it.
 
-Last updated 3 December 2026
+Last updated 11 December 2026
 
 The short version
 - weemuu runs on your own server. Your work, chats, code and keys stay there. They never reach us.
-- This website has no analytics, no tracking and no cookies.
+- weemuu itself has no analytics and no tracking. Your install sends us nothing about how you use it.
+- Our websites use Google Analytics to count visits, but only if you say OK in the banner. Until then they set no cookies and load nothing from Google.
 - Our web server keeps a short log of each request, to keep the site running and safe.
 - When the weemuu.com sign-in is live, it keeps only what it needs to know who you are and which teams you may enter.
 
@@ -35,9 +36,19 @@ There are two small exceptions, and both only if you use the weemuu.com sign-in:
 - When someone signs in through weemuu.com, weemuu.com sends your install a signed note with their name, email and how they signed in. It is for your install only and works once, within two minutes.
 - When you invite someone, your install sends weemuu.com the signed invite, so weemuu.com can email the link to the person you named.
 
-## This website
+## Our websites
 
-weemuu.com sets no cookies, has no analytics and loads nothing from other sites. Fonts and pictures are served from weemuu.com itself. The page stores nothing in your browser.
+This part is about weemuu.com and docs.weemuu.com, not about weemuu itself. Fonts and pictures are served from our own server.
+
+### Google Analytics, if you say OK
+
+Our websites can count visits with Google Analytics, through Google Tag Manager. A banner asks first. Until you press OK, nothing is loaded from Google and no cookies are set. If you say no thanks, it stays that way.
+
+If you say OK, Google Analytics sets its cookies (`_ga` and `_ga_` followed by an ID, kept for up to two years) and sends Google the pages you open, where you came from, your browser and device, and roughly where you are, from your IP address. We use it only to see which pages are read and how people find us.
+
+Our legal basis is your consent (GDPR article 6(1)(a)). Google Ireland Limited processes the data for us. Google may move it to the United States under the EU–US Data Privacy Framework. Google Analytics keeps the data for 14 months.
+
+Your answer is kept in your browser (`weemuu-analytics` in its local storage), so the banner asks only once. To change your answer, clear this site’s data in your browser, and the banner asks again. Saying no changes nothing else on the site.
 
 ### Web server logs
 
