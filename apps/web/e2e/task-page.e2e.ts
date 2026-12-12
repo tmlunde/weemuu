@@ -185,14 +185,19 @@ test("⋯ at Ship, as EAR-28 (12 Dec): what Merge again and Move did is said aft
   await panel.getByRole("combobox").selectOption("verify");
   await panel.getByRole("button", { name: "Move", exact: true }).click();
   await expect(toast).toContainText("EAR-1 moved to Verify.");
-  // Mark done: no, then yes, to the question about the pull request Weemuu hasn't merged.
+  // Done is the Move to list's last choice at Ship; Move with it is Mark done (answered no here).
+  await more.locator("summary").click();
+  await expect(panel.getByRole("combobox").locator("option")).toHaveText(["Brief", "Design", "Plan", "Build", "Verify", "Done"]);
   const asked: string[] = [];
   let answer = false;
   page.on("dialog", (d) => (asked.push(d.message()), answer ? d.accept() : d.dismiss()));
-  await more.locator("summary").click();
-  await panel.getByRole("button", { name: "Mark done" }).click();
+  await panel.getByRole("combobox").selectOption("done");
+  await panel.getByRole("button", { name: "Move", exact: true }).click();
   await expect.poll(() => asked.length).toBe(1);
-  expect(asked[0]).toBe("catalog-api #11 isn't merged. Mark EAR-1 done anyway? Weemuu won't merge it, and the pull request stays open on GitHub.");
+  // Mark done (the ⋯ is still open after a no): no, then yes, to the question about the pull request Weemuu hasn't merged.
+  await panel.getByRole("button", { name: "Mark done" }).click();
+  await expect.poll(() => asked.length).toBe(2);
+  expect(asked[1]).toBe("catalog-api #11 isn't merged. Mark EAR-1 done anyway? Weemuu won't merge it, and the pull request stays open on GitHub.");
   // A no changes nothing, and the ⋯ stays open.
   answer = true;
   await panel.getByRole("button", { name: "Mark done" }).click();
@@ -200,6 +205,7 @@ test("⋯ at Ship, as EAR-28 (12 Dec): what Merge again and Move did is said aft
   expect(f.task.posts.map(([p, b]) => `${p} ${JSON.stringify(b)}`)).toEqual([
     "/api/tasks/EAR-1/merge null",
     '/api/tasks/EAR-1/step {"step":"verify"}',
+    "/api/tasks/EAR-1/finish {}",
     "/api/tasks/EAR-1/finish {}",
     "/api/tasks/EAR-1/finish {}",
     '/api/tasks/EAR-1/finish {"unmerged":true}',

@@ -36,7 +36,7 @@ Only the owner moves tasks.
 
 A task waiting for you at **Ship** can be marked done without your Ship yes. Use it when the work is already live, for example deployed and checked another way.
 
-1. On **Work**, press **Mark done** under the task's card in **Ship**. Or open the task, press **⋯**, then **Mark done**.
+1. On **Work**, press **Mark done** under the task's card in **Ship**. Or open the task, press **⋯**, then **Mark done**, or pick **Done** under **Move to** and press **Move**.
 2. If Weemuu finds the pull request merged on GitHub, the task is done.
 3. If it isn't merged, Weemuu asks first. Say yes and the task is done as it is. Weemuu doesn't merge it, and the pull request stays open on GitHub for you to merge or close.
 
