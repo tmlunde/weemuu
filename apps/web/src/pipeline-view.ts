@@ -152,6 +152,9 @@ export function mayDrop(c: { step: StepId; part?: boolean; hasParts?: boolean; p
   return !parted || to === "design" || to === "build" || to === "verify";
 }
 
+/** Mark done on a card (12 Dec, EAR-28): a whole task waiting for the owner at Ship (POST /api/tasks/:ref/finish). */
+export const mayFinish = (t: Pick<PipelineTask, "stage" | "step" | "parent">): boolean => t.stage === "review" && t.step === "ship" && !t.parent;
+
 /** The phone's step tabs: Your turn first, then the six, each with its count. */
 export function phoneTabs(cols: readonly Column[]): { id: "you" | StepId; label: string; count: number }[] {
   const yours = cols.reduce((n, c) => n + c.cards.filter((x) => x.yours).length, 0);

@@ -90,6 +90,14 @@ export async function fakeTask(page: Page, fake: ItemsFake, t: TaskFake): Promis
       for (const i of fake.items) if (i.taskRef === t.ref && i.kind === "ship" && (i.state ?? "open") === "open") i.payload = { ...i.payload, failed: null, pr: t.handIn.pr, pushedBranch: t.handIn.pushed };
     }
     if (p.endsWith("/state")) t.state = "dropped";
+    // Mark done (lean/ship.ts finish): an open pull request asks first; {unmerged: true} closes it.
+    if (p.endsWith("/finish")) {
+      const open = t.handIn?.pr ? [`catalog-api #${t.handIn.pr.number}`] : [];
+      if (open.length && (route.request().postDataJSON() as { unmerged?: unknown } | null)?.unmerged !== true) return json(route, 200, { done: false, unmerged: open, task: {} });
+      t.state = "done";
+      return json(route, 200, { done: true, unmerged: open, task: { stage: "done" } });
+    }
+    if (p.endsWith("/merge")) return json(route, 200, { task: { stage: STAGE[t.state] }, failed: t.handIn?.failed ?? null });
     return json(route, 200, { task: {} });
   });
 }

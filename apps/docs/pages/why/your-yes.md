@@ -32,6 +32,7 @@ You can take an answer back. An answered card shrinks to one line with **Undo**,
 Your yes is narrow on purpose:
 
 - **Ship it** merges a pull request only in a project set to **Ship**, and only once its checks pass. In a project at **Work**, Weemuu opens the pull request and you merge it.
+- **Mark done** ends a task waiting at Ship without a merge by Weemuu: yours on Work or the task's page, or your **Mark it done** when the Tech Lead asks on your behalf. When its pull request isn't merged, you are asked first.
 - **Allow for this task** holds for that task on that server, until the task is done.
 - Nothing raises a project's access level by itself. Only you change it.
 - A company's culture never overrides a safety rule, a Weemuu's mode or an Allow card.

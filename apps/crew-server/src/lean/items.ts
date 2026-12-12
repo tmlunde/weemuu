@@ -361,6 +361,12 @@ export function createItems(d: ItemDeps) {
       return r.rowCount ?? 0;
     },
 
+    /** Closes every open card of a task as covered: the task is finished, so none of them is asked any more (ship.ts finish). */
+    async coverTask(taskRef: string, why: string): Promise<number> {
+      const r = await d.pool.query(`UPDATE ${d.schema}.item SET state = 'yes', answer = jsonb_build_object('covered', $2::text), answered_by = 'owner', answered_at = now() WHERE task_ref = $1 AND state IN ('open', 'undone')`, [taskRef, why]);
+      return r.rowCount ?? 0;
+    },
+
     /** Whether a task has an open card of one of these kinds (one Ship card at a time). */
     async openOfKind(taskRef: string, kinds: string[]): Promise<boolean> {
       return (await d.pool.query(`SELECT 1 FROM ${d.schema}.item WHERE task_ref = $1 AND state IN ('open', 'undone') AND kind = ANY($2::text[]) LIMIT 1`, [taskRef, kinds])).rows.length > 0;

@@ -23,15 +23,17 @@ describe("tool names", () => {
   });
 
   it("gives a lean thread's reply ask_agent, ssh, propose_task, read_design_system, show_board, server_fine, use_repo, git and the permission prompt (part 7, acts.md 2, 3, stuck-work §3): nothing that acts on a task", () => {
-    expect(LEAN_CHAT_TOOLS).toEqual(["ask_agent", "ssh", "propose_task", "read_design_system", "show_board", "server_fine", "use_repo", "git", "permission", "task_status", "ask_auto"]);
+    expect(LEAN_CHAT_TOOLS).toEqual(["ask_agent", "ssh", "propose_task", "read_design_system", "show_board", "server_fine", "use_repo", "git", "permission", "task_status", "ask_auto", "move_task", "finish_task"]);
     // The old runs never get it: their tool route refuses it.
     for (const list of [AGENT_TOOLS, CHAT_TOOLS, LEAD_CHAT_TOOLS, LEAD_TOOLS, GUEST_TOOLS] as readonly (readonly string[])[]) expect(list).not.toContain("ask_agent");
   });
 
   it("gives a lean task run what it raises on its own task (part 7, owner's yes): plan, question, hand-in, close; and the process's hand_over and split_task (3 Dec)", () => {
-    expect(LEAN_TASK_TOOLS).toEqual(["ask_agent", "ssh", "propose_task", "submit_plan", "propose_setup", "ask_owner", "hand_in", "close_task", "went_live", "add_to_library", "read_design_system", "request_tool", "show_board", "server_fine", "hand_over", "split_task", "add_part", "move_task", "request_repo", "permission", "task_status", "git", "ask_auto"]);
-    // The old runs never get the lean ones: their tool route doesn't know them. A thread or coffee chat never moves a task.
-    for (const list of [AGENT_TOOLS, CHAT_TOOLS, LEAD_CHAT_TOOLS, LEAD_TOOLS, GUEST_TOOLS, LEAN_CHAT_TOOLS, LEAN_COFFEE_TOOLS] as readonly (readonly string[])[]) for (const t of ["submit_plan", "propose_setup", "hand_in", "hand_over", "split_task", "add_part", "move_task", "request_repo", "went_live", "add_to_library"]) expect(list).not.toContain(t);
+    expect(LEAN_TASK_TOOLS).toEqual(["ask_agent", "ssh", "propose_task", "submit_plan", "propose_setup", "ask_owner", "hand_in", "close_task", "went_live", "add_to_library", "read_design_system", "request_tool", "show_board", "server_fine", "hand_over", "split_task", "add_part", "move_task", "finish_task", "request_repo", "permission", "task_status", "git", "ask_auto"]);
+    // The old runs never get the lean ones: their tool route doesn't know them. A thread never works a task's own steps.
+    for (const list of [AGENT_TOOLS, CHAT_TOOLS, LEAD_CHAT_TOOLS, LEAD_TOOLS, GUEST_TOOLS, LEAN_CHAT_TOOLS, LEAN_COFFEE_TOOLS] as readonly (readonly string[])[]) for (const t of ["submit_plan", "propose_setup", "hand_in", "hand_over", "split_task", "add_part", "request_repo", "went_live", "add_to_library"]) expect(list).not.toContain(t);
+    // move_task and finish_task (12 Dec, EAR-28, owner's yes): a thread's too, the Tech Lead's only (task-tools.ts); never a coffee chat, a guest or an old run.
+    for (const list of [AGENT_TOOLS, CHAT_TOOLS, LEAD_CHAT_TOOLS, LEAD_TOOLS, GUEST_TOOLS, LEAN_COFFEE_TOOLS, LEAN_GRANTABLE_TOOLS] as readonly (readonly string[])[]) for (const t of ["move_task", "finish_task"]) expect(list).not.toContain(t);
     for (const t of LEAN_TASK_TOOLS) expect(isToolName(t), t).toBe(true);
   });
 

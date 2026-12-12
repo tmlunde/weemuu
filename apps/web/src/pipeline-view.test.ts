@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ageOf, cardOf, cardsFor, dotsOf, groupCards, holderLine, isYours, mayDrop, phoneTabs, pipelineOf, processOf, stripOf, type PipelineTask } from "./pipeline-view.ts";
+import { ageOf, cardOf, cardsFor, dotsOf, groupCards, holderLine, isYours, mayDrop, mayFinish, phoneTabs, pipelineOf, processOf, stripOf, type PipelineTask } from "./pipeline-view.ts";
 
 const NOW = Date.parse("2026-12-03T12:00:00Z");
 const task = (o: Partial<PipelineTask>): PipelineTask => ({
@@ -122,5 +122,14 @@ describe("where a dragged card may go", () => {
     const whole = cardOf(task({ step: "build" }), NOW);
     expect(mayDrop({ ...whole, parts: [part] }, "verify")).toBe(true);
     expect(mayDrop({ ...whole, parts: [part] }, "brief")).toBe(false);
+  });
+});
+
+describe("Mark done on a card", () => {
+  it("only a whole task waiting for the owner at Ship", () => {
+    expect(mayFinish({ stage: "review", step: "ship", parent: null })).toBe(true);
+    expect(mayFinish({ stage: "review", step: "ship", parent: "EAR-1" })).toBe(false);
+    expect(mayFinish({ stage: "working", step: "ship", parent: null })).toBe(false);
+    expect(mayFinish({ stage: "review", step: "verify", parent: null })).toBe(false);
   });
 });

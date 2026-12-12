@@ -4,6 +4,7 @@
 import type { Page, Route } from "@playwright/test";
 import { at, DUUNI, fakeItems, freshItems, THREAD_ID } from "./items-fixtures.ts";
 import { fakeTask, freshTask, type TaskFake } from "./task-fixtures.ts";
+import type { FakeItem } from "./shell-fixtures.ts";
 
 export const json = (route: Route, status: number, body: unknown) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
@@ -39,8 +40,8 @@ export const SCREENS = {
 };
 
 /** EAR-1 at Build, faked: its record, its thread, its screens and their pictures. Then open /n.html?EAR-1. */
-export async function fakeTaskPage(page: Page, over: Partial<TaskFake> = {}): Promise<{ sent: unknown[] }> {
-  const fake = freshItems([{ id: "q-1", kind: "question", title: "Sunrise colour: warm gold, or the cool blue from v2?", why: "The design says gold; Kiko's first build used blue.\n\nWhat I checked:\n- The sketch, screen 2\n- Kiko's build, v3", agent: DUUNI, chatId: THREAD_ID, taskRef: "EAR-1", payload: { options: ["Warm gold", "Cool blue"] } }]);
+export async function fakeTaskPage(page: Page, over: Partial<TaskFake> = {}, cards: FakeItem[] = []): Promise<{ sent: unknown[]; task: TaskFake }> {
+  const fake = freshItems([{ id: "q-1", kind: "question", title: "Sunrise colour: warm gold, or the cool blue from v2?", why: "The design says gold; Kiko's first build used blue.\n\nWhat I checked:\n- The sketch, screen 2\n- Kiko's build, v3", agent: DUUNI, chatId: THREAD_ID, taskRef: "EAR-1", payload: { options: ["Warm gold", "Cool blue"] } }, ...cards]);
   fake.thread = { ...fake.thread, title: "Fresh look for the earnest.io main app", members: [DUUNI, KIKO], task: "EAR-1" };
   fake.messages = [
     { id: "m1", author: "agent", agent: DUUNI, text: "Split into EAR-1.1 to 1.4. Your part, the repo and Amplify, comes first.", at: at(0) },
@@ -83,6 +84,6 @@ export async function fakeTaskPage(page: Page, over: Partial<TaskFake> = {}): Pr
     const v = /\/v\/(\d+)\//.exec(u)?.[1];
     return route.fulfill({ status: 200, contentType: "image/svg+xml", body: v === "1" ? built("#3B82C4", false) : built("#E8B45A", true) });
   });
-  return { sent };
+  return { sent, task: t };
 }
 

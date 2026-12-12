@@ -339,6 +339,37 @@
     }
   },
   {
+    "name": "finish_task",
+    "description": "Tech Lead only, and only when the owner asks: mark a task of this project done that waits at Ship (its work handed in, and live or checked as the owner says). When Weemuu finds its pull requests merged, it is done at once. When one isn't, the owner gets one card in Needs you, and only their Mark it done closes it; its pull request stays open on GitHub. It merges nothing and deploys nothing. Say why, in a line: the record shows it.",
+    "offeredIn": [
+      "a task",
+      "a chat"
+    ],
+    "planMode": false,
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "task": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "description": "The task, by its name, such as EAR-28"
+        },
+        "why": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600,
+          "description": "Why it is done, in a line: what the owner said"
+        }
+      },
+      "required": [
+        "task",
+        "why"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "git",
     "description": "Push your copy of a repo to GitHub, or open a pull request: Weemuu does it for you, with its own token, after the owner's Allow. For a push, check out what you want pushed in your copy (in a conversation from use_repo; in a task, your task's folder), then name the repo, the branch on GitHub and the commit (git rev-parse HEAD). In a task, push to any branch but the default one (that ships with hand_in), such as test for a test site. Weemuu checks it and shows the owner exactly what happens: a new branch, the commits a branch moves on by, or, with force true, the commits on GitHub that a force push overwrites. When it has screens, send pictures: look's screenshots of what you push (phone and big screen), so the owner sees it on the card. Pushing to the default branch and every force push ask every time, and every push while the project is at Read; after one Allow, new branches, pushes on them and pull requests on that repo in this conversation go without asking. Then end your turn: you're brought back with the owner's answer and what happened. Nothing under .github/.",
     "offeredIn": [
@@ -540,7 +571,8 @@
     "name": "move_task",
     "description": "Tech Lead only: move a task of this project to another step, as the owner can by dragging it on Work: brief, design, plan, build or verify (never ship: that is a hand-in and the owner's Ship yes). A task with parts moves its open parts (design, build or verify). The step's owner gets it and starts by itself; a task whose Weemuu is working now stays. Say why, in a line: the thread shows it.",
     "offeredIn": [
-      "a task"
+      "a task",
+      "a chat"
     ],
     "planMode": false,
     "inputSchema": {

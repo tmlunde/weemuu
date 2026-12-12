@@ -330,3 +330,9 @@ a.mate[href]:hover {
   outline-offset: 2px;
   border-radius: 14px;
 }
+
+/* Mark done under a whole task waiting at Ship (pipeline.ts, work.ts finishTask). */
+.pipe-card__finish {
+  margin-top: var(--space-2);
+  align-self: flex-start;
+}
