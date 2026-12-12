@@ -8,6 +8,9 @@
 //   ask_owner      a question item; the Weemuu waits for the answer
 //   hand_in        the commit taken in, pushed at Work or Ship, and the owner's review or Ship ask
 //   close_task     review with nothing to push
+//   move_task, finish_task  the Tech Lead's, in a task run or a thread: a task of the thread's own
+//                  project (any, from a thread with no project) moved, or marked done at Ship
+//                  (lean/ship.ts finishByLead: unmerged work asks the owner on a card)
 //   read_design_system  read only: the design system of the run's own project (lean/library.ts
 //                  designSystem), never one the agent names; a thread's run gets it too
 //   propose_lesson a lesson item for the owner's yes (part 8), only from a run whose Weemuu the
@@ -53,7 +56,7 @@ const WAIT = "End your turn now: Weemuu brings you back here with the owner's an
 export interface TaskToolDeps {
   identify: (bearer: string | null | undefined) => Promise<{ runId: string; agentId: string } | null>;
   work: Pick<LeanWork, "ofRun" | "submitPlan" | "get">;
-  ship: Pick<Ship, "handIn" | "close">;
+  ship: Pick<Ship, "handIn" | "close"> & Partial<Pick<Ship, "finishByLead">>;
   items: Pick<LeanItems, "raise">;
   /** The run's thread, its project and task (the asks' context). */
   runContext: (runId: string) => Promise<{ chatId: string | null; taskRef: string | null; projectId: string | null }>;
@@ -184,23 +187,32 @@ export function taskToolRoutes(d: TaskToolDeps): PlainRoute[] {
         const got = await d.requestRepo(t, caller, body);
         return { shown: `Asked for ${typeof body.repo === "string" ? body.repo.trim().slice(0, 120) : "a repo"}`, message: got.message };
       }
-      case "add_part":
-      case "move_task": {
-        // The Tech Lead's: a design follow-up as a part, and the owner's drag.
-        if (!d.steps?.addPart || !d.steps.move || !d.roleOf) throw new WorkError("bad_state", null, `${name} isn't on here.`);
+      case "add_part": {
+        // The Tech Lead's: a design follow-up as a part, from a task run.
+        if (!d.steps?.addPart || !d.roleOf) throw new WorkError("bad_state", null, `${name} isn't on here.`);
         if ((await d.roleOf(caller.agentId)) !== "tech_lead") throw new WorkError("not_yours", null, `${name} is the Tech Lead's.`);
         const t = await d.work.ofRun(caller);
-        const me = { agentId: caller.agentId, name: t.agent?.name ?? "The Tech Lead" };
-        if (name === "add_part") {
-          const got = await d.steps.addPart(t, body, me);
-          return { shown: `Added ${got.part}`, part: got.part, message: got.message };
-        }
+        const got = await d.steps.addPart(t, body, { agentId: caller.agentId, name: await d.agentName(caller.agentId) });
+        return { shown: `Added ${got.part}`, part: got.part, message: got.message };
+      }
+      case "move_task":
+      case "finish_task": {
+        // The Tech Lead's, in a task run or a thread, when the owner asks: the owner's drag, and Mark done.
+        if (!d.roleOf || (name === "move_task" && !d.steps?.move) || (name === "finish_task" && !d.ship.finishByLead)) throw new WorkError("bad_state", null, `${name} isn't on here.`);
+        if ((await d.roleOf(caller.agentId)) !== "tech_lead") throw new WorkError("not_yours", null, `${name} is the Tech Lead's.`);
+        const ctx = await d.runContext(caller.runId);
         const ref = typeof body.task === "string" ? body.task.trim().toUpperCase() : "";
         const target = await d.work.get(ref);
-        if (target.project?.id !== t.project?.id) throw new WorkError("not_yours", "task", `${ref} isn't in this project.`);
+        // A project's thread or task reaches its own project's tasks; a thread with no project, any.
+        if (ctx.projectId && target.project?.id !== ctx.projectId) throw new WorkError("not_yours", "task", `${ref} isn't in this project.`);
         const why = typeof body.why === "string" ? body.why.trim().slice(0, 600) : "";
         if (!why) throw new WorkError("bad_input", "why", "Send why, in a line: the thread shows it.");
-        const got = await d.steps.move(ref, body.step, { ...me, why });
+        const me = { agentId: caller.agentId, name: await d.agentName(caller.agentId), why };
+        if (name === "finish_task") {
+          const got = await d.ship.finishByLead!(target.ref, { ...me, runId: caller.runId, chatId: ctx.chatId });
+          return { shown: got.done ? `Marked ${target.ref} done` : `Asked you to mark ${target.ref} done`, ...(got.itemId ? { itemId: got.itemId } : {}), message: got.message };
+        }
+        const got = await d.steps!.move!(target.ref, body.step, me);
         return { shown: `Moved ${got.moved.join(", ") || ref}`, ...got, message: got.left.length ? `Moved ${got.moved.join(", ")}. Left: ${got.left.map((l) => l.why).join(" ")}` : `Moved ${got.moved.join(", ")}.` };
       }
       case "split_task": {

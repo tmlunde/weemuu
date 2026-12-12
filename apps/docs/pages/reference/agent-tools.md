@@ -22,11 +22,12 @@ A Weemuu runs Claude Code. On top of Claude Code's own tools it gets these, from
 | [`ask_auto`](#ask-auto) | a task, a chat | No |
 | [`ask_owner`](#ask-owner) | a task | Yes |
 | [`close_task`](#close-task) | a task | No |
+| [`finish_task`](#finish-task) | a task, a chat | No |
 | [`git`](#git) | a task, a chat | No |
 | [`hand_in`](#hand-in) | a task | No |
 | [`hand_over`](#hand-over) | a task | No |
 | [`look`](#look) | a guest's answer | Yes |
-| [`move_task`](#move-task) | a task | No |
+| [`move_task`](#move-task) | a task, a chat | No |
 | [`permission`](#permission) | a task, a chat | No |
 | [`propose_lesson`](#propose-lesson) | given on Tools | Yes |
 | [`propose_setup`](#propose-setup) | a task | Yes |
@@ -107,6 +108,15 @@ Finish your task when it has nothing to push: an answer, an investigation, a cha
 |---|---|---|---|
 | `summary` | text, up to 3000 | Yes | What you found or did, in plain words |
 | `howToCheck` | text, up to 1500 | No | How the owner can check it |
+
+## finish_task
+
+Tech Lead only, and only when the owner asks: mark a task of this project done that waits at Ship (its work handed in, and live or checked as the owner says). When Weemuu finds its pull requests merged, it is done at once. When one isn't, the owner gets one card in Needs you, and only their Mark it done closes it; its pull request stays open on GitHub. It merges nothing and deploys nothing. Say why, in a line: the record shows it.
+
+| Field | Type | Required | What it is |
+|---|---|---|---|
+| `task` | text, up to 20 | Yes | The task, by its name, such as EAR-28 |
+| `why` | text, up to 600 | Yes | Why it is done, in a line: what the owner said |
 
 ## git
 

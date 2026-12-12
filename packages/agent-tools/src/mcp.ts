@@ -584,6 +584,20 @@ export const TOOLS: ToolDef[] = [
     },
   },
   {
+    name: "finish_task",
+    description:
+      "Tech Lead only, and only when the owner asks: mark a task of this project done that waits at Ship (its work handed in, and live or checked as the owner says). When Weemuu finds its pull requests merged, it is done at once. When one isn't, the owner gets one card in Needs you, and only their Mark it done closes it; its pull request stays open on GitHub. It merges nothing and deploys nothing. Say why, in a line: the record shows it.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        task: text("The task, by its name, such as EAR-28", 20),
+        why: text("Why it is done, in a line: what the owner said", 600),
+      },
+      required: ["task", "why"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "close_task",
     description:
       "Finish your task when it has nothing to push: an answer, an investigation, a change made on a server through ssh. Say what you found or did and how the owner can check it. The task goes to the owner for review, and they close it; with code to hand in, use hand_in instead.",

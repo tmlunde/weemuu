@@ -36,6 +36,7 @@ export const TOOL_NAMES = [
   "split_task",
   "add_part",
   "move_task",
+  "finish_task",
   "request_repo",
   "use_repo",
   "git",
@@ -104,8 +105,15 @@ export const LEAD_TOOLS = ["propose_task", "ask_owner", "propose_brief", "propos
  * (crew-server lean/items.ts modeOption). A safety rule.
  * task_status (stuck-work.md §5): reads the board, changes nothing: a task and its parts, each with
  * its state, step, holder, branch, what waits for the owner and its last words (lean/task-status.ts).
+ * move_task and finish_task (12 Dec, EAR-28: the owner asked Duuni in a chat to close a finished
+ * task, and nothing could): the Tech Lead's only (crew-server lean/task-tools.ts refuses anyone else),
+ * on a task of the thread's own project, when the owner asks. move_task moves it between brief and
+ * verify, as the owner's drag on Work does. finish_task marks a task at Ship done when Weemuu finds
+ * its pull requests merged; one that isn't makes one card, and only the owner's Mark it done there
+ * closes it (crew-server lean/ship.ts finishByLead). Neither merges, pushes or touches a server.
+ * A safety rule.
  */
-export const LEAN_CHAT_TOOLS = ["ask_agent", "ssh", "propose_task", "read_design_system", "show_board", "server_fine", "use_repo", "git", "permission", "task_status", "ask_auto"] as const satisfies readonly ToolName[];
+export const LEAN_CHAT_TOOLS = ["ask_agent", "ssh", "propose_task", "read_design_system", "show_board", "server_fine", "use_repo", "git", "permission", "task_status", "ask_auto", "move_task", "finish_task"] as const satisfies readonly ToolName[];
 
 /**
  * A lean task run (part 7: crew-server lean/gate.ts, a turn in the task's thread): the thread's
@@ -127,7 +135,7 @@ export const LEAN_CHAT_TOOLS = ["ask_agent", "ssh", "propose_task", "read_design
  * step and Weemuu's gate picks the next step and its owner; at plan, the holder splits the work
  * into parts. Neither reaches past Weemuu: no push, no server, nothing the owner hasn't said yes to.
  */
-export const LEAN_TASK_TOOLS = ["ask_agent", "ssh", "propose_task", "submit_plan", "propose_setup", "ask_owner", "hand_in", "close_task", "went_live", "add_to_library", "read_design_system", "request_tool", "show_board", "server_fine", "hand_over", "split_task", "add_part", "move_task", "request_repo", "permission", "task_status", "git", "ask_auto"] as const satisfies readonly ToolName[];
+export const LEAN_TASK_TOOLS = ["ask_agent", "ssh", "propose_task", "submit_plan", "propose_setup", "ask_owner", "hand_in", "close_task", "went_live", "add_to_library", "read_design_system", "request_tool", "show_board", "server_fine", "hand_over", "split_task", "add_part", "move_task", "finish_task", "request_repo", "permission", "task_status", "git", "ask_auto"] as const satisfies readonly ToolName[];
 
 /**
  * A coffee chat's reply (coffee C3): small talk, so nothing that reads, runs, asks a teammate or touches a
