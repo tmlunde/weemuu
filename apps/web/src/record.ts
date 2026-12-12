@@ -241,12 +241,16 @@ function moveControl(l: LeanRecord, p: RecordProcess): HTMLElement[] {
   const select = h("select", "record-move__select") as HTMLSelectElement;
   select.id = "record-move";
   for (const s of to) select.append(Object.assign(h("option", "", [stepWord(s)]), { value: s }));
+  // Done, last, on a task waiting at Ship: Mark done from the same list (12 Dec: the owner looked for it here).
+  const done = actionsOf(l).some((a) => a.id === "finish");
+  if (done) select.append(Object.assign(h("option", "", ["Done"]), { value: "done" }));
   const go = h("button", "pill pill--secondary record-move__go", ["Move"]) as HTMLButtonElement;
   go.type = "button";
   const said = h("p", "record__muted record-move__said");
   said.setAttribute("role", "status");
   go.addEventListener("click", async () => {
     go.disabled = true;
+    if (done && select.value === "done") return void finish(l, `/api/tasks/${encodeURIComponent(l.ref)}/finish`, go, said);
     const r = await request(`/api/tasks/${encodeURIComponent(l.ref)}/step`, { method: "POST", body: { step: select.value as StepId } });
     go.disabled = false;
     const b = r.body as { left?: { why: string }[]; message?: string } | null;
