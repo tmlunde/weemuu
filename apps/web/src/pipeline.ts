@@ -7,7 +7,7 @@
 // a start, a new card, a stop, the owner's turn. States and words from alive-view.ts, never guessed here.
 import { aliveFace, flip, keepBudget, oneShot, paintFace, reducedMotion, youChip, type AliveFace } from "./alive.ts";
 import { aliveOf, diffOf, floorOf, partAlive, snapOf, type Alive, type AliveTask, type ChangeKind, type Mate, type MateView, type Snap } from "./alive-view.ts";
-import { cardsFor, mayDrop, phoneTabs, pipelineOf, stepWord, STEP_LIST, type Card, type Column, type StepId } from "./pipeline-view.ts";
+import { cardsFor, mayDrop, mayFinish, phoneTabs, pipelineOf, stepWord, STEP_LIST, type Card, type Column, type StepId } from "./pipeline-view.ts";
 import { enableDrag } from "./pipeline-drag.ts";
 import { tabRow } from "./shell-parts.ts";
 import { h } from "./work-parts.ts";
@@ -23,6 +23,8 @@ export interface PipelineOptions {
   projectId: string | null;
   hrefOf: (c: { ref: string }) => string;
   move?: (ref: string, to: StepId) => void;
+  /** The owner's Mark done on a whole task waiting at Ship (work.ts finishTask); without it, no button. */
+  finish?: (ref: string) => void;
   /** The team, as Now lists it (GET /api/work lanes.now): the floor's faces. */
   team: readonly Mate[];
   /** Every open task, not only this board's: what each Weemuu is doing, and who keeps a task in line. */
@@ -179,6 +181,8 @@ interface CardNode {
   parts: Map<string, PartNode>;
   step: StepId;
   yours: boolean;
+  /** Mark done, under a card waiting at Ship; null without o.finish. */
+  finish: HTMLButtonElement | null;
 }
 
 interface MateNode {
@@ -265,7 +269,7 @@ export function pipelineView(first: readonly AliveTask[], o: PipelineOptions): P
     const top = h("span", "pipe-card__top");
     const title = h("span", "pipe-card__title");
     const grouped = !!t.parts?.length;
-    const node: CardNode = { ref: c.ref, li, sig: sigOf(t), link, top, title, box: link, who: null, note: null, parts: new Map(), step: c.step, yours: false };
+    const node: CardNode = { ref: c.ref, li, sig: sigOf(t), link, top, title, box: link, who: null, note: null, parts: new Map(), step: c.step, yours: false, finish: null };
     if (grouped) {
       node.note = h("span", "pipe-card__note");
       link.append(top, title, node.note);
@@ -291,6 +295,16 @@ export function pipelineView(first: readonly AliveTask[], o: PipelineOptions): P
       li.append(link);
     }
     link.href = o.hrefOf(c);
+    if (o.finish) {
+      // Beside the card's link, never in it (a button inside a link is neither); patchCard shows it.
+      const b = h("button", "pill pill--secondary pipe-card__finish", ["Mark done"]) as HTMLButtonElement;
+      b.type = "button";
+      b.setAttribute("aria-label", `Mark ${c.ref} done`);
+      b.hidden = !mayFinish(t);
+      b.addEventListener("click", () => o.finish!(c.ref));
+      li.append(b);
+      node.finish = b;
+    }
     return node;
   }
 
@@ -300,6 +314,7 @@ export function pipelineView(first: readonly AliveTask[], o: PipelineOptions): P
     const a = alive.get(c.ref) ?? aliveOf(t, now, all);
     const none = new Set<ChangeKind>();
     n.step = c.step;
+    if (n.finish) n.finish.hidden = !mayFinish(t);
     n.li.dataset.dragRef = c.ref;
     n.li.dataset.dragStep = c.step;
     if (n.title.textContent !== t.title) n.title.textContent = t.title;

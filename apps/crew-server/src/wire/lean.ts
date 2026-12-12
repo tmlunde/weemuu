@@ -329,7 +329,7 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
         // An Amplify build's card (lean/amplify.ts): Send back, Build again (the owner's only), Leave it; no chat turn.
         if (item.kind === "question" && item.payload.amplifyBuild !== undefined) return void (await hostingRef?.onBuildAnswer(item));
         // Ship's own cards (lean/ship.ts): Push again, and how a repo with no CI is checked; no chat turn.
-        if (item.kind === "question" && (item.payload.pushFailed === true || item.payload.shipBlocked === true || typeof item.payload.noCi === "string")) return void (await shipRef?.onAnswer(item));
+        if (item.kind === "question" && (item.payload.pushFailed === true || item.payload.shipBlocked === true || typeof item.payload.noCi === "string" || typeof item.payload.finishTask === "string")) return void (await shipRef?.onAnswer(item));
         await gateRef?.onAnswer(item, outcome);
         // A plan with parts: its OK made them, and each part's Weemuu starts; its planner is done.
         if (item.kind === "plan" && outcome === "yes" && Array.isArray((item.payload as { parts?: unknown }).parts)) return;

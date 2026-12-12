@@ -57,7 +57,7 @@ export interface ShipDeps {
    */
   afterMerge?: ((t: TaskView) => Promise<boolean>) | null;
   work: Pick<LeanWork, "get" | "ofRun" | "setState" | "setStep" | "addHandIn" | "noteHandIn" | "waitingMerges" | "atReview" | "handInTurnsOver" | "leaveOut"> & Partial<Pick<LeanWork, "lastPushed">>;
-  items: Pick<LeanItems, "raise"> & Partial<Pick<LeanItems, "openWith" | "openOfKind" | "lastCard" | "coverOpen" | "openNoCi">>;
+  items: Pick<LeanItems, "raise"> & Partial<Pick<LeanItems, "openWith" | "openOfKind" | "lastCard" | "coverOpen" | "openNoCi" | "coverTask">>;
   /** The repo a hand-in goes to: the one named (one of the task's repos), else the task's own. Throws for a repo it may not use. */
   repoOf: (t: TaskView, repo?: string | null) => Promise<{ repo: string; shared: string; defaultBranch: string | null; noCi: boolean; access?: Level; checkBy?: CheckBy; checkCmd?: string | null; project?: { id: string; name: string } } | null>;
   /** Checks on this machine (lean/checks.ts), for a repo checked here; null: none. */
@@ -354,6 +354,12 @@ export function createShip(d: ShipDeps) {
         }
         return true;
       }
+      if (typeof item.payload.finishTask === "string") {
+        // finish_task's card: only the owner's Mark it done closes the task unmerged.
+        if (choice !== "Mark it done" || !item.taskRef || item.answeredBy !== "owner") return true;
+        await api.finish(item.taskRef, { actorType: "owner" }, { unmerged: true });
+        return true;
+      }
       if (typeof item.payload.noCi === "string") {
         if (!item.taskRef || !d.setChecks || choice === "Leave it for now" || !choice) return true;
         const cmd = typeof item.payload.cmd === "string" ? item.payload.cmd : null;
@@ -513,6 +519,63 @@ export function createShip(d: ShipDeps) {
       } finally {
         merging.delete(t0.ref);
       }
+    },
+
+    /**
+     * Mark done (12 Dec, EAR-28: deployed and checked, its pull request in a conflict, and no way to
+     * close it): a whole task at Ship is done without a merge by Weemuu. A pull request merged on
+     * GitHub meanwhile is noted as merged. One that isn't stops it, and says which, unless
+     * `unmerged` is true: the owner's (or their Allow's) say that it is done all the same; its pull
+     * request stays open on GitHub. Its open cards are covered: nothing about it is asked any more.
+     */
+    async finish(ref: string, by: { actorType: "owner" } | { actorType: "agent"; agentId: string; name: string; why: string }, o: { unmerged?: boolean } = {}): Promise<{ task: TaskView; done: boolean; unmerged: string[] }> {
+      let t = await d.work.get(ref);
+      if (t.parent) throw new WorkError("bad_state", null, `${t.ref} is a part: it is done with ${t.parent.ref}.`);
+      if (t.state === "done") return { task: t, done: true, unmerged: [] };
+      if (t.state === "dropped") throw new WorkError("bad_state", null, `${t.ref} is dropped.`);
+      if (t.step !== "ship" || t.state !== "review") throw new WorkError("bad_state", null, `${t.ref} isn't waiting at Ship: it is marked done from there, once its work is handed in.`);
+      if (t.running) throw new WorkError("bad_state", null, `${t.agent?.name ?? "Its Weemuu"} is working on ${t.ref} now: mark it done when this turn ends.`);
+      const open: string[] = [];
+      for (const h of codeHandIns(t).filter((x) => !x.mergedAt)) {
+        const name = `${short(h.repo)}${h.pr ? ` #${h.pr.number}` : ""}`;
+        const conn = h.pr && h.repo && d.github ? await d.github.connectionFor(h.repo).catch(() => null) : null;
+        const pr = conn && h.repo && h.pr ? await d.github!.pullRequest(conn, h.repo, h.pr.number).catch(() => null) : null;
+        if (pr?.merged) await d.work.noteHandIn(t, { merged: { commit: pr.mergeCommit }, failed: null }, `${h.repo!.split("/")[1]}#${h.pr!.number} was merged on GitHub`, h.id);
+        else open.push(h.pr ? name : `${name} (not pushed)`);
+      }
+      if (open.length && !o.unmerged) return { task: t, done: false, unmerged: open };
+      const who = by.actorType === "owner" ? "the owner" : by.name;
+      const said = by.actorType === "agent" ? `Marked done by ${who}: ${by.why.replace(/[.\s]+$/, "")}.` : `Marked done by ${who}.`;
+      const note = `${said}${open.length ? ` Not merged by Weemuu: ${open.join(", ")}.` : ""}`.slice(0, 4000);
+      t = await d.work.setState(t.ref, "done", by.actorType === "owner" ? { actorType: "owner" } : { actorType: "agent", agentId: by.agentId }, { from: ["review"], note });
+      await d.items.coverTask?.(t.ref, "the task is done").catch(() => undefined);
+      return { task: t, done: true, unmerged: open };
+    },
+
+    /**
+     * finish_task, the Tech Lead's when the owner asks: done at once when nothing is left unmerged;
+     * else one card in Needs you, and only the owner's Mark it done there closes it unmerged.
+     */
+    async finishByLead(ref: string, by: { agentId: string; name: string; why: string; runId: string | null; chatId: string | null }): Promise<{ done: boolean; itemId?: string; message: string }> {
+      const got = await api.finish(ref, { actorType: "agent", agentId: by.agentId, name: by.name, why: by.why });
+      if (got.done) return { done: true, message: `${ref} is done.` };
+      const t = got.task;
+      const open = await d.items.openWith?.(t.ref, "finishTask");
+      if (!open) {
+        const item = await d.items.raise({
+          kind: "question",
+          title: `Mark ${t.ref} done? ${got.unmerged.join(", ")} ${got.unmerged.length === 1 ? "isn't" : "aren't"} merged`.slice(0, 300),
+          why: `${by.name} asks to mark ${t.ref} done: ${by.why}\n\nWeemuu hasn't merged ${got.unmerged.join(", ")}. Marked done, ${t.ref} closes as it is, and ${got.unmerged.length === 1 ? "its pull request stays" : "the pull requests stay"} open on GitHub.`.slice(0, 1500),
+          agentId: by.agentId,
+          runId: by.runId,
+          chatId: by.chatId ?? t.chatId,
+          projectId: t.project?.id ?? null,
+          taskRef: t.ref,
+          payload: { options: ["Mark it done", "Leave it open"], recommended: 0, finishTask: t.ref },
+        });
+        return { done: false, itemId: item.id, message: `${got.unmerged.join(", ")} ${got.unmerged.length === 1 ? "isn't" : "aren't"} merged, so the owner says: one card in Needs you. Tell them, and end your turn.` };
+      }
+      return { done: false, message: `${t.ref}'s card to mark it done is already in Needs you. Tell the owner, and end your turn.` };
     },
   };
 

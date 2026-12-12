@@ -39,6 +39,8 @@ Under the step strip, the task page counts how often you stepped in since the br
 
 When the brief you OK'd names a site (such as `https://app.earnest.io` on AWS Amplify), Ship doesn't end at the merge. The task stays at Ship with your Tester, who waits until the site serves the new version and changes nothing. The Tester then looks at every screen on a phone and a big screen and sets each beside its sketch. When it matches and Weemuu sees the site answer, the task is done and its thread says what was seen. When something is wrong, it becomes a fix part, built, verified and shipped again.
 
+When a task's work is already live another way, such as deployed and checked while its pull request waits, mark it done at Ship instead of saying Ship it. See [Move a task to another step, or mark it done](/how-to/move-a-task/).
+
 After a task is done, write in its thread to ask for a fix. Your words become a new part, *What you said: …*, which starts at Build with the team's Engineer (or the Tech Lead). It goes through Verify and asks for your Ship again. No one answers in the thread itself: the part's own thread does the work.
 
 ## Why steps

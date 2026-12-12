@@ -44,6 +44,7 @@ import {
 import { mountNav } from "./nav.ts";
 import { request } from "./request.ts";
 import { tabRow, toast } from "./shell-parts.ts";
+import { finishQuestion } from "./record-lean-view.ts";
 import { choicesOf, newTaskError, type Choices } from "./work-new.ts";
 import { h } from "./work-parts.ts";
 import { signInHref } from "./home-view.ts";
@@ -231,6 +232,19 @@ async function moveTask(ref: string, to: string): Promise<void> {
   await load();
 }
 
+/** Mark done on a card at Ship (POST /api/tasks/:ref/finish): a pull request Weemuu hasn't merged asks once first. */
+async function finishTask(ref: string): Promise<void> {
+  const path = `/api/tasks/${encodeURIComponent(ref)}/finish`;
+  let r = await request(path, { method: "POST", body: {} });
+  const got = r.body as { done?: unknown; unmerged?: unknown; message?: string } | null;
+  if (r.status === 200 && got?.done === false && Array.isArray(got.unmerged)) {
+    if (!confirm(finishQuestion(ref, got.unmerged.filter((x): x is string => typeof x === "string")))) return;
+    r = await request(path, { method: "POST", body: { unmerged: true } });
+  }
+  toast(r.status === 200 ? `${ref} is done.` : ((r.body as { message?: string } | null)?.message ?? "That didn't go through. Try again."));
+  await load();
+}
+
 // ---- Work updates itself (design 8 Dec, "Work updates itself"): GET /api/work every 10 s while the
 // page is in view (5 s while a run is open), none while hidden, once at once when it comes back. The
 // Pipeline changes in place by ref; the List and Finished draw again only when something changed and
@@ -348,7 +362,7 @@ function show(raw: WorkView, body: WorkView, open: AliveTask[], first = true): v
     // The Pipeline takes the page's width (board Main): six columns side by side.
     main.classList.toggle("work--wide", tab === "pipeline");
     if (tab === "pipeline") {
-      pipe = pipelineView(aliveRows(body.inProgress), { projectId, team, all: open, hrefOf: (c) => `/n.html?${encodeURIComponent(c.ref)}`, ...(isOwner ? { move: (ref: string, to: string) => void moveTask(ref, to) } : {}) });
+      pipe = pipelineView(aliveRows(body.inProgress), { projectId, team, all: open, hrefOf: (c) => `/n.html?${encodeURIComponent(c.ref)}`, ...(isOwner ? { move: (ref: string, to: string) => void moveTask(ref, to), finish: (ref: string) => void finishTask(ref) } : {}) });
       panel.replaceChildren(pipe.el);
     } else if (tab === "active") {
       const top = lanes ? [lanesView(lanes)] : [];

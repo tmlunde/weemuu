@@ -8,6 +8,8 @@
 //   POST /api/tasks/:ref/state     {state: dropped, note?}: the owner drops it
 //   POST /api/tasks/:ref/push      push the hand-in again (after Reconnect GitHub)
 //   POST /api/tasks/:ref/merge     merge again after the Ship yes (CI ran, a reconnect)
+//   POST /api/tasks/:ref/finish    {unmerged?}: Mark done at Ship; {done: false, unmerged} names a pull request
+//                                  Weemuu hasn't merged, and {unmerged: true} marks it done all the same
 //   POST /api/tasks/:ref/delete    a done or dropped task, with its parts, for good (task-delete.ts)
 //   POST /api/tasks/:ref/start-over {brief}: back at Brief with the owner's words; parts and boards go
 //   GET  /api/tasks/:ref/screens: each part's sketch beside its newest build, and the boards marked (task-screens.ts)
@@ -29,7 +31,7 @@ import { WorkError, type LeanWork, type TaskView } from "./work.ts";
 import type { LiveActivity } from "../now/live-activity.ts";
 
 const SCREENS = /^\/api\/tasks\/([A-Za-z][A-Za-z0-9]{1,5}-[0-9]{1,6}(?:\.[0-9]{1,2})?)\/screens$/;
-const TASK = /^\/api\/tasks\/([A-Za-z][A-Za-z0-9]{1,5}-[0-9]{1,6}(?:\.[0-9]{1,2})?)\/(start|state|push|merge|step|delete|start-over)$/;
+const TASK = /^\/api\/tasks\/([A-Za-z][A-Za-z0-9]{1,5}-[0-9]{1,6}(?:\.[0-9]{1,2})?)\/(start|state|push|merge|step|delete|start-over|finish)$/;
 const RECORD = /^\/api\/names\/([A-Za-z][A-Za-z0-9]{1,5}-[0-9]{1,6}(?:\.[0-9]{1,2})?)$/;
 const STATUS: Record<WorkError["code"], number> = { not_found: 404, bad_input: 400, bad_state: 409, no_agent: 409, no_project: 409, busy: 409, not_yours: 403 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -114,7 +116,7 @@ export function handInOf(t: TaskView) {
 export interface WorkRouteDeps {
   work: Pick<LeanWork, "list" | "get" | "byId" | "create" | "setState" | "trail" | "find" | "touches">;
   gate: Pick<Gate, "start" | "startProblems" | "move">;
-  ship: Pick<Ship, "pushAgain" | "merge">;
+  ship: Pick<Ship, "pushAgain" | "merge" | "finish">;
   items: Pick<LeanItems, "get">;
   /** Delete for good and Start over (task-delete.ts); without it those routes are 404. */
   taskDelete?: Pick<TaskDelete, "remove" | "startOver">;
@@ -331,8 +333,19 @@ export function workRoutes(d: WorkRouteDeps): PlainRoute[] {
         if (m[2] === "start") return sendJson(res, 200, { task: workTask(await d.gate.start(ref)) });
         // The Pipeline's drag: {step}; a task with parts moves its open parts.
         if (m[2] === "step") return sendJson(res, 200, await d.gate.move(ref, (await objectBody(req, 1024)).step));
-        if (m[2] === "push") return sendJson(res, 200, { task: workTask(await d.ship.pushAgain(ref)) });
-        if (m[2] === "merge") return sendJson(res, 200, { task: workTask(await d.ship.merge(await d.work.get(ref))) });
+        // Push and merge again say what still stops it (failed), for the record's toast.
+        if (m[2] === "push") {
+          const t = await d.ship.pushAgain(ref);
+          return sendJson(res, 200, { task: workTask(t), failed: t.handIn?.failed ?? null });
+        }
+        if (m[2] === "finish") {
+          const got = await d.ship.finish(ref, { actorType: "owner" }, { unmerged: (await objectBody(req, 1024)).unmerged === true });
+          return sendJson(res, 200, { done: got.done, unmerged: got.unmerged, task: workTask(got.task) });
+        }
+        if (m[2] === "merge") {
+          const t = await d.ship.merge(await d.work.get(ref));
+          return sendJson(res, 200, { task: workTask(t), failed: t.state === "review" ? (t.handIn?.failed ?? null) : null });
+        }
         if (m[2] === "delete" || m[2] === "start-over") {
           if (!d.taskDelete) throw new HttpError(404, "not_found");
           if (m[2] === "delete") return sendJson(res, 200, { removed: await d.taskDelete.remove(ref) });

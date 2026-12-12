@@ -185,3 +185,31 @@ test("a swipe still scrolls and a tap still opens: only a press and hold, or a m
   expect(posts).toEqual([]);
   await expect(page.locator(".pipe-ghost")).toHaveCount(0);
 });
+
+test("Mark done under a card waiting for you at Ship (12 Dec, EAR-28): asks about the unmerged pull request, then done", async ({ page }) => {
+  const shipped = { ...VIEW, inProgress: [...VIEW.inProgress, row({ id: "6", name: "EAR-28", title: "Moon 2: catalog-api: special moons", project: { id: "w", name: "earnest.io web" }, agent: "Test Tech Lead", agentId: "lead", step: "ship", stepAt: ago(27 * 60), stage: "review", running: false })] };
+  const posts: unknown[] = [];
+  await page.route("**/api/**", (route) => {
+    const req = route.request();
+    const p = new URL(req.url()).pathname;
+    if (req.method() === "POST" && p === "/api/tasks/EAR-28/finish") {
+      const body = req.postDataJSON() as { unmerged?: boolean };
+      posts.push(body);
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body.unmerged ? { done: true, unmerged: ["catalog-api #11"], task: {} } : { done: false, unmerged: ["catalog-api #11"], task: {} }) });
+    }
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(shipped) });
+  });
+  await page.goto("/work.html");
+  await page.locator(".pipe").waitFor();
+  if (page.viewportSize()!.width < 1280) await page.getByRole("tab", { name: /^Ship/ }).click();
+  // Only the card at Ship has it: EAR-1 waits for review at Design, and has none.
+  await expect(page.getByRole("button", { name: /^Mark .* done$/ })).toHaveCount(1);
+  const asked: string[] = [];
+  page.on("dialog", (d) => (asked.push(d.message()), d.accept()));
+  await page.getByRole("button", { name: "Mark EAR-28 done" }).click();
+  await expect(page.locator(".toast")).toContainText("EAR-28 is done.");
+  expect(asked).toEqual(["catalog-api #11 isn't merged. Mark EAR-28 done anyway? Weemuu won't merge it, and the pull request stays open on GitHub."]);
+  expect(posts).toEqual([{}, { unmerged: true }]);
+  await expectTouchTargets(page);
+  await page.screenshot({ path: test.info().outputPath(`app-${page.viewportSize()!.width}-pipeline-mark-done.png`), fullPage: true });
+});

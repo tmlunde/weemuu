@@ -144,7 +144,7 @@ export function doingNow(l: LeanRecord, now = Date.now()): DoingNow {
   return "ended";
 }
 
-export type RecordAction = { id: "start" | "again" | "drop" | "push" | "merge" | "start-over" | "delete"; label: string; yes: boolean };
+export type RecordAction = { id: "start" | "again" | "drop" | "push" | "merge" | "finish" | "start-over" | "delete"; label: string; yes: boolean };
 
 /** Merge failures Weemuu waits out by itself, trying again each minute (crew-server lean/ship.ts RETRY_CODES). */
 const WAITED_OUT = new Set(["ci_pending", "github_down", "check_needed", "check_running"]);
@@ -161,7 +161,8 @@ export function isShipping(l: LeanRecord): boolean {
  * The owner's buttons on the record: Start a task that waits (when nothing stops it), Go on when
  * its run stopped or its turn ended with nothing handed in, Merge again on a merge that failed
  * (Check now while it ships: Weemuu tries by itself, this only doesn't wait the minute; a failed
- * push is Push again on its Ship card), and Drop while it's open.
+ * push is Push again on its Ship card), Mark done on a whole task waiting at Ship (12 Dec, EAR-28:
+ * deployed and checked, its pull request in a conflict, and no way to close it), and Drop while it's open.
  */
 export function actionsOf(l: LeanRecord, now = Date.now()): RecordAction[] {
   const out: RecordAction[] = [];
@@ -173,6 +174,7 @@ export function actionsOf(l: LeanRecord, now = Date.now()): RecordAction[] {
     const onCard = !merge && l.items.some((i) => (i.kind === "ship" || i.kind === "result_to_review") && isWaiting(i));
     if (!onCard) out.push({ id: merge ? "merge" : "push", label: !merge ? "Push again" : isShipping(l) ? "Check now" : "Merge again", yes: false });
   }
+  if (l.state === "review" && l.process?.step === "ship" && !l.process.parent && !l.trial) out.push({ id: "finish", label: "Mark done", yes: false });
   if (l.state === "todo" || l.state === "doing" || l.state === "review") out.push({ id: "drop", label: "Drop it", yes: false });
   // A whole task, not a part or a trial: start it over at its brief, or delete it once it's over.
   if (!l.ref.includes(".") && !l.trial) {
@@ -263,4 +265,37 @@ export function yesLine(l: LeanRecord, timeZone?: string): string {
   }
   if (parts.length) return parts.join(" · ");
   return l.items.some((i) => isWaiting(i)) ? "Waiting for it" : "Not asked yet";
+}
+
+/** Mark done's question when Weemuu hasn't merged its pull requests (POST /api/tasks/:ref/finish {done: false, unmerged}). */
+export function finishQuestion(ref: string, unmerged: readonly string[]): string {
+  const prs = unmerged.join(" and ");
+  const one = unmerged.length === 1;
+  return `${prs} ${one ? "isn't" : "aren't"} merged. Mark ${ref} done anyway? Weemuu won't merge ${one ? "it" : "them"}, and ${one ? "the pull request stays" : "they stay"} open on GitHub.`;
+}
+
+/**
+ * What an action on the record did, said in a toast: the ⋯ panel closes when the record draws
+ * again, so a line in it was never seen (12 Dec: "buttons are there, but no action").
+ */
+export function actionSaid(id: RecordAction["id"], ref: string, body: unknown): string | null {
+  const b = body && typeof body === "object" ? (body as { task?: unknown; failed?: unknown }) : {};
+  const t = b.task && typeof b.task === "object" ? (b.task as { stage?: unknown }) : null;
+  const f = b.failed && typeof b.failed === "object" ? (b.failed as { reason?: unknown }) : null;
+  const failed = typeof f?.reason === "string" ? f.reason : null;
+  switch (id) {
+    case "finish":
+      return `${ref} is done.`;
+    case "drop":
+      return `${ref} is dropped.`;
+    case "merge":
+      return t?.stage === "done" ? `${ref} is merged and done.` : failed ? `Still not merged: ${failed}` : `Weemuu is merging ${ref}.`;
+    case "push":
+      return failed ? `Still not pushed: ${failed}` : `${ref} is pushed.`;
+    case "start":
+    case "again":
+      return `${ref} is started.`;
+    default:
+      return null;
+  }
 }

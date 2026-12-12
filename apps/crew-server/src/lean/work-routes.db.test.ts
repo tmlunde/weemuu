@@ -59,7 +59,7 @@ describe.skipIf(!testDatabaseUrl)("GET /api/work: the facts each face's state is
         routes: workRoutes({
           work,
           gate: { start: async () => { throw new Error("no"); }, startProblems: async () => [], move: async () => ({ moved: [], left: [] }) } as unknown as Pick<Gate, "start" | "startProblems" | "move">,
-          ship: {} as Pick<Ship, "pushAgain" | "merge">,
+          ship: {} as Pick<Ship, "pushAgain" | "merge" | "finish">,
           items,
           itemsOf: async () => [],
           openAsks: async () => new Map((await db.pool.query<{ ref: string; n: number }>(`SELECT task_ref AS ref, count(*)::int AS n FROM ${s}.item WHERE state IN ('open', 'undone') AND task_ref IS NOT NULL GROUP BY task_ref`)).rows.map((r) => [r.ref, r.n])),

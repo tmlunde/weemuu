@@ -164,3 +164,44 @@ test("a task not done asks nothing about a party", async ({ page }) => {
   await expect(page.locator(".party-banner")).toHaveCount(0);
   expect(asked.filter((p) => p.startsWith("/api/party"))).toEqual([]);
 });
+
+test("⋯ at Ship, as EAR-28 (12 Dec): what Merge again and Move did is said after the ⋯ closes, and Mark done asks about the unmerged pull request first", async ({ page }) => {
+  const f = await fakeTaskPage(page, {
+    state: "review",
+    handIn: { branch: "ear-28", commit: "e23bff252".padEnd(40, "0"), files: [], pr: { number: 11, url: "https://github.com/example-org/catalog-api/pull/11" }, pushed: "weemuu/kiko/ear-28", failed: { code: "not_mergeable", reason: "GitHub says catalog-api#11 can't be merged: a conflict with the default branch." }, report: { changed: "Special moons.", howToCheck: "Ask it." } },
+    process: { step: "ship", path: "full", stepAt: ago(27 * 60), inLine: false, parent: null, parts: [], waitsFor: null, cameFrom: "proposal" },
+  }, [{ id: "ship-1", kind: "ship", title: "Ship EAR-1?", state: "yes", taskRef: "EAR-1", chatId: null, payload: {}, answer: { choice: "yes" } }]);
+  await page.goto("/n.html?EAR-1");
+  await page.getByRole("heading", { level: 1 }).waitFor();
+  const more = page.locator(".tp-more");
+  const panel = page.locator(".tp-more__panel");
+  const toast = page.locator(".toast");
+  // Merge again: the same conflict, said in a toast, not lost with the closed ⋯.
+  await more.locator("summary").click();
+  await panel.getByRole("button", { name: "Merge again" }).click();
+  await expect(toast).toContainText("Still not merged: GitHub says catalog-api#11 can't be merged");
+  // Move: the move is said too.
+  await more.locator("summary").click();
+  await panel.getByRole("combobox").selectOption("verify");
+  await panel.getByRole("button", { name: "Move", exact: true }).click();
+  await expect(toast).toContainText("EAR-1 moved to Verify.");
+  // Mark done: no, then yes, to the question about the pull request Weemuu hasn't merged.
+  const asked: string[] = [];
+  let answer = false;
+  page.on("dialog", (d) => (asked.push(d.message()), answer ? d.accept() : d.dismiss()));
+  await more.locator("summary").click();
+  await panel.getByRole("button", { name: "Mark done" }).click();
+  await expect.poll(() => asked.length).toBe(1);
+  expect(asked[0]).toBe("catalog-api #11 isn't merged. Mark EAR-1 done anyway? Weemuu won't merge it, and the pull request stays open on GitHub.");
+  // A no changes nothing, and the ⋯ stays open.
+  answer = true;
+  await panel.getByRole("button", { name: "Mark done" }).click();
+  await expect(toast).toContainText("EAR-1 is done.");
+  expect(f.task.posts.map(([p, b]) => `${p} ${JSON.stringify(b)}`)).toEqual([
+    "/api/tasks/EAR-1/merge null",
+    '/api/tasks/EAR-1/step {"step":"verify"}',
+    "/api/tasks/EAR-1/finish {}",
+    "/api/tasks/EAR-1/finish {}",
+    '/api/tasks/EAR-1/finish {"unmerged":true}',
+  ]);
+});

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionsOf, asksOf, designLink, doingNow, specOf, failedView, isShipping, leanOf, machineCheckLine, RESUME_GRACE_MS, shipsWith, stateLine, stateTag, touchesWords, yesLine } from "./record-lean-view.ts";
+import { actionSaid, actionsOf, asksOf, designLink, doingNow, finishQuestion, specOf, failedView, isShipping, leanOf, machineCheckLine, RESUME_GRACE_MS, shipsWith, stateLine, stateTag, touchesWords, yesLine } from "./record-lean-view.ts";
 
 const item = (kind: string, state: string) => ({ id: `i-${kind}-${state}`, kind, state, title: "t", why: "", agent: null, chatId: null, chatTitle: null, taskRef: "PHS-1", project: null, payload: {}, answer: null, answeredAt: null, answeredBy: null, createdAt: "2026-12-01T10:00:00Z" });
 const body = (lean: Record<string, unknown>) => ({ lean: { ref: "PHS-1", state: "todo", running: false, items: [], startProblems: [], agent: { id: "a", name: "Duuni", role: "Builder" }, ...lean } });
@@ -124,5 +124,22 @@ describe("touchesWords", () => {
     expect(touchesWords({ answers: 0, messages: 0, total: 0 })).toBe("You haven't stepped in since the brief.");
     expect(touchesWords({ answers: 1, messages: 0, total: 1 })).toBe("You stepped in once since the brief: 1 answer.");
     expect(touchesWords({ answers: 4, messages: 1, total: 5 })).toBe("You stepped in 5 times since the brief: 4 answers and 1 message.");
+  });
+});
+
+describe("Mark done (12 Dec, EAR-28)", () => {
+  const atShip = (o: Record<string, unknown> = {}) => body({ state: "review", process: { step: "ship", path: "full", stepAt: "2026-12-11T10:00:00Z", inLine: false, parent: null, parts: [], waitsFor: null, cameFrom: "proposal" }, ...o });
+  it("is offered on a whole task waiting at Ship, beside Merge again on a conflict; never on a part or earlier", () => {
+    expect(actionsOf(leanOf(atShip({ failed: { code: "not_mergeable", reason: "r", at: "x", tries: 1 }, items: [item("ship", "yes")] }))!).map((a) => a.label)).toEqual(["Merge again", "Mark done", "Drop it", "Start over"]);
+    expect(actionsOf(leanOf(atShip({ ref: "PHS-1.2", process: { step: "ship", path: "full", stepAt: "x", inLine: false, parent: { ref: "PHS-1", title: "t" }, parts: [], waitsFor: null, cameFrom: "owner" } }))!).map((a) => a.id)).not.toContain("finish");
+    expect(actionsOf(leanOf(atShip({ state: "doing" }))!).map((a) => a.id)).not.toContain("finish");
+  });
+  it("asks before closing work Weemuu hasn't merged, and says what each action did", () => {
+    expect(finishQuestion("EAR-28", ["catalog-api #11"])).toBe("catalog-api #11 isn't merged. Mark EAR-28 done anyway? Weemuu won't merge it, and the pull request stays open on GitHub.");
+    expect(finishQuestion("EAR-1", ["app #2", "api #1"])).toBe("app #2 and api #1 aren't merged. Mark EAR-1 done anyway? Weemuu won't merge them, and they stay open on GitHub.");
+    expect(actionSaid("merge", "EAR-28", { task: { stage: "review" }, failed: { code: "not_mergeable", reason: "GitHub says catalog-api#11 can't be merged." } })).toBe("Still not merged: GitHub says catalog-api#11 can't be merged.");
+    expect(actionSaid("merge", "EAR-28", { task: { stage: "done" }, failed: null })).toBe("EAR-28 is merged and done.");
+    expect(actionSaid("finish", "EAR-28", {})).toBe("EAR-28 is done.");
+    expect(actionSaid("start-over", "EAR-28", {})).toBeNull();
   });
 });

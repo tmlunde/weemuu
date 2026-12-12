@@ -16,7 +16,10 @@ import "./work.css";
 import "./queue.css";
 import "./record.css";
 import { actionPill, avatar } from "@workforce/ui";
-import { answerView, approveOrOpen, askWithPlan, request } from "./answer-form.ts";
+import { answerView, approveOrOpen, askWithPlan } from "./answer-form.ts";
+// request.ts takes {method, body}; answer-form.ts's request took the body alone, and the record's
+// Move, Drop it and Start over sent their {method, body} as the body (12 Dec, EAR-28: "no action").
+import { request } from "./request.ts";
 import { openDesignFull, rendersBlock } from "./design-card.ts";
 import { ownerLook } from "./owner-look.ts";
 import { designCardFrom, type DesignCard } from "./design-card-view.ts";
@@ -33,8 +36,9 @@ import { boardCard } from "./board-card.ts";
 import { cameFromWords, holderLine, mayDrop, STEP_LIST, stepWord, stripOf, type RecordProcess, type StepId } from "./pipeline-view.ts";
 import { handInOf, isTaskDetail, whenText, type TaskDetail } from "./work-view.ts";
 import { itemCard } from "./item-card.ts";
-import { actionsOf, asksOf, designLink, failedView, leanOf, machineCheckLine, stateLine, stateTag, touchesWords, yesLine, type LeanRecord, type PartSpec, type RecordAction } from "./record-lean-view.ts";
+import { actionSaid, actionsOf, asksOf, designLink, finishQuestion, failedView, leanOf, machineCheckLine, stateLine, stateTag, touchesWords, yesLine, type LeanRecord, type PartSpec, type RecordAction } from "./record-lean-view.ts";
 import { taskWork } from "./task-work.ts";
+import { toast } from "./shell-parts.ts";
 import { aliveFace, oneShot, paintFace, reducedMotion, youChip } from "./alive.ts";
 import { partyBanner } from "./party-link.ts";
 import { aliveOf, aliveTaskOf, partAlive, STATE, trailState, TRAIL_EVERY_MS, type AliveTask } from "./alive-view.ts";
@@ -247,7 +251,8 @@ function moveControl(l: LeanRecord, p: RecordProcess): HTMLElement[] {
     go.disabled = false;
     const b = r.body as { left?: { why: string }[]; message?: string } | null;
     if (r.status !== 200) return void (said.textContent = b?.message ?? "That didn't move. Try again.");
-    said.textContent = b?.left?.length ? b.left.map((x) => x.why).join(" ") : `Moved to ${stepWord(select.value as StepId)}.`;
+    // The record draws again and the ⋯ closes: what happened is said where it stays (a toast).
+    toast(b?.left?.length ? b.left.map((x) => x.why).join(" ") : `${l.ref} moved to ${stepWord(select.value as StepId)}.`);
     void reload();
   });
   const label = Object.assign(h("label", "record-move__label", [p.parts.length ? "Move its parts to" : "Move to"]), { htmlFor: select.id });
@@ -471,7 +476,7 @@ function moreMenu(r: RecordView, l: LeanRecord, p: RecordProcess): HTMLElement {
     panel.push(h("div", "record-actions", acts.map((a) => actionButton(l, a, err))), err);
   }
   const sum = h("summary", "", ["⋯"]);
-  sum.setAttribute("aria-label", "More: Discuss, Move, Start over, Drop");
+  sum.setAttribute("aria-label", "More: Discuss, Move, Mark done, Start over, Drop");
   return h("details", "tp-more", [sum, h("div", "tp-more__panel", panel)]);
 }
 
@@ -536,7 +541,9 @@ function actionButton(l: LeanRecord, a: RecordAction, err: HTMLElement): HTMLEle
     if (a.id === "start-over") return void startOverForm(l, b, err);
     if (a.id === "delete" && !confirm(`Delete ${l.ref} for good? Its parts, conversations, cards, boards and folders go. What it pushed or changed on a server stays.`)) return;
     b.disabled = true;
+    err.textContent = "";
     const path = `/api/tasks/${encodeURIComponent(l.ref)}/${a.id === "again" ? "start" : a.id === "drop" ? "state" : a.id}`;
+    if (a.id === "finish") return void finish(l, path, b, err);
     if (a.id === "delete") {
       const res = await request(path, { method: "POST" });
       if (res.status === 200) return void location.assign("/work.html");
@@ -552,9 +559,29 @@ function actionButton(l: LeanRecord, a: RecordAction, err: HTMLElement): HTMLEle
       err.textContent = typeof m === "string" ? m : `That didn't go through (error ${res.status}).`;
       return;
     }
+    const said = actionSaid(a.id, l.ref, res.body);
+    if (said) toast(said);
     await reload();
   });
   return b;
+}
+
+/** Mark done (POST /api/tasks/:ref/finish): a pull request Weemuu hasn't merged asks once first. */
+async function finish(l: LeanRecord, path: string, b: HTMLButtonElement, err: HTMLElement): Promise<void> {
+  const failed = (res: { status: number; body: unknown }) => {
+    const m = (res.body as { message?: unknown } | null)?.message;
+    err.textContent = typeof m === "string" ? m : `That didn't go through (error ${res.status}).`;
+  };
+  let res = await request(path, { method: "POST", body: {} });
+  const got = res.body as { done?: unknown; unmerged?: unknown } | null;
+  if (res.status === 200 && got?.done === false && Array.isArray(got.unmerged)) {
+    if (!confirm(finishQuestion(l.ref, got.unmerged.filter((x): x is string => typeof x === "string")))) return void (b.disabled = false);
+    res = await request(path, { method: "POST", body: { unmerged: true } });
+  }
+  b.disabled = false;
+  if (res.status !== 200) return failed(res);
+  toast(actionSaid("finish", l.ref, res.body)!);
+  await reload();
 }
 
 /** Start over: the new brief, in the owner's words, then back at Brief (POST /api/tasks/:ref/start-over). */
