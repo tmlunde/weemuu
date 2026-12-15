@@ -74,13 +74,13 @@ Setup (`setup/`) and the claim, handoff, sessions and password files are the fir
 | `apps/crew-server/src/lean/example.ts` | 201 | 1 | 13 | 4 |  |  |
 | `apps/crew-server/src/lean/fake-github.ts` | 62 | 1 | 6 | 3 | Dev only CREW_LEAN_FAKE_GITHUB: pushes to local bare repos, pull requests and merges in a JSON file, an expired file. | no — dev fake |
 | `apps/crew-server/src/lean/follow-on.ts` | 34 | 1 | 4 | 2 |  |  |
-| `apps/crew-server/src/lean/gate.ts` | 716 | 3 | 21 | 5 | The gate: startProblems, start a task as a turn in its thread via runClaude, runFor (task copy, tools, mode), onAnswer. | no — one concern |
+| `apps/crew-server/src/lean/gate.ts` | 721 | 3 | 21 | 5 | The gate: startProblems, start a task as a turn in its thread via runClaude, runFor (task copy, tools, mode), onAnswer. | no — one concern |
 | `apps/crew-server/src/lean/git-actions.ts` | 382 | 1 | 22 | 5 |  |  |
 | `apps/crew-server/src/lean/hire-draft-routes.ts` | 69 | 1 | 8 | 3 |  |  |
 | `apps/crew-server/src/lean/hire-draft.ts` | 375 | 7 | 14 | 5 |  |  |
 | `apps/crew-server/src/lean/hire-try.ts` | 127 | 2 | 14 | 4 | Try them first (H4): the candidate answers their family's brief in a no-tools run with their real prompt parts, then a strict-JSON verdict. | no — one feature |
 | `apps/crew-server/src/lean/item-routes.ts` | 73 | 1 | 5 | 3 | Needs you routes: GET /api/items, one answer and one undo route for every kind; old queue and question routes 410. | no — small |
-| `apps/crew-server/src/lean/items.ts` | 560 | 22 | 22 | 5 | Needs you over lean.item: raise, the broker's access ask once per task, answer and undo every kind, task-scoped grants, all logged. | no — one service, under 500 lines |
+| `apps/crew-server/src/lean/items.ts` | 566 | 22 | 22 | 5 | Needs you over lean.item: raise, the broker's access ask once per task, answer and undo every kind, task-scoped grants, all logged. | no — one service, under 500 lines |
 | `apps/crew-server/src/lean/keeper-review.ts` | 301 | 2 | 17 | 4 | The keeper's look at a hand-in before the owner's ask: no-tools review run, pass / send back / couldn't look, sweep. | no — one concern |
 | `apps/crew-server/src/lean/keeps-routes.ts` | 39 | 1 | 4 | 2 | GET /api/keeps, PUT /api/brands/:id/keeper, PUT /api/repos/:id/keeper; owner only. | no — small |
 | `apps/crew-server/src/lean/keeps.ts` | 217 | 5 | 8 | 4 | Who keeps a design system and a codebase: set, clear, let go, New project defaults, who reviews a hand-in. | no — one concern |
@@ -114,26 +114,27 @@ Setup (`setup/`) and the claim, handoff, sessions and password files are the fir
 | `apps/crew-server/src/lean/setup.ts` | 259 | 2 | 9 | 4 | First run over lean.owner: state and steps, profile, team name and goals, plan share, address; the first Tech Lead as a live lean agent. | no — one service |
 | `apps/crew-server/src/lean/shell.ts` | 301 | 2 | 14 | 4 | Nav, Home and Find reads over the lean tables: brands, projects with state, waiting items, team with faces. | no — one reader |
 | `apps/crew-server/src/lean/ship-state.ts` | 82 | 2 | 7 | 3 |  |  |
-| `apps/crew-server/src/lean/ship.ts` | 625 | 5 | 25 | 5 | hand_in and close_task: take the commit in, push weemuu/ branch, open the PR at Work or Ship, merge after Ship yes; reconnect. | no — under 500, one path to a PR |
+| `apps/crew-server/src/lean/ship.ts` | 688 | 5 | 26 | 5 | hand_in and close_task: take the commit in, push weemuu/ branch, open the PR at Work or Ship, merge after Ship yes; reconnect. | no — under 500, one path to a PR |
 | `apps/crew-server/src/lean/show.ts` | 279 | 8 | 22 | 5 | Show: one read, status, description by the Tech Lead through runClaude (kind describe), facts gathered again, fingerprint kept. | no — one page |
-| `apps/crew-server/src/lean/task-delete.ts` | 176 | 2 | 13 | 4 |  |  |
+| `apps/crew-server/src/lean/task-delete.ts` | 175 | 2 | 13 | 4 |  |  |
 | `apps/crew-server/src/lean/task-screens.ts` | 134 | 5 | 4 | 3 |  |  |
 | `apps/crew-server/src/lean/task-setup.ts` | 300 | 3 | 15 | 4 |  |  |
 | `apps/crew-server/src/lean/task-status.ts` | 118 | 2 | 9 | 4 |  |  |
-| `apps/crew-server/src/lean/task-tools.ts` | 353 | 1 | 24 | 5 | Agent tool routes for a task run: propose_task, submit_plan, ask_owner, hand_in, close_task, on the run's own task. | no — small |
+| `apps/crew-server/src/lean/task-tools.ts` | 365 | 1 | 24 | 5 | Agent tool routes for a task run: propose_task, submit_plan, ask_owner, hand_in, close_task, on the run's own task. | no — small |
 | `apps/crew-server/src/lean/task-trail.ts` | 100 | 1 | 5 | 3 | A task's What happened from the task log: one owner's line per moment, plan and hand-in said once, codes left out. | no — small, pure |
 | `apps/crew-server/src/lean/team-people-routes.ts` | 42 | 1 | 8 | 3 | GET /api/team/people (who-may peopleWhere, no emails) and PUT /api/team/you: the viewer's own way only, the owner's through company setYou. | no — small |
 | `apps/crew-server/src/lean/team-routes.ts` | 113 | 1 | 13 | 4 | Part 4 routes: /api/team, /api/agents/:id GET and the one PATCH, now, pause, resume, let-go, hires, memory; old setting routes 410. | no — small |
 | `apps/crew-server/src/lean/team.ts` | 520 | 2 | 25 | 5 | Team over lean.agent: hire, go live, one checked logged PATCH per agent, Let go freeing the role, Now from runs, notes; createLeanTeam. | no — one service |
 | `apps/crew-server/src/lean/telegram.ts` | 279 | 2 | 13 | 4 | Telegram as a connection: connect, pair, test; each new ask told once with signed Allow/No buttons, presses polled to the answer route. | no — small |
+| `apps/crew-server/src/lean/tidy.ts` | 311 | 1 | 9 | 3 | Hourly disk sweep: rebuildable folders of ended tasks and idle threads after 3 days, git-saved copies after 14, old temp folders. | keep |
 | `apps/crew-server/src/lean/tool-routes.ts` | 54 | 1 | 8 | 3 | Part 8 routes: GET /api/tools, PUT /api/tools/:id/grants, POST /api/tools (an MCP server), remove; old kit routes 410. | no — small |
 | `apps/crew-server/src/lean/tools.ts` | 188 | 2 | 11 | 4 | lean.tool and tool_grant: grants per Weemuu, logged; MCP servers the owner adds; what one agent's next run gets. | no — one service |
 | `apps/crew-server/src/lean/trail.ts` | 195 | 2 | 7 | 3 | A run's trail from stream-json, as Claude Code shows it: Tool(argument), a short result, words between; redacted, cut short. | no — small, pure |
 | `apps/crew-server/src/lean/try-briefs.ts` | 72 | 2 | 6 | 3 | One short brief per role family (design, build, plan, test, ops, write), each with one trap kept apart for the verdict. | no — data |
 | `apps/crew-server/src/lean/watchdog.ts` | 143 | 1 | 11 | 4 | Lean watchdog, fixed rules: stops a stuck or looping run through the runner, logs it once; its thread gets a stop line. | no — one job |
 | `apps/crew-server/src/lean/who-may.ts` | 155 | 11 | 10 | 5 | Who may reach which route: everything owner-only but the member and admin rules listed; whoOf for routes that answer less. | no — the one list |
-| `apps/crew-server/src/lean/work-routes.ts` | 350 | 1 | 21 | 5 | Work's routes: GET /api/work (month cost for owner and admins), POST /api/tasks, start/state/push/merge, the record at /api/names/:ref; old work routes 410. | no — small |
-| `apps/crew-server/src/lean/work.ts` | 943 | 18 | 25 | 5 | Tasks over lean.task: refs per project, state machine, thread per task, plans and hand-ins; done or dropped closes threads, ends grants. | no — under 500 lines, one table's service |
+| `apps/crew-server/src/lean/work-routes.ts` | 363 | 1 | 21 | 5 | Work's routes: GET /api/work (month cost for owner and admins), POST /api/tasks, start/state/push/merge, the record at /api/names/:ref; old work routes 410. | no — small |
+| `apps/crew-server/src/lean/work.ts` | 974 | 18 | 25 | 5 | Tasks over lean.task: refs per project, state machine, thread per task, plans and hand-ins; done or dropped closes threads, ends grants. | no — under 500 lines, one table's service |
 | `apps/crew-server/src/main.ts` | 94 | 0 | 18 | 4 | Process start and stop: config, pool, migrations, the saved address, wireSandbox, wireLean, Claude's setup, createServer(createApp), signals. | no — small |
 | `apps/crew-server/src/next-path.ts` | 7 | 1 | 2 | 2 | safeNext: the after-sign-in path, kept only when it is a path on this site. | no — seven lines |
 | `apps/crew-server/src/password.ts` | 35 | 1 | 0 | 1 | hashPassword and verifyPassword for the owner's password, using scrypt. | no — small, one concern |
@@ -144,17 +145,17 @@ Setup (`setup/`) and the claim, handoff, sessions and password files are the fir
 | `apps/crew-server/src/runs/identify.ts` | 30 | 2 | 4 | 3 | Who calls an agent tool: the run's own WEEMUU_RUN_TOKEN, only its sha256 stored while the run is open; ended runs refused. | no — tiny |
 | `apps/crew-server/src/runs/leftovers.ts` | 67 | 1 | 3 | 2 | After a restart: stops lost runs' claude processes (SIGINT, SIGTERM, SIGKILL) only while the pid's command line is still theirs. | no — small |
 | `apps/crew-server/src/runs/mode.ts` | 36 | 9 | 5 | 4 | An agent's mode (plan, design, manual, accept_edits, auto) and its claude --permission-mode, manual when unknown. | no — small |
-| `apps/crew-server/src/runs/runner.ts` | 478 | 10 | 21 | 5 | The one Claude runner: budget first, per-run token, skills and values, stream to run_log, stop and lost; runner, runClaude. | no — one engine |
+| `apps/crew-server/src/runs/runner.ts` | 543 | 10 | 21 | 5 | The one Claude runner: budget first, per-run token, skills and values, stream to run_log, stop and lost; runner, runClaude. | no — one engine |
 | `apps/crew-server/src/runs/schema.ts` | 13 | 3 | 0 | 2 | Where the lean tables live: lean on a real install, <schema>_lean in a test's own schema. | no — tiny |
 | `apps/crew-server/src/runs/skills.ts` | 166 | 6 | 12 | 4 | The skill library (apps/crew-server/skills), role defaults, mounting skills as a plugin for a run, the system prompt with values. | no — small |
 | `apps/crew-server/src/runs/store.ts` | 221 | 12 | 9 | 5 | The run and run_log rows for the runner and identifyRun: open, refused, finish, append, log, markLost, byTokenHash. | no — thin SQL |
 | `apps/crew-server/src/runs/stream-lines.testkit.ts` | 16 | 0 | 2 | 1 |  |  |
-| `apps/crew-server/src/runs/stream.ts` | 103 | 4 | 3 | 3 | Reads claude's stream-json a line at a time: session, model, cost, tokens and how it ended; signedOut. | no — small, pure |
+| `apps/crew-server/src/runs/stream.ts` | 113 | 4 | 4 | 3 | Reads claude's stream-json a line at a time: session, model, cost, tokens and how it ended; signedOut. | no — small, pure |
 | `apps/crew-server/src/secret.ts` | 30 | 16 | 1 | 4 | Secret: a wrapper that keeps a secret from being printed, logged or serialised; only reveal() gives the value. | no — small, one concern |
 | `apps/crew-server/src/sessions.ts` | 93 | 3 | 5 | 3 | Owner sign-in sessions, in memory or in Postgres, storing only the token hash: createSessionStore, createDbSessionStore. | no — small, one concern |
 | `apps/crew-server/src/setup/address.ts` | 149 | 3 | 3 | 3 | Setup's Address step: how the owner reached this Weemuu, and whether a domain points here and answers over https; checkAddress, reachedAs. | no — small, one concern |
 | `apps/crew-server/src/setup/claude-setup.ts` | 271 | 2 | 7 | 3 | Setup's Claude step: installs Claude Code as the server user and signs it in through the page; createClaudeSetup, loginUrl. | no — under 500 lines, one concern |
-| `apps/crew-server/src/setup/claude.ts` | 125 | 3 | 6 | 3 | checkClaude: is Claude Code installed and really signed in, treating an expired token or refused reply as signed out. | no — small, one concern |
+| `apps/crew-server/src/setup/claude.ts` | 143 | 3 | 6 | 3 | checkClaude: is Claude Code installed and really signed in, treating an expired token or refused reply as signed out. | no — small, one concern |
 | `apps/crew-server/src/setup/plan-shares.ts` | 13 | 1 | 4 | 2 | The three shares of the owner's Claude plan setup offers (light, normal, heavy) in monthly runs, hours and estimated value. | no — tiny |
 | `apps/crew-server/src/setup/readiness.ts` | 186 | 1 | 6 | 3 | Setup's last step: can each role be hired here (bwrap, socat, seccomp, sandbox clone, free memory); readiness, createPrepare. | no — small, one concern |
 | `apps/crew-server/src/setup/restart.ts` | 12 | 2 | 0 | 1 | RESTART_EXIT_CODE and Restart: a saved setting that needs a fresh start exits 75, which scripts/serve.ts restarts. | no — tiny |
@@ -162,7 +163,7 @@ Setup (`setup/`) and the claim, handoff, sessions and password files are the fir
 | `apps/crew-server/src/test-helpers.ts` | 40 | 0 | 2 | 1 | Test helpers: listen on a random port, read the session cookie, make a short temp dir. | no — small test helper |
 | `apps/crew-server/src/test-setup.ts` | 10 | 0 | 0 | 1 | Test setup that blocks fetch to anything but this machine, so tests never reach the internet. | no — eleven lines |
 | `apps/crew-server/src/web.ts` | 116 | 1 | 8 | 3 | serveWeb: serves the built web app by exact name, never a file outside the folder; pageRedirect sends old pages' links to their new page. | no — small, one concern |
-| `apps/crew-server/src/wire/lean.ts` | 1214 | 1 | 139 | 5 | Builds every route, the runner, the watchdog, the broker and members over the lean schema for main.ts. | no — one builder; by part if it grows |
+| `apps/crew-server/src/wire/lean.ts` | 1229 | 1 | 140 | 5 | Builds every route, the runner, the watchdog, the broker and members over the lean schema for main.ts. | no — one builder; by part if it grows |
 | `apps/crew-server/src/wire/sandbox.ts` | 68 | 1 | 11 | 4 | Wires where Weemuus work: the data folder, the sandbox, seccomp, setup's Prepare this server and readiness. | no — small |
 | `apps/crew-server/src/wire/setup.ts` | 38 | 1 | 8 | 3 | Wires setup's Claude step: Weemuu's own sign-in and the team's (CREW_AGENT_USER's) through the same sudo route as its runs. | no — small |
 | `apps/docs/shots/access-dialog.shots.ts` | 15 | 0 | 2 | 1 |  |  |
@@ -190,11 +191,11 @@ Setup (`setup/`) and the claim, handoff, sessions and password files are the fir
 | `apps/docs/shots/weemuu-page.shots.ts` | 19 | 0 | 2 | 1 |  |  |
 | `apps/docs/shots/work-pipeline.shots.ts` | 11 | 0 | 2 | 1 |  |  |
 | `apps/docs/theme/docs.css` | 146 | 0 | 0 | 1 |  |  |
-| `apps/site/public/about/index.html` | 92 | 0 | 0 | 1 |  |  |
+| `apps/site/public/about/index.html` | 96 | 0 | 0 | 1 |  |  |
 | `apps/site/public/assets/site.css` | 142 | 0 | 0 | 1 |  |  |
-| `apps/site/public/changelog/index.html` | 111 | 0 | 0 | 1 |  |  |
-| `apps/site/public/index.html` | 1238 | 0 | 0 | 1 |  |  |
-| `apps/site/public/privacy/index.html` | 137 | 0 | 0 | 1 |  |  |
-| `apps/site/public/security/index.html` | 112 | 0 | 0 | 1 |  |  |
-| `apps/site/public/terms/index.html` | 130 | 0 | 0 | 1 |  |  |
+| `apps/site/public/changelog/index.html` | 115 | 0 | 0 | 1 |  |  |
+| `apps/site/public/index.html` | 1259 | 0 | 0 | 1 |  |  |
+| `apps/site/public/privacy/index.html` | 147 | 0 | 0 | 1 |  |  |
+| `apps/site/public/security/index.html` | 116 | 0 | 0 | 1 |  |  |
+| `apps/site/public/terms/index.html` | 134 | 0 | 0 | 1 |  |  |
 <!-- map:end -->

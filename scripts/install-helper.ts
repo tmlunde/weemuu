@@ -6,8 +6,11 @@
 //   node scripts/install-helper.ts cli --out FILE --node-bin D                the `weemuu` command
 //   node scripts/install-helper.ts free-port --from N [--not M]                the first free port from N on
 //   node scripts/install-helper.ts env-port KEY                                a port the existing .env names
+//   node scripts/install-helper.ts backup --dir D --label V [--keep N]          Crew's database before an update; the newest N stay
+//   node scripts/install-helper.ts prune-releases --dir D [--keep N] [--current V]   old release files beside the one installed
 import { randomBytes } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, userInfo } from "node:os";
 import { join } from "node:path";
 import pg from "pg";
@@ -17,6 +20,7 @@ import { units } from "./lib/units.ts";
 import { agents } from "./lib/launchd.ts";
 import { cliScript } from "./lib/cli.ts";
 import { freePort } from "./lib/ports.ts";
+import { backupName, oldBackups, oldReleases } from "./lib/releases.ts";
 
 const [cmd, ...rest] = process.argv.slice(2);
 const arg = (name: string): string | undefined => {
@@ -101,6 +105,38 @@ if (cmd === "env") {
   } finally {
     await c.end();
   }
+} else if (cmd === "backup") {
+  // Before an update starts the new code (and its migrations): one pg_dump of Crew's own
+  // database, private to this user. A failed one says so and the update goes on, as before.
+  const dir = need("dir");
+  const url = existsSync(envPath) ? readDotEnv().CREW_DATABASE_URL : undefined;
+  if (!url) {
+    console.log("No database in .env yet: no backup.");
+  } else {
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const file = join(dir, backupName(need("label")));
+    const part = `${file}.part`;
+    const r = spawnSync("pg_dump", ["--format=custom", "--no-owner", `--file=${part}`, url], { stdio: ["ignore", "ignore", "pipe"], timeout: 30 * 60_000 });
+    if (r.status === 0) {
+      chmodSync(part, 0o600);
+      renameSync(part, file);
+      console.log(`Backed up the database to ${file}`);
+    } else {
+      rmSync(part, { force: true });
+      console.log(`The database wasn't backed up (${r.error ? r.error.message : (r.stderr?.toString().trim().split("\n")[0] ?? `exit ${r.status}`)}); going on.`);
+    }
+    const files = readdirSync(dir).map((name) => ({ name, mtimeMs: statSync(join(dir, name)).mtimeMs }));
+    for (const name of oldBackups(files, Number(arg("keep") ?? 2))) {
+      rmSync(join(dir, name), { force: true });
+      console.log(`Removed the older backup ${name}`);
+    }
+  }
+} else if (cmd === "prune-releases") {
+  const dir = need("dir");
+  // Never the app folder itself, whatever it is called.
+  const gone = oldReleases(existsSync(dir) ? readdirSync(dir) : [], Number(arg("keep") ?? 3), arg("current") ?? null).filter((name) => join(dir, name) !== ROOT);
+  for (const name of gone) rmSync(join(dir, name), { recursive: true, force: true });
+  if (gone.length) console.log(`Removed ${gone.length} older release file${gone.length === 1 ? "" : "s"} in ${dir}`);
 } else {
   console.error("Usage: node scripts/install-helper.ts env|units|drop-databases …");
   process.exit(64);
