@@ -207,6 +207,8 @@ fi
 FRESH=0
 if [ -n "$FROM_TARBALL" ]; then
   [ -f "$FROM_TARBALL" ] || die "there's no release file at $FROM_TARBALL"
+  # Absolute: the install moves into the app folder below, and prunes beside this file at the end.
+  FROM_TARBALL="$(cd "$(dirname "$FROM_TARBALL")" && pwd)/$(basename "$FROM_TARBALL")"
   mkdir -p "$(dirname "$APP_DIR")"
   # Unpacked beside the app folder, so the swap below is two renames on one disk.
   stage="$(mktemp -d "$(dirname "$APP_DIR")/.weemuu-new.XXXXXX")"
@@ -360,6 +362,10 @@ set -e
 # ---- 5. the database and the build -------------------------------------------------------
 
 say "The database"
+# An update: Crew's database as it was, before the new code migrates it (the newest 2 stay).
+if [ "$FRESH" -eq 0 ] && command -v pg_dump >/dev/null 2>&1; then
+  node scripts/install-helper.ts backup --dir "$DATA_DIR/backups" --label "${RELEASE:-$(git rev-parse --short HEAD 2>/dev/null || date +%Y%m%d%H%M)}" --keep 2
+fi
 pnpm bootstrap --server
 say "Building"
 pnpm build
@@ -450,6 +456,10 @@ https_works() {
 
 echo
 echo "Weemuu is running."
+# It runs: older release files beside this one go (the newest 3 stay, this one always).
+if [ -n "$FROM_TARBALL" ]; then
+  node scripts/install-helper.ts prune-releases --dir "$(dirname "$FROM_TARBALL")" --keep 3 --current "$RELEASE" || true
+fi
 if [ -n "$DOMAIN" ] && https_works; then
   echo "https://$DOMAIN already reaches it."
 elif [ -n "$DOMAIN" ]; then

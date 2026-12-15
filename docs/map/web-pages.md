@@ -110,13 +110,13 @@ A change usually flows: crew-server route shape → `isX()` guard and words in t
 | `apps/web/src/party-link.ts` | 34 | 2 | 5 | 3 | Where the party is offered: Needs you's notice (GET /api/party) and the task page's line (GET /api/party/:ref). | no — two small views over the same words |
 | `apps/web/src/party.ts` | 1019 | 1 | 11 | 4 | The release party film: loads the task's party, draws the stage with real faces, a time-driven clock, sound, Skip, the end card. | no — one film on one clock; the scenes could part later |
 | `apps/web/src/pipeline-drag.ts` | 105 | 1 | 0 | 1 |  |  |
-| `apps/web/src/pipeline.ts` | 524 | 1 | 6 | 3 |  |  |
+| `apps/web/src/pipeline.ts` | 539 | 1 | 6 | 3 |  |  |
 | `apps/web/src/project.ts` | 842 | 1 | 34 | 5 | Project spaces page: Designs shelf, Architecture with arrows and chips, Data and models, one view at a time. | no — under 500 lines, views already in spaces-views.ts |
 | `apps/web/src/promo.ts` | 230 | 1 | 5 | 3 | Draws the commercial from the time alone: faces on cues, captions, chips, the ask, the drawn wordmark; its sound and a WAV for pnpm promo. | no — one page |
 | `apps/web/src/question-view.ts` | 157 | 1 | 1 | 1 | Pure question card model from /api/questions: options, touches, chat; guards and isQuestionItem. | no — small |
 | `apps/web/src/queue.ts` | 229 | 1 | 18 | 4 | Needs you page: GET /api/items in one request, hero or tabs and groups, each ask answered in place with the item card. | no — under 250 lines |
-| `apps/web/src/record-lean-view.ts` | 266 | 1 | 3 | 2 | A task record's lean part: guard, asks split, Start/Go on/Push/Merge/Drop buttons, Reconnect GitHub words, state line. | no — pure view |
-| `apps/web/src/record.ts` | 969 | 1 | 36 | 5 | The record page, one per name (n.html?PHO-12): header with Discuss, stage strip, stage panels, waits, facts and design. | no — one render flow, parts already in stage-strip and cards |
+| `apps/web/src/record-lean-view.ts` | 301 | 2 | 3 | 2 | A task record's lean part: guard, asks split, Start/Go on/Push/Merge/Drop buttons, Reconnect GitHub words, state line. | no — pure view |
+| `apps/web/src/record.ts` | 1000 | 1 | 38 | 5 | The record page, one per name (n.html?PHO-12): header with Discuss, stage strip, stage panels, waits, facts and design. | no — one render flow, parts already in stage-strip and cards |
 | `apps/web/src/run-trail-view.ts` | 62 | 3 | 0 | 2 | Pure trail grouping: shape guard, Tool(argument) lines, runs of reads or shell commands folded, the newest open while live. | no — small, pure |
 | `apps/web/src/run-trail.ts` | 41 | 2 | 4 | 3 | A run's trail on the page: open with a working dot while live, folded to its summary line after; Weemuu words in pencil. | no — small |
 | `apps/web/src/servers.ts` | 641 | 1 | 20 | 5 | Servers page: a card per server with its last read-only check, one server's detail, worth fixing and fixes; the offer to check this server. | no — sectioned list and detail, just over 500 lines |
@@ -154,7 +154,7 @@ A change usually flows: crew-server route shape → `isX()` guard and words in t
 | `apps/web/src/voice.ts` | 61 | 1 | 1 | 1 | Mic button using browser speech recognition for the composer; exports voiceButton. | no — small |
 | `apps/web/src/weemuu.ts` | 768 | 1 | 22 | 5 | A Weemuu's profile page: face editor, personality, hand sliders, memory, model, freedom, tools and budget. | no — sections are small part functions in one page, just over 500 lines |
 | `apps/web/src/work-new.ts` | 29 | 1 | 0 | 1 | New task on Work: the projects and Weemuus GET /api/work offers, and a refusal in words. | no — pure, small |
-| `apps/web/src/work.ts` | 367 | 1 | 17 | 4 | Work page: Active and Finished tabs, rows grouped by Waiting for you, Working, Next, Stopped. | no — small |
+| `apps/web/src/work.ts` | 381 | 1 | 18 | 4 | Work page: Active and Finished tabs, rows grouped by Waiting for you, Working, Next, Stopped. | no — small |
 | `apps/web/team.html` | 14 | 0 | 1 | 1 | Team page entry; loads team.ts. | no — HTML entry, a title and one script tag |
 | `apps/web/tools.html` | 14 | 0 | 1 | 1 | Tools page entry; loads tools.ts. | no — HTML entry, a title and one script tag |
 | `apps/web/weemuu.html` | 14 | 0 | 1 | 1 | A Weemuu's own profile page entry; loads weemuu.ts. | no — HTML entry, a title and one script tag |

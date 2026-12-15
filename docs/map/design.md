@@ -9,7 +9,7 @@ A change usually flows tokens.ts (regenerate tokens.css) → styles.css/componen
 | File | Lines | In | Out | Coupling | What | Split |
 |---|---|---|---|---|---|---|
 | `apps/web/src/access-view.ts` | 53 | 7 | 0 | 3 | A project's access level Off, Read, Work, Ship: words, shape guard, lowering question; exports LEVELS, LEVEL_WORDS, isAccessState. | no — pure, small |
-| `apps/web/src/alive-view.ts` | 451 | 5 | 2 | 3 | The alive Work page's state table: aliveOf maps GET /api/work facts to face, motion, dim and words; floorOf, diffOf, trailState, guards. | no — one pure table, unit-tested row by row |
+| `apps/web/src/alive-view.ts` | 454 | 5 | 2 | 3 | The alive Work page's state table: aliveOf maps GET /api/work facts to face, motion, dim and words; floorOf, diffOf, trailState, guards. | no — one pure table, unit-tested row by row |
 | `apps/web/src/alive.css` | 91 | 1 | 0 | 1 | Board motion for faces: loops while a run is open, dims, one-shots (hop, boing, jolt, wake, pass), the You chip; reduced motion stills all. | no — one concern |
 | `apps/web/src/alive.ts` | 121 | 4 | 6 | 3 | DOM side of the alive faces: aliveFace wrapper, paintFace, oneShot, FLIP, the six-loop budget and off-screen pause, floorNow for Team. | no — small, one concern |
 | `apps/web/src/all.css` | 396 | 1 | 0 | 1 | Styles the All projects home: Needs you, Moving and Resting groups, calm grey surfaces. | no — small, one page |
@@ -58,7 +58,7 @@ A change usually flows tokens.ts (regenerate tokens.css) → styles.css/componen
 | `apps/web/src/item-card.ts` | 325 | 3 | 7 | 3 | One ask's card everywhere: Allow, plan OK, question, design pick with pictures, a hand-in's diff and PR, Ship it; answer and Undo. | no — small |
 | `apps/web/src/keeps-picker.ts` | 135 | 4 | 5 | 3 | Who keeps it on the library and Made of (Change → team select → Save) and a Weemuu's Keeps row (Give <name> …). | no — one concern, shared by three pages |
 | `apps/web/src/keeps-view.ts` | 113 | 7 | 0 | 3 | Pure: keeps shapes and guards, the Keeps row's words, Give choices, New project's suggestion, the card's keeper lines. | no — pure, small |
-| `apps/web/src/keeps.css` | 153 | 1 | 0 | 1 | Styles for who keeps what: the keeper line, the native select picker, the Keeps list, Made of's codebases. | no — small |
+| `apps/web/src/keeps.css` | 159 | 1 | 0 | 1 | Styles for who keeps what: the keeper line, the native select picker, the Keeps list, Made of's codebases. | no — small |
 | `apps/web/src/knows.css` | 150 | 2 | 0 | 1 | What a Weemuu always knows: the card, five quiet rows, their open words. | no — small, one job |
 | `apps/web/src/lessons.css` | 209 | 1 | 0 | 1 | Styles the Lessons page: count, proposed lesson card, numbered lessons with stage chips. | no — one page |
 | `apps/web/src/library-preview.css` | 649 | 1 | 0 | 1 | Styles the library's previews: swatch, ramp, logo, type, icon, voice, screen, generic and live components, creatures and their mocks. | no — one per kind, under 500 lines |
@@ -88,8 +88,8 @@ A change usually flows tokens.ts (regenerate tokens.css) → styles.css/componen
 | `apps/web/src/party-link.css` | 47 | 1 | 0 | 1 | Needs you's live-task notice and the task page's Watch the party line. | no — two small blocks |
 | `apps/web/src/party-view.ts` | 499 | 2 | 1 | 2 | The release party, pure: shape guards, cast and acts, the timeline and cues, stations, stage layout, credits roll and words. | no — pure and tested together; layout and timeline could part if they grow |
 | `apps/web/src/party.css` | 942 | 1 | 0 | 1 | The release party's stage, ask card, way to live, party props, credits, end card and controls; tokens only. | no — one film's look |
-| `apps/web/src/pipeline-view.ts` | 217 | 5 | 2 | 3 |  |  |
-| `apps/web/src/pipeline.css` | 332 | 1 | 0 | 1 |  |  |
+| `apps/web/src/pipeline-view.ts` | 220 | 5 | 2 | 3 |  |  |
+| `apps/web/src/pipeline.css` | 338 | 1 | 0 | 1 |  |  |
 | `apps/web/src/plan-view.ts` | 289 | 4 | 1 | 2 | Pure plan pages model: Plan, PlanStep, OwnerDecision, planFrom, plan item kinds, cost text. | no — under 300 lines |
 | `apps/web/src/prepare-card.ts` | 127 | 8 | 4 | 4 | Hiring isn't ready card with Prepare this server and copyable root lines; on Set up, Home and Team. | no — small |
 | `apps/web/src/project-board.css` | 317 | 3 | 0 | 2 | The map's board on the landing and Map my servers: sections, project rows, repo chips, New project, the tray, Undo, rename fields. | no — one component |
@@ -116,7 +116,7 @@ A change usually flows tokens.ts (regenerate tokens.css) → styles.css/componen
 | `apps/web/src/queue.css` | 895 | 2 | 0 | 1 | Styles Needs you: overview lines, item page, plans, answer lists, v1 list, hero card, chat groups, page thumbs. | no — one screen; could follow by component later |
 | `apps/web/src/record-view.ts` | 538 | 4 | 4 | 3 | Pure record page model: name parsing and links, splitNames, waiting-on, recordFrom, stage tones. | no — about 540 lines, one record model |
 | `apps/web/src/record.css` | 824 | 1 | 0 | 1 | Styles the record page: body and facts column, stage strip, failed checks, lessons, teammate notes. | no — one page |
-| `apps/web/src/request.ts` | 19 | 45 | 0 | 5 | The one JSON request helper pages move to: never throws, status 0 for no answer. | no — tiny |
+| `apps/web/src/request.ts` | 19 | 46 | 0 | 5 | The one JSON request helper pages move to: never throws, status 0 for no answer. | no — tiny |
 | `apps/web/src/rich-text.ts` | 142 | 5 | 0 | 2 |  |  |
 | `apps/web/src/run-trail.css` | 116 | 2 | 0 | 1 | A run's trail: mono tool lines, small step dots (the yellow working dot breathing), ⎿ results, folded runs in grey. | no — small |
 | `apps/web/src/servers-view.ts` | 452 | 6 | 1 | 3 | Pure server check model and words: risk flags, access words, what runs where. | no — under 500 lines |
@@ -124,7 +124,7 @@ A change usually flows tokens.ts (regenerate tokens.css) → styles.css/componen
 | `apps/web/src/setup-done.css` | 100 | 17 | 0 | 4 | Setup once done: the prepare card, the setup hub, and the design library. | already — split from setup.css |
 | `apps/web/src/setup-steps.css` | 501 | 17 | 0 | 4 | Setup steps A to D: welcome, tools, roles, fields and repos, phone first. | already — split from setup.css |
 | `apps/web/src/setup-view.ts` | 537 | 15 | 0 | 4 | Pure first-run setup model: step ids and labels, setup state, Claude words, address, readiness and hiring needs. | no — about 500 lines, pure; setup.ts splits per step instead |
-| `apps/web/src/shell-parts.ts` | 121 | 12 | 3 | 4 | Shared shell pieces: empty state with the Weemuu's face, tab row, keys line, page keys, toast. | no — small |
+| `apps/web/src/shell-parts.ts` | 121 | 13 | 3 | 4 | Shared shell pieces: empty state with the Weemuu's face, tab row, keys line, page keys, toast. | no — small |
 | `apps/web/src/shell.css` | 203 | 3 | 0 | 2 | Styles shell pieces: empty state, tab row, keys line. | no — small |
 | `apps/web/src/show.css` | 461 | 1 | 0 | 1 | Styles the Show page and Present on a dark ground. | no — one page |
 | `apps/web/src/spaces-parts.ts` | 42 | 14 | 3 | 4 | DOM helpers shared by Projects pages: h, flag, failure, loaded, getJson. | no — tiny |

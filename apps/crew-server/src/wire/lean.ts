@@ -135,6 +135,7 @@ import { mintToken, runIdentity } from "../runs/identify.ts";
 import { leanSchema } from "../runs/schema.ts";
 import { runStore } from "../runs/store.ts";
 import type { AppDeps } from "../app.ts";
+import { createTidy } from "../lean/tidy.ts";
 import { AUTH_REFUSED, checkClaude, NO_CREDENTIALS, noteClaudeRefused, signedOutNotice } from "../setup/claude.ts";
 
 export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: string; restart: { mode: "supervised" | "manual" }; readiness: (() => Promise<unknown>) | null }) {
@@ -728,6 +729,11 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
     // Coffee chats (C3): unkept ones a week after their last word go, and notes unused for a month fade.
     const tidyCoffee = () => void Promise.all([chats.sweepCoffee(), notes.fade()]).catch((e: unknown) => console.error(`crew-server: coffee sweep: ${e instanceof Error ? e.message : String(e)}`));
     setInterval(tidyCoffee, 6 * 3_600_000).unref();
+    // Tidy (lean/tidy.ts): ended tasks' and idle threads' folders, and old temp folders, so the disk never fills.
+    const tidy = createTidy({ pool, schema, dataDir: d.dataDir, agentUser: config.agentUser?.name ?? null, log: (l) => console.error(`crew-server: ${l}`) });
+    const sweepDisk = () => void tidy.run().catch((e: unknown) => console.error(`crew-server: tidy: ${(e as Error).message}`));
+    setTimeout(sweepDisk, 10 * 60_000).unref();
+    setInterval(sweepDisk, 3_600_000).unref();
     setTimeout(tidyCoffee, 60_000).unref();
 
     // Part 7, Work: tasks over lean.task; the gate starts their runs as turns in their threads.
