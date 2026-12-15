@@ -119,7 +119,7 @@ describe.skipIf(!testDatabaseUrl)("tidy", () => {
       await db.pool.query(`INSERT INTO ${s}.task (ref, project_id, n, title, agent_id, parent_id, part_n) SELECT ref || '.1', project_id, n + 100, 'Fix', agent_id, id, 1 FROM ${s}.task WHERE id = $1`, [withPart.t.id]);
     });
     const left = await task(30 * DAY);
-    await db.pool.query(`UPDATE ${s}.task SET ship_left = '["tmlunde/x"]' WHERE id = $1`, [left.t.id]);
+    await db.pool.query(`UPDATE ${s}.task SET ship_left = '["acme/x"]' WHERE id = $1`, [left.t.id]);
     const r = await tidy().run();
     expect(r!.removed).toEqual([]);
     for (const c of [open, withPart, left]) expect(existsSync(join(c.copy, "node_modules"))).toBe(true);
@@ -128,7 +128,7 @@ describe.skipIf(!testDatabaseUrl)("tidy", () => {
   it("removes a copy whole 14 days after, when all of it is on GitHub, its -repos too; its other folders keep their files", async () => {
     const { t, copy } = await task(15 * DAY);
     const repos = `${copy}-repos`;
-    git(dir, "clone", "--quiet", origin, join(repos, "tmlunde__api"));
+    git(dir, "clone", "--quiet", origin, join(repos, "acme__api"));
     await mkdir(join(`${copy}-shots`), { recursive: true });
     await writeFile(join(`${copy}-shots`, "phone.png"), "png");
     const r = await tidy().run();
@@ -197,8 +197,8 @@ describe.skipIf(!testDatabaseUrl)("tidy", () => {
       const id = (await db.pool.query(`INSERT INTO ${s}.chat (title, last_activity_at) VALUES ('t', $1) RETURNING id`, [ago(lastMs)])).rows[0].id as string;
       const folder = join(dir, "tasks", "_chats", id);
       await mkdir(folder, { recursive: true });
-      git(dir, "clone", "--quiet", origin, join(folder, "tmlunde__app"));
-      await mkdir(join(folder, "tmlunde__app", "node_modules"), { recursive: true });
+      git(dir, "clone", "--quiet", origin, join(folder, "acme__app"));
+      await mkdir(join(folder, "acme__app", "node_modules"), { recursive: true });
       await writeFile(join(folder, "plan.md"), "the agent's own notes\n");
       return { id, folder };
     }
@@ -208,22 +208,22 @@ describe.skipIf(!testDatabaseUrl)("tidy", () => {
       const idle = await thread(4 * DAY);
       const long = await thread(20 * DAY);
       const dirty = await thread(20 * DAY);
-      await writeFile(join(dirty.folder, "tmlunde__app", "README.md"), "changed\n");
+      await writeFile(join(dirty.folder, "acme__app", "README.md"), "changed\n");
       const r = await tidy().run();
-      expect(existsSync(join(recent.folder, "tmlunde__app", "node_modules"))).toBe(true);
-      expect(existsSync(join(idle.folder, "tmlunde__app", "node_modules"))).toBe(false);
-      expect(existsSync(join(idle.folder, "tmlunde__app", "README.md"))).toBe(true);
-      expect(existsSync(join(long.folder, "tmlunde__app"))).toBe(false);
+      expect(existsSync(join(recent.folder, "acme__app", "node_modules"))).toBe(true);
+      expect(existsSync(join(idle.folder, "acme__app", "node_modules"))).toBe(false);
+      expect(existsSync(join(idle.folder, "acme__app", "README.md"))).toBe(true);
+      expect(existsSync(join(long.folder, "acme__app"))).toBe(false);
       expect(existsSync(join(long.folder, "plan.md"))).toBe(true);
-      expect(existsSync(join(dirty.folder, "tmlunde__app", "README.md"))).toBe(true);
-      expect(r!.kept.map((k) => k.path)).toEqual([`tasks/_chats/${dirty.id}/tmlunde__app`]);
+      expect(existsSync(join(dirty.folder, "acme__app", "README.md"))).toBe(true);
+      expect(r!.kept.map((k) => k.path)).toEqual([`tasks/_chats/${dirty.id}/acme__app`]);
     });
 
     it("never touch a thread whose run is on", async () => {
       const busy = await thread(20 * DAY);
       await db.pool.query(`INSERT INTO ${s}.run (agent_id, kind, chat_id) VALUES ($1, 'chat', $2)`, [agent, busy.id]);
       await tidy().run();
-      expect(existsSync(join(busy.folder, "tmlunde__app", "node_modules"))).toBe(true);
+      expect(existsSync(join(busy.folder, "acme__app", "node_modules"))).toBe(true);
     });
 
     it("go whole for a thread that is gone, once its folder is old and all saved", async () => {
