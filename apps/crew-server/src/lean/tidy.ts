@@ -1,5 +1,5 @@
 // Tidy (docs/plans/tidy.md): Weemuu clears up after its own work, so the disk never fills.
-// earthgl03 filled up on 15 Dec 2026 (28 GB of task and thread folders, none ever removed), and
+// A server filled up on 15 Dec 2026 (28 GB of task and thread folders, none ever removed), and
 // with 0 bytes free Claude Code lost its sign-in. Once an hour, one sweep at a time:
 //   ended tasks       3 days after done or dropped: what a build makes again (node_modules, .venv…)
 //                     14 days after: the whole copy, only when git says nothing in it is unsaved

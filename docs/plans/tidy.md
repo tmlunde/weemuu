@@ -37,5 +37,5 @@ as signed out: Home's banner asks for a new sign-in, and the owner gets one Tele
 most every 6 hours per sign-in).
 
 ## Not here
-The systemd journal (3.9 GB on earthgl03) is the machine's: an admin sets `SystemMaxUse=500M` in
+The systemd journal (3.9 GB on one server) is the machine's: an admin sets `SystemMaxUse=500M` in
 `/etc/systemd/journald.conf`.

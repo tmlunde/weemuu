@@ -100,7 +100,7 @@ describe("checkClaude", () => {
   it("knows a sign-in refusal in a run's output", () => {
     expect(AUTH_REFUSED.test('{"type":"result","is_error":true,"result":"Failed to authenticate. API Error: 401 {\\"type\\":\\"error\\",\\"error\\":{\\"type\\":\\"authentication_error\\",\\"message\\":\\"OAuth access token is invalid\\"}}"}')).toBe(true);
     expect(AUTH_REFUSED.test("Invalid API key · Please run /login")).toBe(true);
-    // A refresh token lost (earthgl03, 15 Dec: the disk was full when Claude Code renewed it).
+    // A refresh token lost (15 Dec: the disk was full when Claude Code renewed it).
     expect(AUTH_REFUSED.test('{"type":"result","subtype":"success","is_error":true,"result":"Failed to authenticate: OAuth session expired and could not be refreshed"}')).toBe(true);
     expect(AUTH_REFUSED.test('{"error":"authentication_failed","isApiErrorMessage":true}')).toBe(true);
     expect(AUTH_REFUSED.test('{"type":"result","result":"Here are 401 apples"}')).toBe(false);
