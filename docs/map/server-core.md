@@ -126,7 +126,7 @@ Setup (`setup/`) and the claim, handoff, sessions and password files are the fir
 | `apps/crew-server/src/lean/team-routes.ts` | 113 | 1 | 13 | 4 | Part 4 routes: /api/team, /api/agents/:id GET and the one PATCH, now, pause, resume, let-go, hires, memory; old setting routes 410. | no — small |
 | `apps/crew-server/src/lean/team.ts` | 520 | 2 | 25 | 5 | Team over lean.agent: hire, go live, one checked logged PATCH per agent, Let go freeing the role, Now from runs, notes; createLeanTeam. | no — one service |
 | `apps/crew-server/src/lean/telegram.ts` | 279 | 2 | 13 | 4 | Telegram as a connection: connect, pair, test; each new ask told once with signed Allow/No buttons, presses polled to the answer route. | no — small |
-| `apps/crew-server/src/lean/tidy.ts` | 311 | 1 | 9 | 3 | Hourly disk sweep: rebuildable folders of ended tasks and idle threads after 3 days, git-saved copies after 14, old temp folders. | keep |
+| `apps/crew-server/src/lean/tidy.ts` | 311 | 1 | 9 | 3 | Hourly disk sweep: rebuildable folders of ended tasks and idle threads after 3 days, git-saved copies after 14, old temp folders. | no — one sweep, each step small and private. |
 | `apps/crew-server/src/lean/tool-routes.ts` | 54 | 1 | 8 | 3 | Part 8 routes: GET /api/tools, PUT /api/tools/:id/grants, POST /api/tools (an MCP server), remove; old kit routes 410. | no — small |
 | `apps/crew-server/src/lean/tools.ts` | 188 | 2 | 11 | 4 | lean.tool and tool_grant: grants per Weemuu, logged; MCP servers the owner adds; what one agent's next run gets. | no — one service |
 | `apps/crew-server/src/lean/trail.ts` | 195 | 2 | 7 | 3 | A run's trail from stream-json, as Claude Code shows it: Tool(argument), a short result, words between; redacted, cut short. | no — small, pure |
