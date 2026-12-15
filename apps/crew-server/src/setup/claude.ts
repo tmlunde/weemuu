@@ -84,7 +84,7 @@ export function clearClaudeRefused(who: SignInOf = "server"): void {
 }
 
 /** What a run's output says when Claude refused it for its sign-in. */
-export const AUTH_REFUSED = /OAuth access token|OAuth token has expired|authentication_error|Invalid API key|Please run \/login|\b401\b[^\n]{0,80}\b(auth|token|unauthori[sz]ed)/i;
+export const AUTH_REFUSED = /OAuth access token|OAuth token has expired|OAuth session expired|authentication_failed|authentication_error|Invalid API key|Please run \/login|\b401\b[^\n]{0,80}\b(auth|token|unauthori[sz]ed)/i;
 
 export interface ClaudeStatus {
   installed: boolean;
