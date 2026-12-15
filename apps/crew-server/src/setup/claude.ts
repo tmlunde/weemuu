@@ -83,6 +83,24 @@ export function clearClaudeRefused(who: SignInOf = "server"): void {
   refused.delete(who);
 }
 
+/**
+ * The owner hears once that a sign-in ran out, beside Home's banner: by Telegram when it is
+ * set up. Again only after `everyMs` (a run refused each turn would say it every minute).
+ */
+export function signedOutNotice(send: (text: string) => Promise<boolean>, o: { publicUrl: () => string | null; now?: () => number; everyMs?: number }) {
+  const told = new Map<SignInOf, number>();
+  const now = o.now ?? Date.now;
+  const every = o.everyMs ?? 6 * 3_600_000;
+  return async (who: SignInOf): Promise<boolean> => {
+    const last = told.get(who);
+    if (last !== undefined && now() - last < every) return false;
+    told.set(who, now());
+    const where = o.publicUrl() ? `${o.publicUrl()!.replace(/\/+$/, "")}/setup.html#claude` : "Setup";
+    const text = who === "team" ? `The team's Claude sign-in has run out, so the Weemuus can't work. Sign in again: ${where}` : `Weemuu's Claude sign-in has run out, so the Weemuus can't work. Sign in again: ${where}`;
+    return send(text).catch(() => false);
+  };
+}
+
 /** What a run's output says when Claude refused it for its sign-in. */
 export const AUTH_REFUSED = /OAuth access token|OAuth token has expired|OAuth session expired|authentication_failed|authentication_error|Invalid API key|Please run \/login|\b401\b[^\n]{0,80}\b(auth|token|unauthori[sz]ed)/i;
 
