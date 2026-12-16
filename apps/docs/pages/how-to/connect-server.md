@@ -49,7 +49,7 @@ A change on a server works like this:
 | Auto | Runs without asking | Asks you once per task |
 | Manual, Accept edits, Design | Asks you once per task | Asks you once per task |
 
-The ask is an **Allow for this task** card in [Needs you](/how-to/answer-needs-you/), with the exact command. Once you allow it, changes on that server run for the rest of that task. See [Change how a Weemuu works](/how-to/weemuu-settings/) for modes.
+The ask is an **Allow for this task** card in [Your turn on Work](/how-to/answer-needs-you/), with the exact command. Once you allow it, changes on that server run for the rest of that task. See [Change how a Weemuu works](/how-to/weemuu-settings/) for modes.
 
 A server added with the setup block refuses any change, whatever the level: its key only runs Weemuu's checks.
 

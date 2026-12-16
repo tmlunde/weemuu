@@ -47,7 +47,7 @@ A server's page shows:
 
 1. Press **Ask … to look**, such as **Ask Duuni to look**. With several problems it says **Ask Duuni to look at all N**. To ask about one problem only, press **Ask** beside it.
 2. The page says *Asked … to plan the fix. It comes to you for a yes.* Press **Open the chat** to follow it.
-3. The Tech Lead's plan, with the exact commands, comes to you in [Needs you](/how-to/answer-needs-you/). Nothing changes on the server before your yes.
+3. The Tech Lead's plan, with the exact commands, comes to you in [Your turn on Work](/how-to/answer-needs-you/). Nothing changes on the server before your yes.
 
 The fix then shows under **Fixes**.
 

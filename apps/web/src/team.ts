@@ -39,7 +39,7 @@ let floor: Map<string, MateView> | null = null;
 
 /** The row's yellow Review: opens the ask in its thread (else Needs you). It never pulses. */
 function askPill(ask: Item, who: string): HTMLElement {
-  const p = actionPill({ label: "Review", kind: "your-turn", big: true, href: ask.chatId ? `/chat.html?thread=${encodeURIComponent(ask.chatId)}` : "/queue.html" });
+  const p = actionPill({ label: "Review", kind: "your-turn", big: true, href: ask.chatId ? `/chat.html?thread=${encodeURIComponent(ask.chatId)}` : "/work.html" });
   p.setAttribute("aria-label", `Review ${who}'s ask: ${ask.title}`);
   p.dataset.pill = ask.id;
   return p;

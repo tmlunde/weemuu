@@ -206,14 +206,12 @@ function coffeeBody() {
 }
 
 const greetingName = /^Good (morning|afternoon|evening)\.$/;
-const menuButton = (page: Page) => page.getByRole("button", { name: /^Menu/ });
 const isPhone = (page: Page) => page.viewportSize()!.width < 760;
 
-/** The sidebar: beside the page, or in the drawer behind Menu on a phone. */
+/** The sidebar: beside the page; a phone has the bottom bar instead, so the test is the wide screen's. */
 async function openSide(page: Page) {
   if (isPhone(page)) {
-    await menuButton(page).click();
-    await expect(page.getByRole("dialog", { name: "Menu" })).toBeVisible();
+    test.skip(true, "a phone has the bottom bar, not the sidebar (docs/plans/simple-nav.md)");
   }
   await expect(nav(page)).toBeVisible();
 }
@@ -223,7 +221,7 @@ test("signing in: a wrong password says so, the right one opens All projects", a
   fake.signedIn = false;
   await open(page, "/", fake);
   await expect(page.getByRole("heading", { level: 1, name: "Sign in to Weemuu" })).toBeVisible();
-  await expect(menuButton(page)).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
   await expect(page.getByText("Weemuu is running.")).toBeVisible();
   await page.getByLabel("Owner password").fill("wrong");
   await page.getByRole("button", { name: "Sign in" }).click();
@@ -280,20 +278,20 @@ test("opening the app lands on All projects, on a phone too", async ({ page }) =
 test("All projects says what needs you, what moves and what rests, each linking on", async ({ page }) => {
   await open(page, "/");
   await expect(page.getByText("3 things need you. 1 project is moving, 2 are resting.")).toBeVisible();
-  const needs = page.getByRole("region", { name: "Needs you" });
+  const needs = page.getByRole("region", { name: "Your turn" });
   await expect(needs.getByRole("listitem")).toHaveCount(3);
   const first = needs.getByRole("listitem").first();
   await expect(first).toContainText("earnest.io · Duuni · Proposal");
   await expect(first).toContainText("Should Duuni do this?");
-  // The same yellow Approve as Needs you: yellow means your turn everywhere.
+  // The same yellow Approve as Work's Your turn: yellow means your turn everywhere.
   await expect(first.getByRole("link", { name: "Approve: Item 1" })).toHaveClass(/pill--your-turn/);
-  await expect(first.getByRole("link", { name: "Open it" })).toHaveAttribute("href", `/queue.html#all/${itemId(1)}`);
-  // An item one press can't answer opens it on Needs you: the pill, and nothing else.
+  await expect(first.getByRole("link", { name: "Open it" })).toHaveAttribute("href", `/work.html#${itemId(1)}`);
+  // An item one press can't answer opens it in Your turn on Work: the pill, and nothing else.
   const second = needs.getByRole("listitem").nth(1);
   await expect(second.getByRole("link")).toHaveCount(1);
-  await expect(second.getByRole("link", { name: "Look: Item 2" })).toHaveAttribute("href", `/queue.html#all/${itemId(2)}`);
+  await expect(second.getByRole("link", { name: "Look: Item 2" })).toHaveAttribute("href", `/work.html#${itemId(2)}`);
   // Section labels are 13 px sentence case, not uppercase kickers; and no decoration on the cards.
-  const label = page.getByRole("heading", { name: "Needs you", level: 2 });
+  const label = page.getByRole("heading", { name: "Your turn", level: 2 });
   expect(await label.evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).textTransform])).toEqual(["13px", "none"]);
   await expect(page.locator(".all-cat, main svg[aria-hidden=true].all-cat")).toHaveCount(0);
   // Your projects: one short list (the coffee design's Home), the moving one first.
@@ -309,7 +307,7 @@ test("All projects says what needs you, what moves and what rests, each linking 
 
 test("a one-tap yes decides the item in place, then the list is read again", async ({ page }) => {
   const fake = await open(page, "/");
-  const needs = page.getByRole("region", { name: "Needs you" });
+  const needs = page.getByRole("region", { name: "Your turn" });
   await needs.getByRole("link", { name: "Approve: Item 1" }).click();
   await expect(needs.getByRole("status")).toHaveText("Yes, sent.");
   await expect(page.getByText(/^2 things need you\./)).toBeVisible({ timeout: 4000 });
@@ -334,9 +332,9 @@ test("the coffee machine: the date, who is there, and one line each with its lin
   // A line with no task or board has no link; the face is the real one, beside the name.
   await expect(machine.getByRole("listitem").nth(1).getByRole("link")).toHaveCount(0);
   await expect(nuvi.locator(".wf")).toHaveCount(1);
-  // Needs you comes first; the machine sits above the projects.
+  // Your turn comes first; the machine sits above the projects.
   const order = await page.locator("main section h2").allTextContents();
-  expect(order.indexOf("Needs you")).toBeLessThan(order.indexOf("At the coffee machine"));
+  expect(order.indexOf("Your turn")).toBeLessThan(order.indexOf("At the coffee machine"));
   expect(order.indexOf("At the coffee machine")).toBeLessThan(order.indexOf("Your projects"));
   await expect(machine.getByRole("link", { name: "Go to the coffee room ›" })).toHaveAttribute("href", "/coffee-room.html");
 });
@@ -401,7 +399,7 @@ test("Home is one request: GET /api/home, and the nav's GET /api/shell", async (
     if (u.pathname.startsWith("/api/")) asked.push(u.pathname);
   });
   await open(page, "/");
-  await expect(page.getByRole("region", { name: "Needs you" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your turn" })).toBeVisible();
   expect(asked.filter((p) => p === "/api/home")).toHaveLength(1);
   expect(asked.filter((p) => p === "/api/shell")).toHaveLength(1);
   for (const old of ["/api/queue", "/api/team", "/api/projects", "/api/project-states", "/api/setup/state", "/api/setup/readiness", "/api/agents/faces", "/api/watchdog/rules", "/api/organise/map", "/api/names/list"]) expect(asked, old).not.toContain(old);
@@ -428,19 +426,15 @@ test("signing out from the workspace menu goes back to sign-in", async ({ page }
 
 test("the sidebar links only to pages that exist, with the waiting count", async ({ page }) => {
   await open(page, "/");
-  if (isPhone(page)) await expect(menuButton(page)).toHaveAccessibleName("Menu, 3 waiting for you");
+  // A phone: the bottom bar's Work carries the count.
+  if (isPhone(page)) await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Work (3 waiting for you)" })).toBeVisible();
   await openSide(page);
-  await expect(nav(page).getByRole("link", { name: "Needs you (3 waiting)" })).toBeVisible();
+  await expect(nav(page).getByRole("link", { name: "Work (3 waiting)" })).toBeVisible();
   const hrefs = await nav(page).getByRole("link", { includeHidden: true }).evaluateAll((as) => as.map((a) => a.getAttribute("href")!.split("?")[0]!));
   // vite preview answers every path, so look in the build itself.
   const dist = join(import.meta.dirname, "..", "dist");
   for (const href of new Set(hrefs)) expect(existsSync(join(dist, href === "/" ? "index.html" : href)), `${href} is built`).toBe(true);
   await foundations(page);
-  if (isPhone(page)) {
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog", { name: "Menu" })).toBeHidden();
-    await expect(menuButton(page)).toBeFocused();
-  }
 });
 
 test("the sidebar lists every project, each saying whether it needs you, moves or rests", async ({ page }) => {
@@ -453,10 +447,10 @@ test("the sidebar lists every project, each saying whether it needs you, moves o
   await expect(nav(page).getByRole("link", { name: "Print shop, active 1 hour ago" })).toBeVisible();
 });
 
-test("the queue page marks Needs you in the sidebar, with the count", async ({ page }) => {
-  await open(page, "/queue.html");
+test("Work is marked in the sidebar, with the count (Needs you is Work's Your turn)", async ({ page }) => {
+  await open(page, "/work.html");
   await openSide(page);
-  const waiting = nav(page).getByRole("link", { name: /^Needs you/ });
+  const waiting = nav(page).getByRole("link", { name: /^Work/ });
   await expect(waiting).toHaveAttribute("aria-current", "page");
   await expect(waiting).toContainText("3");
 });
@@ -474,7 +468,7 @@ test("home shows what hiring still needs, with Prepare this server, and drops it
 
 test("home has no Prepare card when the server has everything", async ({ page }) => {
   await open(page, "/");
-  await expect(page.getByRole("heading", { name: "Needs you" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your turn" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Prepare this server" })).toHaveCount(0);
 });
 

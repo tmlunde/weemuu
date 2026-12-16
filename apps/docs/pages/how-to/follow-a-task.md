@@ -88,7 +88,7 @@ Under it, **Designs** marks each design: **Being built** is the one you picked, 
 
 ## Act on a task
 
-Depending on where it is, the task page offers **Let … go on**, **Push again**, **Merge again** or **Drop it**. Results to ship wait in [Needs you](/how-to/answer-needs-you/).
+Depending on where it is, the task page offers **Let … go on**, **Push again**, **Merge again** or **Drop it**. Results to ship wait in [Your turn on Work](/how-to/answer-needs-you/).
 
 ### Start over, or delete a task
 
@@ -103,9 +103,9 @@ A task can change more than one codebase, such as an app and the API it uses. It
 
 When you write in a task's thread without naming anyone, the Weemuu that holds the task now answers.
 
-A task at Ship always says where it stands on Work, and something in Needs you matches it:
+A task at Ship always says where it stands on Work, and a card in Your turn matches it:
 
-- **Ready** (*Ready: earnestio-app #4 waits for your Ship yes*): its Ship card is in Needs you.
+- **Ready** (*Ready: earnestio-app #4 waits for your Ship yes*): its Ship card is in Your turn.
 - **Blocked** (*Blocked: lumen-api's project isn't at Work or Ship*): a card says why and holds the fix: **Push again**, or **Set earnest.io API to Work and push** when a codebase's project is below Work (logged like a change on the project's page, and **Undo** puts it back), with a link to the project or to Connections. When GitHub can't merge it (a conflict with the default branch, or failed checks), the card links to the pull request and offers **Send back**: the Weemuu that holds it rebuilds its own commits on today's main, checks it and hands it in again, and the pull request's branch is replaced with the new work. Each turn a Weemuu's folder gets today's main from GitHub, and a hand-in that conflicts with it goes straight back to its Weemuu with the files that clash, so a conflict rarely reaches you at all. If you choose **Leave it for now**, weemuu doesn't ask again until something new is handed in.
 - **Shipping**: your yes is given, and weemuu merges as soon as the checks pass.
 - **Shipped** (in Finished): what was merged, such as *Shipped: earnestio-app #4 and earnestio-userbackend #1 merged*.

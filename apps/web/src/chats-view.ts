@@ -176,7 +176,7 @@ export function chatsError(status: number, body: unknown): { text: string; signI
 export function sendAction(body: unknown): { label: string; href: string } | null {
   const code = codeOf(body);
   if (code === "claude_signed_out") return CONNECT_CLAUDE;
-  return code === "agent_paused" ? { label: "Needs you", href: "/queue.html" } : null;
+  return code === "agent_paused" ? { label: "Your turn", href: "/work.html" } : null;
 }
 
 /** Why a message didn't go. The draft is kept, so it can be sent again. */

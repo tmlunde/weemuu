@@ -57,7 +57,7 @@ The command runs as it is: no shell and no secrets. Runs have no internet, so th
 
 ## When a Weemuu asks for a program
 
-A Weemuu can ask for a program while it works. A **Program** card comes to [Needs you](/how-to/answer-needs-you/).
+A Weemuu can ask for a program while it works. A **Program** card comes to [Your turn on Work](/how-to/answer-needs-you/).
 
 - Press **Install and give to Kooti** (or **Give it to Kooti** when it is installed already). Once it is installed, Kooti goes on in the same thread with it. If the install fails, Kooti is told why and goes on without it.
 - Press **Not now**, and Kooti goes on without it.

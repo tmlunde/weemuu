@@ -40,4 +40,4 @@ A task waiting for you at **Ship** can be marked done without your Ship yes. Use
 2. If Weemuu finds the pull request merged on GitHub, the task is done.
 3. If it isn't merged, Weemuu asks first. Say yes and the task is done as it is. Weemuu doesn't merge it, and the pull request stays open on GitHub for you to merge or close.
 
-You can also ask the Tech Lead in a chat, such as *mark EAR-28 done*. With the pull request merged, the Tech Lead marks it done. Otherwise you get one card in **Needs you**, and only your **Mark it done** there closes it. The Tech Lead can also move a task between Brief and Verify when you ask.
+You can also ask the Tech Lead in a chat, such as *mark EAR-28 done*. With the pull request merged, the Tech Lead marks it done. Otherwise you get one card in **Your turn** on Work, and only your **Mark it done** there closes it. The Tech Lead can also move a task between Brief and Verify when you ask.

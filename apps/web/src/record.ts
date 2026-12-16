@@ -868,7 +868,7 @@ async function answered(message: string, item: QueueItem): Promise<void> {
   const next = list.status === 200 ? nextAfter(items, item) : null;
   const heading = h("h2", "record__h", [message]);
   heading.tabIndex = -1;
-  const up = live ? upOf(live) : { url: "/queue.html", label: "Needs you" };
+  const up = live ? upOf(live) : { url: "/work.html", label: "Your turn" };
   const actions = h("div", "queue__form-actions");
   if (next) {
     // The send-back that stopped the task: what's next is its Stuck item, "Give it another round" (9g).

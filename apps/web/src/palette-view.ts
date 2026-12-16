@@ -16,10 +16,10 @@ export interface Command {
 
 /** The commands every page has: Weemuu's places and its main actions. */
 export const GLOBAL_COMMANDS: Command[] = [
-  { name: "/waiting", what: "Everything that waits for you, in one list", href: "/queue.html" },
+  { name: "/waiting", what: "Your turn: everything that waits for you, at the top of Work", href: "/work.html" },
   { name: "/projects", what: "All projects: repos, designs, what runs where", href: "/" },
   { name: "/new project", what: "Start a project under a brand, from a GitHub repo", href: "/new-project.html", group: "Setup" },
-  { name: "/chats", what: "Talk to a Weemuu", href: "/chat.html" },
+  { name: "/chats", what: "Every conversation with a Weemuu", href: "/chat.html" },
   { name: "/work", what: "Every task, by stage", href: "/work.html" },
   { name: "/team", what: "Your Weemuus, their personalities and hiring", href: "/team.html" },
   { name: "/hire", what: "Start a trial for a new Weemuu", href: "/hire.html", group: "Setup" },

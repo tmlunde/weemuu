@@ -52,10 +52,17 @@ const VIEW = {
 
 async function open(page: Page): Promise<void> {
   await page.route("**/api/**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(VIEW) }));
-  await page.goto("/work.html");
+  await page.goto("/work.html#pipeline");
   await page.locator(".pipe").waitFor();
   await page.evaluate(() => document.fonts.ready);
 }
+
+test("a wide screen opens Work on the Pipeline; a phone on the List (simple-nav)", async ({ page }) => {
+  await page.route("**/api/**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(VIEW) }));
+  await page.goto("/work.html");
+  await page.locator("main h1").waitFor();
+  await expect(page.getByRole("tablist", { name: "Work" }).getByRole("tab", { selected: true })).toHaveText(page.viewportSize()!.width < 760 ? /^List/ : /^Pipeline/);
+});
 
 test("the Pipeline is Work's first tab: the floor, and where each task is", async ({ page }) => {
   await open(page);
@@ -106,7 +113,7 @@ test("a task with parts is one card: the whole task on top, a row per part, the 
     ],
   };
   await page.route("**/api/**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(view) }));
-  await page.goto("/work.html");
+  await page.goto("/work.html#pipeline");
   await page.locator(".pipe").waitFor();
   await expect(page.locator(".floor__say")).toHaveText("Duuni waits for you. Nobody is at work.");
   const phone = page.viewportSize()!.width < 1280;
@@ -137,7 +144,7 @@ async function openMoving(page: Page): Promise<unknown[]> {
     }
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(VIEW) });
   });
-  await page.goto("/work.html");
+  await page.goto("/work.html#pipeline");
   await page.locator(".pipe").waitFor();
   return posts;
 }
@@ -199,7 +206,7 @@ test("Mark done under a card waiting for you at Ship (12 Dec, EAR-28): asks abou
     }
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(shipped) });
   });
-  await page.goto("/work.html");
+  await page.goto("/work.html#pipeline");
   await page.locator(".pipe").waitFor();
   if (page.viewportSize()!.width < 1280) await page.getByRole("tab", { name: /^Ship/ }).click();
   // Only the card at Ship has it: EAR-1 waits for review at Design, and has none.

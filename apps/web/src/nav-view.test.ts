@@ -23,6 +23,10 @@ import {
   teamOf,
   toggleFold,
   TOP_LINKS,
+  LOWER_LINKS,
+  PHONE_TABS,
+  phoneTabOf,
+  moreModel,
   waitingCount,
   activityOf,
   agoLong,
@@ -56,14 +60,37 @@ const team: TeamFace[] = [
 const input = (o: Partial<SideInput> = {}): SideInput => ({ current: "work", projectId: null, waiting: 3, groups, states: { scan: "needs", map: "resting", light: "moving" }, team, fold: {}, ...o });
 
 describe("the sidebar's groups", () => {
-  it("runs Needs you, Chat, Work, Team and Company at the top", () => {
-    expect(TOP_LINKS.map((l) => [l.label, l.href])).toEqual([
-      ["Needs you", "/queue.html"],
-      ["Chat", "/chat.html"],
-      ["Work", "/work.html"],
+  it("runs Work alone at the top, Team and Company under Projects, and no Chat or Needs you (simple-nav)", () => {
+    expect(TOP_LINKS.map((l) => [l.label, l.href])).toEqual([["Work", "/work.html"]]);
+    expect(LOWER_LINKS.map((l) => [l.label, l.href])).toEqual([
       ["Team", "/team.html"],
       ["Company", "/company.html"],
     ]);
+    const m = sideModel(input());
+    expect([...m.top, ...m.lower].map((r) => r.id)).toEqual(["work", "team", "company"]);
+  });
+
+  it("the phone's bar: Work, Projects, More; each page belongs to one", () => {
+    expect(PHONE_TABS.map((t) => [t.label, t.href])).toEqual([
+      ["Work", "/work.html"],
+      ["Projects", "/"],
+      ["More", "/more.html"],
+    ]);
+    expect(phoneTabOf("work", null)).toBe("work");
+    expect(phoneTabOf("work", "map")).toBe("projects");
+    expect(phoneTabOf("home", null)).toBe("projects");
+    expect(phoneTabOf("library", null)).toBe("projects");
+    expect(phoneTabOf("team", null)).toBe("more");
+    expect(phoneTabOf("connections", null)).toBe("more");
+  });
+
+  it("More: Team, Company and Conversations, then Setup, as each role's sidebar", () => {
+    const o = moreModel("owner", true);
+    expect(o.main.map((l) => l.label)).toEqual(["Team", "Company", "Conversations"]);
+    expect(o.setup.map((l) => [l.label, l.dot])).toEqual([["Connections", null], ["Servers", null], ["Tools", null], ["Lessons", "a lesson waits for your yes"], ["Members", null]]);
+    expect(moreModel("admin").main.map((l) => l.label)).toEqual(["Team", "Conversations"]);
+    expect(moreModel("admin").setup.map((l) => l.label)).toEqual(["Members"]);
+    expect(moreModel("member").setup).toEqual([]);
   });
 
   it("puts Connections, Servers, Tools and Budgets under Setup", () => {
@@ -83,14 +110,15 @@ describe("the sidebar's groups", () => {
     expect(sideModel(input({ current: "library", brandId: "earnestio" })).groups.map((g) => g.library?.current ?? null)).toEqual([false, true, false, null]);
   });
 
-  it("puts the yellow count on Needs you only, and none when nothing waits or it is unknown", () => {
-    expect(sideModel(input()).top.map((r) => r.badge)).toEqual(["3", null, null, null, null]);
+  it("puts the yellow count on Work, and none when nothing waits or it is unknown", () => {
+    expect(sideModel(input()).top.map((r) => r.badge)).toEqual(["3"]);
+    expect(sideModel(input()).lower.map((r) => r.badge)).toEqual([null, null]);
     expect(sideModel(input({ waiting: 0 })).top[0]!.badge).toBeNull();
     expect(sideModel(input({ waiting: null })).top[0]!.badge).toBeNull();
   });
 
   it("shows the team's faces on the Team row: whoever waits first, then who works, four at most", () => {
-    const row = sideModel(input()).top.find((r) => r.id === "team")!;
+    const row = sideModel(input()).lower.find((r) => r.id === "team")!;
     expect(row.faces.map((f) => [f.name, f.state])).toEqual([
       ["Feeni", "needs"],
       ["Duuni", "think"],
@@ -101,7 +129,7 @@ describe("the sidebar's groups", () => {
   });
 
   it("marks the current page and the open project", () => {
-    expect(sideModel(input({ current: "team" })).top.filter((r) => r.current).map((r) => r.id)).toEqual(["team"]);
+    expect(sideModel(input({ current: "team" })).lower.filter((r) => r.current).map((r) => r.id)).toEqual(["team"]);
     const p = sideModel(input({ current: "projects", projectId: "map" }));
     expect(p.groups.flatMap((b) => b.projects).filter((x) => x.current).map((x) => x.id)).toEqual(["map"]);
     // A project's Work tab: the project is marked, and Work isn't marked beside it.
@@ -173,7 +201,7 @@ describe("the wait dot", () => {
 
 describe("the header row", () => {
   it("names the page, and a project with its main project before it", () => {
-    expect(pageHead("queue", null, groups)).toEqual({ crumb: null, title: "Needs you" });
+    expect(pageHead("work", null, groups)).toEqual({ crumb: null, title: "Work" });
     expect(pageHead("projects", "map", groups)).toEqual({ crumb: "Photon", title: "Photon Map" });
     expect(pageHead("projects", "old", groups)).toEqual({ crumb: null, title: "Old one" });
     expect(pageHead("projects", "gone", groups)).toEqual({ crumb: null, title: "Projects" });
@@ -288,20 +316,21 @@ describe("shellOf (GET /api/shell)", () => {
 });
 
 describe("what each role's nav shows (part 8b)", () => {
-  it("the owner: Needs you, and Setup with Members last", () => {
+  it("the owner: Work with its count, Company, and Setup with Members last", () => {
     const m = sideModel(input());
-    expect(m.top.map((r) => r.id)).toContain("queue");
-    expect(m.top.map((r) => r.id)).toContain("company");
+    expect(m.top[0]).toMatchObject({ id: "work", badge: "3" });
+    expect(m.lower.map((r) => r.id)).toContain("company");
     expect(m.setup.rows.map((r) => r.id)).toEqual(["connections", "servers", "tools", "lessons", "members"]);
   });
-  it("an admin: no Needs you; Setup holds Members only", () => {
+  it("an admin: Work without a count, no Company; Setup holds Members only", () => {
     const m = sideModel(input({ role: "admin" }));
-    expect(m.top.map((r) => r.id)).toEqual(["chats", "work", "team"]);
+    expect(m.top.map((r) => [r.id, r.badge])).toEqual([["work", null]]);
+    expect(m.lower.map((r) => r.id)).toEqual(["team"]);
     expect(m.setup.rows.map((r) => r.id)).toEqual(["members"]);
   });
-  it("a member: no Needs you, no count, no Setup", () => {
+  it("a member: no count, no Company, no Setup", () => {
     const m = sideModel(input({ role: "member" }));
-    expect(m.top.map((r) => r.id)).toEqual(["chats", "work", "team"]);
+    expect([...m.top, ...m.lower].map((r) => r.id)).toEqual(["work", "team"]);
     expect(m.top.some((r) => r.badge)).toBe(false);
     expect(m.setup.rows).toEqual([]);
   });

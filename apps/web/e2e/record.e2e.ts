@@ -114,7 +114,8 @@ test("the record's panel fills the window like every other page, and the sidebar
   const panel = (await page.locator(".app-panel").boundingBox())!;
   // Wide: the panel floats 8 px from the window's right edge (x ≈ 1432 at 1440); a phone: edge to edge.
   expect(Math.round(panel.x + panel.width)).toBe(vw >= 760 ? vw - 8 : vw);
-  if (vw < 760) await page.getByRole("button", { name: /^Menu/ }).click();
+  // A phone: the bottom bar marks Projects, a record being part of one.
+  if (vw < 760) return void (await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /^Projects/ })).toHaveAttribute("aria-current", "page"));
   const nav = page.getByRole("navigation", { name: "Weemuu" });
   await expect(nav.getByRole("link", { name: /^Photon Scan/ })).toHaveAttribute("aria-current", "page");
   await expect(nav.locator("[aria-current=page]")).toHaveCount(1);

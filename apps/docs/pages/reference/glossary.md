@@ -20,13 +20,13 @@ covers:
 
 **Admin.** Someone you invited who may also invite and remove people, and put people on projects. See [Who may do what](/reference/who-may/).
 
-**Allow card.** The card a Weemuu raises when it wants to change a server, with the exact commands. **Allow for this task** holds until the task is done. See [Needs you cards](/reference/needs-you-cards/).
+**Allow card.** The card a Weemuu raises when it wants to change a server, with the exact commands. **Allow for this task** holds until the task is done. See [Your turn cards](/reference/needs-you-cards/).
 
 **Board.** What a Weemuu draws to show you, such as designs or a prototype, kept with its versions where it is talked about. A board is named like WEE-12-B1. See [Follow a task](/how-to/follow-a-task/).
 
 **Brief.** The first of a task's six steps. The Tech Lead writes what done means and who does which step. See [From brief to ship](/why/brief-to-ship/).
 
-**Card.** One thing that waits for your answer in **Needs you**, such as a plan, a hand-in or an Allow card. Each is answered on its own. See [Needs you cards](/reference/needs-you-cards/).
+**Card.** One thing that waits for your answer in **Your turn**, at the top of Work, such as a plan, a hand-in or an Allow card. Each is answered on its own. See [Your turn cards](/reference/needs-you-cards/).
 
 **Connection.** Something your Weemuus can reach, such as GitHub, a server or Telegram. Every sign-in happens on **Connections**. See [Connect GitHub](/how-to/connect-github/) and [Connect a server](/how-to/connect-server/).
 
@@ -36,7 +36,7 @@ covers:
 
 **Grant.** What a Weemuu may do on a connection. On a server: **No access**, **Read only** or **Read and change**, set in **Connections**. An Allow card's yes is a grant for one task. See [Modes](/reference/modes/).
 
-**Hand-in.** A Weemuu's finished task, handed to you. Weemuu pushes it and opens a pull request when the project is at **Work** or **Ship**, and you get a card. See [Needs you cards](/reference/needs-you-cards/).
+**Hand-in.** A Weemuu's finished task, handed to you. Weemuu pushes it and opens a pull request when the project is at **Work** or **Ship**, and you get a card. See [Your turn cards](/reference/needs-you-cards/).
 
 **Keeper.** The Weemuu who keeps a design library or a codebase true. It looks at a hand-in that touches what it keeps before you see it. See [Roles](/reference/roles/).
 
@@ -50,7 +50,9 @@ covers:
 
 **Mode.** How much a Weemuu does before it asks you: **Plan**, **Design**, **Manual**, **Accept edits** or **Auto**. See [Modes](/reference/modes/).
 
-**Needs you.** The page where every card that waits for you is. Only the owner sees it. See [Answer what's waiting for you](/how-to/answer-needs-you/).
+**Needs you.** The old name of **Your turn**. Its address opens Work.
+
+**Your turn.** The top of **Work**, where every card that waits for you is. Only the owner sees it. See [Answer what's waiting for you](/how-to/answer-needs-you/).
 
 **Owner.** The person who set up this weemuu. Only the owner answers cards and changes Setup, access and what the Weemuus may do. See [Who may do what](/reference/who-may/).
 

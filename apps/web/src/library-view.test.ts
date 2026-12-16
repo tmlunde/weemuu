@@ -336,7 +336,7 @@ describe("one item's panel", () => {
   it("a draft can be approved (decision 1); one read from the repo is real and never needs it", () => {
     const draft = item({ title: "Mist", section: "colour", state: "progress", approvedAt: null, from: "project", facts: [{ label: "Value", value: "#DCE5E9" }] });
     expect(panelOf(map(), draft, { pictureHref: null })).toMatchObject({ approve: true, draftNote: "A draft. Approve it, and later work is checked against it." });
-    expect(panelOf(brand(), { ...draft, from: "brand", waitingForYou: true }, { pictureHref: null })).toMatchObject({ approve: false, draftNote: "Waiting for your yes in Needs you." });
+    expect(panelOf(brand(), { ...draft, from: "brand", waitingForYou: true }, { pictureHref: null })).toMatchObject({ approve: false, draftNote: "Waiting for your yes on Work." });
     const read = item({ title: "Ink", section: "colour", origin: "read", fromRepo: true, approvedAt: null, facts: [{ label: "Value", value: "#10212B" }] });
     expect(panelOf(map(), read, { pictureHref: null })).toMatchObject({ approve: false, draftNote: null });
   });

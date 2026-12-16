@@ -117,7 +117,7 @@ export function questionChatHref(q: Pick<QuestionView, "itemId" | "project" | "n
   if (project) return `/chat.html?project=${encodeURIComponent(project.id)}&q=${encodeURIComponent(q.itemId)}`;
   const lead = c?.kind === "lead" && "agentId" in c ? c.agentId : c?.kind === "agent" && "id" in c ? c.id : null;
   if (lead) return `/chat.html?agent=${encodeURIComponent(lead)}&q=${encodeURIComponent(q.itemId)}`;
-  return q.name ? `/n.html?${encodeURIComponent(q.name)}` : `/queue.html#${encodeURIComponent(q.itemId)}`;
+  return q.name ? `/n.html?${encodeURIComponent(q.name)}` : `/work.html#${encodeURIComponent(q.itemId)}`;
 }
 
 /**

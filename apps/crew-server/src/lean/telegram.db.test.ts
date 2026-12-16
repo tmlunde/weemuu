@@ -74,7 +74,7 @@ describe.skipIf(!testDatabaseUrl)("Telegram for Needs you (lean)", () => {
     expect(JSON.stringify(msg)).not.toContain("systemctl");
     const row = (msg.reply_markup as { inline_keyboard: { text: string; callback_data?: string; url?: string }[][] }).inline_keyboard[0]!;
     expect(row.map((b) => b.text)).toEqual(["Allow for this task", "No", "Open in Weemuu"]);
-    expect(row[2]!.url).toBe(`https://team.example.com/queue.html#all/${item.id}`);
+    expect(row[2]!.url).toBe(`https://team.example.com/work.html#${item.id}`);
     // A stranger's press, and a forged button, change nothing.
     updates = [press(row[0]!.callback_data!, 99), press(`y|${item.id}|0000000000000000`)];
     await telegram.poll(0);

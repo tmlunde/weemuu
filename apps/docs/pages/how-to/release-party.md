@@ -1,6 +1,6 @@
 ---
 title: Watch the release party
-summary: When a task goes live, the team throws you a party. Watch it from Needs you or the task's page, turn the sound on, or skip to the end.
+summary: When a task goes live, the team throws you a party. Watch it from Work or the task's page, turn the sound on, or skip to the end.
 kind: how-to
 order: 29
 verified: 0.2.0-rc.72
@@ -18,7 +18,7 @@ A task gets a party when it goes live: you said **Ship**, it was merged, and the
 
 ## Where to find it
 
-- **Needs you**: the task waits at the top, under the title, with what went live and where, and **Watch the party**. It stays there until you watch it, for up to 14 days.
+- **Work**: the task waits at the top, in **Your turn**, with what went live and where, and **Watch the party**. It stays there until you watch it, for up to 14 days.
 - **The task's page**: a done task that is live says *It's live at* its address, with **Watch the party**. After you have watched it, it says **Watch the party again**.
 
 The party is yours: members of your team don't see it.

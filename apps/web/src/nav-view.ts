@@ -1,14 +1,16 @@
-// The shell's sidebar, kept apart from the DOM so it can be tested (the approved design,
-// WeemuuApp sidebar; step 14). In order: Needs you (with the yellow count), Chat, Work, Team
-// (the team's faces), Company (the owner's only), then a folding Projects section (a + on its head opens New project) with each brand's group, its projects and
-// its Design library, then a folding Setup section with Connections, Servers, Tools,
-// Budgets, Lessons (with a yellow dot while a lesson waits for the owner's yes) and Members. Part 8b:
-// an admin's Setup holds Members only; a member has no Setup and no Needs you. Nothing is pinned at the bottom. Every fold is kept per viewer; a folded group with
-// something waiting shows one yellow dot. The phone's drawer shows the same.
+// The shell's sidebar, kept apart from the DOM so it can be tested (docs/plans/simple-nav.md:
+// Work · Projects · More). In order: Work (with the yellow count: Needs you is Work's Your turn),
+// then a folding Projects section (a + on its head opens New project) with each brand's group,
+// its projects and its Design library, then Team (the team's faces) and Company (the owner's
+// only), then a folding Setup section with Connections, Servers, Tools, Lessons (with a yellow dot
+// while a lesson waits for the owner's yes) and Members. Part 8b: an admin's Setup holds Members
+// only; a member has no Setup and no count. Chat is not in it: a project's talk is in the project,
+// and every conversation is in More and ⌘K. Every fold is kept per viewer; a folded group with
+// something waiting shows one yellow dot. On a phone a bottom bar (PHONE_TABS) stands in for it.
 // Each project row shows how alive it is (tierOf: working now, waits for you, recent, earlier,
 // quiet) without ever changing its place; quiet ones fold into Quiet at the end of Projects.
 
-export type NavId = "home" | "chats" | "queue" | "work" | "projects" | "team" | "company" | "tools" | "servers" | "connections" | "setup" | "library" | "budgets" | "lessons" | "members";
+export type NavId = "home" | "chats" | "queue" | "work" | "projects" | "team" | "company" | "tools" | "servers" | "connections" | "setup" | "library" | "budgets" | "lessons" | "members" | "more";
 
 /** Who is signed in (GET /api/shell's me.role, part 8b). */
 export type Role = "owner" | "admin" | "member";
@@ -23,15 +25,41 @@ export interface NavLink {
   icon: IconName;
 }
 
-/** The rows at the top: what waits, then the talk, the team and the company. */
-export const TOP_LINKS: readonly NavLink[] = [
-  { id: "queue", href: "/queue.html", label: "Needs you", icon: "needs" },
-  { id: "chats", href: "/chat.html", label: "Chat", icon: "chat" },
-  { id: "work", href: "/work.html", label: "Work", icon: "work" },
+/** The row at the top: Work, where the owner's turn is. */
+export const TOP_LINKS: readonly NavLink[] = [{ id: "work", href: "/work.html", label: "Work", icon: "work" }];
+
+/** The rows under Projects: the team and the company. */
+export const LOWER_LINKS: readonly NavLink[] = [
   { id: "team", href: "/team.html", label: "Team", icon: "team" },
   // The culture, how the owner thinks and the team's ways: the owner's only.
   { id: "company", href: "/company.html", label: "Company", icon: "company" },
 ];
+
+/** Every conversation (chat.html): in More and ⌘K, no longer a sidebar row. */
+export const CONVERSATIONS_LINK: NavLink = { id: "chats", href: "/chat.html", label: "Conversations", icon: "chat" };
+
+/** The phone's bottom bar: Work, Projects (All projects) and More. */
+export type PhoneTab = "work" | "projects" | "more";
+export const PHONE_TABS: readonly { id: PhoneTab; href: string; label: string; icon: IconName | "more" }[] = [
+  { id: "work", href: "/work.html", label: "Work", icon: "work" },
+  { id: "projects", href: "/", label: "Projects", icon: "folder" },
+  { id: "more", href: "/more.html", label: "More", icon: "more" },
+];
+
+/** Which of the bottom bar's tabs a page belongs to: Work's own; a project, a library and All projects are Projects; the rest More. */
+export function phoneTabOf(current: NavId, projectId: string | null): PhoneTab {
+  if (projectId || current === "projects" || current === "home" || current === "library") return "projects";
+  return current === "work" || current === "queue" ? "work" : "more";
+}
+
+/** More's rows on a phone: Team, Company, Conversations, then Setup's pages, as the sidebar shows them for this role. */
+export function moreModel(role: Role, lessonWaits = false): { main: NavLink[]; setup: (NavLink & { dot: string | null })[] } {
+  const may = navFor(role);
+  return {
+    main: [...LOWER_LINKS.filter((l) => may.top(l.id)), CONVERSATIONS_LINK],
+    setup: SETUP_LINKS.filter((l) => may.setup(l.id)).map((l) => ({ ...l, dot: l.id === "lessons" && lessonWaits ? "a lesson waits for your yes" : null })),
+  };
+}
 
 /** What Setup opens. */
 export const SETUP_LINKS: readonly NavLink[] = [
@@ -45,7 +73,7 @@ export const SETUP_LINKS: readonly NavLink[] = [
 /** What a page is called in its header row. */
 export const PAGE_TITLES: Record<NavId, string> = {
   home: "All projects",
-  queue: "Needs you",
+  queue: "Work",
   chats: "Chat",
   work: "Work",
   team: "Team",
@@ -59,9 +87,10 @@ export const PAGE_TITLES: Record<NavId, string> = {
   budgets: "Budgets",
   lessons: "Lessons",
   members: "Members",
+  more: "More",
 };
 
-/** The count on Needs you and the menu button: nothing when nothing waits or the count is unknown. */
+/** The count on Work and the bottom bar: nothing when nothing waits or the count is unknown. */
 export function badgeText(n: number | null): string | null {
   if (n === null || n <= 0) return null;
   return n > 99 ? "99+" : String(n);
@@ -317,7 +346,7 @@ export interface TeamFace {
 
 export interface SideRow extends NavLink {
   current: boolean;
-  /** The yellow count (Needs you only). */
+  /** The yellow count (Work's, the owner's turn). */
   badge: string | null;
   /** A yellow dot and what it says: Lessons while a lesson waits for the owner's yes. */
   dot: string | null;
@@ -361,6 +390,8 @@ export interface SideBrand {
 
 export interface SideModel {
   top: SideRow[];
+  /** Team and Company, under Projects. */
+  lower: SideRow[];
   /** The Projects section: open until folded. */
   projectsFolded: boolean;
   groups: SideBrand[];
@@ -397,10 +428,10 @@ export interface SideInput {
   role?: Role;
 }
 
-/** What each role's nav shows (part 8b): the owner everything; an admin no Needs you and only Members in Setup; a member neither. */
+/** What each role's nav shows (part 8b): the owner everything; an admin no Company and only Members in Setup; a member neither. Only the owner has a count on Work. */
 export function navFor(role: Role): { top: (id: NavId) => boolean; setup: (id: NavId) => boolean } {
   if (role === "owner") return { top: () => true, setup: () => true };
-  return { top: (id) => id !== "queue" && id !== "company", setup: (id) => role === "admin" && id === "members" };
+  return { top: (id) => id !== "company", setup: (id) => role === "admin" && id === "members" };
 }
 
 /** The faces on the Team row: whoever waits first, then who works, then the rest; four at most. */
@@ -417,7 +448,7 @@ export function sideModel(i: SideInput): SideModel {
     ...l,
     // On a project's page (its Work tab, a record of it) the project is the place marked, once.
     current: l.id === i.current && !i.projectId,
-    badge: l.id === "queue" ? badgeText(i.waiting) : null,
+    badge: l.id === "work" && (i.role ?? "owner") === "owner" ? badgeText(i.waiting) : null,
     dot: l.id === "lessons" && i.lessonWaits ? "a lesson waits for your yes" : null,
     faces: l.id === "team" ? teamFaces(i.team) : [],
   });
@@ -470,6 +501,7 @@ export function sideModel(i: SideInput): SideModel {
   const here = !!i.projectId || i.current === "library";
   return {
     top: TOP_LINKS.filter((l) => may.top(l.id)).map(row),
+    lower: LOWER_LINKS.filter((l) => may.top(l.id)).map(row),
     // Projects opens by itself on a project's page or a library; elsewhere as the owner left it.
     projectsFolded: here ? false : i.fold.projects === true,
     groups,
@@ -674,7 +706,7 @@ export function leadOf(team: TeamFace[]): TeamFace | null {
 
 // Keys ----------------------------------------------------------------------------------
 
-/** A key press the shell answers: ⌘K finds, C tells Duuni, G then N goes to Needs you. */
+/** A key press the shell answers: ⌘K finds, C tells Duuni, G then N goes to Work (Your turn). */
 export type ShellKey = "palette" | "tell" | "go" | "needs" | null;
 
 export function shellKey(e: { key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; typing: boolean }, afterG: boolean): ShellKey {

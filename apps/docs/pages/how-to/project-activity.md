@@ -16,7 +16,7 @@ Every project in the sidebar shows how alive it is. Its place never changes: bra
 ## Read a project's row
 
 - **A face, breathing**: that Weemuu is working on the project now. Two faces overlap when two work there.
-- **A yellow dot, name in bold**: a card waits for you on the project, in **Needs you**.
+- **A yellow dot, name in bold**: a card waits for you on the project, in **Your turn** on Work.
 - **A solid dot**: something happened there in the last 7 days.
 - **A ring, lighter name**: the last thing happened 8 to 28 days ago.
 - **A dashed ring**: nothing for more than 28 days. The project is in **Quiet**.

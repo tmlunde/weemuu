@@ -76,7 +76,7 @@ export function pausedText(p: Paused, name: string): string {
   // owner's to spend, by pressing Resume (crew-server's resumeBudgetStops never resumes it).
   if (p.by === "month_90") return `The team has used 90% of this month's limit, so Weemuu paused ${name} and cancelled nothing. Press Resume when you want ${name} to go on; Weemuu won't resume ${name} by itself.`;
   if (p.by && p.reason) {
-    const check = p.canResume && (p.by === "gate" || p.by === "watchdog") ? ` Check Needs you before you resume ${name}.` : "";
+    const check = p.canResume && (p.by === "gate" || p.by === "watchdog") ? ` Check Your turn on Work before you resume ${name}.` : "";
     return `Weemuu paused ${name}: ${sentence(p.reason.replace(/^Paused \S+ because /, ""))}${check}`;
   }
   return `${name} is paused.`;
@@ -127,7 +127,7 @@ export const RAISE_LIMIT: Fix = { label: "See this month on Team", href: "/team.
 export function pausedFix(p: Paused, task: { id: string } | null = null): Fix | null {
   if (p.by === "budget") return RAISE_LIMIT;
   // The exact thing, not the whole list (change 14): the task's record holds its ask.
-  if ((p.by === "gate" || p.by === "watchdog") && p.canResume) return task ? { label: "Open what needs you", href: `/n.html?task=${encodeURIComponent(task.id)}` } : { label: "See what needs you", href: "/queue.html" };
+  if ((p.by === "gate" || p.by === "watchdog") && p.canResume) return task ? { label: "Open what needs you", href: `/n.html?task=${encodeURIComponent(task.id)}` } : { label: "See what needs you", href: "/work.html" };
   return null;
 }
 

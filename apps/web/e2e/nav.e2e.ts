@@ -69,8 +69,7 @@ const isPhone = (page: Page) => page.viewportSize()!.width < 760;
 /** The sidebar: on a phone, open the drawer first. */
 async function side(page: Page) {
   if (isPhone(page)) {
-    await page.getByRole("button", { name: /^Menu/ }).click();
-    await expect(page.getByRole("dialog", { name: "Menu" })).toBeVisible();
+    test.skip(true, "a phone has the bottom bar, not the sidebar (docs/plans/simple-nav.md)");
   }
   const nav = page.getByRole("navigation", { name: "Weemuu" });
   await expect(nav).toBeVisible();
@@ -88,28 +87,30 @@ test("the shell passes the Foundations rules, sidebar open", async ({ page }) =>
   await expectNoSidewaysScroll(page);
 });
 
-test("the sidebar runs as the design: Needs you, Chat, Work, Team, Company, then Projects with each brand and its library, then Setup", async ({ page }) => {
+test("the sidebar runs as the design (simple-nav): Work with the count, then Projects with each brand and its library, then Team and Company, then Setup", async ({ page }) => {
   await open(page);
   const nav = await side(page);
   await expect(nav.getByRole("link", { name: "Photon Scan, waits for you, 1 card" })).toBeVisible();
   const names = await nav.locator(".app-side__body").locator("a:visible, button:visible").evaluateAll((els) => els.map((e) => (e.getAttribute("aria-label") ?? e.textContent ?? "").replace(/\s+\(.*\)$/, "").replace(/,.*$/, "").trim()));
   // Setup starts open, as the design: Connections, Servers, Tools and Budgets in sight on a first visit.
-  expect(names).toEqual(["Needs you3", "Chat", "Work", "Team", "Company", "Projects", "Organise", "New project", "Photon", "Photon Scan", "Photon Map", "Photon design library", "earnest.io", "Light API", "earnest.io design library", "Setup", "Connections", "Servers", "Tools", "Lessons", "Members"]);
+  expect(names).toEqual(["Work3", "Projects", "Organise", "New project", "Photon", "Photon Scan", "Photon Map", "Photon design library", "earnest.io", "Light API", "earnest.io design library", "Team", "Company", "Setup", "Connections", "Servers", "Tools", "Lessons", "Members"]);
   await expect(nav.getByRole("link", { name: /^Team/ })).toHaveAttribute("aria-current", "page");
-  await expect(nav.getByRole("link", { name: /^Needs you/ })).toHaveAccessibleName("Needs you (3 waiting)");
+  await expect(nav.getByRole("link", { name: /^Work/ })).toHaveAccessibleName("Work (3 waiting)");
+  // No Chat: conversations are under More on a phone, and ⌘K finds them.
+  await expect(nav.getByRole("link", { name: /^Chat|^Conversations/ })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: /^Team/ })).toHaveAccessibleName("Team (2 on: Feeni, Duuni)");
   await expect(nav.locator(".app-side__faces .wf")).toHaveCount(3);
   await expect(nav.locator(".app-side__faces .wf").first()).toHaveAttribute("data-size", "24");
   await expect(nav.getByRole("link", { name: "Photon design library" })).toHaveAttribute("href", "/library.html?brand=photon");
   // The waiting project is bold; there is no yellow but the count.
   expect(await nav.getByRole("link", { name: "Photon Scan, waits for you, 1 card" }).evaluate((e) => getComputedStyle(e).fontWeight)).toBe("600");
-  // Setup is open at first; it folds and remembers it; nothing is pinned at the bottom, it comes right after Projects.
+  // Setup is open at first; it folds and remembers it; nothing is pinned at the bottom, it comes right after Company.
   const setup = nav.getByRole("button", { name: "Setup" });
   await expect(setup).toHaveAttribute("aria-expanded", "true");
   await expect(nav.getByRole("link", { name: "Connections" })).toBeVisible();
   // The owner dropped budgets (1 Dec): no Budgets row.
   await expect(nav.getByRole("link", { name: "Budgets" })).toHaveCount(0);
-  const last = (await nav.getByRole("link", { name: "earnest.io design library" }).boundingBox())!;
+  const last = (await nav.getByRole("link", { name: /^Company/ }).boundingBox())!;
   const box = (await setup.boundingBox())!;
   expect(box.y - (last.y + last.height)).toBeLessThan(40);
   const projects = nav.getByRole("button", { name: "Projects" });
@@ -207,9 +208,9 @@ test("the sidebar marks the project on each of its pages, and only it", async ({
 test("rows are 36 px with a mouse and 44 px on touch; the sidebar is 260 px wide", async ({ page }) => {
   await open(page);
   const nav = await side(page);
-  const h = await nav.getByRole("link", { name: "Chat", exact: true }).evaluate((e) => e.getBoundingClientRect().height);
+  const h = await nav.getByRole("link", { name: /^Team/ }).evaluate((e) => e.getBoundingClientRect().height);
   expect(h).toBe((await isCoarse(page)) ? 44 : 36);
-  expect(await nav.getByRole("link", { name: "Chat", exact: true }).evaluate((e) => getComputedStyle(e).fontSize)).toBe("15px");
+  expect(await nav.getByRole("link", { name: /^Team/ }).evaluate((e) => getComputedStyle(e).fontSize)).toBe("15px");
   if (!isPhone(page)) expect(await nav.evaluate((e) => e.getBoundingClientRect().width)).toBe(260);
 });
 
@@ -269,8 +270,8 @@ test("the nav is drawn from the cache on the next page, before the server answer
 });
 
 test("every page has the header row: the page's name, and a project with its main project", async ({ page }) => {
-  await open(page, "/queue.html");
-  await expect(page.locator(".app-head__title")).toHaveText("Needs you");
+  await open(page, "/work.html");
+  await expect(page.locator(".app-head__title")).toHaveText("Work");
   await page.goto("/library.html?brand=photon");
   await expect(page.locator(".app-head__title")).toHaveText("Design library");
   // A crumb never links to the page it is on: here the brand is only named.
@@ -278,7 +279,7 @@ test("every page has the header row: the page's name, and a project with its mai
   await expect(page.locator(".app-head").getByRole("link", { name: "Photon" })).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1, name: "Photon design library" })).toBeVisible();
   await expect(page.getByText("There's no designer on the team yet", { exact: false })).toBeVisible();
-  for (const path of ["/queue.html", "/team.html", "/chat.html", "/tools.html", "/servers.html", "/connections.html"]) {
+  for (const path of ["/work.html", "/more.html", "/team.html", "/chat.html", "/tools.html", "/servers.html", "/connections.html"]) {
     await page.goto(path);
     await expect(page.locator(".app-head"), path).toHaveCount(1);
 
@@ -367,38 +368,41 @@ test("Tell names the team's own Tech Lead, and with none says so and offers to h
   team = TEAM;
 });
 
-test("G then N opens Needs you; typing in a field doesn't", async ({ page }) => {
+test("G then N opens Work, where the owner's turn is; typing in a field doesn't", async ({ page }) => {
   await open(page);
   await page.keyboard.press("g");
   await page.keyboard.press("n");
-  await expect(page).toHaveURL(/queue\.html$/);
+  await expect(page).toHaveURL(/work\.html$/);
 });
 
-test("on a phone: a 48 px top line with Menu, Find and Tell Duuni, and the sidebar in a drawer", async ({ page }) => {
+test("on a phone: a 48 px top line with Find and Tell Duuni, and a bottom bar: Work with the count, Projects, More (simple-nav)", async ({ page }) => {
   test.skip(!isPhone(page), "phone only");
   await open(page);
   const head = page.locator(".app-head");
   expect(await head.evaluate((e) => e.getBoundingClientRect().height)).toBe(48);
   await expect(page.getByRole("navigation", { name: "Weemuu" })).toBeHidden();
-  const menu = page.getByRole("button", { name: /^Menu/ });
-  await expect(menu).toHaveAccessibleName("Menu, 3 waiting for you");
+  await expect(page.getByRole("button", { name: /^Menu/ })).toBeHidden();
   await expect(head.getByRole("button", { name: "Find anything" })).toBeVisible();
   await expect(head.getByRole("button", { name: "Tell Duuni" })).toBeVisible();
-  await menu.click();
-  const drawer = page.getByRole("dialog", { name: "Menu" });
-  await expect(drawer.getByRole("navigation", { name: "Weemuu" })).toBeVisible();
-  await expect(drawer.getByRole("link", { name: /^Team/ })).toBeFocused();
-  const settings = drawer.getByRole("button", { name: "Setup" });
-  await expect(settings).toBeVisible();
-  // Open at first, as the design.
-  await expect(settings).toHaveAttribute("aria-expanded", "true");
-  await expect(drawer.getByRole("link", { name: "Connections" })).toBeVisible();
-  await expect(drawer.getByRole("link", { name: "Lessons" })).toBeVisible();
+  const bar = page.getByRole("navigation", { name: "Main" });
+  await expect(bar.getByRole("link")).toHaveText(["3Work (3 waiting for you)", "Projects", "More"]);
+  await expect(bar.getByRole("link", { name: "Work (3 waiting for you)" })).toHaveAttribute("href", "/work.html");
+  await expect(bar.getByRole("link", { name: "Projects" })).toHaveAttribute("href", "/");
+  // Team is More's: it is marked there.
+  await expect(bar.getByRole("link", { name: "More" })).toHaveAttribute("aria-current", "page");
+  const box = (await bar.boundingBox())!;
+  expect(Math.round(box.y + box.height)).toBe(page.viewportSize()!.height);
   await expectNoAxeViolations(page);
   await expectTouchTargets(page);
-  await page.keyboard.press("Escape");
-  await expect(drawer).toBeHidden();
-  await expect(menu).toBeFocused();
+  await bar.getByRole("link", { name: "More" }).click();
+  await expect(page).toHaveURL(/more\.html$/);
+  await expect(page.getByRole("heading", { level: 1, name: "More" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "More" }).getByRole("link")).toHaveText(["Team", "Company", "Conversations"]);
+  await expect(page.getByRole("list", { name: "Setup" }).getByRole("link")).toHaveText(["Connections", "Servers", "Tools", "Lessons", "Members"]);
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expectNoAxeViolations(page);
+  await expectTouchTargets(page);
+  await expectTextSizes(page);
 });
 
 test("wide: the sidebar sits beside the panel, with no menu button", async ({ page }) => {

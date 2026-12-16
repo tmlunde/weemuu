@@ -42,9 +42,12 @@ export function pageRedirect(path: string, search: string): string | null {
     case "/budgets.html":
     case "/agents.html":
       return "/team.html";
-    // One ask is Needs you's own detail (#id).
+    // Needs you is Work's Your turn (docs/plans/simple-nav.md); one ask opens there (#id). The
+    // browser keeps a hash the address had, so /queue.html#all/<id> lands on /work.html#all/<id>.
     case "/queue-item.html":
-      return `/queue.html${hash("#")}`;
+      return `/work.html${hash("#")}`;
+    case "/queue.html":
+      return "/work.html";
     // A task is its record; plans and the task lists are Work.
     case "/work-task.html":
     case "/task.html":

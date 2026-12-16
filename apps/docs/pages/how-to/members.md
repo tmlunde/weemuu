@@ -11,7 +11,7 @@ covers:
   - apps/crew-server/src/lean/members.ts
 ---
 
-The owner and admins manage members. Open **Setup** › **Members**, or press **Invite someone** on **Team**.
+The owner and admins manage members. Open **Setup** › **Members** (on a phone, **More** › **Members**), or press **Invite someone** on **Team**.
 
 People sign in through weemuu.com. If the page says *Sign-in through weemuu.com isn't set up on this server yet, so invite links can't be made.*, you can't invite anyone yet.
 

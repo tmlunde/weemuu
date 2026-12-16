@@ -562,7 +562,7 @@ export function panelOf(lib: Library, i: LibItem, opts: { pictureHref: string | 
   if (from) actions.push({ label: "Open full size", href: from.href });
   const shown = new Set(["value", "hex", "colour", "color", "lives in", "path", "file", "import", "states", "say", "not", "do", "don't", "dont", "never", "token"]);
   const more: PanelModel["more"] = i.facts.filter((f) => !shown.has(f.label.toLowerCase())).map((f) => ({ label: f.label, value: f.value }));
-  for (const label of i.unknown ?? []) more.push({ label, value: `${lib.keeper?.name ?? "Weemuu"} asked you in Needs you`, href: opts.askHref?.(i.id, label) ?? "/queue.html" });
+  for (const label of i.unknown ?? []) more.push({ label, value: `${lib.keeper?.name ?? "Weemuu"} asked you on Work`, href: opts.askHref?.(i.id, label) ?? "/work.html" });
   if (from) more.push({ label: "From", value: `${from.name}'s hand-in`, href: from.href });
   const states = statesOf(i);
   return {
@@ -577,7 +577,7 @@ export function panelOf(lib: Library, i: LibItem, opts: { pictureHref: string | 
     inFlight: inFlightOf(lib, i),
     ask: `${drafter(lib) ? `Ask ${drafter(lib)} to change` : "Change"} ${i.title} in the ${lib.scope === "project" ? projectMark(lib) : lib.name} library: `,
     approve: !lib.readOnly && i.state === "progress" && !i.waitingForYou && (!i.fromRepo || !!from),
-    draftNote: i.waitingForYou ? "Waiting for your yes in Needs you." : i.state === "progress" ? (i.from === "brand" ? `A draft. Approving it changes every ${lib.brand?.name ?? "brand"} project.` : "A draft. Approve it, and later work is checked against it.") : null,
+    draftNote: i.waitingForYou ? "Waiting for your yes on Work." : i.state === "progress" ? (i.from === "brand" ? `A draft. Approving it changes every ${lib.brand?.name ?? "brand"} project.` : "A draft. Approve it, and later work is checked against it.") : null,
     more,
     actions,
   };

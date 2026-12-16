@@ -19,7 +19,7 @@ Only the owner changes a Weemuu.
 
 ## Open its page
 
-1. Open **Team**.
+1. Open **Team**, under **More** on a phone.
 2. Press the Weemuu's row. Each row says what the Weemuu is doing now, as Work does, such as *On WEE-12.2 · writing* or *Stopped · WEE-8*. Its page opens with its face, name, role and what it is doing now.
 
 The page is a list of rows. Press a row to open it.

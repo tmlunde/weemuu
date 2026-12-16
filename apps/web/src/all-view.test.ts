@@ -61,10 +61,10 @@ describe("All projects", () => {
     // The same yellow pill as Needs you: its word, and whether one press says yes through the one
     // answer route (part 6: the yes/no kinds) or opens the ask on Needs you.
     expect(a.needs.map((n) => [n.itemId, n.project, n.asker, n.pill.label, n.pill.quick, n.href])).toEqual([
-      ["r1", "earnest.io", "Duuni", "Review", true, "/queue.html#all/r1"],
-      ["p1", null, "Duuni", "Approve", true, "/queue.html#all/p1"],
-      ["w1", null, "Duuni", "Approve", true, "/queue.html#all/w1"],
-      ["q1", null, null, "Answer", false, "/queue.html#all/q1"],
+      ["r1", "earnest.io", "Duuni", "Review", true, "/work.html#r1"],
+      ["p1", null, "Duuni", "Approve", true, "/work.html#p1"],
+      ["w1", null, "Duuni", "Approve", true, "/work.html#w1"],
+      ["q1", null, null, "Answer", false, "/work.html#q1"],
     ]);
     expect(a.needs[0]!.question).toBe("Is this done?");
   });

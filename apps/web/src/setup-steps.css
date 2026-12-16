@@ -450,7 +450,7 @@
   }
   .setup__foot {
     position: sticky;
-    bottom: 0;
+    bottom: var(--tabbar-h, 0px);
     z-index: 5;
     margin: auto calc(-1 * var(--space-4)) calc(-1 * var(--space-12));
     padding: var(--space-3) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));

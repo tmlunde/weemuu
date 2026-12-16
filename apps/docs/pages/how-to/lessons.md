@@ -17,7 +17,7 @@ A lesson is one line every Weemuu reads at the start of each run, such as "Run t
 
 ## Answer a proposed lesson
 
-A Weemuu with the **Propose a lesson** tool switched on can propose a lesson (see [Give a Weemuu a program or a tool](/how-to/tools/)). It shows on Lessons as a card, *Proposed by Duuni · WEE-12*, and in [Needs you](/how-to/answer-needs-you/).
+A Weemuu with the **Propose a lesson** tool switched on can propose a lesson (see [Give a Weemuu a program or a tool](/how-to/tools/)). It shows on Lessons as a card, *Proposed by Duuni · WEE-12*, and in [Your turn on Work](/how-to/answer-needs-you/).
 
 1. Read the lesson and why the Weemuu proposes it.
 2. Press one:

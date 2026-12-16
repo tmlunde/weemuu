@@ -1,6 +1,6 @@
 ---
-title: Needs you cards
-summary: Every card that can wait for you in Needs you, with its label, its title, what it holds, its buttons, and what Undo takes back.
+title: Your turn cards
+summary: Every card that can wait for you in Your turn, at the top of Work, with its label, its title, what it holds, its buttons, and what Undo takes back.
 kind: reference
 order: 1
 covers:
@@ -43,7 +43,7 @@ Only the owner answers a card. A member or admin who sees a card in a conversati
 | **Lesson** | A Weemuu proposes a lesson for every Weemuu | *Kooti proposes a lesson: …* | **Yes**, **No** |
 | **Sent back** | You send a comment in a design library back to the Weemuu who made the design | *Sent back: …* | None. It is answered when it appears. |
 
-The label is the small word on the card's row in Needs you.
+The label is the small word on the card.
 
 ## What each card holds
 
@@ -163,18 +163,7 @@ When Weemuu can't give a Weemuu its task's folder, the task's conversation says 
 
 - Your comment, sent to the Weemuu who made the design.
 
-It shows under **Answered lately** with **Undo**.
-
-## Tabs
-
-With four or more cards waiting, Needs you adds tabs. Each card sits under **All** and one other tab.
-
-| Tab | Cards |
-|---|---|
-| **Plans** | Plan, Question, Proposal |
-| **Results** | Result to review, Sent back |
-| **Permissions** | Allow, Ship, Program, Lesson |
-| **Stuck** | None in this release. A stopped Weemuu asks with a Question, under **Plans**. |
+It is your answer already, so it doesn't wait in Your turn. The design's record shows it.
 
 ## On Telegram
 
@@ -182,7 +171,7 @@ When Telegram is connected, each new card is also sent there. Allow, Plan, Propo
 
 ## Undo
 
-An answered card shrinks to one line, such as *You OK'd the plan.*, with **Undo**. **Answered lately** lists the last 20 answers from the past seven days.
+An answered card shrinks to one line, such as *You OK'd the plan.*, with **Undo**. Undo puts the card back in Your turn.
 
 **Undo** opens the card again. It says *You undid your answer. Answer again when you're ready.* and takes back what the answer did:
 

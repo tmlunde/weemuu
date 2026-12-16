@@ -3,6 +3,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoAxeViolations, expectNoSidewaysScroll, expectTabsUnderTitle, expectTextSizes, expectTouchTargets } from "./checks.ts";
 import { CHOICES, NEXT_UP, NEXT_UP_STUCK, USAGE } from "./work-fixtures.ts";
+import { answeredBody, itemsBody, type FakeItem } from "./shell-fixtures.ts";
 
 type Task = Record<string, unknown>;
 
@@ -280,4 +281,76 @@ test("a stuck task holding Duuni: the banner, the yellow Answer, and Duuni held 
   await expect(duuni.locator(".work-lane__sub")).toHaveText("Held by LENS-5, which is stuck");
   await foundations(page);
   await shot(page, "work-stuck");
+});
+
+// Your turn (docs/plans/simple-nav.md): Needs you's asks at the top of Work, answered in place.
+const ASK_A = "aaaaaaaa-1111-4111-8111-111111111111";
+const ASK_B = "bbbbbbbb-2222-4222-8222-222222222222";
+const ASKS: FakeItem[] = [
+  { id: ASK_B, kind: "proposal", title: "Proposal: Stream uploads to disk", agent: { id: "a1", name: "Duuni", role: "Tech Lead" }, createdAt: "2026-12-16T10:00:00.000Z" },
+  { id: ASK_A, kind: "question", title: "Knots or m/s by default?", agent: { id: "a1", name: "Duuni", role: "Tech Lead" }, taskRef: "PHO-11", payload: { question: "Knots or m/s by default?", options: ["Knots", "m/s"] }, createdAt: "2026-12-16T09:00:00.000Z" },
+];
+
+async function withAsks(page: Page, hash = "#active", asks: FakeItem[] = ASKS): Promise<{ answered: string[] }> {
+  const got = { answered: [] as string[] };
+  let open = asks;
+  await page.route("**/api/**", (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    const json = (body: unknown) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+    if (path === "/api/items") return json(itemsBody(open));
+    const m = /^\/api\/items\/([^/]+)\/answer$/.exec(path);
+    if (m && req.method() === "POST") {
+      got.answered.push(m[1]!);
+      const it = open.find((i) => i.id === m[1])!;
+      open = open.filter((i) => i.id !== m[1]);
+      return json(answeredBody(it, req.postDataJSON() as { choice?: string }));
+    }
+    if (path === "/api/party") return json({ parties: [] });
+    return json(VIEW);
+  });
+  await page.goto("about:blank");
+  await page.goto(`/work.html${hash}`);
+  await page.locator("main h1").waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  return got;
+}
+
+test("Your turn: every ask for the owner above the tabs, the longest waiting first, each answered in place", async ({ page }) => {
+  const got = await withAsks(page);
+  const turn = page.getByRole("region", { name: "Your turn · 2" });
+  await expect(turn).toBeVisible();
+  await expect(turn.getByRole("heading", { level: 3 })).toHaveText([/Knots or m\/s/, /Stream uploads to disk/]);
+  // Above the tabs.
+  const turnBox = (await turn.boundingBox())!;
+  const tabs = (await page.getByRole("tablist").boundingBox())!;
+  expect(turnBox.y + turnBox.height).toBeLessThanOrEqual(tabs.y);
+  await foundations(page);
+  await turn.getByRole("button", { name: "Make it a task" }).click();
+  await expect.poll(() => got.answered).toEqual([ASK_B]);
+  // The heading counts what still waits; the answer stays below it with Undo.
+  await expect(page.getByRole("heading", { level: 2, name: "Your turn · 1" })).toBeVisible();
+});
+
+test("an ask's address opens it in Your turn: #<id>, and Needs you's old #all/<id>", async ({ page }) => {
+  // Under 760 px Work opens on the List; the wide screen's Pipeline has its own data (pipeline.e2e.ts).
+  test.skip(page.viewportSize()!.width >= 1280, "the Pipeline opens here; pipeline.e2e.ts has its data");
+  await withAsks(page, `#all/${ASK_B}`);
+  const target = page.locator(`#ask-${ASK_B}`);
+  await expect(target).toHaveClass(/is-target/);
+  await expect(target.getByRole("heading", { level: 3 })).toBeFocused();
+  // The address isn't a tab: the page opens on its usual tab.
+  await expect(page.getByRole("tablist", { name: "Work" }).getByRole("tab", { selected: true })).toHaveText(page.viewportSize()!.width < 760 ? /^List/ : /^Pipeline/);
+});
+
+test("nothing waiting: no Your turn at all", async ({ page }) => {
+  await withAsks(page, "#active", []);
+  await expect(page.getByRole("tab", { name: /^List/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: /^Your turn/ })).toHaveCount(0);
+});
+
+test("a phone opens Work on the List", async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 760, "a phone only; pipeline.e2e.ts has the wide screen's Pipeline first");
+  await withAsks(page, "", []);
+  await expect(page.getByRole("tablist", { name: "Work" }).getByRole("tab", { selected: true })).toHaveText(/^List/);
 });

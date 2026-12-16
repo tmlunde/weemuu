@@ -327,7 +327,7 @@ export function asker(item: Pick<QueueItem, "agentId">, names: Map<string, strin
   return item.agentId && name ? { id: item.agentId, name } : null;
 }
 
-// One item's detail (queue.html#<id>): the overview shows a line per item, and the
+// One item's detail (work.html#<id>, Your turn): the overview shows a line per item, and the
 // owner answers on the item's own page, as one question with numbered answers.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -335,7 +335,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** An ask by its id: the record of the work it is about, which sends an ask about no work on to its own page. */
 export const itemHref = (id: string) => `/n.html?item=${encodeURIComponent(id)}`;
 /** The page of an ask that isn't about named work (access, a tool, a question from the library). */
-export const askPageHref = (id: string) => `/queue.html#${encodeURIComponent(id)}`;
+export const askPageHref = (id: string) => `/work.html#${encodeURIComponent(id)}`;
 /** Where an ask opens (step 14, one page per task): the record of its work, else its own page. */
 /**
  * Cards with several answers (S6): the design-and-plan card, and later a change or a lesson. They

@@ -7,7 +7,7 @@ import { quickWay } from "./plan-view.ts";
 
 /** Kinds Home's pill answers yes in one press, through the one answer route (part 6). */
 export const YES_NO: readonly string[] = ["access", "plan", "proposal", "result_to_review", "hire"];
-import { needsHash, asker, kindLabel, pillWord, questionFor, shortTitle, type QueueItem } from "./queue-view.ts";
+import { asker, kindLabel, pillWord, questionFor, shortTitle, type QueueItem } from "./queue-view.ts";
 import { span, type ProjectStatus } from "./status-line.ts";
 
 /** "Good morning." before noon, "Good afternoon." until six, then "Good evening.". */
@@ -90,7 +90,7 @@ export function allProjects(
     .filter((i) => i.status === "waiting")
     .map((i): NeedCard => {
       const who = asker(i, names)?.name ?? null;
-      return { itemId: i.id, project: projectOf.get(i.id) ?? null, asker: who, kind: kindLabel(i.kind), title: shortTitle(i), question: pickLine(i, who) ?? questionFor(i, who).question, pill: { label: pillWord(i.kind), quick: YES_NO.includes(i.kind) || quickWay(i) !== null }, href: `/queue.html${needsHash("all", i.id)}`, item: i };
+      return { itemId: i.id, project: projectOf.get(i.id) ?? null, asker: who, kind: kindLabel(i.kind), title: shortTitle(i), question: pickLine(i, who) ?? questionFor(i, who).question, pill: { label: pillWord(i.kind), quick: YES_NO.includes(i.kind) || quickWay(i) !== null }, href: `/work.html#${encodeURIComponent(i.id)}`, item: i };
     });
 
   const moving: ProjectCard[] = [];
