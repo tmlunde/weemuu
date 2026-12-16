@@ -56,6 +56,16 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const READ_TOOLS = ["Read", "Glob", "Grep"];
 /** Turns that may fail to start for one answer before Weemuu gives it up (resume). */
 export const MAX_RESUME_TRIES = 6;
+/** How many times in a row a cut-off task run goes on by itself before the owner is asked (goOnByItself). */
+export const AUTO_GO_ON = 2;
+/** The words in the thread's note that mark a go on by itself; counted to keep to AUTO_GO_ON. */
+export const GO_ON_MARK = "sent it on by itself";
+/** Why a run was cut off where going on helps: its time limit or the output cap (runs/runner.ts); else null. */
+export function cutOff(exitReason: string): string | null {
+  if (exitReason.startsWith("stopped: it ran past its time limit")) return "ran past its time limit";
+  if (exitReason.startsWith("stopped: its output passed the cap")) return "passed the output cap";
+  return null;
+}
 /** An error for the server's log: its name and message, never only "Error". */
 export const errorLine = (e: unknown) => (e instanceof Error ? `${e.name}: ${e.message}`.slice(0, 300) : String(e).slice(0, 300));
 
@@ -896,6 +906,28 @@ export function createLeanChats(d: ChatDeps) {
     });
   }
 
+  /**
+   * A task run cut off by its time limit or the output cap goes on by itself (docs/plans/stuck-work.md
+   * §4): the owner answered "Go on as you were" to 78 of 86 such cards. Weemuu notes it in the
+   * thread and owes the holder its turn (task.turn_due: the gate's tick gives it once the Weemuu is
+   * free, after a restart too). At most AUTO_GO_ON times in a row, counted since the Weemuu last
+   * replied or the owner last wrote; then, and for any other stop, the card asks as before.
+   */
+  async function goOnByItself(c: ChatRow, me: AgentRow, exitReason: string, runId: string): Promise<boolean> {
+    const why = cutOff(exitReason);
+    if (!why || !c.task_ref) return false;
+    const before = (await q<{ n: number }>(
+      `SELECT count(*)::int AS n FROM ${s}.message WHERE chat_id = $1 AND kind = 'note' AND author = 'weemuu' AND body LIKE $2
+          AND created_at > coalesce((SELECT max(created_at) FROM ${s}.message WHERE chat_id = $1 AND author IN ('agent', 'owner')), '-infinity')`,
+      [c.id, `%${GO_ON_MARK}%`],
+    ))[0]?.n ?? AUTO_GO_ON;
+    if (before >= AUTO_GO_ON) return false;
+    const owed = await q(`UPDATE ${s}.task SET turn_due = true WHERE ref = $1 AND state = 'doing' AND agent_id = $2 RETURNING id`, [c.task_ref, me.id]);
+    if (!owed.length) return false;
+    await addMessage({ chatId: c.id, author: "weemuu", kind: "note", body: `${me.name} ${why}, so Weemuu ${GO_ON_MARK} (${before + 1} of ${AUTO_GO_ON}).`, runId });
+    return true;
+  }
+
   async function stoppedAsk(c: ChatRow, me: AgentRow, stop: StopKind, runId: string): Promise<void> {
     if (!d.items || (stop !== "stuck" && stop !== "looping" && stop !== "failed")) return;
     const open = await q(`SELECT 1 FROM ${s}.item WHERE chat_id = $1 AND kind = 'question' AND state IN ('open', 'undone') AND payload ? 'stopped' LIMIT 1`, [c.id]);
@@ -1206,6 +1238,7 @@ export function createLeanChats(d: ChatDeps) {
       }
       const got = replyOf(out, Date.now() - started);
       const stop = stopOf(r, got);
+      if (stop === "failed" && (await goOnByItself(fresh, me, r.exitReason, runId).catch((e: unknown) => (d.log?.(`go on by itself failed: ${errorLine(e)}`), false)))) return { text: null, stop, started: ran };
       if (stop) {
         await addMessage({ chatId: c.id, author: "weemuu", kind: "stop", body: stop, runId });
         await stoppedAsk(fresh, me, stop, runId).catch((e: unknown) => d.log?.(`stop ask failed: ${errorLine(e)}`));

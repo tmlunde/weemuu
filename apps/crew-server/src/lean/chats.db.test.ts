@@ -34,6 +34,7 @@ process.stdin.on("end", () => {
     return;
   }
   if (/CRASH/.test(input)) { process.exitCode = 3; return; }
+  if (/LONG/.test(input)) { setTimeout(() => undefined, 60000); return; }
   if (/SIGNOUT/.test(input)) { out({ type: "result", subtype: "success", is_error: true, result: "Invalid API key · Please run /login", session_id: sid }); process.exitCode = 1; return; }
   out({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: "Look" } } });
   out({ type: "assistant", message: { content: [{ type: "tool_use", id: "t1", name: "mcp__crew__ssh", input: { server: "photon02", command: "uptime" } }] } });
@@ -337,6 +338,35 @@ describe.skipIf(!testDatabaseUrl)("chats (lean)", () => {
     expect(await items.ofChat(thread.id)).toHaveLength(1);
   });
 
+  it("a task run cut off by its time limit goes on by itself twice in a row, then asks the owner (15 Dec)", async () => {
+    const store = await runStore(db.pool, s);
+    const r = runner({ store, paused: async () => false, onSignedOut: () => undefined, authRefused: /x^/, bin, defaultModel: "fake", crewUrl: "http://127.0.0.1:1", mcpServer: { command: process.execPath, args: ["x.js"] }, env: { PATH: process.env.PATH }, tmpRoot: dir });
+    const items = createItems({ pool: db.pool, schema: s });
+    const short = createLeanChats({ pool: db.pool, schema: s, runner: r, runs: store, live, timeoutMs: 400, tools: [], items });
+    const { thread } = await short.create({ members: [duuni], task: "PHO-50", projectId: project });
+    await db.pool.query(`INSERT INTO ${s}.task (ref, project_id, n, title, state, agent_id, chat_id) VALUES ('PHO-50', $1, 50, 'A long one', 'doing', $2, $3)`, [project, duuni, thread.id]);
+    const due = async () => (await db.pool.query<{ turn_due: boolean }>(`SELECT turn_due FROM ${s}.task WHERE ref = 'PHO-50'`)).rows[0]!.turn_due;
+    const notes = async () => (await short.thread(thread.id)).messages.filter((m) => m.kind === "note").map((m) => m.text);
+    for (const n of [1, 2]) {
+      await short.turn(thread.id, duuni, "LONG work");
+      await until(async () => (await notes()).length === n && !(await short.thread(thread.id)).replying);
+      expect((await notes()).at(-1)).toBe(`Duuni ran past its time limit, so Weemuu sent it on by itself (${n} of 2).`);
+      expect(await due()).toBe(true);
+      expect(await items.ofChat(thread.id)).toEqual([]);
+      await db.pool.query(`UPDATE ${s}.task SET turn_due = false WHERE ref = 'PHO-50'`);
+    }
+    // The third in a row: the stop line and the card, as before; nothing owed.
+    await short.turn(thread.id, duuni, "LONG work");
+    await until(async () => (await items.ofChat(thread.id)).length === 1);
+    expect((await short.thread(thread.id)).messages.filter((m) => m.kind === "stop")).toHaveLength(1);
+    expect(await due()).toBe(false);
+    // A crash isn't a cut-off: it asks at once, whatever came before.
+    const other = await short.create({ members: [duuni], task: "PHO-51", projectId: project });
+    await db.pool.query(`INSERT INTO ${s}.task (ref, project_id, n, title, state, agent_id, chat_id) VALUES ('PHO-51', $1, 51, 'Crashes', 'doing', $2, $3)`, [project, duuni, other.thread.id]);
+    await short.turn(other.thread.id, duuni, "CRASH now");
+    await until(async () => (await items.ofChat(other.thread.id)).length === 1);
+  });
+
   it("a stop line is the thread's only word on the stop: nothing stays live beside it", async () => {
     const { thread } = await chats.create({ members: [duuni], projectId: project, text: "LIMIT now" });
     const ms = await replyIn(thread.id, 2);
@@ -630,7 +660,8 @@ describe.skipIf(!testDatabaseUrl)("chats (lean)", () => {
     await items.answer(item.id, { choice: "yes" }, "web");
     const due = async () => (await db.pool.query<{ resume_due: boolean }>(`SELECT resume_due FROM ${s}.item WHERE id = $1`, [item.id])).rows[0]!.resume_due;
     await until(async () => due());
-    await new Promise((r) => setTimeout(r, 200));
+    // Past the answer's own try: it looks every 250 ms and gives up after resumeWaitMs, so it can't take the turn below.
+    await new Promise((r) => setTimeout(r, 400));
     const told = async () => (await wired!.thread(top.id)).messages.filter((m) => m.author === "agent" && /allowed your changes/.test(m.text)).length;
     expect(await told()).toBe(0);
     // Not while it is still busy.
