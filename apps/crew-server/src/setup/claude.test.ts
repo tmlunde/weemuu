@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AUTH_REFUSED, checkClaude as realCheck, clearClaudeRefused, NO_CREDENTIALS, noteClaudeRefused, ranOut, teamRun, type Credentials, type Run } from "./claude.ts";
+import { AUTH_REFUSED, checkClaude as realCheck, clearClaudeRefused, NO_CREDENTIALS, noteClaudeRefused, ranOut, signedOutNotice, teamRun, type Credentials, type Run } from "./claude.ts";
 
 const answer = (json: unknown): Run => async () => ({ stdout: JSON.stringify(json) });
 const NOW = Date.parse("2026-11-20T12:00:00Z");
@@ -100,10 +100,36 @@ describe("checkClaude", () => {
   it("knows a sign-in refusal in a run's output", () => {
     expect(AUTH_REFUSED.test('{"type":"result","is_error":true,"result":"Failed to authenticate. API Error: 401 {\\"type\\":\\"error\\",\\"error\\":{\\"type\\":\\"authentication_error\\",\\"message\\":\\"OAuth access token is invalid\\"}}"}')).toBe(true);
     expect(AUTH_REFUSED.test("Invalid API key · Please run /login")).toBe(true);
+    // A refresh token lost (15 Dec: the disk was full when Claude Code renewed it).
+    expect(AUTH_REFUSED.test('{"type":"result","subtype":"success","is_error":true,"result":"Failed to authenticate: OAuth session expired and could not be refreshed"}')).toBe(true);
+    expect(AUTH_REFUSED.test('{"error":"authentication_failed","isApiErrorMessage":true}')).toBe(true);
     expect(AUTH_REFUSED.test('{"type":"result","result":"Here are 401 apples"}')).toBe(false);
   });
 
   it("drops an odd-looking plan", async () => {
     expect((await checkClaude(answer({ loggedIn: true, subscriptionType: "<b>max</b>" }))).plan).toBeNull();
+  });
+
+  it("tells the owner once that a sign-in ran out, by Telegram, then again only after six hours", async () => {
+    const sent: string[] = [];
+    let t = NOW;
+    const tell = signedOutNotice(async (text) => (sent.push(text), true), { publicUrl: () => "https://x.example.com/", now: () => t });
+    expect(await tell("team")).toBe(true);
+    expect(await tell("team")).toBe(false);
+    t += 3_600_000;
+    expect(await tell("team")).toBe(false);
+    expect(await tell("server")).toBe(true);
+    t += 6 * 3_600_000;
+    expect(await tell("team")).toBe(true);
+    expect(sent).toHaveLength(3);
+    expect(sent[0]).toBe("The team's Claude sign-in has run out, so the Weemuus can't work. Sign in again: https://x.example.com/setup.html#claude");
+    expect(sent[1]).toMatch(/^Weemuu's Claude sign-in has run out/);
+  });
+
+  it("says Setup without an address, and a failed send is no throw", async () => {
+    const sent: string[] = [];
+    expect(await signedOutNotice(async (text) => (sent.push(text), true), { publicUrl: () => null })("team")).toBe(true);
+    expect(sent[0]).toMatch(/Sign in again: Setup$/);
+    expect(await signedOutNotice(async () => Promise.reject(new Error("down")), { publicUrl: () => null })("team")).toBe(false);
   });
 });

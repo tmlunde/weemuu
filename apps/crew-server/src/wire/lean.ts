@@ -135,7 +135,8 @@ import { mintToken, runIdentity } from "../runs/identify.ts";
 import { leanSchema } from "../runs/schema.ts";
 import { runStore } from "../runs/store.ts";
 import type { AppDeps } from "../app.ts";
-import { AUTH_REFUSED, checkClaude, NO_CREDENTIALS, noteClaudeRefused } from "../setup/claude.ts";
+import { createTidy } from "../lean/tidy.ts";
+import { AUTH_REFUSED, checkClaude, NO_CREDENTIALS, noteClaudeRefused, signedOutNotice } from "../setup/claude.ts";
 
 export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: string; restart: { mode: "supervised" | "manual" }; readiness: (() => Promise<unknown>) | null }) {
   const { pool, config } = d;
@@ -365,6 +366,7 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
     routes.push(...lessonRoutes({ lessons, allowedOrigins: config.allowedOrigins }));
     telegram = createLeanTelegram({ connections, items, publicUrl: () => config.publicUrl ?? null, log: (l) => console.log(`crew-server: ${l}`) });
     telegramRef = telegram;
+    const tellSignedOut = signedOutNotice((text) => telegram!.send(text), { publicUrl: () => config.publicUrl ?? null });
     // The presses on its buttons.
     telegram.start();
     const runs = await runStore(pool, schema);
@@ -523,7 +525,10 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
       store: runs,
       paused: (a, kind) => paused(a.id, kind),
       // Whose sign-in ran out: the team's own (the agent user's) or Weemuu's; setup says which.
-      onSignedOut: (who) => void (who === "team" ? noteClaudeRefused(NO_CREDENTIALS, "team") : noteClaudeRefused()).catch(() => undefined),
+      onSignedOut: (who) => {
+        void (who === "team" ? noteClaudeRefused(NO_CREDENTIALS, "team") : noteClaudeRefused()).catch(() => undefined);
+        void tellSignedOut(who === "team" ? "team" : "server");
+      },
       authRefused: AUTH_REFUSED,
       bin: claudeBin,
       defaultModel: lead.model,
@@ -724,6 +729,11 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
     // Coffee chats (C3): unkept ones a week after their last word go, and notes unused for a month fade.
     const tidyCoffee = () => void Promise.all([chats.sweepCoffee(), notes.fade()]).catch((e: unknown) => console.error(`crew-server: coffee sweep: ${e instanceof Error ? e.message : String(e)}`));
     setInterval(tidyCoffee, 6 * 3_600_000).unref();
+    // Tidy (lean/tidy.ts): ended tasks' and idle threads' folders, and old temp folders, so the disk never fills.
+    const tidy = createTidy({ pool, schema, dataDir: d.dataDir, agentUser: config.agentUser?.name ?? null, log: (l) => console.error(`crew-server: ${l}`) });
+    const sweepDisk = () => void tidy.run().catch((e: unknown) => console.error(`crew-server: tidy: ${(e as Error).message}`));
+    setTimeout(sweepDisk, 10 * 60_000).unref();
+    setInterval(sweepDisk, 3_600_000).unref();
     setTimeout(tidyCoffee, 60_000).unref();
 
     // Part 7, Work: tasks over lean.task; the gate starts their runs as turns in their threads.
