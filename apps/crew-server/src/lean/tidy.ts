@@ -1,12 +1,12 @@
 // Tidy (docs/plans/tidy.md): Weemuu clears up after its own work, so the disk never fills.
 // A server filled up on 15 Dec 2026 (28 GB of task and thread folders, none ever removed), and
 // with 0 bytes free Claude Code lost its sign-in. Once an hour, one sweep at a time:
-//   ended tasks       3 days after done or dropped: what a build makes again (node_modules, .venv…)
+//   ended tasks       a day after done or dropped: what a build makes again (node_modules, .venv…)
 //                     14 days after: the whole copy, only when git says nothing in it is unsaved
-//   idle threads      the same, 3 and 14 days after their last word; a thread's own loose files
+//   idle threads      the same, 1 and 14 days after their last word; a thread's own loose files
 //                     stay while the thread is there, only its saved repo copies go
-//   /tmp              Weemuu's own temp folders and the agent user's leftovers, 3 days old, never
-//                     while a run that could use them is running
+//   /tmp              Weemuu's own temp folders and the agent user's leftovers, 3 days unchanged,
+//                     inside too; never a running run's own
 // "Saved" means: no uncommitted or untracked file, no stash, and every branch's tip is on a
 // remote branch (GitHub) or in the task's kept hand-in (<data>/handover). Anything else stays,
 // and the log says why. Low on disk (under 10 % or 3 GB free), the first stage comes after an hour.
@@ -25,7 +25,7 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 export const TIDY = {
   /** When an ended task's or idle thread's rebuildable folders go. */
-  heavyAfterMs: 3 * DAY,
+  heavyAfterMs: DAY,
   /** The same when the disk is low. */
   heavyAfterLowMs: HOUR,
   /** When a saved copy goes whole. Never sooner, however low the disk. */
@@ -79,9 +79,15 @@ const sh = (cmd: string, args: string[]) =>
 
 /** rm -rf as the agent user (sudo -n -u <user> /bin/bash, the sudoers line agent-user.sh writes). */
 const sudoRemove = async (user: string, path: string) => (await sh("sudo", ["-n", "-u", user, "/bin/bash", "-c", 'rm -rf -- "$1"', "tidy", path])) === 0 && !existsSync(path);
-/** The agent user's own entries at the top of /tmp, older than `minutes`; nobody else's. */
+/** Removes the entries at the top of $1 that user $2 owns and where nothing, inside either,
+ *  changed in the last $3 minutes: a folder a run still writes in stays, however old its top. */
+export const AGENT_TMP_SCRIPT = `find "$1" -mindepth 1 -maxdepth 1 -user "$2" -mmin +"$3" -print0 2>/dev/null |
+  while IFS= read -r -d "" e; do
+    [ -z "$(find "$e" -mmin -"$3" -print -quit 2>/dev/null)" ] && rm -rf -- "$e" 2>/dev/null
+  done; exit 0`;
+/** The agent user's own entries at the top of /tmp, untouched for `minutes`; nobody else's. */
 const sudoTmp = async (user: string, tmp: string, minutes: number) => {
-  await sh("sudo", ["-n", "-u", user, "/bin/bash", "-c", 'find "$1" -mindepth 1 -maxdepth 1 -user "$2" -mmin +"$3" -exec rm -rf -- {} + 2>/dev/null; exit 0', "tidy", tmp, user, String(minutes)]);
+  await sh("sudo", ["-n", "-u", user, "/bin/bash", "-c", AGENT_TMP_SCRIPT, "tidy", tmp, user, String(minutes)]);
 };
 
 /** True when `path` is `root` or inside it, as written (no .. after join). */
@@ -281,8 +287,9 @@ export function createTidy(d: TidyDeps) {
         await remove(p, report);
       }
     }
-    // The agent user's own: only when none of its runs is on.
-    if (d.agentUser && !running.some((r) => r.sandboxed === false)) await tmpAsAgent(d.agentUser, tmpRoot, Math.round(TIDY.tmpAfterMs / 60_000)).catch(() => undefined);
+    // The agent user's own, also while its runs are on (a busy server always has one): only
+    // what nothing changed in, inside either, for tmpAfterMs.
+    if (d.agentUser) await tmpAsAgent(d.agentUser, tmpRoot, Math.round(TIDY.tmpAfterMs / 60_000)).catch(() => undefined);
   }
 
   /** One sweep; a second call while one runs does nothing. */

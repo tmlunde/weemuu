@@ -60,6 +60,8 @@ This step can't be skipped: without Claude, nobody can work.
 
 You see *Duuni is joining as your Tech Lead…*. Duuni is your first Weemuu.
 
+If this sign-in runs out later, Home asks you to sign in again. With Telegram connected (step 5), you also get a message.
+
 
 ![Connect Claude, signed in, with Duuni joined and the share of the plan](/shots/setup-claude.png)
 

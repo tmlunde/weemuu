@@ -10,12 +10,12 @@ every run failed with "error: success", which Weemuu didn't take for a sign-out.
 ## What goes, and when (`apps/crew-server/src/lean/tidy.ts`, hourly, first 10 minutes after start)
 | What | When | Kept |
 |---|---|---|
-| Rebuildable folders (node_modules, .venv, __pycache__, .next, .turbo, .vitest, .cache…) in an ended task's folders (`<ref>`, `<ref>-repos`, `<ref>-*`) | 3 days after done or dropped (1 hour when the disk is low) | everything else |
+| Rebuildable folders (node_modules, .venv, __pycache__, .next, .turbo, .vitest, .cache…) in an ended task's folders (`<ref>`, `<ref>-repos`, `<ref>-*`) | a day after done or dropped (1 hour when the disk is low) | everything else |
 | An ended task's copy and `-repos` folder, whole | 14 days after, never sooner | anything with uncommitted or untracked files, a stash, or a commit that is neither on a remote branch nor in the task's kept hand-in (`<data>/handover/<REF>…`); the log says which and why |
-| The same in a thread's folder (`tasks/_chats/<id>`) | 3 and 14 days after its last word | the thread's own loose files, while the thread exists |
+| The same in a thread's folder (`tasks/_chats/<id>`) | 1 and 14 days after its last word | the thread's own loose files, while the thread exists |
 | A gone thread's folder, whole | 14 days after it last changed, all copies saved | — |
 | Weemuu's temp folders in /tmp (`crew-<hash>`, `weemuu-*`), owned by Weemuu's user | 3 days unchanged, inside too | a running run's |
-| The agent user's own entries at the top of /tmp | 3 days | all of them while one of its unsandboxed runs is on |
+| The agent user's own entries at the top of /tmp | 3 days unchanged, inside too, also while its runs are on | any a run still writes in |
 
 Never touched: an open task, a task with an open part, a task with repos still left to ship, a
 task an open task starts from (`came_from.taskRef`), a thread with a run on. Before a whole copy
@@ -26,6 +26,11 @@ sudoers line `scripts/agent-user.sh` already writes (`/bin/bash`), only for path
 `<data>/tasks` or /tmp.
 
 Low disk (under 10 % or 3 GB free) is logged each sweep.
+
+16 Dec: the same server filled again within a day (96 %): 156 thread folders, each with its own
+clone and install, and 4 GB of the agent user's /tmp that never went, because a busy server always
+has a run on. So installs go after a day, not 3, and the agent user's /tmp is swept while runs are
+on, entry by entry, only when nothing inside changed for 3 days.
 
 ## Updates (`scripts/install.sh`, helpers in `scripts/lib/releases.ts`)
 - Before the new code starts: one `pg_dump` of Crew's database to `<data>/backups/crew-before-<version>.dump` (0600); the newest 2 stay. A failed backup is said and the update goes on.

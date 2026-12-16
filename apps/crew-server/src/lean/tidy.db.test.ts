@@ -9,7 +9,7 @@ import { freshSchema, testDatabaseUrl } from "../db/testdb.ts";
 import { runKeyOf, runTmpPath } from "../hire/runconfig.ts";
 import { leanSchema } from "../runs/schema.ts";
 import { createItems } from "./items.ts";
-import { createTidy, rebuildables, TIDY } from "./tidy.ts";
+import { AGENT_TMP_SCRIPT, createTidy, rebuildables, TIDY } from "./tidy.ts";
 import { createWork } from "./work.ts";
 
 const DAY = 24 * 3_600_000;
@@ -100,9 +100,9 @@ describe.skipIf(!testDatabaseUrl)("tidy", () => {
     return { t, copy };
   }
 
-  it("leaves an ended task's copy alone for 3 days, then takes its node_modules and keeps the work", async () => {
-    const young = await task(2 * DAY);
-    const old = await task(4 * DAY);
+  it("leaves an ended task's copy alone for a day, then takes its node_modules and keeps the work", async () => {
+    const young = await task(DAY / 2);
+    const old = await task(2 * DAY);
     const r = await tidy().run();
     expect(existsSync(join(young.copy, "node_modules"))).toBe(true);
     expect(existsSync(join(old.copy, "node_modules"))).toBe(false);
@@ -203,9 +203,9 @@ describe.skipIf(!testDatabaseUrl)("tidy", () => {
       return { id, folder };
     }
 
-    it("take node_modules after 3 idle days; after 14 a saved repo copy goes and the thread's own files stay", async () => {
-      const recent = await thread(DAY);
-      const idle = await thread(4 * DAY);
+    it("take node_modules after an idle day; after 14 a saved repo copy goes and the thread's own files stay", async () => {
+      const recent = await thread(DAY / 2);
+      const idle = await thread(2 * DAY);
       const long = await thread(20 * DAY);
       const dirty = await thread(20 * DAY);
       await writeFile(join(dirty.folder, "acme__app", "README.md"), "changed\n");
@@ -262,12 +262,34 @@ describe.skipIf(!testDatabaseUrl)("tidy", () => {
       expect(agentTmp).toBe(1);
     });
 
-    it("leaves the agent user's /tmp alone while one of its runs is on", async () => {
+    it("sweeps the agent user's /tmp while one of its runs is on, not with no agent user", async () => {
       await db.pool.query(`INSERT INTO ${s}.run (agent_id, kind, sandboxed) VALUES ($1, 'describe', false)`, [agent]);
       await tidy("weemuu-agent").run();
-      expect(agentTmp).toBe(0);
+      expect(agentTmp).toBe(1);
       await tidy(null).run();
-      expect(agentTmp).toBe(0);
+      expect(agentTmp).toBe(1);
+    });
+
+    it("the agent user's sweep takes only what nothing changed in, inside either", async () => {
+      // find's clock is the real one, not NOW.
+      const me = execFileSync("id", ["-un"]).toString().trim();
+      const aged = async (p: string, ms: number) => {
+        const when = new Date(Date.now() - ms);
+        await mkdir(p, { recursive: true });
+        await writeFile(join(p, "f"), "x");
+        await utimes(join(p, "f"), when, when);
+        await utimes(p, when, when);
+      };
+      await aged(join(tmp, "venv-old"), 5 * DAY);
+      await aged(join(tmp, "build-in-use"), 5 * DAY);
+      await mkdir(join(tmp, "build-in-use", "out"), { recursive: true });
+      await writeFile(join(tmp, "build-in-use", "out", "new.js"), "x");
+      await utimes(join(tmp, "build-in-use"), new Date(Date.now() - 5 * DAY), new Date(Date.now() - 5 * DAY));
+      await aged(join(tmp, "young"), DAY);
+      execFileSync("/bin/bash", ["-c", AGENT_TMP_SCRIPT, "tidy", tmp, me, String(3 * 24 * 60)]);
+      expect(existsSync(join(tmp, "venv-old"))).toBe(false);
+      expect(existsSync(join(tmp, "build-in-use", "out", "new.js"))).toBe(true);
+      expect(existsSync(join(tmp, "young"))).toBe(true);
     });
   });
 
