@@ -66,8 +66,7 @@ async function open(page: Page, as: Role = "owner", f: Fake = fresh(), path = "/
 const isPhone = (page: Page) => page.viewportSize()!.width < 760;
 async function side(page: Page) {
   if (isPhone(page)) {
-    await page.getByRole("button", { name: /^Menu/ }).click();
-    await expect(page.getByRole("dialog", { name: "Menu" })).toBeVisible();
+    test.skip(true, "a phone has the bottom bar, not the sidebar (docs/plans/simple-nav.md)");
   }
   const nav = page.getByRole("navigation", { name: "Weemuu" });
   await expect(nav).toBeVisible();
@@ -158,7 +157,9 @@ test("a member's nav has no Setup, no Members and no Needs you; Members itself s
   await open(page, "member");
   await expect(page.getByRole("alert")).toHaveText("Only the owner and admins see the members.");
   const nav = await side(page);
-  await expect(nav.getByRole("link", { name: "Chat" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: /^Team/ })).toBeVisible();
+  // Work is everyone's; only the owner's carries the count (Your turn).
+  await expect(nav.getByRole("link", { name: "Work", exact: true })).toBeVisible();
   for (const name of ["Members", "Connections", "Servers", "Tools", "Lessons", /^Needs you/]) await expect(nav.getByRole("link", { name })).toHaveCount(0);
   await expect(nav.getByRole("button", { name: "Setup" })).toHaveCount(0);
 });

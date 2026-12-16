@@ -23,7 +23,7 @@ Only the owner hires.
 
 ## Steps
 
-1. Open **Team** and press the **Who's next?** row. It says *Weemuu suggests …* with a name and a role. On a team with nobody on it yet, Team shows the suggestion itself.
+1. Open **Team** (under **More** on a phone) and press the **Who's next?** row. It says *Weemuu suggests …* with a name and a role. On a team with nobody on it yet, Team shows the suggestion itself.
 2. Read the suggestion: a face, a name, the role and the way they think (such as *Tester · Skeptic*), and one line on why.
 3. To hire another role instead, press it in the row of roles under the face. Press it again to go back to the suggestion.
 4. To meet them first, press **Meet** followed by the name, such as **Meet Kooti**. You see who they are and a sample reply in their voice. On Meet you can:

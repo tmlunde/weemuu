@@ -56,8 +56,7 @@ async function open(page: Page, f: Fake = fresh(), status = 200, path = "/lesson
 const isPhone = (page: Page) => page.viewportSize()!.width < 760;
 async function side(page: Page) {
   if (isPhone(page)) {
-    await page.getByRole("button", { name: /^Menu/ }).click();
-    await expect(page.getByRole("dialog", { name: "Menu" })).toBeVisible();
+    test.skip(true, "a phone has the bottom bar, not the sidebar (docs/plans/simple-nav.md)");
   }
   const nav = page.getByRole("navigation", { name: "Weemuu" });
   await expect(nav).toBeVisible();

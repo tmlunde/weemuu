@@ -831,3 +831,47 @@ a.work-lane__tx--link {
   gap: var(--space-2);
   min-height: 44px;
 }
+
+/* Your turn (work-turn.ts): every ask for the owner, above Work's tabs. */
+.work-turn {
+  margin: 8px 0 28px;
+}
+.work-turn__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-ink3);
+}
+.work-turn__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--your-turn);
+  box-shadow: 0 0 0 1px var(--spruce);
+}
+.work-turn__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+@media (min-width: 1280px) {
+  .work-turn__list {
+    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+    align-items: start;
+  }
+}
+.work-turn__item {
+  scroll-margin-top: 64px;
+}
+.work-turn__item.is-target > * {
+  outline: 3px solid var(--your-turn);
+  outline-offset: 2px;
+  border-radius: var(--radius-card);
+}

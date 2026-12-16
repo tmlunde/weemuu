@@ -279,7 +279,7 @@ async function home(focus = false): Promise<void> {
   const summary = [all.summary, atTheMachine(coffee)].filter(Boolean).join(" ");
   parts.push(h("div", "all-intro", [h("p", "all-intro__date", [[dateLine(new Date()), ...(data?.weather ? [weatherWords(data.weather)] : [])].join(" · ")]), title, h("p", "all-intro__summary", [summary])]), ...setupCards);
   if (!data) parts.push(h("p", "setup__muted", [HOME_UNREAD]));
-  if (all.needs.length) parts.push(section("Needs you", "needs", all.needs.map((n) => needCard(n, () => void home()))));
+  if (all.needs.length) parts.push(section("Your turn", "needs", all.needs.map((n) => needCard(n, () => void home()))));
   // The coffee machine, first after what needs you. Faces wait for the nav's saved ones.
   await nav.ready().catch(() => undefined);
   const owner = roleOf(session) === "owner";

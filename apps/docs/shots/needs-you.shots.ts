@@ -1,4 +1,4 @@
-// Needs you with three cards: a plan to approve, a hand-in to ship, and an Allow for a server change.
+// Your turn on Work with three cards: a plan to approve, a hand-in to ship, and an Allow for a server change.
 import { at, DUUNI, fakeItems, freshItems, OLLI, THREAD_ID } from "../../web/e2e/items-fixtures.ts";
 import { allowItem, type FakeItem } from "../../web/e2e/shell-fixtures.ts";
 import { clockAt, shell, shoot, test } from "./shoot.ts";
@@ -11,7 +11,9 @@ test("needs-you", async ({ page }) => {
   await fakeItems(page, freshItems([{ ...PLAN }, { ...SHIP }, { ...ALLOW }]));
   await shell(page, { waiting: 3 });
   await clockAt(page, at(9));
-  await page.goto("/queue.html");
-  await page.locator(".item-card, .needs-row").first().waitFor();
+  // Your turn on Work (Needs you's place now): no tasks, so the cards are the page.
+  await page.route("**/api/work", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ inProgress: [], proposed: [], done: [], doneTotal: 0, proposals: { perWeek: 2, agents: [] }, choices: { projects: [], agents: [] } }) }));
+  await page.goto("/work.html#active");
+  await page.locator(".work-turn .item-card").first().waitFor();
   await shoot(page, "needs-you");
 });

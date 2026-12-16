@@ -241,12 +241,14 @@ test("Culture: a refused save says why in plain words and keeps the pick", async
 
 test("the nav shows Company to the owner, and never to a member", async ({ page }) => {
   await open(page);
+  // On a phone Company is in More (more.html), which shows each role's rows as the sidebar does.
   const isPhone = page.viewportSize()!.width < 760;
-  if (isPhone) await page.getByRole("button", { name: /^Menu/ }).click();
+  if (isPhone) await page.goto("/more.html");
   await expect(page.getByRole("link", { name: "Company" }).first()).toBeVisible();
   await page.unrouteAll();
   await open(page, { styles: [], puts: [], role: "member" });
-  if (isPhone) await page.getByRole("button", { name: /^Menu/ }).click();
+  if (isPhone) await page.goto("/more.html");
+  await expect(page.getByRole("link", { name: "Team" }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Company" })).toHaveCount(0);
 });
 

@@ -1,4 +1,6 @@
-// Work (review 2: work-status, work-tabs, work-empty): two tabs, Active and Finished. Active is
+// Work (review 2: work-status, work-tabs, work-empty). On top, for the owner, Your turn: every ask
+// the team has for them, answered in place (work-turn.ts; Needs you is this now, docs/plans/simple-nav.md).
+// Then three tabs, Pipeline, List and Finished; a phone opens on the List. The List is
 // grouped Waiting for you, Working, Next and Stopped. Each row is the name and title, the
 // project and who does it, and its status in calm 13 px words; only "Waiting for you" is in
 // weight, and nothing here is yellow, because nothing here is pressed to answer (that is Needs
@@ -49,10 +51,14 @@ import { choicesOf, newTaskError, type Choices } from "./work-new.ts";
 import { h } from "./work-parts.ts";
 import { signInHref } from "./home-view.ts";
 import { pipelineView, type Pipeline } from "./pipeline.ts";
+import { yourTurn } from "./work-turn.ts";
 import { aliveTaskOf, type AliveTask, type Mate } from "./alive-view.ts";
 import "./pipeline.css";
 
 const nav = mountNav("work");
+/** Your turn: the owner's asks, above the tabs (read once the role is known). */
+const turn = yourTurn({ setWaiting: (n) => nav.setWaiting(n) });
+let turnRead = false;
 /** Moving tasks is the owner's (crew-server: the step route is theirs). */
 let isOwner = false;
 void nav.role().then((r) => {
@@ -219,7 +225,7 @@ function failed(status: number): void {
   const p = h("p", "setup__alert", [text]);
   p.setAttribute("role", "alert");
   const next = signIn ? button({ label: "Sign in", href: signInHref(location) }) : button({ label: "Try again", variant: "quiet", onClick: () => void load() });
-  main.replaceChildren(h("h1", "work-title", ["Work"]), p, h("div", "setup__nav", [next]));
+  main.replaceChildren(h("h1", "work-title", ["Work"]), turn.el, p, h("div", "setup__nav", [next]));
 }
 
 /** A card dropped on another step: the server moves it (gate.ts move), Work reads again, and says what stayed. */
@@ -287,6 +293,10 @@ document.addEventListener("visibilitychange", () => {
 
 async function load(poll = false): Promise<void> {
   if (!poll) isOwner = (await nav.role().catch(() => "member")) === "owner";
+  if (isOwner && !turnRead && !projectId && !agentId) {
+    turnRead = true;
+    void turn.load();
+  }
   const res = await request("/api/work");
   if (res.status !== 200) {
     if (poll) return schedule();
@@ -333,7 +343,8 @@ function show(raw: WorkView, body: WorkView, open: AliveTask[], first = true): v
   const formSlot = () => (creating ? [newTaskForm(choices, projectId, () => ((creating = false), draw()))] : []);
   const asked = location.hash.slice(1);
   // Pipeline first (docs/plans/process.md W3: where each task is in the process), then the list, then what's finished.
-  tab ??= asked === "finished" ? "finished" : asked === "active" ? "active" : "pipeline";
+  // A phone opens on the List: the Pipeline's six columns are for a wide screen.
+  tab ??= asked === "finished" ? "finished" : asked === "active" ? "active" : asked === "pipeline" ? "pipeline" : matchMedia("(max-width: 759px)").matches ? "active" : "pipeline";
   const panel = h("div", "work-panel");
   panel.setAttribute("role", "tabpanel");
   const counts = projectId ? { active: groups.reduce((n, g) => n + g.tasks.length, 0), finished: finished.length } : { active: tabCount("active", body), finished: tabCount("finished", body) };
@@ -342,7 +353,7 @@ function show(raw: WorkView, body: WorkView, open: AliveTask[], first = true): v
     const headRow = h("div", "work-head", [heading, ...(newButton && !creating ? [newButton] : [])]);
     pipe = null;
     if (!groups.length && !finished.length && !lanes) {
-      main.replaceChildren(headRow, ...formSlot(), ...(creating ? [] : [emptyView(project, choices)]));
+      main.replaceChildren(headRow, turn.el, ...formSlot(), ...(creating ? [] : [emptyView(project, choices)]));
       return;
     }
     const tabList = [{ id: "pipeline" as const, label: "Pipeline", count: counts.active }, ...TABS.map((t) => ({ ...t, label: t.id === "active" ? "List" : t.label, count: counts[t.id] }))];
@@ -372,7 +383,8 @@ function show(raw: WorkView, body: WorkView, open: AliveTask[], first = true): v
       panel.replaceChildren(...(finished.length ? [group("Finished", finished, 9)] : [h("p", "work-none", ["Nothing finished yet."])]), ...(note ? [h("p", "work-none", [note])] : []));
     }
     // The title and its tabs go together, the tabs close under it (page-head).
-    main.replaceChildren(h("div", "page-head", [headRow, tabs]), ...formSlot(), panel);
+    main.replaceChildren(h("div", "page-head", [headRow, turn.el, tabs]), ...formSlot(), panel);
+    turn.settle();
   };
   draw();
   if (first) announce.textContent = !groups.length && !finished.length && !lanes ? "Work loaded: nothing on the go." : loadedText(body);

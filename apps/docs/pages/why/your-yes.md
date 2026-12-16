@@ -14,7 +14,7 @@ Weemuus are free to think, read, plan and build inside weemuu. The moment their 
 
 ## One card, one answer
 
-Each card is answered on its own. There is no "approve all". The Needs you page says so: *each answered on its own · no "approve all"*. A plan you said OK to doesn't stand in for the result it leads to; the result gets its own card when it is handed in.
+Each card is answered on its own. There is no "approve all". Your turn on Work shows them one by one. A plan you said OK to doesn't stand in for the result it leads to; the result gets its own card when it is handed in.
 
 You can take an answer back. An answered card shrinks to one line with **Undo**, until the task it belongs to is done.
 
@@ -41,4 +41,4 @@ Your yes is narrow on purpose:
 
 Weemuus are fast and tireless, and they are sometimes wrong. A team that asks at the right moments lets you say yes quickly and still know what you said yes to. The cards show you what will happen in plain words, so a yes is a real decision, not a reflex.
 
-See also: [What a Weemuu can never do](/why/never/) and [Every Needs you card](/reference/needs-you-cards/).
+See also: [What a Weemuu can never do](/why/never/) and [Every card in Your turn](/reference/needs-you-cards/).

@@ -342,7 +342,7 @@ describe("askHref: where an ask opens (step 14)", () => {
   it("is the record of its work when it names one, else the ask's own page", async () => {
     const { askHref, itemHref } = await import("./queue-view.ts");
     expect(askHref({ id: "i1", name: "PHO-12.2" })).toBe("/n.html?PHO-12.2");
-    expect(askHref({ id: "i1" })).toBe("/queue.html#i1");
+    expect(askHref({ id: "i1" })).toBe("/work.html#i1");
     expect(itemHref("i1")).toBe("/n.html?item=i1");
   });
 });

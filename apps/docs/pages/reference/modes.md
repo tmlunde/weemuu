@@ -40,7 +40,7 @@ Every Weemuu may read every server it has access to, in every mode. Reads never 
 | Mode | A change on a server |
 |---|---|
 | Plan | Never runs. The Weemuu is told to put the change in its plan. |
-| Design, Manual, Accept edits | Asks once per task and server, with an Allow card in Needs you. After **Allow for this task**, every change on that server runs until the task is done. |
+| Design, Manual, Accept edits | Asks once per task and server, with an Allow card in Your turn on Work. After **Allow for this task**, every change on that server runs until the task is done. |
 | Auto, with **Read and change** | Runs without asking. |
 | Auto, with **Read only** | Asks once per task and server, as Manual does. |
 

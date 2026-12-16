@@ -575,7 +575,7 @@
 /* The box to write in: at the bottom of the screen while the page scrolls. */
 .tp-say-wrap {
   position: sticky;
-  bottom: 0;
+  bottom: var(--tabbar-h, 0px);
   z-index: 5;
   padding: var(--space-3) 0;
   background: var(--color-ground);

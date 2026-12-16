@@ -130,7 +130,7 @@ test("Pause pauses the agent and says so; a refusal says why", async ({ page }) 
 test("a paused agent shows why, and Resume resumes it within the rules", async ({ page }) => {
   const f = await open(page, [{ ...IDLE, paused: { by: "watchdog", reason: "Sol woke itself up.", at: null, canResume: true } }]);
   await openNow(page);
-  await expect(page.getByRole("status").filter({ hasText: "Weemuu paused" })).toHaveText("Weemuu paused Sol: Sol woke itself up. Check Needs you before you resume Sol.");
+  await expect(page.getByRole("status").filter({ hasText: "Weemuu paused" })).toHaveText("Weemuu paused Sol: Sol woke itself up. Check Your turn on Work before you resume Sol.");
   // One thing to do about it, as a button.
   await expect(page.getByRole("link", { name: "Open what needs you" })).toHaveAttribute("href", "/n.html?task=i1");
   await expect(page.getByRole("link", { name: "Open its record" })).toHaveAttribute("href", "/n.html?task=i1");

@@ -75,7 +75,7 @@ You land in weemuu. Under **Ask Duuni**, write something about your work, for ex
 
 > We make a booking app for small hotels. What should we look at first?
 
-Duuni answers in the chat. Press **Go to Duuni's chat** to keep talking. Every conversation lives in **Chat**, in the menu.
+Duuni answers in the chat. Press **Go to Duuni's chat** to keep talking. Every conversation is in **Conversations**: under **More** on a phone, and ⌘K finds it anywhere.
 
 ## 7. Hire a designer
 
@@ -88,12 +88,12 @@ You see *Feeni joined*. Feeni starts in **Manual** mode; [Modes](/reference/mode
 
 ## 8. Find where they ask for you
 
-Open **Needs you** in the menu. Whenever a Weemuu needs a yes — a plan, a question, a program, a change on a server, a result to ship — a card waits here, and the menu shows a yellow count. Right now it says *Nothing needs you.*
+Open **Work**. Whenever a Weemuu needs a yes — a plan, a question, a program, a change on a server, a result to ship — a card waits at the top, under **Your turn**, and **Work** shows a yellow count. Right now nothing waits, so there is no Your turn.
 
 ## What you have now
 
 - A weemuu of your own, with Duuni as Tech Lead and Feeni as designer.
 - A chat with Duuni.
-- **Needs you**, where every yes is asked for.
+- **Your turn** at the top of **Work**, where every yes is asked for.
 
 Next: [Your first project](/start/first-project/) connects a GitHub repo so the team can read and work on real code.

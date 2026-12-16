@@ -24,7 +24,7 @@ Members and admins see only the projects the owner or an admin put them on. A pr
 
 | Screen | Owner | Admin | Member |
 |---|---|---|---|
-| **Needs you** | Sees and answers every card | Not in the menu | Not in the menu |
+| **Your turn** on Work | Sees and answers every card | Not shown | Not shown |
 | A card in a conversation | Answers it | Reads it: *Waits for the owner's answer.* | Reads it: *Waits for the owner's answer.* |
 | **Chat** | Every conversation | Conversations they started, and those of their projects and their tasks | Same as admin |
 | Writing in a conversation, renaming it, adding a Weemuu | Yes | Yes | Yes |
@@ -46,7 +46,7 @@ Members and admins see only the projects the owner or an admin put them on. A pr
 | **Members** | Invites, changes roles, removes | Invites, changes roles, removes; never the owner | Not in the menu |
 | Setup (**Set up Weemuu**) | Yes | No | No |
 
-The menu follows the same rules: an admin's **Setup** holds only **Members**; a member has no **Setup**, and neither sees **Needs you** or **Company**.
+The menu follows the same rules: an admin's **Setup** holds only **Members**; a member has no **Setup**, and neither sees **Your turn** or **Company**.
 
 ## The rule underneath
 

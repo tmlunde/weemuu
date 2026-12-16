@@ -143,7 +143,7 @@ describe("sending", () => {
     expect(sendError(0, null, "Sol")).toBe("Weemuu can't reach its server right now. Check that Weemuu is running on the server, then try again.");
     expect(sendError(500, null, "Sol")).toBe("Your message didn't go. Try again.");
     expect(sendError(409, { error: "agent_paused" }, "Sol")).toBe("Sol is paused, so Sol can't chat right now. Open Now to see why, and to resume.");
-    expect(sendAction({ error: "agent_paused" })).toEqual({ label: "Needs you", href: "/queue.html" });
+    expect(sendAction({ error: "agent_paused" })).toEqual({ label: "Your turn", href: "/work.html" });
     expect(sendError(409, { error: "claude_signed_out" }, "Feeni")).toBe("Claude isn't signed in on this server, so Feeni can't reply. Your message is still here: connect Claude, then send it.");
     expect(sendAction({ error: "claude_signed_out" })).toEqual({ label: "Connect Claude", href: "/setup.html#claude" });
     expect(sendError(409, { error: "agent_setting_up" }, "Feeni")).toBe("Feeni is still being set up. Send it again in a moment.");

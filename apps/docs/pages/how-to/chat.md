@@ -19,7 +19,7 @@ covers:
 
 ## Start a conversation
 
-1. Open **Chat** in the menu.
+1. Open **Conversations**: under **More** on a phone, or with ⌘K. A project's conversations are in the project.
 2. Press **New conversation** (**+**).
 3. Write to a Weemuu and press **Send**. *The title is made from your first message. Rename it any time.*
 
@@ -47,7 +47,7 @@ The owner can set the mode for a conversation with the mode pill at the top: **P
 In a conversation a Weemuu works the way a developer at a terminal does. It has a folder of its own for the conversation, kept between messages, where it runs commands and changes files.
 
 - **Code.** It finds the repo it needs among your projects' repos and gets a copy in its folder. A repo in a project that is **Off** asks you first, with a link to the project.
-- **GitHub.** To push or open a pull request, it asks you with a **Push** card that says exactly what happens. See [Needs you cards](/reference/needs-you-cards/).
+- **GitHub.** To push or open a pull request, it asks you with a **Push** card that says exactly what happens. See [Your turn cards](/reference/needs-you-cards/).
 - **Servers.** It reads freely, and a change asks you, as in a task.
 - **Commands.** Its own work in its folder runs; anything else, such as installing packages, asks you once with an Allow card. See [Modes](/reference/modes/).
 - **The board.** Ask *How is EAR-3.3 going?* and it looks: every Weemuu sees a task and its parts as they are now (their step, who has them, what waits for you, the last words in their thread). A task you name in a message is looked up before it answers.

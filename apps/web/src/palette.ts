@@ -165,7 +165,7 @@ export function openFinder(src: FinderSource): void {
   list.setAttribute("aria-label", "Results");
   input.setAttribute("aria-controls", list.id);
   const k = (key: string) => h("kbd", "kbd", [key]);
-  const foot = h("p", "finder__foot", [h("span", "", [k("↑"), " ", k("↓"), " move"]), h("span", "", [k("↵"), " open"]), h("span", "", [k("G"), " then ", k("N"), " Needs you"]), h("span", "", [k("C"), ` tell ${src.lead() ?? "the Tech Lead"}`])]);
+  const foot = h("p", "finder__foot", [h("span", "", [k("↑"), " ", k("↓"), " move"]), h("span", "", [k("↵"), " open"]), h("span", "", [k("G"), " then ", k("N"), " Work"]), h("span", "", [k("C"), ` tell ${src.lead() ?? "the Tech Lead"}`])]);
   foot.setAttribute("aria-hidden", "true");
   const d = h("dialog", "finder", [h("div", "finder__bar", [icon, label, input, esc]), list, foot]);
   d.setAttribute("aria-label", "Find anything");

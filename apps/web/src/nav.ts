@@ -1,8 +1,8 @@
 // The app's shell, shared by every signed-in page (design system v1; the WeemuuApp prototype):
 // a 260 px sidebar on the left (nav-view.ts says what is in it) and the page in a panel with a
-// header row on top. On a phone (under 760 px) the sidebar is a drawer behind the menu button,
-// and the header row is a 48 px top line with Find and Tell Duuni. ⌘K finds anything, C tells
-// Duuni, G then N opens Needs you. A page adds it with one line:
+// header row on top. On a phone (under 760 px) a bottom bar (Work · Projects · More) stands in for
+// the sidebar, and the header row is a 48 px top line with Find and Tell Duuni. ⌘K finds anything,
+// C tells Duuni, G then N opens Work, where the owner's turn is. A page adds it with one line:
 //   mountNav("work");
 // It drops the page's own <header class="setup-top">. Project pages mark their row from ?id=.
 // The nav's data is cached in sessionStorage so it doesn't flash between pages; the fold is
@@ -17,6 +17,8 @@ import "./palette.css";
 import { face, lookFor, savedFace, type FaceElement, LINE_ICONS, setFaceWays, setSavedFaces, setVoices, type SavedFace } from "@workforce/ui";
 import {
   PAGE_TITLES,
+  PHONE_TABS,
+  phoneTabOf,
   projectHref,
   foldStorageKey,
   leadOf,
@@ -59,7 +61,7 @@ const SVG = "http://www.w3.org/2000/svg";
 
 const ICONS: Record<IconName | "menu" | "find" | "tell" | "chev" | "library" | "plus" | "more" | "pane", readonly string[]> = LINE_ICONS;
 
-function icon(name: keyof typeof ICONS, size = 16, className = "app-icon"): SVGSVGElement {
+export function icon(name: keyof typeof ICONS, size = 16, className = "app-icon"): SVGSVGElement {
   const svg = document.createElementNS(SVG, "svg");
   for (const [k, v] of Object.entries({ width: String(size), height: String(size), viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": name === "chev" ? "2.6" : name === "more" ? "3" : "1.6", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", class: className })) {
     svg.setAttribute(k, v);
@@ -480,14 +482,17 @@ export function mountNav(current: NavId, opts: { fetchWaiting?: boolean; viewer?
     const offText = rulesOffText(rulesOff);
     if (offText) setupList.append(h("li", "", [h("p", "app-side__note t13", [offText])]));
     const setup = h("div", "app-side__sec", [foldButton("setup", [h("span", "app-side__label", ["Setup"])], model.setup.folded, false, setupList.id, "app-side__sec-head"), setupList]);
+    // Team and Company, under Projects.
+    const lowerList = h("ul", "app-side__list app-side__lower", model.lower.map(linkRow));
     // Part 8b: a member has no Setup at all; an admin's holds Members only.
-    body.replaceChildren(topList, rail, projects, ...(model.setup.rows.length ? [setup] : []));
+    body.replaceChildren(topList, rail, projects, lowerList, ...(model.setup.rows.length ? [setup] : []));
     setupItem.hidden = (data.role ?? "owner") !== "owner";
     drawHead();
     const b = badgeText(data.waiting);
     menuButton.setAttribute("aria-label", b ? `Menu, ${b} waiting for you` : "Menu");
     menuBadge.textContent = b ?? "";
     menuBadge.hidden = !b;
+    drawTabbar(b);
     // Each moment plays once: a later draw (a fold, a title) doesn't play it again.
     moments = {};
     countHop = false;
@@ -549,6 +554,30 @@ export function mountNav(current: NavId, opts: { fetchWaiting?: boolean; viewer?
     header.classList.toggle("has-crumb", !!t.crumb);
   }
 
+  // The phone's bottom bar (docs/plans/simple-nav.md): Work with the yellow count, Projects, More.
+  const tabbar = h("nav", "app-tabbar");
+  tabbar.setAttribute("aria-label", "Main");
+  function drawTabbar(badge: string | null): void {
+    const on = phoneTabOf(current, projectId);
+    const owner = (data.role ?? "owner") === "owner";
+    tabbar.replaceChildren(
+      ...PHONE_TABS.map((t) => {
+        const mark = h("span", "app-tabbar__icon", [icon(t.icon, 22)]);
+        const a = h("a", "app-tabbar__tab", [mark, h("span", "app-tabbar__label", [t.label])]);
+        a.href = t.href;
+        a.dataset.tab = t.id;
+        if (t.id === on) a.setAttribute("aria-current", "page");
+        if (t.id === "work" && badge && owner) {
+          const c = h("span", "app-tabbar__count", [badge]);
+          c.setAttribute("aria-hidden", "true");
+          mark.append(c);
+          a.append(sr(` (${badge} waiting for you)`));
+        }
+        return a;
+      }),
+    );
+  }
+
   const panel = h("div", "app-panel");
   document.querySelector("body > header.setup-top")?.remove();
   for (const n of [...document.body.childNodes]) {
@@ -557,6 +586,7 @@ export function mountNav(current: NavId, opts: { fetchWaiting?: boolean; viewer?
   }
   panel.prepend(header, phoneTabs);
   document.body.prepend(side, panel);
+  document.body.append(tabbar);
   document.body.classList.add("has-app-nav");
 
   // The drawer, on a phone: the same sidebar in a dialog.
@@ -695,7 +725,7 @@ export function mountNav(current: NavId, opts: { fetchWaiting?: boolean; viewer?
     afterG = 0;
     if (k === "palette") find();
     else if (k === "tell") openTell();
-    else if (k === "needs") location.assign("/queue.html");
+    else if (k === "needs") location.assign("/work.html");
   });
 
   // Data: drawn from the cache at once, then read again ---------------------------------------

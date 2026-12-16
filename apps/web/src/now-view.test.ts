@@ -20,7 +20,7 @@ describe("the Now view", () => {
     const p = (o: Partial<Paused>): Paused => ({ by: null, reason: null, at: null, canResume: true, ...o });
     expect(pausedText(p({ by: "owner", reason: "Owner paused Sol from Now" }), "Sol")).toBe("You paused Sol.");
     expect(pausedText(p({ by: "budget", reason: "Paused Sol because Sol's monthly budget is used up" }), "Sol")).toBe("This month's limit is used up, so Weemuu paused Sol. Raise the limit and Weemuu resumes Sol by itself.");
-    expect(pausedText(p({ by: "watchdog", reason: "Sol woke itself up." }), "Sol")).toBe("Weemuu paused Sol: Sol woke itself up. Check Needs you before you resume Sol.");
+    expect(pausedText(p({ by: "watchdog", reason: "Sol woke itself up." }), "Sol")).toBe("Weemuu paused Sol: Sol woke itself up. Check Your turn on Work before you resume Sol.");
     expect(pausedText(p({ by: "gate", reason: "Stopped a run because it isn't on any task; agent paused", canResume: false }), "Sol")).toBe("Weemuu paused Sol: Stopped a run because it isn't on any task; agent paused.");
     expect(pausedText(p({ by: "hire", canResume: false }), "Sol")).toBe("Sol is a new hire, paused until you take Sol live after the trial.");
     expect(pausedText(p({}), "Sol")).toBe("Sol is paused.");
@@ -72,8 +72,8 @@ describe("a stop in one sentence, with the one thing that fixes it", () => {
   });
 
   it("a gate or watchdog stop links to what's waiting; the owner's own pause and a hire have no button", () => {
-    expect(pausedFix(paused("gate", "x"))).toEqual({ label: "See what needs you", href: "/queue.html" });
-    expect(pausedFix(paused("watchdog", "x"))).toEqual({ label: "See what needs you", href: "/queue.html" });
+    expect(pausedFix(paused("gate", "x"))).toEqual({ label: "See what needs you", href: "/work.html" });
+    expect(pausedFix(paused("watchdog", "x"))).toEqual({ label: "See what needs you", href: "/work.html" });
     // With the task known, the exact thing: its record, which holds its ask (change 14).
     expect(pausedFix(paused("watchdog", "x"), { id: "t 1" })).toEqual({ label: "Open what needs you", href: "/n.html?task=t%201" });
     expect(pausedFix(paused("owner"))).toBeNull();

@@ -17,7 +17,7 @@ beforeAll(() => {
   mkdirSync(join(web, "assets"), { recursive: true });
   mkdirSync(join(web, "sub"));
   writeFileSync(join(web, "index.html"), "<!doctype html><title>Crew</title>");
-  writeFileSync(join(web, "queue.html"), "<!doctype html><title>Queue</title>");
+  writeFileSync(join(web, "lessons.html"), "<!doctype html><title>Lessons</title>");
   writeFileSync(join(web, "library.html"), "<!doctype html><title>Library</title>");
   writeFileSync(join(web, "assets", "main-abc123.js"), "console.log(1)");
   writeFileSync(join(web, ".env"), SECRET);
@@ -68,11 +68,11 @@ describe("the built web app", () => {
     expect(home.headers["content-type"]).toBe("text/html; charset=utf-8");
     expect(home.headers["cache-control"]).toBe("no-cache");
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) expect(home.headers[k], k).toBe(v);
-    expect((await raw("/queue.html?x=1")).body).toContain("<title>Queue</title>");
+    expect((await raw("/lessons.html?x=1")).body).toContain("<title>Lessons</title>");
     const js = await raw("/assets/main-abc123.js");
     expect(js.headers["content-type"]).toBe("text/javascript; charset=utf-8");
     expect(js.headers["cache-control"]).toBe("public, max-age=31536000, immutable");
-    const head = await raw("/queue.html", "HEAD");
+    const head = await raw("/lessons.html", "HEAD");
     expect(head.status).toBe(200);
     expect(head.body).toBe("");
   });
@@ -84,7 +84,7 @@ describe("the built web app", () => {
       "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self' https://github.com; frame-ancestors 'none'",
     );
     expect(lib.headers["referrer-policy"]).toBe("no-referrer");
-    expect((await raw("/queue.html")).headers["content-security-policy"]).toBe(SECURITY_HEADERS["content-security-policy"]);
+    expect((await raw("/lessons.html")).headers["content-security-policy"]).toBe(SECURITY_HEADERS["content-security-policy"]);
   });
 
   it("sends Chats and a project's chat to chat.html (part 5: one Chat page)", async () => {
@@ -171,8 +171,10 @@ describe("old pages' redirects", () => {
   });
 
   it("an ask is Needs you's detail, a task its record, plans and task lists are Work", () => {
-    expect(pageRedirect("/queue-item.html", "?id=abc-1")).toBe("/queue.html#abc-1");
-    expect(pageRedirect("/queue-item.html", "?id=../x")).toBe("/queue.html");
+    expect(pageRedirect("/queue-item.html", "?id=abc-1")).toBe("/work.html#abc-1");
+    // Needs you is Work's Your turn; the browser keeps a hash the address had.
+    expect(pageRedirect("/queue.html", "")).toBe("/work.html");
+    expect(pageRedirect("/queue-item.html", "?id=../x")).toBe("/work.html");
     expect(pageRedirect("/work-task.html", "?id=0b8f")).toBe("/n.html?task=0b8f");
     expect(pageRedirect("/task.html", "")).toBe("/work.html");
     expect(pageRedirect("/plan.html", "?id=x")).toBe("/work.html");
@@ -187,6 +189,6 @@ describe("old pages' redirects", () => {
   });
 
   it("leaves every live page alone", () => {
-    for (const p of ["/", "/index.html", "/chat.html", "/queue.html", "/work.html", "/n.html", "/team.html", "/project.html", "/library.html"]) expect(pageRedirect(p, "?id=x")).toBeNull();
+    for (const p of ["/", "/index.html", "/chat.html", "/work.html", "/n.html", "/team.html", "/project.html", "/library.html"]) expect(pageRedirect(p, "?id=x")).toBeNull();
   });
 });

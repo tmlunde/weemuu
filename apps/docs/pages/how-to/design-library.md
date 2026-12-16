@@ -37,7 +37,7 @@ Press **Download all** at the top to get the whole library in one file.
 
 ## Approve a draft
 
-A draft item is marked **Draft**, or **Waiting for your yes** when it waits in Needs you.
+A draft item is marked **Draft**, or **Waiting for your yes** when it waits in Your turn on Work.
 
 1. Press the item.
 2. Under **Record**, press **Approve**.

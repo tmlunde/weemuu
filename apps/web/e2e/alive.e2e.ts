@@ -84,7 +84,7 @@ const STEP: Record<string, string> = { "EAR-2": "Plan", "EAR-1": "Build", "EAR-3
 async function open(page: Page, view: unknown = VIEW): Promise<{ set(v: unknown): void }> {
   let body = JSON.stringify(view);
   await page.route("**/api/**", (route) => route.fulfill({ status: 200, contentType: "application/json", body }));
-  await page.goto("/work.html");
+  await page.goto("/work.html#pipeline");
   await page.locator(".floor .mate").first().waitFor();
   await page.evaluate(() => document.fonts.ready);
   return { set: (v) => (body = JSON.stringify(v)) };

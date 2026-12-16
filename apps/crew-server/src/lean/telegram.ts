@@ -196,7 +196,7 @@ export function createLeanTelegram(d: {
       const row: { text: string; callback_data?: string; url?: string }[] = [];
       if (TELEGRAM_YES_NO.includes(item.kind)) row.push({ text: item.kind === "access" ? "Allow for this task" : "Yes", callback_data: signButton(token, "y", item.id) }, { text: "No", callback_data: signButton(token, "n", item.id) });
       const base = d.publicUrl?.() ?? null;
-      if (base && /^https?:\/\//.test(base)) row.push({ text: "Open in Weemuu", url: `${base.replace(/\/+$/, "")}/${item.chatId ? `chat.html?thread=${item.chatId}` : `queue.html#all/${item.id}`}` });
+      if (base && /^https?:\/\//.test(base)) row.push({ text: "Open in Weemuu", url: `${base.replace(/\/+$/, "")}/${item.chatId ? `chat.html?thread=${item.chatId}` : `work.html#${item.id}`}` });
       await call(token, "sendMessage", { chat_id: Number(chat), text: itemMessage(item), ...(row.length ? { reply_markup: { inline_keyboard: [row] } } : {}) });
       log(`telegram: told the owner about ${item.kind}`);
     },

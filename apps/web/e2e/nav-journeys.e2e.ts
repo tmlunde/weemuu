@@ -294,7 +294,7 @@ test("8. Show and Present: Back closes Present, then returns to the task's threa
   await expect(page).toHaveURL(new RegExp(`${projectChat.replace("?", "\\?")}$`));
 });
 
-test("9. Signed out on a deep link: Sign in comes back to it; on a phone Back closes the drawer first", async ({ page }) => {
+test("9. Signed out on a deep link: Sign in comes back to it; on a phone the bottom bar is there", async ({ page }) => {
   const w = world({ signedIn: false });
   await go(page, "/n.html?PHO-12", w);
   await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/?next=%2Fn.html%3FPHO-12");
@@ -304,14 +304,9 @@ test("9. Signed out on a deep link: Sign in comes back to it; on a phone Back cl
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/n\.html\?PHO-12$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Winch drum");
+  // A phone has no drawer now (docs/plans/simple-nav.md): the bottom bar is always there.
   if (!isPhone(page)) return;
-  await page.getByRole("button", { name: /^Menu/ }).click();
-  const drawer = page.getByRole("dialog", { name: "Menu" });
-  await expect(drawer).toBeVisible();
-  await shot(page, "j9-c-drawer");
-  await page.goBack();
-  await expect(drawer).toBeHidden();
-  await expect(page).toHaveURL(/\/n\.html\?PHO-12$/);
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
 });
 
 test("10. A done task's thread is read-only: it says so, and its record is a link away", async ({ page }) => {
