@@ -239,6 +239,23 @@ outside the folder, through a link, or not a picture; the picture route serves o
 the lead leaves both cards to the owner; ask_auto's yes, Undo and once-a-week; the kit upgrade.
 Live: Kiko pushes EAR-1 to test from a card with its screens; test.earnest.io shows the new app.
 
+## 14. A run cut off by time goes on by itself
+**Why.** In the 28 days to 15 Dec, one team's owner answered "Go on as you were" to 78 of 86
+"stopped" cards. The steadiest cause was a task run that passed its 30-minute time limit: 4 to 7
+a day. A tap the owner always gives is no decision.
+
+**What.** A task run that is cut off by its time limit or by the output cap goes on by itself
+(`lean/chats.ts` `goOnByItself`). Weemuu writes a note in the thread, such as "Kiko ran past its
+time limit, so Weemuu sent it on by itself (1 of 2)", and owes the holder its turn
+(`task.turn_due`). The gate's tick gives that turn once the Weemuu is free, after a restart too.
+
+This happens at most twice in a row (`AUTO_GO_ON`), counted since the Weemuu last replied or the
+owner last wrote. The third time, and for any other stop (a crash, the watchdog, a lost sign-in),
+the stop line and the card come as before. A thread that isn't a task's keeps its card.
+
+**Success.** db test: two cut-offs in a row each leave a note, a turn owed and no card; the third
+raises the card and owes nothing; a crash asks at once.
+
 ## Done means
 `pnpm check` and `pnpm safety` green on the merged main; deployed to photon.example.com as a new
 release; the live checks above hold; nothing changed on any other server or instance.
