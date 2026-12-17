@@ -95,7 +95,7 @@ describe.skipIf(!testDatabaseUrl)("kits (lean)", () => {
 
   it("reads every offered kit: its state here, what it needs on disk, and who has it by role", async () => {
     const page = await make().page();
-    expect(page.kits.map((k) => k.id)).toEqual(["cad", "see", "blender", "freecad", "gmsh", "ffmpeg", "imagemagick", "pandoc", "tectonic", "jq"]);
+    expect(page.kits.map((k) => k.id)).toEqual(["cad", "solidcraft", "see", "blender", "freecad", "gmsh", "ffmpeg", "imagemagick", "pandoc", "tectonic", "jq"]);
     const im = page.kits.find((k) => k.id === "imagemagick")!;
     expect(im).toMatchObject({ state: "missing", needMb: KITS.imagemagick.sizeMb, programs: ["magick"], agents: [{ id: lena, byRole: true }], roles: ["Designer"], progress: null, sizeMb: null });
     // cad needs the python kit too, which isn't here.

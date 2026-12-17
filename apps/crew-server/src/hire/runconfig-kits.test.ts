@@ -53,11 +53,23 @@ describe("a run with kits", () => {
     expect(rc.settings.env).not.toHaveProperty("HOME");
   });
 
+  it("runs only the solidcraft kit's own engine: named when the run has it, never downloaded", () => {
+    const without = runConfig({ ...base, kits });
+    expect(without.settings.env.SOLIDCRAFT_NO_DOWNLOAD).toBe("1");
+    expect(without.settings.env).not.toHaveProperty("SOLIDCRAFT_CLI");
+    const cli = join(tools, "solidcraft@0.66.0-1/SolidCraft.app/Contents/MacOS/solidcraft-cli");
+    const rc = runConfig({ ...base, kits: { ...kits, programs: { ...kits.programs, "solidcraft-cli": cli } } });
+    expect(rc.settings.env.SOLIDCRAFT_CLI).toBe(join(data, "agents", "agent-k1", "bin", "solidcraft-cli"));
+    expect(rc.settings.env.SOLIDCRAFT_NO_DOWNLOAD).toBe("1");
+    expect(rc.settings.permissions.allow).toContain("Bash(solidcraft-cli:*)");
+  });
+
   it("changes nothing for an agent without kits", () => {
     const plain = runConfig(base);
     expect(plain.bin).toBeNull();
     expect(plain.settings.env.PATH.startsWith("/usr/bin/node") || plain.settings.env.PATH.startsWith("/usr/bin")).toBe(true);
     expect(plain.settings.env).not.toHaveProperty("XDG_CACHE_HOME");
+    expect(plain.settings.env).not.toHaveProperty("SOLIDCRAFT_NO_DOWNLOAD");
     expect(plain.settings.permissions.allow.some((a) => a.startsWith("Bash(python"))).toBe(false);
     expect(runConfig({ ...base, kits: { programs: {}, readDirs: [], toolsDir: tools } }).bin).toBeNull();
   });

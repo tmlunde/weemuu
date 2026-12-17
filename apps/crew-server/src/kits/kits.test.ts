@@ -34,7 +34,7 @@ describe("the kits", () => {
     expect(supported(KITS.see, "linux-arm64")).toBe(false);
     expect(supported(KITS.blender, "linux-arm64")).toBe(false);
     expect(supported(KITS.cad, null)).toBe(false);
-    expect(OFFERED).toEqual(["cad", "see", "blender", "freecad", "gmsh", "ffmpeg", "imagemagick", "pandoc", "tectonic", "jq"]);
+    expect(OFFERED).toEqual(["cad", "solidcraft", "see", "blender", "freecad", "gmsh", "ffmpeg", "imagemagick", "pandoc", "tectonic", "jq"]);
   });
 
   it("keep each version in its own folder, so an update installs beside the old one", () => {
@@ -47,6 +47,17 @@ describe("the kits", () => {
     const lock = readFileSync(join(dir, "cad.lock"), "utf8");
     for (const p of pins) expect(lock).toContain(`${p} \\\n    --hash=sha256:`);
     expect(pins).toContain("cadquery==2.8.0");
+    expect(pins).toContain("solidcraft==0.66.0");
+  });
+
+  it("give SolidCraft's engine at the same version as the cad kit's solidcraft package, on the Mac only so far", () => {
+    const dir = join(import.meta.dirname, "..", "..", "kits");
+    const pin = readFileSync(join(dir, "cad.pins"), "utf8").match(/^solidcraft==(\S+)$/m)?.[1];
+    expect(KITS.solidcraft.version.startsWith(`${pin}-`)).toBe(true);
+    expect(KITS.solidcraft.needs).toEqual(["cad"]);
+    expect(supported(KITS.solidcraft, "darwin-arm64")).toBe(true);
+    expect(supported(KITS.solidcraft, "linux-x64")).toBe(false);
+    expect(KITS.solidcraft.bins["darwin-arm64"]).toEqual({ "solidcraft-cli": "SolidCraft.app/Contents/MacOS/solidcraft-cli" });
   });
 });
 

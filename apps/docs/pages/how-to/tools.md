@@ -21,7 +21,9 @@ Only the owner gives programs and tools. Open **Setup** › **Tools**. The page 
 
 ## Install a program and give it to a Weemuu
 
-Programs are things a Weemuu runs in its tasks, such as Python 3.12, Blender, FreeCAD, ffmpeg, ImageMagick or Pandoc. Weemuu installs them in its own folder, never as root, and checks each download.
+Programs are things a Weemuu runs in its tasks, such as Python 3.12, SolidCraft, Blender, FreeCAD, ffmpeg, ImageMagick or Pandoc. Weemuu installs them in its own folder, never as root, and checks each download.
+
+A program that is built on another installs that one too: **SolidCraft** brings **CAD**, whose Python drives it. SolidCraft is for Macs for now; on Linux its row says *No build here*.
 
 1. Under **Programs**, find the program. Its row says who has it, or *Nobody yet*.
 2. Press **Install**. The row says *Installing…* and then *Installed*. Press **Cancel** to stop it. If it says *Didn't install*, press **Try again**.

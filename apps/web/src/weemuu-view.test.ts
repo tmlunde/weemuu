@@ -104,6 +104,7 @@ describe("the page's folded rows (H3)", () => {
     expect(aboutValue("  ")).toBe("Not written yet");
     expect(aboutValue("x".repeat(60))).toBe(`${"x".repeat(47)}…`);
     expect(skillsValue(["planning", "review"])).toBe("Planning, Review");
+    expect(skillsValue(["design", "cad"])).toBe("Design, CAD");
     expect(skillsValue([])).toBe("None");
   });
 });

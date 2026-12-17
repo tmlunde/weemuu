@@ -5,7 +5,7 @@
 // chose these versions. A platform without a build says so instead of guessing.
 
 export type Platform = "linux-x64" | "linux-arm64" | "darwin-arm64";
-export type KitId = "python" | "mamba" | "cad" | "see" | "blender" | "freecad" | "imagemagick" | "ffmpeg" | "gmsh" | "pandoc" | "tectonic" | "jq";
+export type KitId = "python" | "mamba" | "cad" | "solidcraft" | "see" | "blender" | "freecad" | "imagemagick" | "ffmpeg" | "gmsh" | "pandoc" | "tectonic" | "jq";
 
 /** This machine, as the kits name it; null where Weemuu has no kits. */
 export function platformOf(platform: NodeJS.Platform = process.platform, arch: string = process.arch): Platform | null {
@@ -70,6 +70,7 @@ const cft = (plat: string, sha256: string): Archive => ({
   root: `chrome-headless-shell-${plat}`,
 });
 const BLENDER = "4.5.17";
+const SOLIDCRAFT = "0.66.0";
 
 /** conda's names for Weemuu's platforms. */
 export const CONDA_SUBDIR: Record<Platform, string> = { "linux-x64": "linux-64", "linux-arm64": "linux-aarch64", "darwin-arm64": "osx-arm64" };
@@ -120,8 +121,8 @@ export const KITS: Record<KitId, Kit> = {
   cad: {
     id: "cad",
     label: "CAD",
-    about: "Parametric 3D models in code (CadQuery 2.8): STEP and STL files, drawings and renders (VTK 9.6).",
-    version: "2.8.0-1",
+    about: "Parametric 3D models in code (CadQuery 2.8): STEP and STL files, drawings and renders (VTK 9.6). Its Python also drives SolidCraft.",
+    version: "2.8.0-2",
     sizeMb: 1800,
     needs: ["python"],
     group: "industrial_designer",
@@ -132,6 +133,30 @@ export const KITS: Record<KitId, Kit> = {
       "linux-arm64": { python: "venv/bin/python", python3: "venv/bin/python" },
       "darwin-arm64": { python: "venv/bin/python", python3: "venv/bin/python" },
     },
+  },
+  solidcraft: {
+    id: "solidcraft",
+    label: "SolidCraft",
+    about: "Parametric 3D CAD driven from Python (SolidCraft 0.66): named parameters, measured as it builds, STEP and STL, pictures of the part.",
+    version: `${SOLIDCRAFT}-1`,
+    sizeMb: 450,
+    // The cad kit's Python carries the solidcraft package (cad.pins); this kit is its engine,
+    // solidcraft-cli, which the package runs headless. The run names it (SOLIDCRAFT_CLI) and
+    // turns the package's own download off (hire/runconfig.ts), so only this pinned build runs.
+    needs: ["cad"],
+    group: "industrial_designer",
+    // Spike 17 Dec: runs in the macOS sandbox, its pictures drawn by the CPU when the GPU is
+    // blocked, nothing written outside the run's folders. Linux not tried yet, so no build there.
+    inSandbox: ["darwin-arm64"],
+    sources: {
+      "darwin-arm64": {
+        url: `https://github.com/tangency-labs/solidcraft/releases/download/v${SOLIDCRAFT}/solidcraft-${SOLIDCRAFT}-macos-aarch64.dmg`,
+        sha256: "e6d7540f79c5afd00178169dffc54c3b6635bc9ff1297cc36801f039c4371b98",
+        format: "dmg",
+        root: "SolidCraft.app",
+      },
+    },
+    bins: { "darwin-arm64": { "solidcraft-cli": "SolidCraft.app/Contents/MacOS/solidcraft-cli" } },
   },
   see: {
     id: "see",
@@ -210,7 +235,7 @@ export const KITS: Record<KitId, Kit> = {
 /** The kits a role may be given, in the order Setup lists them. */
 
 
-export const OFFERED: KitId[] = ["cad", "see", "blender", "freecad", "gmsh", "ffmpeg", "imagemagick", "pandoc", "tectonic", "jq"];
+export const OFFERED: KitId[] = ["cad", "solidcraft", "see", "blender", "freecad", "gmsh", "ffmpeg", "imagemagick", "pandoc", "tectonic", "jq"];
 
 /** Whether a kit has a build for this platform (and so do the kits it needs). */
 export function supported(kit: Kit, platform: Platform | null): boolean {
