@@ -39,7 +39,7 @@ const SAMPLES = [
   "/api/setup/company", "/api/setup/plan", "/api/setup/profile", "/api/setup/progress", "/api/setup/lead", "/api/setup/state", "/api/setup/claude",
   "/api/telegram", "/api/telegram/pair", "/api/telegram/test",
   "/api/team", "/api/team/people", "/api/team/you", "/api/agents/faces", `/api/agents/${U}`, `/api/agents/${U}/pause`, `/api/agents/${U}/face`, `/api/agents/${U}/knows`, "/api/hires", "/api/hires/draft", "/api/hires/sample", "/api/hires/try", `/api/hires/${U}/trial`, "/api/memory", `/api/memory/${U}/remove`, "/api/usage", "/api/budgets", "/api/watchdog/rules",
-  "/api/tools", `/api/tools/${U}/grants`, `/api/tools/${U}/remove`, "/api/tools/search", "/api/kits", "/api/kits/jq/install", "/api/kits/jq/cancel", "/api/kits/jq/remove", "/api/kits/jq/agents",
+  "/api/tools", `/api/tools/${U}/grants`, `/api/tools/${U}/remove`, "/api/tools/search", "/api/kits", "/api/kits/jq/install", "/api/kits/jq/cancel", "/api/kits/jq/remove", "/api/kits/jq/agents", "/api/kits/solidcraft/view",
   "/api/party", "/api/party/PHO-12", "/api/party/PHO-12/seen",
   "/api/work", "/api/tasks", "/api/tasks/PHO-12/start", "/api/tasks/PHO-12/merge", "/api/next-up", "/api/work-items", "/api/plans",
   "/api/company/culture", "/api/company/you", "/api/company", "/api/company/noticed", "/api/company/settings", "/api/company/acts", "/api/company/week", `/api/company/weemuus/${U}`, "/api/coffee/settings", "/api/coffee/room", "/api/coffee/chats", `/api/chats/${U}/keep`, `/api/agents/${U}/notes`, `/api/agents/${U}/notes/${U}`,

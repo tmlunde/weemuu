@@ -32,6 +32,15 @@ A program that is built on another installs that one too: **SolidCraft** brings 
 
 The Weemuu has it from its next run. You can switch it on before the program is installed: the Weemuu gets it once it is. A row that says *No build here* can't be installed on your server.
 
+## Watch the work in SolidCraft
+
+On a Mac with **SolidCraft** installed, you can watch a Weemuu's part take shape.
+
+1. Press **SolidCraft** to open it.
+2. Turn on **Show the work in SolidCraft on this Mac**.
+
+From the next run, each time the Weemuu saves a stage of its design, a SolidCraft window on this Mac shows it. The window is read-only, and Weemuu drives it: the Weemuu only saves files in its own folder and can't reach the window. If you close the window, it stays closed until the Weemuu's next run.
+
 ## Remove a program
 
 1. Press the program's name to open it.
