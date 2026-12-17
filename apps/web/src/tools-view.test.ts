@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diskLine, isKitsView, isToolsView, kitAction, kitStateText, kitSwitchedLine, kitWho, mbText, rowSource, switchedLine, toggleAgent, toggleKit, toolDetail, weemuuSections, type Kit, type KitsView, type Tool, type ToolsView } from "./tools-view.ts";
+import { diskLine, isKitsView, isToolsView, kitAction, kitStateText, kitSwitchedLine, kitWho, mbText, rowSource, switchedLine, toggleAgent, toggleKit, toolDetail, VIEW_WORDS, weemuuSections, type Kit, type KitsView, type Tool, type ToolsView } from "./tools-view.ts";
 
 const tool = (over: Partial<Tool> = {}): Tool => ({ id: "t1", kind: "agent", name: "propose_lesson", label: "Propose a lesson", about: "x", command: null, agents: [], ...over });
 const v: ToolsView = {
@@ -46,6 +46,10 @@ describe("Programs", () => {
   it("reads the server's answer", () => {
     expect(isKitsView(kv)).toBe(true);
     expect(isKitsView({ ...kv, kits: [{ ...kit(), state: "gone" }] })).toBe(false);
+    expect(isKitsView({ ...kv, view: { offered: true, on: false } })).toBe(true);
+    expect(VIEW_WORDS.about).toContain("can't reach the window");
+    expect(VIEW_WORDS.switched(true)).toBe("SolidCraft will show each stage from the next run.");
+    expect(VIEW_WORDS.switched(false)).toBe("SolidCraft won't show the work any more.");
     expect(isKitsView({ kits: [] })).toBe(false);
   });
 

@@ -93,9 +93,30 @@ describe.skipIf(!testDatabaseUrl)("kits (lean)", () => {
     await rm(data, { recursive: true, force: true });
   });
 
+  it("watching the work in SolidCraft: offered on a Mac once the kit is installed, off by default, each change logged", async () => {
+    const mac = make({ platform: "darwin-arm64" });
+    expect((await mac.page()).view).toEqual({ offered: false, on: false });
+    await expect(mac.setView(true)).rejects.toMatchObject({ code: "unsupported" });
+    there.add("solidcraft");
+    expect((await mac.page()).view).toEqual({ offered: true, on: false });
+    expect(await mac.viewOn()).toBe(false);
+    expect(await mac.setView(true)).toEqual({ offered: true, on: true });
+    expect(await mac.viewOn()).toBe(true);
+    // The same switch on a Linux machine, or once the kit is removed, is off: nothing is watched.
+    expect(await make({ platform: "linux-x64" }).viewOn()).toBe(false);
+    there.delete("solidcraft");
+    expect(await mac.viewOn()).toBe(false);
+    there.add("solidcraft");
+    await mac.setView(false);
+    expect(await mac.viewOn()).toBe(false);
+    await expect(mac.setView("on")).rejects.toMatchObject({ code: "bad_input" });
+    expect(await log("kit.view_on")).toEqual(["The owner turned on watching the work in SolidCraft"]);
+    expect(await log("kit.view_off")).toEqual(["The owner turned off watching the work in SolidCraft"]);
+  });
+
   it("reads every offered kit: its state here, what it needs on disk, and who has it by role", async () => {
     const page = await make().page();
-    expect(page.kits.map((k) => k.id)).toEqual(["cad", "see", "blender", "freecad", "gmsh", "ffmpeg", "imagemagick", "pandoc", "tectonic", "jq"]);
+    expect(page.kits.map((k) => k.id)).toEqual(["cad", "solidcraft", "see", "blender", "freecad", "gmsh", "ffmpeg", "imagemagick", "pandoc", "tectonic", "jq"]);
     const im = page.kits.find((k) => k.id === "imagemagick")!;
     expect(im).toMatchObject({ state: "missing", needMb: KITS.imagemagick.sizeMb, programs: ["magick"], agents: [{ id: lena, byRole: true }], roles: ["Designer"], progress: null, sizeMb: null });
     // cad needs the python kit too, which isn't here.

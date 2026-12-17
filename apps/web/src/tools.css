@@ -74,6 +74,20 @@
   min-width: 0;
   color: var(--color-ink);
 }
+/* SolidCraft's own switch: watch the work in a read-only window. */
+.tools-kit__view {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  margin-top: var(--space-1);
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--hairline);
+}
+.tools-kit__view-about {
+  display: block;
+  color: var(--lichen);
+}
 .tools-kit__error {
   color: var(--color-needs-ink);
 }

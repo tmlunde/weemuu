@@ -19,7 +19,7 @@ import { teamError, type AgentMode, type Member, type ModelRef } from "./team-vi
 import { backCloses } from "./history.ts";
 import { isNowView } from "./now-view.ts";
 import { request } from "./request.ts";
-import { aboutValue, heroLine, skillsValue, agentIdFrom, EAR_WORDS, spentText, handText, houseRulesOf, isAgentPage, MODE_CHOICES, modeLabel, modeLine, SANDBOX_CHOICES, sandboxLine, sandboxSwitchNote, pageError, programsValue, ruleGroups, sameHand, statusLine, withNow, wayLine, type AgentPage, type NoteView, type WayChoice } from "./weemuu-view.ts";
+import { aboutValue, heroLine, skillLabel, skillsValue, agentIdFrom, EAR_WORDS, spentText, handText, houseRulesOf, isAgentPage, MODE_CHOICES, modeLabel, modeLine, SANDBOX_CHOICES, sandboxLine, sandboxSwitchNote, pageError, programsValue, ruleGroups, sameHand, statusLine, withNow, wayLine, type AgentPage, type NoteView, type WayChoice } from "./weemuu-view.ts";
 import { floorNow } from "./alive.ts";
 import { voicePicker } from "./voice-picker.ts";
 import { h } from "./work-parts.ts";
@@ -292,7 +292,7 @@ function howPart(m: Member, page: AgentPage, tell: { way(name: string | null): v
     list.replaceChildren(
       ...page.library.map((k) => {
         const on = skills.includes(k.id);
-        const b = h("button", "wm-seg wm-seg--sm", [k.id[0]!.toUpperCase() + k.id.slice(1)]);
+        const b = h("button", "wm-seg wm-seg--sm", [skillLabel(k.id)]);
         b.type = "button";
         b.setAttribute("aria-pressed", String(on));
         b.addEventListener("click", () => void putSkills(on ? skills.filter((x) => x !== k.id) : [...skills, k.id], skills, `${m.name} ${on ? "no longer has" : "has"} the ${k.id} skill from its next start. It's logged.`));

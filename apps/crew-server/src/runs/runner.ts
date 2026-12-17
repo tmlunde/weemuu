@@ -187,6 +187,12 @@ export interface RunnerDeps {
   workRoots?: readonly string[];
   /** An added MCP server boxed for a sandboxed run, or null where it can't be (then it's left out). */
   boxServer?: (s: Server, o: { cwd: string; tmp: string }) => Server | null;
+  /**
+   * Something that follows a run while it lives (lean/solidcraft-view.ts: shows each stage of a part
+   * in a read-only SolidCraft window). Called once its process is up; what it returns is called when
+   * the run ends, however it ends. An observer never changes the run: a throw is ignored.
+   */
+  watch?: (run: { runId: string; agentId: string; cwd: string }) => (() => void) | void;
   spawn?: typeof nodeSpawn;
   /** SIGINT → SIGTERM after this, SIGKILL after twice this. 10 s. */
   graceMs?: number;
@@ -402,6 +408,12 @@ export function runner(d: RunnerDeps) {
     if (sudo) viaSudo.add(child);
     const entry: Live = { child, stopping: null, timers: [], afterResult: null };
     live.set(runId, entry);
+    let unwatch: (() => void) | void = undefined;
+    try {
+      unwatch = d.watch?.({ runId, agentId: spec.agent.id, cwd: spec.cwd });
+    } catch {
+      /* an observer never changes the run */
+    }
     // Its pid is saved while the listeners below are already on: a claude (or sudo) that ends at once
     // would otherwise end before them, its stderr dropped and its "close" missed (seen on Linux).
     const pidSaved = child.pid ? d.store.setPid(runId, child.pid).catch(() => undefined) : Promise.resolve();
@@ -484,6 +496,11 @@ export function runner(d: RunnerDeps) {
         held = "";
         for (const t of entry.timers) clearTimeout(t);
         live.delete(runId);
+        try {
+          unwatch?.();
+        } catch {
+          /* an observer never changes the run */
+        }
         const o = reader.end();
         // Its claude isn't there: not found here (ENOENT), or sudo saying so for the agent user's.
         const missing = !o.sawResult && (sudo ? NOT_FOUND_BY_SUDO.test(stderr) : (startError as NodeJS.ErrnoException | undefined)?.code === "ENOENT");

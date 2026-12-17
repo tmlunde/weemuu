@@ -197,7 +197,9 @@ export function aboutValue(personality: string): string {
 }
 
 /** "Planning, Review", or "None". */
-export const skillsValue = (skills: readonly string[]) => (skills.length ? skills.map((k) => k[0]!.toUpperCase() + k.slice(1)).join(", ") : "None");
+/** A skill's name as the page shows it: its id with a capital, CAD in capitals. */
+export const skillLabel = (k: string) => (k === "cad" ? "CAD" : k[0]!.toUpperCase() + k.slice(1));
+export const skillsValue = (skills: readonly string[]) => (skills.length ? skills.map(skillLabel).join(", ") : "None");
 
 /**
  * Its programs, from GET /api/kits (crew-server lean/kits.ts): the

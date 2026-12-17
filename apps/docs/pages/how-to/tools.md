@@ -21,7 +21,9 @@ Only the owner gives programs and tools. Open **Setup** › **Tools**. The page 
 
 ## Install a program and give it to a Weemuu
 
-Programs are things a Weemuu runs in its tasks, such as Python 3.12, Blender, FreeCAD, ffmpeg, ImageMagick or Pandoc. Weemuu installs them in its own folder, never as root, and checks each download.
+Programs are things a Weemuu runs in its tasks, such as Python 3.12, SolidCraft, Blender, FreeCAD, ffmpeg, ImageMagick or Pandoc. Weemuu installs them in its own folder, never as root, and checks each download.
+
+A program that is built on another installs that one too: **SolidCraft** brings **CAD**, whose Python drives it. SolidCraft is for Macs for now; on Linux its row says *No build here*.
 
 1. Under **Programs**, find the program. Its row says who has it, or *Nobody yet*.
 2. Press **Install**. The row says *Installing…* and then *Installed*. Press **Cancel** to stop it. If it says *Didn't install*, press **Try again**.
@@ -29,6 +31,15 @@ Programs are things a Weemuu runs in its tasks, such as Python 3.12, Blender, Fr
 4. Turn the switch on for each Weemuu that should have it.
 
 The Weemuu has it from its next run. You can switch it on before the program is installed: the Weemuu gets it once it is. A row that says *No build here* can't be installed on your server.
+
+## Watch the work in SolidCraft
+
+On a Mac with **SolidCraft** installed, you can watch a Weemuu's part take shape.
+
+1. Press **SolidCraft** to open it.
+2. Turn on **Show the work in SolidCraft on this Mac**.
+
+From the next run, each time the Weemuu saves a stage of its design, a SolidCraft window on this Mac shows it. The window is read-only, and Weemuu drives it: the Weemuu only saves files in its own folder and can't reach the window. If you close the window, it stays closed until the Weemuu's next run.
 
 ## Remove a program
 

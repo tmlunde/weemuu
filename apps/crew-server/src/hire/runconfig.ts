@@ -354,6 +354,11 @@ export function runConfig(i: RunConfigInput): RunConfig {
         // Caches and settings the kits' programs keep go to the run's own temp folder, not the
         // home folder (denied): ezdxf (cad), matplotlib, Blender.
         ...(bin ? { XDG_CACHE_HOME: join(tmpDir, "cache"), XDG_CONFIG_HOME: join(tmpDir, "config"), XDG_DATA_HOME: join(tmpDir, "data"), MPLCONFIGDIR: join(tmpDir, "mpl"), BLENDER_USER_RESOURCES: join(tmpDir, "blender") } : {}),
+        // The cad kit's solidcraft package fetches its own engine from GitHub when it finds none,
+        // and a free run may reach GitHub: never. It runs the solidcraft kit's pinned build, by
+        // its name here, or none (not an older SolidCraft app, or one on Homebrew's PATH).
+        ...(bin ? { SOLIDCRAFT_NO_DOWNLOAD: "1" } : {}),
+        ...(bin && "solidcraft-cli" in bin.links ? { SOLIDCRAFT_CLI: join(binDir, "solidcraft-cli") } : {}),
       },
       permissions: {
         allow: [

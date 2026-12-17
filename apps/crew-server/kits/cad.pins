@@ -1,4 +1,4 @@
-# The cad kit: CadQuery and VTK with everything they need, as pip resolved them on Linux x64 and macOS arm64 (Python 3.12, 25 Nov 2026). scripts/kit-lock.ts turns this into cad.lock with every wheel's sha256.
+# The cad kit: CadQuery and VTK with everything they need, as pip resolved them on Linux x64 and macOS arm64 (Python 3.12, 25 Nov 2026); solidcraft (pure Python, no dependencies) added 17 Dec 2026 to drive the solidcraft kit. scripts/kit-lock.ts turns this into cad.lock with every wheel's sha256.
 aiohappyeyeballs==2.7.1
 aiohttp==3.14.5
 aiosignal==1.4.0
@@ -31,6 +31,7 @@ python-dateutil==4.0.0
 PyYAML==6.0.4
 runtype==0.5.3
 scipy==1.18.1
+solidcraft==0.66.0
 trame-client==4.1.4
 trame-common==1.3.0
 trame-components==2.5.0

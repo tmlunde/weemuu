@@ -7,7 +7,7 @@ import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { culturePrompt, wayPrompt, type Style, type Way } from "../lean/culture.ts";
 
-export const SKILLS = ["planning", "review", "build", "test", "servers", "deploy", "design"] as const;
+export const SKILLS = ["planning", "review", "build", "test", "servers", "deploy", "design", "cad"] as const;
 export type Skill = (typeof SKILLS)[number];
 export const isSkill = (v: unknown): v is Skill => (SKILLS as readonly unknown[]).includes(v);
 
@@ -20,6 +20,7 @@ export const SKILL_WORDS: Record<Skill, string> = {
   servers: "Looks after servers through Weemuu's ssh tool: reads first, changes only what it is granted.",
   deploy: "Ships a change to a server safely: a plan, a check, and a way back.",
   design: "Turns what people need into screens before anything is built.",
+  cad: "Designs a physical part in code, measured as it is built, and hands in STEP, STL and pictures you have looked at.",
 };
 
 /** A role's skills when it is hired. The Builder is the engineer role. */
@@ -29,7 +30,7 @@ const ROLE_SKILLS: Record<string, readonly Skill[]> = {
   tester: ["test", "review"],
   ops: ["servers", "deploy"],
   designer: ["design"],
-  industrial_designer: ["design"],
+  industrial_designer: ["design", "cad"],
 };
 export const skillsFor = (role: string): Skill[] => [...(ROLE_SKILLS[role] ?? [])];
 

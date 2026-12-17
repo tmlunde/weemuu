@@ -18,6 +18,7 @@ describe("skills", () => {
     expect(skillsFor("tech_lead")).toEqual(["planning", "review"]);
     expect(skillsFor("engineer")).toEqual(["build", "test"]);
     expect(skillsFor("ops")).toEqual(["servers", "deploy"]);
+    expect(skillsFor("industrial_designer")).toEqual(["design", "cad"]);
     expect(skillsFor("writer")).toEqual([]);
   });
   it("puts personality and values after the run's own prompt, and the house rule in every one", () => {
