@@ -40,6 +40,7 @@ import {
   type ToolAgent,
   type ToolRow,
   type ToolsView,
+  VIEW_WORDS,
 } from "./tools-view.ts";
 import { h } from "./work-parts.ts";
 import { signInHref } from "./home-view.ts";
@@ -193,6 +194,28 @@ function kitSwitch(k: Kit, who: ToolAgent): HTMLButtonElement {
   return b;
 }
 
+/** SolidCraft's own switch: Weemuu shows each stage a run saves in a read-only window (PUT /api/kits/solidcraft/view). */
+function viewSwitchRow(on: boolean): HTMLElement {
+  const b = h("button", "tools-switch", [h("span", "tools-switch__track", [h("span", "tools-switch__knob")])]);
+  b.type = "button";
+  b.setAttribute("role", "switch");
+  b.setAttribute("aria-checked", String(on));
+  b.setAttribute("aria-label", VIEW_WORDS.label);
+  b.dataset.view = "solidcraft";
+  b.addEventListener("click", async () => {
+    b.disabled = true;
+    const res = await request("/api/kits/solidcraft/view", { method: "PUT", body: { on: !on } });
+    if (res.status !== 200) {
+      b.disabled = false;
+      say.textContent = errorText(res.status, res.body);
+      return;
+    }
+    say.textContent = VIEW_WORDS.switched(!on);
+    await loadKits(`[data-kit="solidcraft"] [data-view="solidcraft"]`);
+  });
+  return h("div", "tools-kit__view", [h("span", "tools-kit__name", [VIEW_WORDS.label, h("span", "t13 tools-kit__view-about", [VIEW_WORDS.about])]), b]);
+}
+
 /** What opens under a kit's name: what it is for, what it runs, who has it, and Remove. */
 function kitDetail(k: Kit, v: KitsView): HTMLElement[] {
   const out: HTMLElement[] = [h("p", "", [k.about])];
@@ -209,6 +232,7 @@ function kitDetail(k: Kit, v: KitsView): HTMLElement[] {
     );
     out.push(list);
   }
+  if (k.id === "solidcraft" && v.view?.offered) out.push(viewSwitchRow(v.view.on));
   if (k.state === "installed")
     out.push(
       h("div", "tools-row__acts", [

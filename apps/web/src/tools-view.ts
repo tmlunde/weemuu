@@ -92,7 +92,16 @@ export interface KitsView {
   disk: { freeMb: number | null; kitsMb: number };
   agents: ToolAgent[];
   kits: Kit[];
+  /** Watch the work in SolidCraft: offered on a Mac with the solidcraft kit installed. */
+  view?: { offered: boolean; on: boolean };
 }
+
+/** The switch on SolidCraft's panel: its name, what it does, and the line after a tap. */
+export const VIEW_WORDS = {
+  label: "Show the work in SolidCraft on this Mac",
+  about: "A read-only SolidCraft window shows each stage a Weemuu saves. The Weemuu can't reach the window.",
+  switched: (on: boolean) => (on ? "SolidCraft will show each stage from the next run." : "SolidCraft won't show the work any more."),
+};
 
 const KIT_STATES: readonly string[] = ["unsupported", "missing", "installing", "installed", "failed"];
 export function isKitsView(x: unknown): x is KitsView {

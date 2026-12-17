@@ -59,6 +59,8 @@ export interface KitsPage {
   disk: { freeMb: number | null; kitsMb: number };
   agents: { id: string; name: string; role: string; roleLabel: string; face: Face }[];
   kits: KitView[];
+  /** Watch the work in SolidCraft (lean/solidcraft-view.ts): offered on a Mac with the solidcraft kit installed. */
+  view: { offered: boolean; on: boolean };
 }
 
 /** The kits a role has by default (roles.ts profile.kits). */
@@ -193,6 +195,8 @@ export function createLeanKits(d: KitsDeps) {
     if (typeof id !== "string" || !(OFFERED as string[]).includes(id)) throw new KitError("not_found");
     return id as KitId;
   };
+  const viewOn = async () => (await d.pool.query<{ on: boolean }>(`SELECT solidcraft_view AS on FROM ${s}.owner`)).rows[0]?.on ?? false;
+  const viewOffered = async () => d.platform === "darwin-arm64" && (await isInstalled("solidcraft"));
   const programsOf = (id: KitId) => Object.keys(KITS[id].bins[d.platform ?? "linux-x64"] ?? KITS[id].bins["linux-x64"] ?? {});
   const installedSet = async (ids: readonly KitId[]) => {
     const out = new Set<KitId>();
@@ -317,14 +321,33 @@ export function createLeanKits(d: KitsDeps) {
   return {
     /** Tools' Programs in one read: every offered kit, its state here, who has it, and the disk. */
     async page(): Promise<KitsPage> {
-      const [kits, team, free] = await Promise.all([views(), agents(), freeMb()]);
+      const [kits, team, free, on, offered] = await Promise.all([views(), agents(), freeMb(), viewOn(), viewOffered()]);
       return {
         platform: d.platform,
         installing: running?.id ?? null,
         disk: { freeMb: free, kitsMb: kits.reduce((n, k) => n + (k.sizeMb ?? 0), 0) },
         agents: team.map((a) => ({ ...a, roleLabel: roleById(a.role)?.label ?? a.role })),
         kits,
+        view: { offered, on },
       };
+    },
+
+    /** Whether the owner's switch to watch the work in SolidCraft is on (and offered here). */
+    async viewOn(): Promise<boolean> {
+      return (await viewOffered()) && (await viewOn());
+    },
+
+    /** The owner's switch on Tools › SolidCraft, logged. Turning it on needs a Mac with the kit installed. */
+    async setView(on: unknown): Promise<{ offered: boolean; on: boolean }> {
+      if (typeof on !== "boolean") throw new KitError("bad_input", "on");
+      const offered = await viewOffered();
+      if (on && !offered) throw new KitError("unsupported", "Watching the work needs SolidCraft installed on a Mac.");
+      await inTx(async (c) => {
+        await c.query(`INSERT INTO ${s}.owner (id) VALUES (true) ON CONFLICT (id) DO NOTHING`);
+        await c.query(`UPDATE ${s}.owner SET solidcraft_view = $1, updated_at = now()`, [on]);
+        await appendInTransaction(c, [entry(on ? "kit.view_on" : "kit.view_off", "solidcraft", on ? "The owner turned on watching the work in SolidCraft" : "The owner turned off watching the work in SolidCraft", { kit: "solidcraft" })]);
+      });
+      return { offered, on };
     },
 
     /** The owner's Install: one at a time, in the background. */

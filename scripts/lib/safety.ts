@@ -22,6 +22,10 @@ export const SAFETY_RULES: SafetyRule[] = [
       "apps/crew-server/src/hire/integrate.test.ts",
       "apps/crew-server/src/hire/work-clone.test.ts",
       "apps/crew-server/src/kits/kits.test.ts",
+      // Watch the work in SolidCraft: Weemuu (never the run) shows each saved stage in a read-only
+      // window, reading only regular files in the run's folder; off unless the owner turns it on.
+      "apps/crew-server/src/lean/solidcraft-view.test.ts",
+      "apps/crew-server/src/kits/solidcraft-control.test.ts",
       // A run's permission prompt (docs/plans/stuck-work.md §3, §9): what runs without a card, what an
       // Allow covers (the flag on every run but plan and auto, which run Claude Code's auto mode:
       // runs/args.test.ts, under the runner). Each task's turns their own settings: runconfig.test.ts.

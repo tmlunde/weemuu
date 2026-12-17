@@ -5,6 +5,7 @@
 //   POST /api/kits/:kit/cancel        stops the install in progress
 //   POST /api/kits/:kit/remove        removes an installed kit's folder
 //   PUT  /api/kits/:kit/agents        {agents: [agentId…]}: who has it, from their next run
+//   PUT  /api/kits/solidcraft/view    {on}: watch the work in SolidCraft on this Mac (lean/solidcraft-view.ts)
 import type { ServerResponse } from "node:http";
 import { handled, HttpError, NEXT, objectBody, sendJson, type PlainRoute } from "../http-core.ts";
 import { KitError, type LeanKits } from "./kits.ts";
@@ -28,6 +29,11 @@ export function kitRoutes(d: { kits: LeanKits; allowedOrigins: readonly string[]
         if (path === "/api/kits") {
           if (method !== "GET") throw new HttpError(405, "method_not_allowed");
           return sendJson(res, 200, await d.kits.page());
+        }
+        if (path === "/api/kits/solidcraft/view") {
+          if (method !== "PUT") throw new HttpError(405, "method_not_allowed");
+          checkOrigin(req);
+          return sendJson(res, 200, { view: await d.kits.setView((await objectBody(req, MAX_BODY)).on) });
         }
         const m = KIT.exec(path);
         if (!m) return NEXT;

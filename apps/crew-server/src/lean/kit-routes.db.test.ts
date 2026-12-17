@@ -104,6 +104,16 @@ describe.skipIf(!testDatabaseUrl)("kit routes (lean)", () => {
     expect(await call("POST", "/api/kits/nope/install")).toMatchObject({ status: 404 });
   });
 
+  it("watching the work in SolidCraft: off by default, not offered without a Mac and the kit, owner only from an allowed origin", async () => {
+    expect((await call("GET", "/api/kits")).body.view).toEqual({ offered: false, on: false });
+    expect(await call("PUT", "/api/kits/solidcraft/view", { on: true })).toMatchObject({ status: 409, body: { error: "unsupported" } });
+    expect(await call("PUT", "/api/kits/solidcraft/view", { on: "yes" })).toMatchObject({ status: 400 });
+    expect(await call("PUT", "/api/kits/solidcraft/view", { on: false })).toMatchObject({ status: 200, body: { view: { offered: false, on: false } } });
+    expect((await call("PUT", "/api/kits/solidcraft/view", { on: false }, { cookie: "" })).status).toBe(401);
+    expect((await call("PUT", "/api/kits/solidcraft/view", { on: false }, { origin: "http://evil.example" })).status).toBe(403);
+    expect((await call("POST", "/api/kits/solidcraft/view", { on: false })).status).toBe(405);
+  });
+
   it("refuses a stranger, another origin and the wrong method", async () => {
     expect((await call("GET", "/api/kits", undefined, { cookie: "" })).status).toBe(401);
     expect((await call("POST", "/api/kits/jq/install", undefined, { origin: "http://evil.example" })).status).toBe(403);

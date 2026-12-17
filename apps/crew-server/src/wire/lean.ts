@@ -33,6 +33,7 @@ import { createLeanChats, type LeanChats, type ProjectFiles } from "../lean/chat
 import { createItems, type ItemView } from "../lean/items.ts";
 import { kitRoutes } from "../lean/kit-routes.ts";
 import { createLeanKits, type LeanKits } from "../lean/kits.ts";
+import { createSolidcraftView } from "../lean/solidcraft-view.ts";
 import { platformOf } from "../kits/kits.ts";
 import { itemRoutes } from "../lean/item-routes.ts";
 import { createLive } from "../chat/live.ts";
@@ -521,6 +522,13 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
       log: (l) => console.error(`crew-server: ${l}`),
     });
     await checks.recover().catch((e: unknown) => console.error(`crew-server: checks: ${(e as Error).message}`));
+    const solidcraftView = createSolidcraftView({
+      dataDir: d.dataDir,
+      home: homedir(),
+      on: () => kits.viewOn(),
+      engineOf: async (agentId) => (await kits.forRun(agentId, true))?.programs["solidcraft-cli"] ?? null,
+      log: (l) => console.error(`crew-server: ${l}`),
+    });
     const claudeRuns = runner({
       store: runs,
       paused: (a, kind) => paused(a.id, kind),
@@ -544,6 +552,8 @@ export async function wireLean(d: { pool: pg.Pool; config: Config; dataDir: stri
       workRoots,
       // Sandboxed: an added MCP server in a box of its own, with Weemuu's home, repo and data hidden.
       boxServer: (x, o) => boxServer(x, { ...o, platform: process.platform, hidden: [homedir(), repoRoot, d.dataDir], has: (c) => hasOnPath(c) }),
+      // Watch the work in SolidCraft (owner's switch on Tools): Weemuu shows each stage a run saves.
+      watch: (r) => solidcraftView.watch(r),
     });
     stopRun = (id, why) => claudeRuns.stop(id, why);
     // Runs a restart left open are lost (their tokens revoked); a task they were on stays doing,

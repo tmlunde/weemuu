@@ -377,6 +377,25 @@ describe.skipIf(!testDatabaseUrl)("runClaude", () => {
     expect(rows[0].usd).toBeCloseTo(9999.0123);
   });
 
+  it("lets a watcher follow a run: called once with its folder, its stop called however the run ends; a throwing one changes nothing", async () => {
+    const seen: { runId: string; agentId: string; cwd: string }[] = [];
+    let stops = 0;
+    const watch = (r: { runId: string; agentId: string; cwd: string }) => (seen.push(r), () => void stops++);
+    const ok = await runner(deps({ watch })).runClaude(spec("success"));
+    expect(seen).toEqual([{ runId: ok.runId, agentId: agent.id, cwd: spec("success").cwd }]);
+    expect(stops).toBe(1);
+    const run = runner(deps({ watch, graceMs: 300 }));
+    const { runId, done } = await run.start(spec("stubborn"));
+    await init(runId);
+    run.stop(runId, "the owner stopped it");
+    expect(await done).toMatchObject({ status: "stopped" });
+    expect(stops).toBe(2);
+    const broken = await runner(deps({ watch: () => { throw new Error("watcher broke"); } })).runClaude(spec("success"));
+    expect(broken).toMatchObject({ status: "done" });
+    const brokenStop = await runner(deps({ watch: () => () => { throw new Error("stop broke"); } })).runClaude(spec("success"));
+    expect(brokenStop).toMatchObject({ status: "done" });
+  });
+
   it("stop() sends SIGINT, then SIGTERM after the grace, to a run that ignores SIGINT", async () => {
     const run = runner(deps({ graceMs: 300 }));
     const { runId, done } = await run.start(spec("stubborn"));
